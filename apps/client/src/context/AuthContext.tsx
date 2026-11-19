@@ -1,0 +1,268 @@
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+
+export type UserRole = 'ADMIN' | 'HOD' | 'COORDINATOR' | 'VIEWER';
+
+export interface UserSession {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  institutionId?: string;
+  departmentId?: string;
+  emailVerified?: boolean;
+}
+
+export interface InstitutionSummary {
+  id: string;
+  name: string;
+  code: string;
+  slug?: string;
+  onboarding?: {
+    status:
+      | 'step_1'
+      | 'step_2'
+      | 'step_3'
+      | 'step_4'
+      | 'step_5'
+      | 'step_6'
+      | 'step_7'
+      | 'step_8'
+      | 'complete';
+  };
+  timeConfig?: {
+    days: number[];
+    dayStart: string;
+    slotMinutes: number;
+    slotsPerDay: number;
+    breaks: Array<{ afterSlot: number; minutes: number; label: string }>;
+  };
+}
+
+export interface RFC7807Error {
+  type?: string;
+  title: string;
+  status: number;
+  detail?: string;
+  instance?: string;
+  errors?: Record<string, string[]>;
+}
+
+export interface SignupParams {
+  name: string;
+  email: string;
+  password: string;
+  institutionName: string;
+  institutionCode: string;
+}
+
+export interface AuthContextType {
+  user: UserSession | null;
+  institution: InstitutionSummary | null;
+  isLoading: boolean;
+  isAuthenticated: boolean;
+  error: RFC7807Error | null;
+  login: (email: string, password: string) => Promise<void>;
+  signup: (params: SignupParams) => Promise<void>;
+  logout: () => Promise<void>;
+  demoLogin: () => void;
+  clearError: () => void;
+}
+
+export const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+const DEMO_USER: UserSession = {
+  id: 'demo_user_001',
+  email: 'dean.academics@apextech.edu',
+  name: 'Dr. A. P. J. Abdul Kalam',
+  role: 'ADMIN',
+  institutionId: 'demo_inst_001',
+  emailVerified: true,
+};
+
+const DEMO_INSTITUTION: InstitutionSummary = {
+  id: 'demo_inst_001',
+  name: 'Apex Institute of Technology',
+  code: 'AIT',
+  slug: 'ait',
+  onboarding: { status: 'complete' },
+  timeConfig: {
+    days: [1, 2, 3, 4, 5],
+    dayStart: '09:00',
+    slotMinutes: 60,
+    slotsPerDay: 7,
+    breaks: [{ afterSlot: 4, minutes: 60, label: 'Lunch Recess' }],
+  },
+};
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<UserSession | null>(null);
+  const [institution, setInstitution] = useState<InstitutionSummary | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<RFC7807Error | null>(null);
+
+  const clearError = useCallback(() => setError(null), []);
+
+  // Rehydrate authenticated session from server on mount
+  useEffect(() => {
+    let isMounted = true;
+
+    async function checkSession() {
+      try {
+        const res = await fetch('/api/auth/me', {
+          headers: { Accept: 'application/json' },
+          credentials: 'include',
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          if (isMounted) {
+            setUser(data.user);
+            setInstitution(data.institution || null);
+          }
+        }
+      } catch {
+        // Fallback or offline: ignore network error during initial probe
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    }
+
+    checkSession();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const login = async (email: string, password: string): Promise<void> => {
+    setError(null);
+    setIsLoading(true);
+
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ email, password }),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({
+          title: 'Authentication failed',
+          status: res.status,
+          detail: 'Unexpected response from server',
+        }));
+        setError(errData);
+        throw new Error(errData.detail || errData.title || 'Login failed');
+      }
+
+      const data = await res.json();
+      setUser(data.user);
+      setInstitution(
+        data.institution || {
+          id: data.user.institutionId || 'inst_default',
+          name: 'Institution',
+          code: 'INST',
+          onboarding: { status: data.onboardingStatus || 'complete' },
+        }
+      );
+    } catch (err: unknown) {
+      if (!error && err instanceof Error) {
+        setError({
+          title: 'Network Error',
+          status: 0,
+          detail: err.message,
+        });
+      }
+      throw err;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const signup = async (params: SignupParams): Promise<void> => {
+    setError(null);
+    setIsLoading(true);
+
+    try {
+      const res = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(params),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({
+          title: 'Signup failed',
+          status: res.status,
+          detail: 'Unable to complete institution registration',
+        }));
+        setError(errData);
+        throw new Error(errData.detail || errData.title || 'Signup failed');
+      }
+
+      const data = await res.json();
+      setUser(data.user);
+      setInstitution(data.institution);
+    } catch (err: unknown) {
+      if (!error && err instanceof Error) {
+        setError({
+          title: 'Network Error',
+          status: 0,
+          detail: err.message,
+        });
+      }
+      throw err;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const logout = async (): Promise<void> => {
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+      });
+    } catch {
+      // Best effort logout
+    } finally {
+      setUser(null);
+      setInstitution(null);
+      setError(null);
+    }
+  };
+
+  const demoLogin = () => {
+    setUser(DEMO_USER);
+    setInstitution(DEMO_INSTITUTION);
+    setError(null);
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        institution,
+        isLoading,
+        isAuthenticated: !!user,
+        error,
+        login,
+        signup,
+        logout,
+        demoLogin,
+        clearError,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = (): AuthContextType => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};

@@ -86,3 +86,53 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
 - **Deviations from Plan**: None.
 - **Next Milestone**: Milestone 2 — Landing + Auth UI (frontend).
 
+---
+
+## Milestone 2: Landing + Auth UI (`apps/client`)
+- **Status**: COMPLETED
+- **Date**: 2026-11-19
+- **Tasks Delivered**:
+  - **TASK-401 (Public Landing Page Assembly & Motion Architecture)**:
+    - Built comprehensive conversion surface in `apps/client/src/pages/LandingPage.tsx` strictly conforming to `docs/plan/06-landing-design-plan.md`.
+    - Integrated sticky navigation bar (`<nav>`) with titanium monogram, `CP-SAT` status pill, smooth scroll anchor links (`#how-it-works`, `#constraints`, `#disruptions`, `#exports`, `#faq`), 3-state theme toggler (`System` / `Light` / `Dark`), and touch targets &ge; 44px.
+    - Section 2.1 Hero with status beacon `OR-TOOLS CP-SAT • ZERO-CLASH GUARANTEED`, balanced `h1`, pretty subcopy, and dual tactile CTAs (`Start free setup` and `Explore live demo`).
+    - Section 2.2 Proof strip with 4 monospace telemetry gauges (`[ 0 DOUBLE-BOOKINGS ]`, `[ < 8s SOLVE TIME ]`, `[ A4 WALL CHARTS ]`, `[ EXCEL & CSV BOM ]`).
+    - Section 2.3 How It Works featuring 4 asymmetric progression cards (Define Grid, Ingest Curriculum, CP-SAT Optimization, Publish Wall Charts).
+    - Section 2.4 Neuro-symbolic constraint showcase comparing plain-English administrative policies directly with compiled SAT invariants (`X[s,v,t] == 1 => X[s',v,t+1] == 1`).
+    - Section 2.5 Emergency faculty disruption recovery interactive comparison (Dr. Vikram Kapoor medical leave reassigned to Prof. Neha Sharma).
+    - Section 2.6 A4 landscape vector wall chart preview with institutional letterhead and Dean of Academic Affairs attestation block.
+    - Section 2.7 Accessible semantic FAQ accordion with `<details>`/`<summary>` elements and architectural high-contrast footer.
+  - **TASK-402 (Hero Real DOM Mini-Grid Solver Simulation)**:
+    - Created `apps/client/src/components/HeroSolverSimulation.tsx` in real DOM (`<div>` table cells, zero canvas or video bloat).
+    - GSAP timeline animation driving clash detection, slide translation with spring physics into empty slot, and status beacon transition into verified green `100% CLASH-FREE PROVEN (0.0% GAP)`.
+    - Hardware motion invariants: zero `transition: transform` on animated nodes, transform and opacity only, automatic instant optimal fallback when `prefers-reduced-motion` is active.
+  - **TASK-403 (Auth Screens & Route Guards Hierarchy)**:
+    - Integrated React Router v7 (`react-router-dom: ^7.18.6`).
+    - Implemented `AuthContext` in `src/context/AuthContext.tsx` handling session rehydration via `GET /api/auth/me`, login, signup, logout, and instant sandbox demo mode (`demoLogin()`).
+    - Implemented `ThemeContext` in `src/context/ThemeContext.tsx` supporting 3-state system/light/dark mode with graceful fallback.
+    - Implemented strict route guards in `src/routes/guards.tsx`:
+      - `PublicOnlyRoute`: prevents authenticated users from re-entering `/login` and `/signup`, redirecting to `/app` or `/onboarding`.
+      - `OnboardingGuard`: redirects unauthenticated users to `/login`, and redirects complete onboarding to `/app`.
+      - `WorkspaceGuard`: redirects unauthenticated users to `/login`, and redirects in-progress onboarding to `/onboarding`.
+      - `AdminGuard`: gates `/app/settings/*` to `ADMIN` role only.
+    - Built split-layout accessible auth screens with inline validation, show/hide password buttons, RFC 7807 problem details banners, and correct autocomplete attributes:
+      - `LoginPage` (`/login`): credentials validation, RFC 7807 error banner, quick-access "Explore Demo Campus (Instant)" button.
+      - `SignupPage` (`/signup`): institution name & code validation, admin credentials, interactive password complexity checklist.
+      - `ForgotPasswordPage` (`/forgot-password`): recovery token request with generic security confirmation feedback.
+      - `ResetPasswordPage` (`/reset-password`): token query parameter handling and new password validation.
+    - Built `OnboardingPage` (`/onboarding`), `SettingsPage` (`/app/settings`), and `NotFoundPage` (`404`).
+    - Preserved existing `WorkspacePage` (`/app`) visual design, conflict auditing, and telemetry HUD without alteration.
+  - **Verification Suites in `apps/client/tests/`**:
+    - `tests/routes.test.tsx` (12 tests): route guard matrix across unauthenticated, authenticated complete, authenticated in-progress, role restrictions, and 404 routing.
+    - `tests/auth-forms.test.tsx` (9 tests): form field validation, show/hide password toggle, instant demo login, and RFC 7807 error banner presentation.
+    - `tests/landing.test.tsx` (9 tests): semantic landmarks, zero em-dash rule, proof telemetry, progression cards, SAT clauses, and automated `axe-core` accessibility scan (0 violations).
+- **Verification Gates**:
+  - `npm run typecheck`: Green (0 errors across `packages/shared-types`, `apps/server`, `apps/client`).
+  - `npm run lint`: Green (0 errors, 0 warnings across monorepo).
+  - `npm test`: Green (113/113 tests passing: 23 in shared-types, 30 in client, 58 in server, 2 in solver).
+  - `npm run build`: Green (dist assets: 153.53 kB gzipped JS, 8.45 kB CSS, meeting < 160 kB budget).
+  - `npm run ci`: 100% green pass end-to-end.
+- **Deviations from Plan**: None.
+- **Next Milestone**: Milestone 3 — Parameterized Solver Microservice (`apps/solver`) / Academic Data APIs (`apps/server`).
+
+
