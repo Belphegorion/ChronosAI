@@ -59,25 +59,28 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
   - **TASK-203 (Auth Controller & Endpoints)**:
     - `POST /api/auth/signup`: atomic institution + root ADMIN user creation, Argon2id hashing, and httpOnly cookie generation.
     - `POST /api/auth/login`: Argon2id password verification, updates `lastLoginAt`, returns generic 401 on bad credentials (preventing username enumeration).
-    - `POST /api/auth/refresh`: token pair rotation with **Breached Token Reuse Detection Tripwire** (replaying revoked tokens immediately invalidates all active sessions for the compromised user account).
-    - `POST /api/auth/logout`: refresh token invalidation and cookie purging.
-    - `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`: single-use 30-min hashed token lifecycle and session revocation.
-    - `POST /api/auth/verify-email`: hashed token verification.
+    - `POST /api/auth/refresh`: token pair rotation with **Atomic Breached Token Reuse Detection Tripwire** (`findOneAndUpdate` atomic mutation prevents concurrent rotation race conditions; replaying revoked tokens immediately invalidates all active sessions for the compromised user account).
+    - `POST /api/auth/logout`: refresh token invalidation and cookie purging (with `secure: isProduction` cookie clearing).
+    - `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`: single-use 30-min hashed token lifecycle with atomic single-use consumption and session revocation.
+    - `POST /api/auth/verify-email`: hashed token verification with atomic single-use consumption.
+    - `POST /api/auth/invite`: ADMIN-restricted user invitation issuing 7-day secure tokens with password reset activation.
     - `GET /api/auth/me`: authenticated profile and institution inspection.
   - **RBAC & Security Middleware**:
-    - `authenticate`: verifies JWT, extracts claims, and runs downstream handlers inside active `TenantContext`.
+    - `authenticate`: verifies JWT, extracts claims, isolates error handling, and runs downstream handlers inside active `TenantContext`.
     - `requireRole`: strictly blocks non-permitted roles with 403 Forbidden RFC 7807 problem details.
-    - `requireDepartmentScope`: confines HOD actions to their assigned department.
-    - `createAuthRateLimiters`: express-rate-limit protecting against brute force (10 login / 5 signup per 15 min per IP, skipped in test).
-  - **TASK-202 (Verification Suites in `apps/server/tests/`)**:
-    - `tests/tenancy.test.ts` (5 tests): automated query injection, save stamping, batch insertion, and isolation verification.
-    - `tests/auth.test.ts` (15 tests): signup, login, Argon2id validation, refresh rotation, token reuse tripwire, logout, password reset, email verification, `/me` profile.
-    - `tests/idor.test.ts` (5 tests): cross-tenant IDOR attack suite verifying that Tenant A is strictly blocked (404 Not Found) from reading, updating, or deleting Tenant B's data.
-    - `tests/rbac.test.ts` (10 tests): role escalation prevention, HOD departmental boundary enforcement, and token tampering rejection.
+    - `requireDepartmentScope`: confines HOD actions to their assigned department and rejects unassigned HODs.
+    - `createAuthRateLimiters`: express-rate-limit protecting against brute force (10 login / 5 signup per 15 min per IP; fully testable via test options).
+  - **Verification Suites in `apps/server/tests/`**:
+    - `tests/tenancy.test.ts` (8 tests): automated query injection, save stamping, batch insertion, tenant spoofing prevention, fail-closed query check, and aggregation scoping.
+    - `tests/auth.test.ts` (25 tests): signup, transactional cleanup, non-Latin institution slug generation, login, Argon2id validation, atomic refresh rotation, concurrency race tripwire, expired refresh/access/reset/verify tokens, logout, password reset, email verification, user invite lifecycle, `/me` profile.
+    - `tests/idor.test.ts` (6 tests): cross-tenant IDOR attack suite verifying that Tenant A is strictly blocked (404 Not Found) from reading, updating, deleting Tenant B's data, or inviting users into Tenant B.
+    - `tests/rbac.test.ts` (12 tests): role escalation prevention, unassigned HOD rejection, HOD departmental boundary enforcement, downstream synchronous error propagation, and token tampering rejection.
+    - `tests/rateLimit.test.ts` (2 tests): automated rate limit enforcement on `/login` and `/signup` returning 429 Too Many Requests with RFC 7807 problem details.
+    - `tests/health.test.ts` (5 tests): service health check verification.
 - **Verification Gates**:
   - `npm run typecheck`: Green (0 errors across `packages/shared-types`, `apps/server`, `apps/client`).
   - `npm run lint`: Green (0 errors, 0 warnings across monorepo).
-  - `npm test`: Green (65/65 tests passing: 23 in shared-types, 40 in server, 2 in solver).
+  - `npm test`: Green (83/83 tests passing: 23 in shared-types, 58 in server, 2 in solver).
   - `npm run build`: Green (all packages compiled cleanly).
   - `npm run ci`: 100% green pass end-to-end.
 - **Deviations from Plan**: None.

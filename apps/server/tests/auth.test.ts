@@ -5,6 +5,7 @@ import type { EnvConfig } from '@chronosai/shared-types';
 import { createApp } from '../src/app.js';
 import { Institution, User, RefreshToken } from '../src/models/index.js';
 import { verifyPassword, hashToken } from '../src/utils/crypto.js';
+import jwt from 'jsonwebtoken';
 
 describe('Authentication & Session Engine (/api/auth)', () => {
   const testConfig: EnvConfig = {
@@ -115,6 +116,45 @@ describe('Authentication & Session Engine (/api/auth)', () => {
 
       expect(res.status).toBe(409);
       expect(res.body.title).toBe('Institution Already Exists');
+    });
+
+    it('handles international non-Latin institution names gracefully without slug crash', async () => {
+      const res = await request(app).post('/api/auth/signup').send({
+        name: 'Prof. Kenjiro',
+        email: 'kenjiro@tokyo.ac.jp',
+        password: 'TokyoUniversity2026!',
+        institutionName: '東京大学',
+        institutionCode: 'UTOKYO',
+      });
+
+      expect(res.status).toBe(201);
+      const inst = await Institution.findOne({ code: 'UTOKYO' });
+      expect(inst).not.toBeNull();
+      expect(inst?.slug).toBe('utokyo');
+    });
+
+    it('rolls back / cleans up institution if user creation fails during signup', async () => {
+      // Pre-seed an existing user to trigger conflict during user creation step
+      await User.create({
+        institutionId: new mongoose.Types.ObjectId(),
+        email: 'conflict@test.edu',
+        passwordHash: 'dummy-hash',
+        name: 'Existing User',
+        role: 'VIEWER',
+      });
+
+      const res = await request(app).post('/api/auth/signup').send({
+        name: 'Dean Conflict',
+        email: 'conflict@test.edu',
+        password: 'SecurePassword123!',
+        institutionName: 'Ghost University',
+        institutionCode: 'GHOST',
+      });
+
+      expect(res.status).toBe(409);
+      // Verify no orphan institution was created
+      const orphan = await Institution.findOne({ code: 'GHOST' });
+      expect(orphan).toBeNull();
     });
   });
 
@@ -244,6 +284,36 @@ describe('Authentication & Session Engine (/api/auth)', () => {
       const res = await request(app).post('/api/auth/refresh');
       expect(res.status).toBe(401);
     });
+
+    it('CONCURRENCY TRIPWIRE: Concurrent refresh requests with same token trigger reuse detection', async () => {
+      // Execute 2 simultaneous refresh calls with initialRefreshToken
+      const [res1, res2] = await Promise.all([
+        request(app).post('/api/auth/refresh').set('Cookie', [`refreshToken=${initialRefreshToken}`]),
+        request(app).post('/api/auth/refresh').set('Cookie', [`refreshToken=${initialRefreshToken}`]),
+      ]);
+
+      const statuses = [res1.status, res2.status].sort();
+      // Exactly one must succeed (200) and the concurrent duplicate must trigger token reuse tripwire (401)
+      expect(statuses).toEqual([200, 401]);
+      const failedRes = res1.status === 401 ? res1 : res2;
+      expect(failedRes.body.title).toBe('Token reuse detected');
+    });
+
+    it('rejects expired refresh token with 401', async () => {
+      // Manually backdate the refresh token expiration in DB
+      const tokenHash = hashToken(initialRefreshToken);
+      await RefreshToken.updateOne(
+        { tokenHash },
+        { expiresAt: new Date(Date.now() - 60 * 1000) }
+      ).setOptions({ skipTenantScoping: true });
+
+      const res = await request(app)
+        .post('/api/auth/refresh')
+        .set('Cookie', [`refreshToken=${initialRefreshToken}`]);
+
+      expect(res.status).toBe(401);
+      expect(res.body.title).toBe('Invalid or expired refresh token');
+    });
   });
 
   describe('POST /api/auth/logout', () => {
@@ -343,12 +413,60 @@ describe('Authentication & Session Engine (/api/auth)', () => {
       const updated = await User.findOne({ email: 'albert@relativity.edu' }).setOptions({ skipTenantScoping: true });
       expect(updated?.emailVerified).toBe(true);
     });
+
+    it('rejects expired password reset token with 400', async () => {
+      const rawToken = 'expired-reset-token-999';
+      const user = await User.findOne({ email: 'albert@relativity.edu' }).setOptions({ skipTenantScoping: true });
+      user!.passwordResetToken = hashToken(rawToken);
+      user!.passwordResetExpires = new Date(Date.now() - 1000); // 1 sec in the past
+      await user!.save();
+
+      const res = await request(app)
+        .post('/api/auth/reset-password')
+        .send({
+          token: rawToken,
+          newPassword: 'BrandNewPassword123!',
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.title).toBe('Invalid or Expired Token');
+    });
+
+    it('rejects expired email verification token with 400', async () => {
+      const rawToken = 'expired-verify-token-999';
+      const user = await User.findOne({ email: 'albert@relativity.edu' }).setOptions({ skipTenantScoping: true });
+      user!.emailVerificationToken = hashToken(rawToken);
+      user!.emailVerificationExpires = new Date(Date.now() - 1000);
+      await user!.save();
+
+      const res = await request(app)
+        .post('/api/auth/verify-email')
+        .send({ token: rawToken });
+
+      expect(res.status).toBe(400);
+      expect(res.body.title).toBe('Invalid or Expired Token');
+    });
   });
 
   describe('GET /api/auth/me', () => {
     it('returns 401 when unauthenticated', async () => {
       const res = await request(app).get('/api/auth/me');
       expect(res.status).toBe(401);
+    });
+
+    it('rejects expired access token with 401 Access Token Expired', async () => {
+      const expiredToken = jwt.sign(
+        { userId: 'user_123', institutionId: 'inst_123', role: 'ADMIN' },
+        testConfig.JWT_ACCESS_SECRET,
+        { expiresIn: '-1s' }
+      );
+
+      const res = await request(app)
+        .get('/api/auth/me')
+        .set('Cookie', [`accessToken=${expiredToken}`]);
+
+      expect(res.status).toBe(401);
+      expect(res.body.title).toBe('Access Token Expired');
     });
 
     it('returns user and institution profile when authenticated via cookie', async () => {
@@ -372,6 +490,90 @@ describe('Authentication & Session Engine (/api/auth)', () => {
       expect(res.body.user.role).toBe('ADMIN');
       expect(res.body.institution.code).toBe('NASA');
       expect(res.body.institution.onboarding.status).toBe('step_1');
+    });
+  });
+
+  describe('POST /api/auth/invite and User Activation Lifecycle', () => {
+    let adminCookie: string;
+
+    beforeEach(async () => {
+      const signupRes = await request(app).post('/api/auth/signup').send({
+        name: 'Admin Oppenheimer',
+        email: 'oppenheimer@manhattan.edu',
+        password: 'LosAlamosTrinity1!',
+        institutionName: 'Institute of Physics',
+        institutionCode: 'IOP',
+      });
+
+      const cookies = signupRes.headers['set-cookie'] as unknown as string[];
+      adminCookie = cookies.find((c) => c.startsWith('accessToken='))!.split(';')[0];
+    });
+
+    it('allows ADMIN to invite new user and invited user activates account via password reset', async () => {
+      // 1. Admin sends invite
+      const inviteRes = await request(app)
+        .post('/api/auth/invite')
+        .set('Cookie', [adminCookie])
+        .send({
+          name: 'Richard Feynman',
+          email: 'feynman@caltech.edu',
+          role: 'COORDINATOR',
+        });
+
+      expect(inviteRes.status).toBe(201);
+      expect(inviteRes.body.user.email).toBe('feynman@caltech.edu');
+      expect(inviteRes.body.user.role).toBe('COORDINATOR');
+      const debugToken = inviteRes.body.debugInviteToken;
+      expect(debugToken).toBeDefined();
+
+      // 2. Invited user sets password using the invite token via reset-password
+      const newPassword = 'QuantumElectrodynamics1!';
+      const activateRes = await request(app)
+        .post('/api/auth/reset-password')
+        .send({
+          token: debugToken,
+          newPassword,
+        });
+
+      expect(activateRes.status).toBe(200);
+
+      // 3. Activated user can now log in
+      const loginRes = await request(app)
+        .post('/api/auth/login')
+        .send({
+          email: 'feynman@caltech.edu',
+          password: newPassword,
+        });
+
+      expect(loginRes.status).toBe(200);
+      expect(loginRes.body.user.email).toBe('feynman@caltech.edu');
+      expect(loginRes.body.user.role).toBe('COORDINATOR');
+    });
+
+    it('rejects inviting an already registered user with 409 Conflict', async () => {
+      const res = await request(app)
+        .post('/api/auth/invite')
+        .set('Cookie', [adminCookie])
+        .send({
+          name: 'Admin Oppenheimer Duplicate',
+          email: 'oppenheimer@manhattan.edu',
+          role: 'COORDINATOR',
+        });
+
+      expect(res.status).toBe(409);
+      expect(res.body.title).toBe('User Already Exists');
+    });
+
+    it('rejects invite when unauthenticated with 401', async () => {
+      const res = await request(app)
+        .post('/api/auth/invite')
+        .send({
+          name: 'Anonymous Invite',
+          email: 'anon@nowhere.edu',
+          role: 'VIEWER',
+        });
+
+      expect(res.status).toBe(401);
     });
   });
 });

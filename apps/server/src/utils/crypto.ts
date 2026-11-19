@@ -67,15 +67,17 @@ export function setAuthCookies(
   });
 }
 
-export function clearAuthCookies(res: Response): void {
+export function clearAuthCookies(res: Response, isProduction: boolean = false): void {
   res.clearCookie('accessToken', {
     path: '/',
     httpOnly: true,
     sameSite: 'strict',
+    secure: isProduction,
   });
   res.clearCookie('refreshToken', {
     path: '/api/auth/refresh',
     httpOnly: true,
     sameSite: 'strict',
+    secure: isProduction,
   });
 }

@@ -1,4 +1,4 @@
-import { Schema } from 'mongoose';
+import { Schema, Types } from 'mongoose';
 import { TenantContext } from '../tenancy/tenantContext.js';
 
 export interface TenantScopingOptions {
@@ -18,7 +18,7 @@ export function tenantScopingPlugin(schema: Schema) {
     });
   }
 
-  // 2. Query hooks: automatically inject institutionId into query filter
+  // 2. Query hooks: automatically inject institutionId into query filter (fail-closed if context missing)
   const queryOps = [
     'find',
     'findOne',
@@ -44,37 +44,77 @@ export function tenantScopingPlugin(schema: Schema) {
       const currentTenant = TenantContext.getTenantId();
       if (currentTenant) {
         this.where({ institutionId: currentTenant });
+      } else {
+        // Fail-closed defense: prevent cross-tenant data leakage if query executes outside tenant context
+        throw new Error(
+          `Tenant context missing: Query operation '${op}' attempted on tenant-scoped model without active TenantContext or explicit skipTenantScoping.`
+        );
       }
     });
   }
 
-  // 3. Pre-validate hook: populate institutionId from TenantContext if missing before required validation
+  // 3. Aggregation hook: prefix pipeline with $match on institutionId
+  schema.pre('aggregate', function (this: any) {
+    const options = this.options || {};
+    if (options.skipTenantScoping) {
+      return;
+    }
+
+    const currentTenant = TenantContext.getTenantId();
+    if (!currentTenant) {
+      throw new Error(
+        'Tenant context missing: Aggregation operation attempted on tenant-scoped model without active TenantContext or explicit skipTenantScoping.'
+      );
+    }
+
+    this.pipeline().unshift({
+      $match: {
+        institutionId: new Types.ObjectId(currentTenant),
+      },
+    });
+  });
+
+  // 4. Pre-validate hook: enforce institutionId from TenantContext unconditionally (prevents tenant spoofing)
   schema.pre('validate', function (this: any) {
+    const options = (this.$__?.options || {}) as TenantScopingOptions;
+    if (options.skipTenantScoping) {
+      return;
+    }
+
     const currentTenant = TenantContext.getTenantId();
-    if (currentTenant && !this.institutionId) {
+    if (currentTenant) {
       this.institutionId = currentTenant;
     }
   });
 
-  // 4. Pre-save hook: ensure institutionId is stamped on the document
+  // 5. Pre-save hook: enforce institutionId from TenantContext unconditionally
   schema.pre('save', function (this: any) {
+    const options = (this.$__?.options || {}) as TenantScopingOptions;
+    if (options.skipTenantScoping) {
+      return;
+    }
+
     const currentTenant = TenantContext.getTenantId();
-    if (currentTenant && !this.institutionId) {
+    if (currentTenant) {
       this.institutionId = currentTenant;
     }
   });
 
-  // 5. Pre-insertMany hook: stamp institutionId on batch inserted records
+  // 6. Pre-insertMany hook: enforce institutionId on batch inserted records
   (schema.pre as any)('insertMany', function (...args: any[]) {
-    const currentTenant = TenantContext.getTenantId();
     const docs = Array.isArray(args[0]) ? args[0] : (Array.isArray(args[1]) ? args[1] : null);
-    const next = typeof args[0] === 'function' ? args[0] : (typeof args[args.length - 1] === 'function' ? args[args.length - 1] : null);
+    const rawOptions = (Array.isArray(args[0]) ? args[1] : (Array.isArray(args[1]) ? args[2] : null)) || {};
+    const next = typeof args[args.length - 1] === 'function' ? args[args.length - 1] : null;
 
+    if (rawOptions.skipTenantScoping) {
+      if (next) next();
+      return;
+    }
+
+    const currentTenant = TenantContext.getTenantId();
     if (currentTenant && docs) {
       for (const doc of docs) {
-        if (!doc.institutionId) {
-          doc.institutionId = currentTenant;
-        }
+        doc.institutionId = currentTenant;
       }
     }
 

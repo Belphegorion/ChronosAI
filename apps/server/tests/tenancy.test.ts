@@ -128,4 +128,50 @@ describe('Multi-Tenancy Scoping Plugin & AsyncLocalStorage', () => {
       expect(docs[1].institutionId?.toString()).toBe(tenantA);
     });
   });
+
+  it('prevents tenant spoofing: active tenant overrides client-supplied institutionId on save and insertMany', async () => {
+    await TenantContext.run(tenantA, async () => {
+      // Malicious attempt to save record stamped with Tenant B's id
+      const spoofedDoc = new TestModel({
+        name: 'Spoofed Doc',
+        institutionId: new mongoose.Types.ObjectId(tenantB),
+      });
+      await spoofedDoc.save();
+
+      // Plugin must have overwritten institutionId with active tenantA
+      expect(spoofedDoc.institutionId?.toString()).toBe(tenantA);
+
+      // Malicious attempt via batch insertMany
+      const batchResult = await TestModel.insertMany([
+        { name: 'Spoofed Batch 1', institutionId: new mongoose.Types.ObjectId(tenantB) },
+      ]);
+      expect(batchResult[0].institutionId?.toString()).toBe(tenantA);
+    });
+  });
+
+  it('fails closed and throws error when querying tenant-scoped model without TenantContext or skipTenantScoping', async () => {
+    // Attempting query outside TenantContext without skipTenantScoping must fail closed
+    await expect(TestModel.find({})).rejects.toThrowError(
+      /Tenant context missing: Query operation 'find' attempted on tenant-scoped model/
+    );
+  });
+
+  it('automatically scopes aggregation pipelines to the active tenant', async () => {
+    await TenantContext.run(tenantA, async () => {
+      await TestModel.create({ name: 'Agg Doc A1' });
+      await TestModel.create({ name: 'Agg Doc A2' });
+    });
+    await TenantContext.run(tenantB, async () => {
+      await TestModel.create({ name: 'Agg Doc B1' });
+    });
+
+    await TenantContext.run(tenantA, async () => {
+      const results = await TestModel.aggregate([
+        { $project: { name: 1, institutionId: 1 } },
+      ]);
+
+      expect(results).toHaveLength(2);
+      expect(results.every((r) => r.institutionId.toString() === tenantA)).toBe(true);
+    });
+  });
 });

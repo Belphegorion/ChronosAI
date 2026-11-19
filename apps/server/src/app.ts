@@ -4,10 +4,12 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import type { EnvConfig } from '@chronosai/shared-types';
 import { createAuthRouter } from './routes/authRoutes.js';
+import type { RateLimiterOptions } from './middleware/rateLimiters.js';
 
 export function createApp(
   config: EnvConfig,
-  mountExtraRoutes?: (app: express.Express) => void
+  mountExtraRoutes?: (app: express.Express) => void,
+  rateLimitOptions?: RateLimiterOptions
 ) {
   const app = express();
 
@@ -44,7 +46,7 @@ export function createApp(
   });
 
   // API Routes
-  app.use('/api/auth', createAuthRouter(config));
+  app.use('/api/auth', createAuthRouter(config, rateLimitOptions));
 
   // Root Endpoint
   app.get('/', (_req: Request, res: Response) => {

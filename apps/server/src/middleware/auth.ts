@@ -33,22 +33,39 @@ export function authenticate(config: EnvConfig) {
       return;
     }
 
+    let payload: AccessTokenPayload;
     try {
-      const payload = verifyAccessToken(token, config.JWT_ACCESS_SECRET);
-      req.user = payload;
-      // Bind tenant context for downstream database operations
-      TenantContext.run(payload.institutionId, () => {
-        next();
+      payload = verifyAccessToken(token, config.JWT_ACCESS_SECRET);
+    } catch (err: any) {
+      const isExpired = err?.name === 'TokenExpiredError';
+      res.status(401).json({
+        type: 'https://chronosai.internal/errors/unauthorized',
+        title: isExpired ? 'Access Token Expired' : 'Unauthorized',
+        status: 401,
+        detail: isExpired
+          ? 'Access token has expired. Please refresh session via /api/auth/refresh'
+          : 'Invalid or expired access token',
+        instance: req.originalUrl,
       });
-    } catch {
+      return;
+    }
+
+    if (!payload.institutionId || !payload.userId || !payload.role) {
       res.status(401).json({
         type: 'https://chronosai.internal/errors/unauthorized',
         title: 'Unauthorized',
         status: 401,
-        detail: 'Invalid or expired access token',
+        detail: 'Malformed access token payload',
         instance: req.originalUrl,
       });
+      return;
     }
+
+    req.user = payload;
+    // Bind tenant context for downstream database operations outside the catch block
+    TenantContext.run(payload.institutionId, () => {
+      next();
+    });
   };
 }
 
@@ -94,12 +111,23 @@ export function requireDepartmentScope() {
     }
 
     if (req.user.role === 'HOD') {
+      if (!req.user.departmentId) {
+        res.status(403).json({
+          type: 'https://chronosai.internal/errors/forbidden',
+          title: 'Forbidden',
+          status: 403,
+          detail: 'HOD has no designated department assigned',
+          instance: req.originalUrl,
+        });
+        return;
+      }
+
       const targetDepartmentId =
         req.params.departmentId ||
         req.body?.departmentId ||
         (req.query?.departmentId as string);
 
-      if (targetDepartmentId && req.user.departmentId && targetDepartmentId !== req.user.departmentId) {
+      if (targetDepartmentId && targetDepartmentId.toString() !== req.user.departmentId.toString()) {
         res.status(403).json({
           type: 'https://chronosai.internal/errors/forbidden',
           title: 'Forbidden',

@@ -1,12 +1,20 @@
 import rateLimit from 'express-rate-limit';
 import type { EnvConfig } from '@chronosai/shared-types';
 
-export function createAuthRateLimiters(config: EnvConfig) {
+export interface RateLimiterOptions {
+  loginMax?: number;
+  signupMax?: number;
+  inviteMax?: number;
+  enableInTest?: boolean;
+}
+
+export function createAuthRateLimiters(config: EnvConfig, options?: RateLimiterOptions) {
   const isTest = config.NODE_ENV === 'test';
+  const shouldSkip = isTest && !options?.enableInTest;
 
   const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: isTest ? 10000 : 10,  // 10 requests per 15 min per IP in dev/prod
+    max: options?.loginMax ?? (isTest ? 10000 : 10),  // 10 requests per 15 min per IP in dev/prod
     standardHeaders: true,
     legacyHeaders: false,
     message: {
@@ -15,12 +23,12 @@ export function createAuthRateLimiters(config: EnvConfig) {
       status: 429,
       detail: 'Too many login attempts. Please try again later.',
     },
-    skip: () => isTest,
+    skip: () => shouldSkip,
   });
 
   const signupLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: isTest ? 10000 : 5,   // 5 registrations per 15 min per IP in dev/prod
+    max: options?.signupMax ?? (isTest ? 10000 : 5),   // 5 registrations per 15 min per IP in dev/prod
     standardHeaders: true,
     legacyHeaders: false,
     message: {
@@ -29,8 +37,22 @@ export function createAuthRateLimiters(config: EnvConfig) {
       status: 429,
       detail: 'Too many accounts created from this IP. Please try again later.',
     },
-    skip: () => isTest,
+    skip: () => shouldSkip,
   });
 
-  return { loginLimiter, signupLimiter };
+  const inviteLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: options?.inviteMax ?? (isTest ? 10000 : 20),
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      type: 'https://chronosai.internal/errors/too-many-requests',
+      title: 'Too Many Requests',
+      status: 429,
+      detail: 'Too many user invitations sent. Please try again later.',
+    },
+    skip: () => shouldSkip,
+  });
+
+  return { loginLimiter, signupLimiter, inviteLimiter };
 }

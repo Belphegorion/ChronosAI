@@ -48,6 +48,14 @@ describe('RBAC & Role Escalation Prevention Suite', () => {
         res.status(200).json({ access: 'granted', department: req.params.departmentId });
       }
     );
+
+    expressApp.get(
+      '/api/test/downstream-error',
+      authenticate(testConfig),
+      () => {
+        throw new Error('Downstream synchronous failure');
+      }
+    );
   });
 
   const institutionId = '673f1a0e89b1c2002';
@@ -71,6 +79,11 @@ describe('RBAC & Role Escalation Prevention Suite', () => {
 
   const hodCseToken = signAccessToken(
     { userId: 'user-hod-cse', institutionId, role: 'HOD', departmentId: cseDeptId },
+    testConfig.JWT_ACCESS_SECRET
+  );
+
+  const hodNoDeptToken = signAccessToken(
+    { userId: 'user-hod-no-dept', institutionId, role: 'HOD' },
     testConfig.JWT_ACCESS_SECRET
   );
 
@@ -153,9 +166,20 @@ describe('RBAC & Role Escalation Prevention Suite', () => {
       expect(res.status).toBe(200);
       expect(res.body.department).toBe(eceDeptId);
     });
+
+    it('blocks HOD with no assigned department from accessing department-scoped route (asserts 403 Forbidden)', async () => {
+      const res = await request(app)
+        .post(`/api/test/department/${cseDeptId}/rules`)
+        .set('Cookie', [`accessToken=${hodNoDeptToken}`])
+        .send({ maxDailyHours: 4 });
+
+      expect(res.status).toBe(403);
+      expect(res.body.title).toBe('Forbidden');
+      expect(res.body.detail).toContain('no designated department assigned');
+    });
   });
 
-  describe('Unauthenticated Access', () => {
+  describe('Unauthenticated Access and Error Propagation', () => {
     it('rejects requests without token (asserts 401 Unauthorized)', async () => {
       const res = await request(app).get('/api/test/admin-only');
       expect(res.status).toBe(401);
@@ -169,6 +193,16 @@ describe('RBAC & Role Escalation Prevention Suite', () => {
         .set('Cookie', [`accessToken=${tamperedToken}`]);
 
       expect(res.status).toBe(401);
+    });
+
+    it('propagates downstream synchronous controller errors as 500 without masking as 401', async () => {
+      const res = await request(app)
+        .get('/api/test/downstream-error')
+        .set('Cookie', [`accessToken=${adminToken}`]);
+
+      expect(res.status).toBe(500);
+      expect(res.body.status).toBe(500);
+      expect(res.body.detail).toContain('Downstream synchronous failure');
     });
   });
 });

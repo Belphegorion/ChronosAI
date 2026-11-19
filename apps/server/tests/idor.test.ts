@@ -180,4 +180,23 @@ describe('Cross-Tenant IDOR Integration Test Suite', () => {
     expect(res.body.institution.code).toBe('TAU');
     expect(res.body.institution.id).not.toBe(institutionBId);
   });
+
+  it('IDOR Invite Attack: Tenant A cannot invite user into Tenant B institution', async () => {
+    const res = await request(app)
+      .post('/api/auth/invite')
+      .set('Cookie', [tokenA])
+      .send({
+        name: 'Injected User',
+        email: 'injected@tenant-b.edu',
+        role: 'COORDINATOR',
+      });
+
+    expect(res.status).toBe(201);
+    // Invariant: User MUST be scoped to Tenant A, not Tenant B
+    const userInDb = await User.findOne({ email: 'injected@tenant-b.edu' }).setOptions({
+      skipTenantScoping: true,
+    });
+    expect(userInDb?.institutionId.toString()).toBe(institutionAId);
+    expect(userInDb?.institutionId.toString()).not.toBe(institutionBId);
+  });
 });

@@ -58,6 +58,7 @@ export const RefreshTokenSchema = new Schema<IRefreshTokenDocument>(
 RefreshTokenSchema.plugin(tenantScopingPlugin);
 
 // Indexes (tokenHash is indexed by field definition unique: true)
+RefreshTokenSchema.index({ institutionId: 1, userId: 1 });
 RefreshTokenSchema.index({ userId: 1, expiresAt: 1 });
 RefreshTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 }); // MongoDB TTL automated cleanup
 

@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import type { EnvConfig } from '@chronosai/shared-types';
 import { createAuthController } from '../controllers/authController.js';
-import { authenticate } from '../middleware/auth.js';
-import { createAuthRateLimiters } from '../middleware/rateLimiters.js';
+import { authenticate, requireRole } from '../middleware/auth.js';
+import { createAuthRateLimiters, type RateLimiterOptions } from '../middleware/rateLimiters.js';
 
-export function createAuthRouter(config: EnvConfig): Router {
+export function createAuthRouter(config: EnvConfig, rateLimiterOptions?: RateLimiterOptions): Router {
   const router = Router();
   const controller = createAuthController(config);
-  const { loginLimiter, signupLimiter } = createAuthRateLimiters(config);
+  const { loginLimiter, signupLimiter, inviteLimiter } = createAuthRateLimiters(config, rateLimiterOptions);
 
   // Public Endpoints
   router.post('/signup', signupLimiter, controller.signup);
@@ -20,6 +20,7 @@ export function createAuthRouter(config: EnvConfig): Router {
 
   // Authenticated Endpoints
   router.get('/me', authenticate(config), controller.me);
+  router.post('/invite', authenticate(config), requireRole('ADMIN'), inviteLimiter, controller.invite);
 
   return router;
 }

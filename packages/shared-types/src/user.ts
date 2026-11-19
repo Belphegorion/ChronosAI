@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const UserRoleSchema = z.enum(['ADMIN', 'HOD', 'COORDINATOR', 'VIEWER']);
 export type UserRole = z.infer<typeof UserRoleSchema>;
 
-export const PasswordComplexityRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]).{10,}$/;
+export const PasswordComplexityRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?`~]).{10,}$/;
 
 export const UserSchema = z.object({
   _id: z.string().optional(),
@@ -79,3 +79,12 @@ export const RefreshTokenPayloadSchema = z.object({
 });
 
 export type RefreshTokenPayload = z.infer<typeof RefreshTokenPayloadSchema>;
+
+export const InviteUserRequestSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Invalid email address'),
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
+  role: UserRoleSchema.default('COORDINATOR'),
+  departmentId: z.string().optional(),
+});
+
+export type InviteUserRequest = z.infer<typeof InviteUserRequestSchema>;

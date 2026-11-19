@@ -1,10 +1,12 @@
 import type { Request, Response, NextFunction } from 'express';
+import mongoose, { Types } from 'mongoose';
 import type { EnvConfig } from '@chronosai/shared-types';
 import {
   SignupRequestSchema,
   LoginRequestSchema,
   ForgotPasswordRequestSchema,
   ResetPasswordRequestSchema,
+  InviteUserRequestSchema,
 } from '@chronosai/shared-types';
 import { Institution, User, RefreshToken } from '../models/index.js';
 import {
@@ -17,12 +19,25 @@ import {
   clearAuthCookies,
 } from '../utils/crypto.js';
 
-function slugify(name: string): string {
-  return name
+export function generateSlug(name: string, code: string): string {
+  const base = name
     .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '')
     .slice(0, 50);
+
+  if (base && base.length >= 2) {
+    return base;
+  }
+
+  const codeBase = code
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '')
+    .slice(0, 20);
+
+  return codeBase && codeBase.length >= 2 ? codeBase : `inst-${generateSecureToken(4)}`;
 }
 
 export function createAuthController(config: EnvConfig) {
@@ -30,6 +45,10 @@ export function createAuthController(config: EnvConfig) {
 
   return {
     async signup(req: Request, res: Response, next: NextFunction): Promise<void> {
+      let session: mongoose.ClientSession | null = null;
+      let useTransaction = false;
+      let createdInstitutionId: Types.ObjectId | null = null;
+
       try {
         const parseResult = SignupRequestSchema.safeParse(req.body);
         if (!parseResult.success) {
@@ -46,7 +65,7 @@ export function createAuthController(config: EnvConfig) {
 
         const { name, email, password, institutionName, institutionCode } = parseResult.data;
 
-        // 1. Check for existing user with this email
+        // 1. Check for existing user with this email globally
         const existingUser = await User.findOne({ email }).setOptions({ skipTenantScoping: true });
         if (existingUser) {
           res.status(409).json({
@@ -72,15 +91,33 @@ export function createAuthController(config: EnvConfig) {
           return;
         }
 
-        // 3. Generate unique slug
-        let slug = slugify(institutionName);
-        const existingSlug = await Institution.findOne({ slug });
-        if (existingSlug) {
-          slug = `${slug}-${generateSecureToken(3)}`;
+        // 3. Generate unique slug with internationalization fallback
+        const baseSlug = generateSlug(institutionName, institutionCode);
+        let slug = baseSlug;
+        let attempt = 0;
+        while (await Institution.findOne({ slug })) {
+          attempt++;
+          slug = `${baseSlug}-${generateSecureToken(3)}`;
+          if (attempt > 5) break;
         }
 
-        // 4. Create Institution
-        const institution = await Institution.create({
+        // 4. Check for transactional session support (MongoDB replica set)
+        const isReplicaSet = Boolean(
+          (mongoose.connection.getClient() as any)?.topology?.description?.type?.includes('ReplicaSet')
+        );
+
+        if (isReplicaSet) {
+          try {
+            session = await mongoose.startSession();
+            session.startTransaction();
+            useTransaction = true;
+          } catch {
+            session = null;
+            useTransaction = false;
+          }
+        }
+
+        const institution = new Institution({
           name: institutionName,
           code: institutionCode,
           slug,
@@ -97,21 +134,26 @@ export function createAuthController(config: EnvConfig) {
             venue: 'Classroom',
           },
           onboarding: {
-            status: 'step_1',
+            status: 'step_1' as const,
             draftData: {},
           },
         });
 
+        await institution.save(session ? { session } : undefined);
+        createdInstitutionId = institution._id as Types.ObjectId;
+
         // 5. Hash password and create root ADMIN User
         const passwordHash = await hashPassword(password);
-        const user = await User.create({
+        const user = new User({
           institutionId: institution._id,
           email,
           passwordHash,
           name,
-          role: 'ADMIN',
+          role: 'ADMIN' as const,
           emailVerified: false,
         });
+
+        await user.save(session ? { session } : undefined);
 
         // 6. Issue access and refresh tokens
         const accessToken = signAccessToken(
@@ -127,7 +169,7 @@ export function createAuthController(config: EnvConfig) {
         const tokenHash = hashToken(rawRefreshToken);
         const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
-        await RefreshToken.create({
+        const refreshTokenDoc = new RefreshToken({
           userId: user._id,
           institutionId: institution._id,
           tokenHash,
@@ -135,6 +177,12 @@ export function createAuthController(config: EnvConfig) {
           ipAddress: req.ip,
           userAgent: req.headers['user-agent'],
         });
+
+        await refreshTokenDoc.save(session ? { session } : undefined);
+
+        if (useTransaction && session) {
+          await session.commitTransaction();
+        }
 
         // 7. Set httpOnly cookies
         setAuthCookies(res, accessToken, rawRefreshToken, isProduction);
@@ -157,7 +205,21 @@ export function createAuthController(config: EnvConfig) {
           },
         });
       } catch (err) {
+        if (useTransaction && session) {
+          await session.abortTransaction();
+        } else if (createdInstitutionId) {
+          // Compensating rollback for standalone MongoDB
+          try {
+            await Institution.findByIdAndDelete(createdInstitutionId);
+          } catch {
+            // Ignore rollback errors to surface primary exception
+          }
+        }
         next(err);
+      } finally {
+        if (session) {
+          await session.endSession();
+        }
       }
     },
 
@@ -265,34 +327,54 @@ export function createAuthController(config: EnvConfig) {
         }
 
         const presentedHash = hashToken(rawRefreshToken);
-        const tokenDoc = await RefreshToken.findOne({ tokenHash: presentedHash }).setOptions({
-          skipTenantScoping: true,
-        });
+        const newRefreshTokenRaw = generateSecureToken(32);
+        const newHash = hashToken(newRefreshTokenRaw);
 
-        // Tripwire: Token Reuse Detection
-        if (tokenDoc && (tokenDoc.revokedAt || tokenDoc.replacedByTokenHash)) {
-          // Attacker is attempting to reuse an invalidated or already-rotated token!
-          // Neutralize all active refresh tokens for this user immediately.
-          await RefreshToken.updateMany(
-            { userId: tokenDoc.userId },
-            { revokedAt: new Date() }
-          ).setOptions({ skipTenantScoping: true });
+        // Atomic rotation: claim the unrevoked, unexpired token document atomically
+        const tokenDoc = await RefreshToken.findOneAndUpdate(
+          {
+            tokenHash: presentedHash,
+            revokedAt: { $exists: false },
+            replacedByTokenHash: { $exists: false },
+            expiresAt: { $gt: new Date() },
+          },
+          {
+            $set: {
+              revokedAt: new Date(),
+              replacedByTokenHash: newHash,
+            },
+          },
+          { returnDocument: 'before' }
+        ).setOptions({ skipTenantScoping: true });
 
-          clearAuthCookies(res);
-
-          res.status(401).json({
-            type: 'https://chronosai.internal/errors/unauthorized',
-            title: 'Token reuse detected',
-            status: 401,
-            detail: 'Security breach detected: Revoked token was reused. All sessions terminated.',
-            instance: req.originalUrl,
+        // If atomic update failed, investigate why (breached reuse vs expired/missing)
+        if (!tokenDoc) {
+          const existing = await RefreshToken.findOne({ tokenHash: presentedHash }).setOptions({
+            skipTenantScoping: true,
           });
-          return;
-        }
 
-        // Invalid or expired token
-        if (!tokenDoc || tokenDoc.expiresAt < new Date()) {
-          clearAuthCookies(res);
+          // Tripwire: Token Reuse Detection
+          if (existing && (existing.revokedAt || existing.replacedByTokenHash)) {
+            // Neutralize all active refresh tokens for this user immediately across all sessions
+            await RefreshToken.updateMany(
+              { userId: existing.userId },
+              { revokedAt: new Date() }
+            ).setOptions({ skipTenantScoping: true });
+
+            clearAuthCookies(res, isProduction);
+
+            res.status(401).json({
+              type: 'https://chronosai.internal/errors/unauthorized',
+              title: 'Token reuse detected',
+              status: 401,
+              detail: 'Security breach detected: Revoked token was reused. All sessions terminated.',
+              instance: req.originalUrl,
+            });
+            return;
+          }
+
+          // Invalid or expired token
+          clearAuthCookies(res, isProduction);
           res.status(401).json({
             type: 'https://chronosai.internal/errors/unauthorized',
             title: 'Invalid or expired refresh token',
@@ -306,7 +388,7 @@ export function createAuthController(config: EnvConfig) {
         // Lookup user to ensure active account
         const user = await User.findById(tokenDoc.userId).setOptions({ skipTenantScoping: true });
         if (!user) {
-          clearAuthCookies(res);
+          clearAuthCookies(res, isProduction);
           res.status(401).json({
             type: 'https://chronosai.internal/errors/unauthorized',
             title: 'Unauthorized',
@@ -316,15 +398,6 @@ export function createAuthController(config: EnvConfig) {
           });
           return;
         }
-
-        // Rotate token: generate new pair
-        const newRefreshTokenRaw = generateSecureToken(32);
-        const newHash = hashToken(newRefreshTokenRaw);
-
-        // Mark old token as revoked and replaced
-        tokenDoc.revokedAt = new Date();
-        tokenDoc.replacedByTokenHash = newHash;
-        await tokenDoc.save();
 
         // Create new active RefreshToken
         await RefreshToken.create({
@@ -368,7 +441,7 @@ export function createAuthController(config: EnvConfig) {
           ).setOptions({ skipTenantScoping: true });
         }
 
-        clearAuthCookies(res);
+        clearAuthCookies(res, isProduction);
 
         res.status(200).json({
           message: 'Logged out successfully',
@@ -436,11 +509,20 @@ export function createAuthController(config: EnvConfig) {
 
         const { token, newPassword } = parseResult.data;
         const hashed = hashToken(token);
+        const newHash = await hashPassword(newPassword);
 
-        const user = await User.findOne({
-          passwordResetToken: hashed,
-          passwordResetExpires: { $gt: new Date() },
-        }).setOptions({ skipTenantScoping: true });
+        // Atomic update and token consumption
+        const user = await User.findOneAndUpdate(
+          {
+            passwordResetToken: hashed,
+            passwordResetExpires: { $gt: new Date() },
+          },
+          {
+            $unset: { passwordResetToken: 1, passwordResetExpires: 1 },
+            $set: { passwordHash: newHash },
+          },
+          { returnDocument: 'after' }
+        ).setOptions({ skipTenantScoping: true });
 
         if (!user) {
           res.status(400).json({
@@ -453,19 +535,13 @@ export function createAuthController(config: EnvConfig) {
           return;
         }
 
-        const newHash = await hashPassword(newPassword);
-        user.passwordHash = newHash;
-        user.passwordResetToken = undefined;
-        user.passwordResetExpires = undefined;
-        await user.save();
-
         // Invalidate all active sessions across all devices for this user
         await RefreshToken.updateMany(
           { userId: user._id },
           { revokedAt: new Date() }
         ).setOptions({ skipTenantScoping: true });
 
-        clearAuthCookies(res);
+        clearAuthCookies(res, isProduction);
 
         res.status(200).json({
           message: 'Password reset successful. Please log in with your new credentials.',
@@ -490,10 +566,17 @@ export function createAuthController(config: EnvConfig) {
         }
 
         const hashed = hashToken(token);
-        const user = await User.findOne({
-          emailVerificationToken: hashed,
-          emailVerificationExpires: { $gt: new Date() },
-        }).setOptions({ skipTenantScoping: true });
+        const user = await User.findOneAndUpdate(
+          {
+            emailVerificationToken: hashed,
+            emailVerificationExpires: { $gt: new Date() },
+          },
+          {
+            $unset: { emailVerificationToken: 1, emailVerificationExpires: 1 },
+            $set: { emailVerified: true },
+          },
+          { returnDocument: 'after' }
+        ).setOptions({ skipTenantScoping: true });
 
         if (!user) {
           res.status(400).json({
@@ -506,13 +589,86 @@ export function createAuthController(config: EnvConfig) {
           return;
         }
 
-        user.emailVerified = true;
-        user.emailVerificationToken = undefined;
-        user.emailVerificationExpires = undefined;
-        await user.save();
-
         res.status(200).json({
           message: 'Email verified successfully',
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async invite(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        if (!req.user) {
+          res.status(401).json({
+            type: 'https://chronosai.internal/errors/unauthorized',
+            title: 'Unauthorized',
+            status: 401,
+            detail: 'Authentication required',
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        const parseResult = InviteUserRequestSchema.safeParse(req.body);
+        if (!parseResult.success) {
+          res.status(400).json({
+            type: 'https://chronosai.internal/errors/validation',
+            title: 'Validation Error',
+            status: 400,
+            detail: 'Invalid user invite payload',
+            errors: parseResult.error.flatten().fieldErrors,
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        const { email, name, role, departmentId } = parseResult.data;
+
+        // Check if user already exists
+        const existingUser = await User.findOne({ email }).setOptions({ skipTenantScoping: true });
+        if (existingUser) {
+          res.status(409).json({
+            type: 'https://chronosai.internal/errors/conflict',
+            title: 'User Already Exists',
+            status: 409,
+            detail: 'An account with this email address already exists',
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        const rawInviteToken = generateSecureToken(32);
+        const inviteTokenHash = hashToken(rawInviteToken);
+        const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7-day invite validity
+
+        // Generate unguessable temporary password hash
+        const tempPassword = generateSecureToken(16) + 'Aa1!';
+        const tempPasswordHash = await hashPassword(tempPassword);
+
+        const newUser = await User.create({
+          institutionId: new Types.ObjectId(req.user.institutionId),
+          email,
+          name,
+          role,
+          departmentId: departmentId ? new Types.ObjectId(departmentId) : undefined,
+          passwordHash: tempPasswordHash,
+          emailVerified: false,
+          passwordResetToken: inviteTokenHash,
+          passwordResetExpires: expiresAt,
+        });
+
+        res.status(201).json({
+          user: {
+            id: newUser._id.toString(),
+            email: newUser.email,
+            name: newUser.name,
+            role: newUser.role,
+            departmentId: newUser.departmentId?.toString(),
+            emailVerified: newUser.emailVerified,
+          },
+          message: 'Invitation dispatched successfully',
+          ...(!isProduction ? { debugInviteToken: rawInviteToken } : {}),
         });
       } catch (err) {
         next(err);
@@ -534,6 +690,7 @@ export function createAuthController(config: EnvConfig) {
 
         const user = await User.findById(req.user.userId);
         if (!user) {
+          clearAuthCookies(res, isProduction);
           res.status(404).json({
             type: 'https://chronosai.internal/errors/not-found',
             title: 'User Not Found',
