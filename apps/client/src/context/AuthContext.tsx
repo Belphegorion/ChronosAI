@@ -66,6 +66,11 @@ export interface AuthContextType {
   logout: () => Promise<void>;
   demoLogin: () => void;
   clearError: () => void;
+  updateInstitution?: (
+    updater:
+      | Partial<InstitutionSummary>
+      | ((prev: InstitutionSummary | null) => InstitutionSummary | null)
+  ) => void;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -245,6 +250,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setError(null);
   };
 
+  const updateInstitution = useCallback(
+    (
+      updater:
+        | Partial<InstitutionSummary>
+        | ((prev: InstitutionSummary | null) => InstitutionSummary | null)
+    ) => {
+      setInstitution((prev) => {
+        if (typeof updater === 'function') {
+          return updater(prev);
+        }
+        return prev ? { ...prev, ...updater } : (updater as InstitutionSummary);
+      });
+    },
+    []
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -258,6 +279,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         logout,
         demoLogin,
         clearError,
+        updateInstitution,
       }}
     >
       {children}

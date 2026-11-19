@@ -6,6 +6,7 @@ educator availability, venue capacity, HOD rules, and extracts Minimal Unsatisfi
 """
 
 import time
+import gc
 from typing import Dict, List, Tuple, Any, Optional, Set
 from ortools.sat.python import cp_model
 
@@ -98,6 +99,16 @@ class SolverEngine:
 
     def solve(self) -> SolveResult:
         """Executes CP-SAT timetable optimization and returns SolveResult."""
+        gc_was_enabled = gc.isenabled()
+        if gc_was_enabled:
+            gc.disable()
+        try:
+            return self._solve_internal()
+        finally:
+            if gc_was_enabled:
+                gc.enable()
+
+    def _solve_internal(self) -> SolveResult:
         start_time = time.perf_counter()
 
         # Pre-check 1: Validate venue candidates for each offering
@@ -163,6 +174,41 @@ class SolverEngine:
                     musCoreRuleIds=[rule_id],
                 )
 
+        # Pre-check 3: Validate educator weekly workload capacity vs assigned offerings
+        for educator in self.payload.educators:
+            assigned_offerings = [
+                o for o in self.payload.offerings if o.educatorId == educator.id
+            ]
+            min_required_hours = sum(
+                o.sessionsPerWeek * o.sessionDurationSlots for o in assigned_offerings
+            )
+            if min_required_hours > educator.maxHoursPerWeek:
+                solve_time_ms = round((time.perf_counter() - start_time) * 1000, 2)
+                conflicting_rule_ids = [o.id for o in assigned_offerings] + [educator.id]
+                labels = [
+                    f"Offering '{o.courseCode or o.courseId or o.id}' allocation ({o.sessionsPerWeek} session(s) x {o.sessionDurationSlots} hr)"
+                    for o in assigned_offerings
+                ] + [
+                    f"Educator '{educator.name}' weekly workload cap ({educator.maxHoursPerWeek} hrs)"
+                ]
+                explanation = f"Conflict detected among the following constraints: {'; '.join(labels)}."
+                return SolveResult(
+                    status="INFEASIBLE",
+                    solveTimeMs=solve_time_ms,
+                    objectiveValue=0.0,
+                    gapPercent=0.0,
+                    sessions=[],
+                    metrics=SolverMetrics(
+                        status="INFEASIBLE",
+                        solveTimeMs=solve_time_ms,
+                        objectiveValue=0.0,
+                        gapPercent=0.0,
+                    ),
+                    musExplanation=explanation,
+                    conflictingRuleIds=conflicting_rule_ids,
+                    musCoreRuleIds=conflicting_rule_ids,
+                )
+
         # Build CP-SAT Model
         model = cp_model.CpModel()
 
@@ -216,6 +262,8 @@ class SolverEngine:
         units_by_subgroup_slot: Dict[Tuple[str, int, int], List[Any]] = {}
         units_by_offering_day: Dict[Tuple[str, int], List[Any]] = {}
         starts_by_offering_slot: Dict[Tuple[str, int, int], List[Any]] = {}
+        units_by_educator_weekly: Dict[str, List[Tuple[int, Any]]] = {}
+        units_by_educator_day: Dict[Tuple[str, int], List[Tuple[int, Any]]] = {}
 
         for offering in self.payload.offerings:
             dur = offering.sessionDurationSlots
@@ -261,6 +309,8 @@ class SolverEngine:
                         x_var = model.NewBoolVar(var_name)
                         x_vars[(offering.id, k, venue.id, day, slot)] = x_var
                         unit_vars.append(x_var)
+                        units_by_educator_weekly.setdefault(offering.educatorId, []).append((dur, x_var))
+                        units_by_educator_day.setdefault((offering.educatorId, day), []).append((dur, x_var))
 
                         # Register in lookup maps for each active period [slot, slot + dur - 1]
                         for offset in range(dur):
@@ -400,18 +450,8 @@ class SolverEngine:
 
         # Educator Workload Caps (Weekly & Daily)
         for educator in self.payload.educators:
-            educator_weekly_terms = []
-            for offering in self.payload.offerings:
-                if offering.educatorId == educator.id:
-                    dur = offering.sessionDurationSlots
-                    for k in range(offering.sessionsPerWeek):
-                        for venue in self._get_candidate_venues(offering):
-                            for day, slot in self._get_valid_starts(dur):
-                                var = x_vars.get((offering.id, k, venue.id, day, slot))
-                                if var is not None:
-                                    educator_weekly_terms.append(dur * var)
-
-            if educator_weekly_terms:
+            weekly_pairs = units_by_educator_weekly.get(educator.id, [])
+            if weekly_pairs:
                 lit_name = f"educator_weekly_cap_{educator.id}"
                 a_ew = model.NewBoolVar(lit_name)
                 assumptions.append(a_ew)
@@ -422,22 +462,12 @@ class SolverEngine:
                     "educatorId": educator.id,
                     "maxHours": educator.maxHoursPerWeek,
                 }
-                model.Add(sum(educator_weekly_terms) <= educator.maxHoursPerWeek).OnlyEnforceIf(a_ew)
+                model.Add(sum(dur * var for dur, var in weekly_pairs) <= educator.maxHoursPerWeek).OnlyEnforceIf(a_ew)
 
             # Daily cap
             for day in self.days:
-                educator_daily_terms = []
-                for offering in self.payload.offerings:
-                    if offering.educatorId == educator.id:
-                        dur = offering.sessionDurationSlots
-                        for k in range(offering.sessionsPerWeek):
-                            for venue in self._get_candidate_venues(offering):
-                                for slot in range(self.slots_per_day):
-                                    var = x_vars.get((offering.id, k, venue.id, day, slot))
-                                    if var is not None:
-                                        educator_daily_terms.append(dur * var)
-
-                if educator_daily_terms:
+                day_pairs = units_by_educator_day.get((educator.id, day), [])
+                if day_pairs:
                     lit_name = f"educator_daily_cap_{educator.id}_{day}"
                     a_ed = model.NewBoolVar(lit_name)
                     assumptions.append(a_ed)
@@ -449,7 +479,7 @@ class SolverEngine:
                         "day": day,
                         "maxHours": educator.maxHoursPerDay,
                     }
-                    model.Add(sum(educator_daily_terms) <= educator.maxHoursPerDay).OnlyEnforceIf(a_ed)
+                    model.Add(sum(dur * var for dur, var in day_pairs) <= educator.maxHoursPerDay).OnlyEnforceIf(a_ed)
 
         # Objective terms collector for soft rules and optimization terms
         objective_terms = []
@@ -563,9 +593,9 @@ class SolverEngine:
 
         # Soft Optimization Objectives
         soft_weights = self.payload.softWeights
-        w_load = int(soft_weights.balanceDailyLoad) if soft_weights else 60
-        w_pref = int(soft_weights.honorPreferences) if soft_weights else 40
-        w_gaps = int(soft_weights.minimizeEducatorGaps) if soft_weights else 80
+        w_load = int(soft_weights.balanceDailyLoad or 0) if soft_weights else 0
+        w_pref = int(soft_weights.honorPreferences or 0) if soft_weights else 0
+        w_gaps = int(soft_weights.minimizeEducatorGaps or 0) if soft_weights else 0
 
         # 1. Honor Educator Preferred Slots (Reward preference matches)
         if w_pref > 0 and educator_prefs:
@@ -714,6 +744,7 @@ class SolverEngine:
             # If model had an objective, clear objective and solve pure feasibility to extract minimal assumption core
             if objective_terms:
                 model.Proto().clear_objective()
+                solver.parameters.num_search_workers = 1
                 solver.Solve(model)
             core = solver.SufficientAssumptionsForInfeasibility()
             conflicting_rule_ids = []

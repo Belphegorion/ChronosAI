@@ -52,7 +52,7 @@ export const AppRoutes: React.FC = () => {
         }
       />
       <Route
-        path="/onboarding/*"
+        path="/onboarding/:stepId"
         element={
           <OnboardingGuard>
             <OnboardingPage />

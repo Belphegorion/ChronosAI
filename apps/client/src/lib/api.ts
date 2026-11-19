@@ -1,0 +1,407 @@
+import type {
+  FeasibilityReport,
+} from '@chronosai/shared-types';
+
+export interface ApiProblemDetails {
+  type?: string;
+  title: string;
+  status: number;
+  detail?: string;
+  instance?: string;
+  errors?: Record<string, string[]> | any[];
+  musExplanation?: string;
+  conflictingRuleIds?: string[];
+  [key: string]: any;
+}
+
+export class ApiError extends Error {
+  status: number;
+  problem: ApiProblemDetails;
+
+  constructor(problem: ApiProblemDetails) {
+    super(problem.detail || problem.title || `API error with status ${problem.status}`);
+    this.name = 'ApiError';
+    this.status = problem.status;
+    this.problem = problem;
+  }
+}
+
+async function request<T = any>(url: string, options: RequestInit = {}): Promise<T> {
+  const headers = new Headers(options.headers || {});
+  if (!headers.has('Accept')) {
+    headers.set('Accept', 'application/json');
+  }
+  if (options.body && typeof options.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const res = await fetch(url, {
+    ...options,
+    headers,
+    credentials: 'include',
+  });
+
+  if (!res.ok) {
+    let problem: ApiProblemDetails;
+    try {
+      problem = await res.json();
+    } catch {
+      problem = {
+        title: res.statusText || 'Request failed',
+        status: res.status,
+        detail: `Server responded with status ${res.status}`,
+      };
+    }
+    throw new ApiError(problem);
+  }
+
+  if (res.status === 204) {
+    return {} as T;
+  }
+
+  const contentType = res.headers.get('content-type');
+  if (contentType && contentType.includes('application/json')) {
+    return res.json() as Promise<T>;
+  }
+  return res.text() as Promise<T>;
+}
+
+// Onboarding Endpoints
+export async function fetchOnboardingState() {
+  return request<{
+    status: string;
+    institution: any;
+    draftData: Record<string, any>;
+  }>('/api/onboarding/state');
+}
+
+export async function saveOnboardingStepApi(stepIndex: number, payload: any) {
+  return request<{
+    success: boolean;
+    savedStep: number;
+    nextStep: number;
+    validationErrors: any[];
+  }>(`/api/onboarding/step/${stepIndex}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function checkFeasibilityApi(): Promise<FeasibilityReport & { feasible?: boolean; isFeasible?: boolean; deficits?: any[] }> {
+  return request<FeasibilityReport & { feasible?: boolean; isFeasible?: boolean; deficits?: any[] }>(
+    '/api/onboarding/feasibility-check',
+    { method: 'POST' }
+  );
+}
+
+export async function completeOnboardingApi() {
+  return request<{ status: string; workspaceUrl: string }>('/api/onboarding/complete', {
+    method: 'POST',
+  });
+}
+
+// Academic Endpoints
+export async function fetchDepartments() {
+  return request<any[]>('/api/departments');
+}
+
+export async function createDepartmentApi(data: { name: string; code: string; hodName?: string }) {
+  return request<any>('/api/departments', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteDepartmentApi(id: string) {
+  return request<void>(`/api/departments/${id}`, { method: 'DELETE' });
+}
+
+export async function fetchPrograms() {
+  return request<any[]>('/api/programs');
+}
+
+export async function createProgramApi(data: {
+  name: string;
+  code: string;
+  durationYears: number;
+  departmentId: string;
+}) {
+  return request<any>('/api/programs', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteProgramApi(id: string) {
+  return request<void>(`/api/programs/${id}`, { method: 'DELETE' });
+}
+
+export async function fetchCohorts() {
+  return request<any[]>('/api/cohorts');
+}
+
+export async function createCohortApi(data: {
+  code: string;
+  name: string;
+  departmentId: string;
+  programId: string;
+  academicYear: number;
+  semester: number;
+  section: string;
+  headcount: number;
+  baseVenueId?: string;
+  advisorName?: string;
+}) {
+  return request<any>('/api/cohorts', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function bulkGenerateCohortsApi(data: {
+  departmentId: string;
+  programId: string;
+  academicYear: number;
+  semester?: number;
+  sections: string | string[];
+  headcount: number;
+  baseVenueId?: string;
+}) {
+  return request<{ message: string; count: number; cohorts: any[] }>('/api/cohorts/bulk-generate', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteCohortApi(id: string) {
+  return request<void>(`/api/cohorts/${id}`, { method: 'DELETE' });
+}
+
+export async function fetchStudentGroups() {
+  return request<any[]>('/api/student-groups');
+}
+
+export async function createStudentGroupApi(data: {
+  cohortId: string;
+  code: string;
+  name: string;
+  headcount: number;
+}) {
+  return request<any>('/api/student-groups', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteStudentGroupApi(id: string) {
+  return request<void>(`/api/student-groups/${id}`, { method: 'DELETE' });
+}
+
+export async function fetchVenueTypes() {
+  return request<any[]>('/api/venue-types');
+}
+
+export async function createVenueTypeApi(data: {
+  name: string;
+  code: string;
+  isSpecialized?: boolean;
+}) {
+  return request<any>('/api/venue-types', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function fetchVenues() {
+  return request<any[]>('/api/venues');
+}
+
+export async function createVenueApi(data: {
+  code: string;
+  name: string;
+  building: string;
+  floor: number;
+  capacity: number;
+  venueTypeId: string;
+  equipmentTags?: string[];
+  unavailableSlots?: Array<{ day: number; slot: number }>;
+}) {
+  return request<any>('/api/venues', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteVenueApi(id: string) {
+  return request<void>(`/api/venues/${id}`, { method: 'DELETE' });
+}
+
+export async function fetchEducators() {
+  return request<any[]>('/api/educators');
+}
+
+export async function createEducatorApi(data: {
+  employeeCode: string;
+  name: string;
+  email: string;
+  departmentId: string;
+  maxHoursPerDay?: number;
+  maxHoursPerWeek?: number;
+  qualifiedCourseIds?: string[];
+  unavailableSlots?: Array<{ day: number; slot: number }>;
+  preferredSlots?: Array<{ day: number; slot: number }>;
+}) {
+  return request<any>('/api/educators', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteEducatorApi(id: string) {
+  return request<void>(`/api/educators/${id}`, { method: 'DELETE' });
+}
+
+export async function fetchCourses() {
+  return request<any[]>('/api/courses');
+}
+
+export async function createCourseApi(data: {
+  code: string;
+  name: string;
+  departmentId: string;
+  type: 'THEORY' | 'LAB' | 'TUTORIAL' | 'ELECTIVE';
+  lectureHours?: number;
+  tutorialHours?: number;
+  practicalHours?: number;
+  requiredVenueTypeId?: string;
+}) {
+  return request<any>('/api/courses', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteCourseApi(id: string) {
+  return request<void>(`/api/courses/${id}`, { method: 'DELETE' });
+}
+
+export async function fetchOfferings() {
+  return request<any[]>('/api/offerings');
+}
+
+export async function createOfferingApi(data: {
+  courseId: string;
+  cohortId: string;
+  educatorId: string;
+  requiredVenueTypeId: string;
+  sessionsPerWeek: number;
+  sessionDurationSlots: number;
+  studentGroupId?: string;
+  electiveBasketId?: string;
+  pinnedVenueId?: string;
+}) {
+  return request<any>('/api/offerings', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteOfferingApi(id: string) {
+  return request<void>(`/api/offerings/${id}`, { method: 'DELETE' });
+}
+
+export async function fetchRules() {
+  return request<any[]>('/api/rules');
+}
+
+export async function createRuleApi(data: {
+  departmentId: string;
+  name: string;
+  ruleType: 'CONTIGUOUS_BLOCK' | 'TEMPORAL_BLACKOUT' | 'WEEKLY_QUOTA' | 'DAILY_DISPERSION' | 'PREFERRED_TIMESLOT';
+  courseOfferingId?: string;
+  educatorId?: string;
+  targetDay?: number;
+  targetSlot?: number;
+  targetDuration?: number;
+  quotaCount?: number;
+  isHard?: boolean;
+  weight?: number;
+  active?: boolean;
+}) {
+  return request<any>('/api/rules', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteRuleApi(id: string) {
+  return request<void>(`/api/rules/${id}`, { method: 'DELETE' });
+}
+
+// CSV Ingestion
+export async function fetchCSVTemplateApi(entityType: string): Promise<string> {
+  const res = await fetch(`/api/import/templates/${entityType}`, {
+    credentials: 'include',
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch template for ${entityType}`);
+  }
+  return res.text();
+}
+
+export async function importCSVApi(
+  entityType: string,
+  csvText: string,
+  dryRun = false
+): Promise<{
+  totalRows: number;
+  validRows: number;
+  insertedRows: number;
+  dryRun: boolean;
+  errors: Array<{ row: number; field: string; value: string; reason: string }>;
+}> {
+  const res = await fetch(`/api/import/${entityType}?dryRun=${dryRun}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify({ csv: csvText }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new ApiError({
+      status: res.status,
+      title: data.title || 'CSV Import Error',
+      detail: data.detail || 'Errors were found in the uploaded CSV',
+      errors: data.errors,
+      ...data,
+    });
+  }
+
+  return data;
+}
+
+// Solver Trigger
+export async function triggerSolveApi(options?: {
+  academicYear?: string;
+  term?: string;
+  timeLimitSeconds?: number;
+  softConstraintWeights?: Record<string, number>;
+}) {
+  return request<{
+    message: string;
+    timetable: any;
+    solverMetrics: {
+      status: string;
+      solveTimeMs: number;
+      objectiveValue: number;
+      gapPercent: number;
+    };
+  }>('/api/timetables/solve', {
+    method: 'POST',
+    body: JSON.stringify(options || {}),
+  });
+}

@@ -1,59 +1,171 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useCallback, useMemo } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Sparkles, Layers } from 'lucide-react';
+import { WizardLayout } from '../components/wizard/WizardLayout';
+import type { AutosaveStatus } from '../hooks/useWizardAutosave';
+import { saveOnboardingStepApi } from '../lib/api';
+
+import { Step1Profile } from '../components/wizard/steps/Step1Profile';
+import { Step2TimeGrid } from '../components/wizard/steps/Step2TimeGrid';
+import { Step3Cohorts } from '../components/wizard/steps/Step3Cohorts';
+import { Step4Venues } from '../components/wizard/steps/Step4Venues';
+import { Step5Educators } from '../components/wizard/steps/Step5Educators';
+import { Step6Offerings } from '../components/wizard/steps/Step6Offerings';
+import { Step7Rules } from '../components/wizard/steps/Step7Rules';
+import { Step8Review } from '../components/wizard/steps/Step8Review';
 
 export const OnboardingPage: React.FC = () => {
-  const { institution, demoLogin } = useAuth();
+  const { stepId } = useParams<{ stepId: string }>();
   const navigate = useNavigate();
-  const currentStep = institution?.onboarding?.status || 'step_1';
+  const { institution, updateInstitution } = useAuth();
 
-  const handleSkipToDemo = () => {
-    demoLogin();
+  // Parse step number (1 to 8)
+  const currentStep = useMemo(() => {
+    if (!stepId) return 1;
+    const match = stepId.match(/^step-(\d+)$/);
+    if (!match) return 1;
+    const num = parseInt(match[1], 10);
+    return isNaN(num) || num < 1 || num > 8 ? 1 : num;
+  }, [stepId]);
+
+  // Determine allowed progress
+  const currentStatus = institution?.onboarding?.status || 'step_1';
+  const statusStepNum = parseInt(currentStatus.replace('step_', ''), 10) || 1;
+  const maxStepReached = Math.max(currentStep, statusStepNum);
+
+  // Active step validity & autosave status
+  const [canContinue, setCanContinue] = useState<boolean>(true);
+  const [continueBlockReason, setContinueBlockReason] = useState<string | undefined>(undefined);
+  const [autosaveStatus, setAutosaveStatus] = useState<AutosaveStatus>('IDLE');
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  const [isNavigating, setIsNavigating] = useState<boolean>(false);
+
+  const handleValidityChange = useCallback((isValid: boolean, reason?: string) => {
+    setCanContinue(isValid);
+    setContinueBlockReason(reason);
+  }, []);
+
+  const handleAutosaveStatusChange = useCallback((status: AutosaveStatus, savedAt?: Date | null) => {
+    setAutosaveStatus(status);
+    if (savedAt) setLastSavedAt(savedAt);
+  }, []);
+
+  const handleNext = async () => {
+    if (!canContinue || isNavigating) return;
+
+    if (currentStep < 8) {
+      const nextStepIndex = currentStep + 1;
+      setIsNavigating(true);
+
+      try {
+        // Advance onboarding state if advancing beyond previous record
+        if (nextStepIndex > statusStepNum) {
+          await saveOnboardingStepApi(nextStepIndex, {}).catch(() => {});
+          updateInstitution?.({
+            onboarding: { status: `step_${nextStepIndex}` as any },
+          });
+        }
+        navigate(`/onboarding/step-${nextStepIndex}`);
+      } finally {
+        setIsNavigating(false);
+      }
+    }
+  };
+
+  const handleBack = () => {
+    if (currentStep > 1) {
+      navigate(`/onboarding/step-${currentStep - 1}`);
+    }
+  };
+
+  const handleSaveAndExit = () => {
+    navigate('/app');
+  };
+
+  const handleStepClick = (stepIndex: number) => {
+    if (stepIndex <= maxStepReached) {
+      navigate(`/onboarding/step-${stepIndex}`);
+    }
+  };
+
+  const handleCompleteSuccess = () => {
+    updateInstitution?.({
+      onboarding: { status: 'complete' },
+    });
     navigate('/app');
   };
 
   return (
-    <div className="min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom)] bg-canvas text-primary flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-2xl mx-auto w-full border border-hairline bg-surface p-8 rounded-xl shadow-sm">
-        <div className="flex items-center space-x-2 text-xs font-mono text-muted uppercase tracking-wider mb-2">
-          <Layers className="h-4 w-4" aria-hidden="true" />
-          <span>Milestone 5 Interface Seam</span>
-        </div>
-
-        <h1 className="text-2xl font-bold tracking-tight text-primary">
-          Academic Onboarding Wizard
-        </h1>
-
-        <p className="text-xs text-secondary mt-1">
-          Setting up institutional configuration for{' '}
-          <span className="font-semibold text-primary">{institution?.name || 'Your University'}</span>.
-        </p>
-
-        <div className="mt-6 p-4 rounded-lg border border-hairline bg-canvas">
-          <div className="flex items-center justify-between text-xs font-mono">
-            <span className="text-muted uppercase">Lifecycle Status</span>
-            <span className="font-bold text-primary px-2 py-0.5 rounded bg-elevated border border-hairline">
-              {currentStep}
-            </span>
-          </div>
-
-          <div className="w-full bg-elevated h-2 rounded-full mt-3 overflow-hidden">
-            <div className="bg-primary h-full rounded-full transition-all duration-300 w-1/4" />
-          </div>
-        </div>
-
-        <div className="mt-8 flex flex-col sm:flex-row gap-3">
-          <button
-            type="button"
-            onClick={handleSkipToDemo}
-            className="flex-1 h-11 flex items-center justify-center rounded-lg bg-cta-bg text-cta-text text-xs font-semibold hover:bg-cta-hover transition-colors tactile-button shadow-sm"
-          >
-            <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />
-            <span>Launch Pre-configured Demo Workspace</span>
-          </button>
-        </div>
-      </div>
-    </div>
+    <WizardLayout
+      currentStep={currentStep}
+      maxStepReached={maxStepReached}
+      autosaveStatus={autosaveStatus}
+      lastSavedAt={lastSavedAt}
+      canContinue={canContinue}
+      continueBlockReason={continueBlockReason}
+      onNext={handleNext}
+      onBack={handleBack}
+      onSaveAndExit={handleSaveAndExit}
+      onStepClick={handleStepClick}
+      hideFooter={currentStep === 8}
+    >
+      {currentStep === 1 && (
+        <Step1Profile
+          initialData={institution as any}
+          onValidityChange={handleValidityChange}
+          onAutosaveStatusChange={handleAutosaveStatusChange}
+        />
+      )}
+      {currentStep === 2 && (
+        <Step2TimeGrid
+          initialData={institution?.timeConfig}
+          onValidityChange={handleValidityChange}
+          onAutosaveStatusChange={handleAutosaveStatusChange}
+        />
+      )}
+      {currentStep === 3 && (
+        <Step3Cohorts
+          onValidityChange={handleValidityChange}
+          onAutosaveStatusChange={handleAutosaveStatusChange}
+        />
+      )}
+      {currentStep === 4 && (
+        <Step4Venues
+          days={institution?.timeConfig?.days}
+          slotsPerDay={institution?.timeConfig?.slotsPerDay}
+          onValidityChange={handleValidityChange}
+          onAutosaveStatusChange={handleAutosaveStatusChange}
+        />
+      )}
+      {currentStep === 5 && (
+        <Step5Educators
+          days={institution?.timeConfig?.days}
+          slotsPerDay={institution?.timeConfig?.slotsPerDay}
+          onValidityChange={handleValidityChange}
+          onAutosaveStatusChange={handleAutosaveStatusChange}
+        />
+      )}
+      {currentStep === 6 && (
+        <Step6Offerings
+          onValidityChange={handleValidityChange}
+          onAutosaveStatusChange={handleAutosaveStatusChange}
+        />
+      )}
+      {currentStep === 7 && (
+        <Step7Rules
+          days={institution?.timeConfig?.days}
+          onValidityChange={handleValidityChange}
+          onAutosaveStatusChange={handleAutosaveStatusChange}
+        />
+      )}
+      {currentStep === 8 && (
+        <Step8Review
+          onCompleteSuccess={handleCompleteSuccess}
+          onDeepLinkStep={(step) => navigate(`/onboarding/step-${step}`)}
+          onValidityChange={handleValidityChange}
+          onAutosaveStatusChange={handleAutosaveStatusChange}
+        />
+      )}
+    </WizardLayout>
   );
 };

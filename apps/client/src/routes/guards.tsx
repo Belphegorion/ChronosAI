@@ -52,9 +52,13 @@ export const PublicOnlyRoute: React.FC<GuardProps> = ({ children }) => {
 /**
  * Onboarding route guard: requires authentication; if onboarding is already complete,
  * redirects to /app.
+ * Enforces step completion: reopening /onboarding automatically redirects to the active
+ * uncompleted step (e.g. /onboarding/step-2); attempting to access /onboarding/step-6
+ * with status 'step_2' redirects to /onboarding/step-2.
  */
 export const OnboardingGuard: React.FC<GuardProps> = ({ children }) => {
   const { isAuthenticated, institution, isLoading } = useAuth();
+  const location = useLocation();
 
   if (isLoading) return <LoadingScreen />;
   if (!isAuthenticated) {
@@ -63,6 +67,28 @@ export const OnboardingGuard: React.FC<GuardProps> = ({ children }) => {
   if (institution?.onboarding?.status === 'complete') {
     return <Navigate to="/app" replace />;
   }
+
+  // Calculate current active uncompleted step index (1..8)
+  const statusStr = institution?.onboarding?.status || 'step_1';
+  const currentStepNum = Math.min(8, Math.max(1, parseInt(statusStr.replace('step_', ''), 10) || 1));
+
+  const pathname = location.pathname.replace(/\/+$/, '');
+  if (pathname === '/onboarding') {
+    return <Navigate to={`/onboarding/step-${currentStepNum}`} replace />;
+  }
+
+  const stepMatch = pathname.match(/^\/onboarding\/step-(\d+)$/);
+  if (stepMatch) {
+    const requestedStep = parseInt(stepMatch[1], 10);
+    if (isNaN(requestedStep) || requestedStep < 1 || requestedStep > 8) {
+      return <Navigate to={`/onboarding/step-${currentStepNum}`} replace />;
+    }
+    // Prevent skipping ahead past uncompleted steps
+    if (requestedStep > currentStepNum) {
+      return <Navigate to={`/onboarding/step-${currentStepNum}`} replace />;
+    }
+  }
+
   return <>{children}</>;
 };
 

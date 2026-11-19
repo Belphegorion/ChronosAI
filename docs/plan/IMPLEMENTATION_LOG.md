@@ -284,6 +284,53 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
 - **Deviations from Plan**: None.
 - **Next Milestone**: Milestone 5 — Onboarding Wizard & CSV Ingestion (`apps/client`).
 
+---
 
-
-
+## Milestone 5: Onboarding Wizard & CSV Ingestion Engine (`apps/client`)
+- **Status**: COMPLETED
+- **Date**: 2026-11-19
+- **Tasks Delivered**:
+  - **`TASK-501`: 8-Step Stepper Shell & Route Architecture (`apps/client/src/components/wizard/WizardLayout.tsx`, `apps/client/src/pages/OnboardingPage.tsx`, `apps/client/src/routes/guards.tsx`)**:
+    - Built responsive 8-step Stepper Shell with step status badges, progress indicator bar, and accessible names.
+    - Implemented step routing (`/onboarding/step-1` through `/onboarding/step-8`) with `OnboardingGuard` enforcing step completion bounds: redirects `/onboarding` to current active step and blocks skipping ahead past uncompleted steps.
+    - Added breadcrumb navigation and Save & Exit handling.
+  - **`TASK-502`: Autosave & LocalStorage Cache Hook (`apps/client/src/hooks/useWizardAutosave.ts`)**:
+    - Created `useWizardAutosave` hook with 800ms debounce timer for remote sync (`POST /api/onboarding/step-:stepNumber`).
+    - Implemented synchronous `localStorage` draft caching (`chronosai_draft_step_:stepIndex`) on state changes and draft cache cleanup on 200 OK.
+    - Wired `beforeunload` browser lifecycle listener warning users of unsaved remote draft changes.
+    - Integrated autosave telemetry badge (`SAVING`, `SAVED`, `DRAFT_CACHED`, `ERROR`) in wizard header.
+  - **`TASK-503`: Step 1 Profile & Step 2 Dynamic Time Grid (`apps/client/src/components/wizard/steps/Step1Profile.tsx`, `Step2TimeGrid.tsx`, `MiniTimeGridPreview.tsx`)**:
+    - Step 1: Institutional profile setup with name, code, academic year, term, and official signatories validation requiring minimum 2 non-empty authorized signatories.
+    - Step 2: Configurable weekly operating calendar: teaching days preset selector (Mon–Fri, Mon–Sat, Mon–Thu), period duration stepper (45m, 50m, 60m), daily periods (4 to 10), and lunch/recess divider configuration.
+    - Live matrix visualizer (`MiniTimeGridPreview.tsx`) computing exact period start/end timestamps and rendering break dividers.
+  - **`TASK-504`: Reusable CSV Ingestion Modal (`apps/client/src/components/wizard/CsvImportModal.tsx`)**:
+    - Built modal supporting template download (`GET /api/import/template/:entity`), drag-and-drop file upload, and Dry-Run validation toggle.
+    - Injected error manifest table rendering row-by-row validation failures (`Row #`, `Field`, `Offending Value`, `Reason`) from RFC 7807 problem details.
+  - **`TASK-505`: Step 3 Cohorts & Step 4 Venues (`apps/client/src/components/wizard/steps/Step3Cohorts.tsx`, `Step4Venues.tsx`)**:
+    - Step 3: Academic hierarchy management: Departments, Programs, Cohorts, and Student Groups. Includes Bulk Cohort Generator modal (`bulkGenerateCohortsApi`) producing parallel sections (e.g. A through D).
+    - Step 4: Venues and Venue Types catalog. Click-to-block interactive room maintenance calendar marking specific `(day, slot)` periods as unavailable.
+  - **`TASK-506`: Pre-Solve Feasibility Meter Component (`apps/client/src/components/wizard/FeasibilityMeter.tsx`)**:
+    - Calls `POST /api/onboarding/feasibility-check` with active configuration.
+    - Displays overall feasibility badge, capacity balance percentage, and targeted deficit cards for Cohort Overflows (Formula 1), Faculty Workload Deficits (Formula 2), and Venue Shortages (Formula 3).
+  - **`TASK-507`: Step 5 Faculty Roster & Step 6 Course Offerings (`apps/client/src/components/wizard/steps/Step5Educators.tsx`, `Step6Offerings.tsx`)**:
+    - Step 5: Faculty instructional roster management with weekly workload caps (up to 18 hrs/week) and interactive weekly availability grid to block research/departmental off-periods. Institutional terminology selector dynamically toggling labels between Faculty, Teacher, Educator, and Instructor.
+    - Step 6: Course catalog and Course Offering builder with duration stepper pills (1-Slot Lecture, 2-Slot Lab, 3-Slot Studio) and embedded Feasibility Meter.
+  - **`TASK-508`: Step 7 Rules & Step 8 Review & Solve Execution (`apps/client/src/components/wizard/steps/Step7Rules.tsx`, `Step8Review.tsx`, `SolverExecutionModal.tsx`)**:
+    - Step 7: Pre-built HOD rule cards (`CONTIGUOUS_BLOCK`, `TEMPORAL_BLACKOUT`, `DAILY_DISPERSION`, `WEEKLY_QUOTA`) with toggle activation and parameter inputs, plus soft optimization weight sliders (Educator idle gaps, Student study strain, Faculty preferred timeslots).
+    - Step 8: Multi-tenant entity review cards and "Generate Clash-Free Timetable" solve trigger.
+    - `SolverExecutionModal.tsx`: Real-time streaming modal with step transitions (`COMPILING_CONSTRAINTS` -> `TRANSLATING_CP_SAT` -> `EXPLORING_SEARCH_SPACE` -> `COMPLETE`).
+    - MUS Diagnostic view: Upon `INFEASIBLE`, displays conflict explanations, highlights conflicting rule identifiers, and renders deep links back to Step 5 (Faculty Caps) and Step 6 (Curricular Offerings).
+  - **Client API & Auth Extension (`apps/client/src/lib/api.ts`, `apps/client/src/context/AuthContext.tsx`)**:
+    - Comprehensive typed API client for onboarding autosaves, academic CRUD, CSV import/templates, feasibility analysis, and timetable generation.
+    - Enhanced `AuthContext` with `updateInstitution` to keep local tenant onboarding state in sync.
+  - **Verification Suites (`apps/client/tests/`)**:
+    - `tests/onboarding-wizard.test.tsx` (15 tests): Stepper shell navigation, route guard redirection and skipping-ahead prevention, signatories validation, dynamic time grid & mini preview, bulk cohort generator modal, room maintenance calendar, faculty roster & availability grid, course offerings duration stepper, HOD rule cards & soft sliders, solver execution modal & MUS diagnostic deep links.
+    - `tests/use-wizard-autosave.test.tsx` (6 tests): Initial state, draft caching in localStorage, debounced save at 800ms, localStorage pruning on 200 OK, network error status, and synchronous `saveNow()`.
+    - `tests/csv-modal.test.tsx` (7 tests): Modal open/close, dry-run toggle, drag-and-drop, valid CSV validation, row-by-row error manifest table on 400 Bad Request, committed import on unchecked dry-run, and template download.
+    - `tests/feasibility-meter.test.tsx` (4 tests): Loading state, balanced capacity green badge, deficit warning cards with exact numerical shortfall badges, and error fallback.
+- **Verification Gates**:
+  - `npm run typecheck`: Green (0 errors across `packages/shared-types`, `apps/server`, `apps/client`).
+  - `npm test`: Green (211/211 tests passing: 23 in shared-types, 74 in client, 101 in server, 13 in solver).
+  - `npm run build`: Green (all packages compiled cleanly).
+- **Deviations from Plan**: None.
+- **Next Milestone**: Milestone 6 — Timetable Workspace & Interactive Schedule Matrix (`apps/client`).

@@ -1,0 +1,433 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { Users, Plus, Trash2, Upload, Loader2, Ban } from 'lucide-react';
+import {
+  fetchEducators,
+  createEducatorApi,
+  deleteEducatorApi,
+  fetchDepartments,
+} from '../../../lib/api';
+import { useWizardAutosave } from '../../../hooks/useWizardAutosave';
+import { CsvImportModal } from '../CsvImportModal';
+
+export interface Step5EducatorsProps {
+  days?: number[];
+  slotsPerDay?: number;
+  onValidityChange?: (isValid: boolean, reason?: string) => void;
+  onAutosaveStatusChange?: (status: any, lastSavedAt?: Date | null) => void;
+}
+
+export const Step5Educators: React.FC<Step5EducatorsProps> = ({
+  days = [1, 2, 3, 4, 5],
+  slotsPerDay = 7,
+  onValidityChange,
+  onAutosaveStatusChange,
+}) => {
+  const [educators, setEducators] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<any[]>([]);
+  const [terminology, setTerminology] = useState<'Faculty' | 'Teacher' | 'Educator' | 'Instructor'>('Faculty');
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  // Modal & form
+  const [showCsvModal, setShowCsvModal] = useState<boolean>(false);
+  const [showAddEdu, setShowAddEdu] = useState<boolean>(false);
+
+  const [newEdu, setNewEdu] = useState<{
+    employeeCode: string;
+    name: string;
+    email: string;
+    departmentId: string;
+    maxHoursPerDay: number;
+    maxHoursPerWeek: number;
+    unavailableSlots: Array<{ day: number; slot: number }>;
+  }>({
+    employeeCode: '',
+    name: '',
+    email: '',
+    departmentId: '',
+    maxHoursPerDay: 4,
+    maxHoursPerWeek: 18,
+    unavailableSlots: [],
+  });
+
+  const { status, lastSavedAt } = useWizardAutosave({
+    stepIndex: 5,
+    data: { educatorsCount: educators.length, terminology },
+  });
+
+  const loadAll = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const [edus, depts] = await Promise.all([
+        fetchEducators().catch(() => []),
+        fetchDepartments().catch(() => []),
+      ]);
+      setEducators(edus);
+      setDepartments(depts);
+
+      if (depts.length > 0) {
+        setNewEdu((p) => (p.departmentId ? p : { ...p, departmentId: depts[0]._id || depts[0].id }));
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  useEffect(() => {
+    onAutosaveStatusChange?.(status, lastSavedAt);
+  }, [status, lastSavedAt, onAutosaveStatusChange]);
+
+  // Validation: at least 1 educator
+  useEffect(() => {
+    const hasEducators = educators.length >= 1;
+    const isValid = hasEducators;
+    const reason = hasEducators ? '' : `Add at least one ${terminology.toLowerCase()} to instructional roster`;
+    onValidityChange?.(isValid, reason);
+  }, [educators, terminology, onValidityChange]);
+
+  const handleAddEducator = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newEdu.employeeCode || !newEdu.name || !newEdu.departmentId) return;
+    try {
+      await createEducatorApi({
+        employeeCode: newEdu.employeeCode,
+        name: newEdu.name,
+        email: newEdu.email || `${newEdu.employeeCode.toLowerCase()}@apextech.edu`,
+        departmentId: newEdu.departmentId,
+        maxHoursPerDay: newEdu.maxHoursPerDay,
+        maxHoursPerWeek: newEdu.maxHoursPerWeek,
+        unavailableSlots: newEdu.unavailableSlots,
+      });
+
+      setNewEdu((p) => ({
+        ...p,
+        employeeCode: '',
+        name: '',
+        email: '',
+        unavailableSlots: [],
+      }));
+      setShowAddEdu(false);
+      loadAll();
+    } catch (err: any) {
+      alert(err.message || 'Failed to add educator');
+    }
+  };
+
+  const toggleUnavailableSlot = (day: number, slot: number) => {
+    setNewEdu((prev) => {
+      const exists = prev.unavailableSlots.some((s) => s.day === day && s.slot === slot);
+      const nextSlots = exists
+        ? prev.unavailableSlots.filter((s) => !(s.day === day && s.slot === slot))
+        : [...prev.unavailableSlots, { day, slot }];
+      return { ...prev, unavailableSlots: nextSlots };
+    });
+  };
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-8">
+      {/* Step Header */}
+      <div className="border-b border-hairline pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-lg sm:text-xl font-bold text-primary tracking-tight">
+            Educators & Faculty Teaching Workload
+          </h2>
+          <p className="text-xs text-secondary mt-1">
+            Configure instructional roster, teaching ceilings (up to 18 hrs/week), and weekly availability off-periods.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowCsvModal(true)}
+            className="min-h-[44px] px-3.5 py-2 rounded-lg border border-hairline bg-surface hover:bg-elevated text-xs font-semibold text-primary transition-colors flex items-center gap-1.5 shadow-2xs"
+          >
+            <Upload className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
+            <span>Upload {terminology} CSV</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Terminology Selector */}
+      <div className="border border-hairline rounded-xl bg-surface p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        <div>
+          <span className="text-xs font-bold text-primary block">
+            Institutional Terminology Preference
+          </span>
+          <span className="text-[11px] text-muted">
+            Preferred display term for teaching staff throughout the UI and reports.
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          {(['Faculty', 'Teacher', 'Educator', 'Instructor'] as const).map((term) => (
+            <button
+              key={term}
+              type="button"
+              onClick={() => setTerminology(term)}
+              className={`min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
+                terminology === term
+                  ? 'border-primary bg-primary text-surface shadow-2xs'
+                  : 'border-hairline bg-surface text-secondary hover:bg-elevated'
+              }`}
+            >
+              {term}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="py-12 flex flex-col items-center justify-center text-secondary gap-3">
+          <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden="true" />
+          <span className="text-xs font-mono">Loading {terminology.toLowerCase()} roster...</span>
+        </div>
+      ) : (
+        <div className="border border-hairline rounded-xl bg-surface p-4 sm:p-5 space-y-4 shadow-xs">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <Users className="h-4 w-4 text-primary" aria-hidden="true" />
+              <h3 className="text-sm font-bold text-primary tracking-tight">
+                {terminology} Roster ({educators.length})
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAddEdu(!showAddEdu)}
+              disabled={departments.length === 0}
+              className="text-xs font-semibold text-primary hover:text-muted flex items-center gap-1 disabled:opacity-40"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Add {terminology}</span>
+            </button>
+          </div>
+
+          {/* Add Educator Modal / Form */}
+          {showAddEdu && (
+            <form onSubmit={handleAddEducator} className="p-4 rounded-xl border border-hairline bg-elevated/30 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label htmlFor="edu-code-input" className="text-[11px] text-muted block mb-1">Employee Code *</label>
+                  <input
+                    id="edu-code-input"
+                    type="text"
+                    required
+                    placeholder="EMP-101"
+                    value={newEdu.employeeCode}
+                    onChange={(e) => setNewEdu((p) => ({ ...p, employeeCode: e.target.value.toUpperCase() }))}
+                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary uppercase"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edu-name-input" className="text-[11px] text-muted block mb-1">Full Name & Title *</label>
+                  <input
+                    id="edu-name-input"
+                    type="text"
+                    required
+                    placeholder="Dr. Meenakshi Sundaram"
+                    value={newEdu.name}
+                    onChange={(e) => setNewEdu((p) => ({ ...p, name: e.target.value }))}
+                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edu-dept-select" className="text-[11px] text-muted block mb-1">Home Department *</label>
+                  <select
+                    id="edu-dept-select"
+                    value={newEdu.departmentId}
+                    onChange={(e) => setNewEdu((p) => ({ ...p, departmentId: e.target.value }))}
+                    className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
+                  >
+                    {departments.map((d) => (
+                      <option key={d._id || d.id} value={d._id || d.id}>
+                        {d.code} – {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="edu-email-input" className="text-[11px] text-muted block mb-1">Institutional Email</label>
+                  <input
+                    id="edu-email-input"
+                    type="email"
+                    placeholder="m.sundaram@apextech.edu"
+                    value={newEdu.email}
+                    onChange={(e) => setNewEdu((p) => ({ ...p, email: e.target.value }))}
+                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edu-daily-cap" className="text-[11px] text-muted block mb-1">Max Hours / Day *</label>
+                  <input
+                    id="edu-daily-cap"
+                    type="number"
+                    min={1}
+                    max={8}
+                    required
+                    value={newEdu.maxHoursPerDay}
+                    onChange={(e) => setNewEdu((p) => ({ ...p, maxHoursPerDay: parseInt(e.target.value, 10) }))}
+                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edu-weekly-cap" className="text-[11px] text-muted block mb-1">Max Hours / Week *</label>
+                  <input
+                    id="edu-weekly-cap"
+                    type="number"
+                    min={1}
+                    max={40}
+                    required
+                    value={newEdu.maxHoursPerWeek}
+                    onChange={(e) => setNewEdu((p) => ({ ...p, maxHoursPerWeek: parseInt(e.target.value, 10) }))}
+                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                  />
+                </div>
+              </div>
+
+              {/* Weekly Availability Mini Grid */}
+              <div className="space-y-2 pt-2 border-t border-hairline">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-semibold text-primary block">
+                      Weekly Availability Grid (Click cell to block off-periods)
+                    </span>
+                    <span className="text-[11px] text-muted">
+                      Mark research hours or departmental commitments as unavailable.
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-mono text-red-600 dark:text-red-400 font-semibold">
+                    {newEdu.unavailableSlots.length} Blocked Off-Periods
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <div
+                    className="grid gap-1 border border-hairline p-2 rounded-lg bg-surface min-w-[340px]"
+                    style={{ gridTemplateColumns: `60px repeat(${days.length}, minmax(0, 1fr))` }}
+                  >
+                    <div className="text-[10px] font-mono text-muted text-center py-1">Slot</div>
+                    {days.map((d) => (
+                      <div key={d} className="text-[10px] font-mono font-bold text-muted text-center py-1">
+                        Day {d}
+                      </div>
+                    ))}
+
+                    {Array.from({ length: slotsPerDay }, (_, slotIdx) => (
+                      <React.Fragment key={`row-${slotIdx}`}>
+                        <div className="text-[10px] font-mono text-muted flex items-center justify-center bg-elevated/40 rounded">
+                          P{slotIdx + 1}
+                        </div>
+                        {days.map((d) => {
+                          const isBlocked = newEdu.unavailableSlots.some(
+                            (s) => s.day === d && s.slot === slotIdx
+                          );
+                          return (
+                            <button
+                              key={`cell-${d}-${slotIdx}`}
+                              type="button"
+                              onClick={() => toggleUnavailableSlot(d, slotIdx)}
+                              aria-label={`Toggle off-period Day ${d} Period ${slotIdx + 1}`}
+                              className={`h-8 rounded text-[10px] font-mono font-semibold transition-colors flex items-center justify-center ${
+                                isBlocked
+                                  ? 'bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/30'
+                                  : 'bg-elevated/30 hover:bg-elevated text-faint hover:text-secondary'
+                              }`}
+                            >
+                              {isBlocked ? <Ban className="h-3 w-3" aria-hidden="true" /> : 'Free'}
+                            </button>
+                          );
+                        })}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddEdu(false)}
+                  className="min-h-[38px] px-3 rounded border border-hairline text-xs font-semibold text-secondary hover:bg-elevated"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="min-h-[38px] px-4 rounded bg-primary text-surface font-semibold text-xs"
+                >
+                  Save {terminology}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Educators Table */}
+          {educators.length === 0 ? (
+            <p className="text-xs text-muted font-mono p-3 rounded bg-elevated/20 text-center">
+              Zero educators defined. Add faculty members or upload a CSV to proceed.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-hairline font-mono text-[11px] text-muted">
+                    <th className="py-2 px-3">Emp Code</th>
+                    <th className="py-2 px-3">Name</th>
+                    <th className="py-2 px-3">Email</th>
+                    <th className="py-2 px-3">Max Load</th>
+                    <th className="py-2 px-3">Off-Periods</th>
+                    <th className="py-2 px-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {educators.map((edu) => (
+                    <tr key={edu._id || edu.id} className="hover:bg-elevated/20">
+                      <td className="py-2.5 px-3 font-mono font-bold text-primary">{edu.employeeCode}</td>
+                      <td className="py-2.5 px-3 font-medium text-secondary">{edu.name}</td>
+                      <td className="py-2.5 px-3 text-muted">{edu.email || '—'}</td>
+                      <td className="py-2.5 px-3 font-mono text-primary">
+                        {edu.maxHoursPerDay}h/d • {edu.maxHoursPerWeek}h/wk
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-xs">
+                        {edu.unavailableSlots && edu.unavailableSlots.length > 0 ? (
+                          <span className="text-red-600 dark:text-red-400">
+                            {edu.unavailableSlots.length} blocked
+                          </span>
+                        ) : (
+                          <span className="text-muted">None</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await deleteEducatorApi(edu._id || edu.id);
+                            loadAll();
+                          }}
+                          aria-label={`Delete educator ${edu.employeeCode}`}
+                          className="p-1 rounded text-muted hover:text-red-600 hover:bg-red-500/10"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* CSV Import Modal */}
+      <CsvImportModal
+        entityType="educators"
+        isOpen={showCsvModal}
+        onClose={() => setShowCsvModal(false)}
+        onSuccess={() => loadAll()}
+      />
+    </div>
+  );
+};
