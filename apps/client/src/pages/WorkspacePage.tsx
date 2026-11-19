@@ -14,7 +14,7 @@ import {
 } from '../data/initialTimetableData';
 import { DynamicHODRule, PerspectiveMode, Session } from '../types/timetable';
 import { auditSchedule } from '../lib/conflictAuditor';
-import { initLenis } from '../lib/lenisScroll';
+import { initLenis, destroyLenis } from '../lib/lenisScroll';
 import { useTheme } from '../context/ThemeContext';
 import { Sparkles } from 'lucide-react';
 
@@ -33,9 +33,10 @@ export const WorkspacePage: React.FC = () => {
 
   // Initialize Lenis Smooth Scroll on desktop fine pointer
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches) {
-      initLenis();
-    }
+    initLenis();
+    return () => {
+      destroyLenis();
+    };
   }, []);
 
   // Compute live sub-5ms conflict audit report

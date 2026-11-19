@@ -138,12 +138,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(true);
 
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ email, password }),
-      });
+      let res: Response;
+      try {
+        res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ email, password }),
+        });
+      } catch (networkErr: unknown) {
+        const message = networkErr instanceof Error ? networkErr.message : 'Network request failed';
+        const netErr: RFC7807Error = {
+          title: 'Network Error',
+          status: 0,
+          detail: message,
+        };
+        setError(netErr);
+        throw new Error(message);
+      }
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({
@@ -165,15 +177,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           onboarding: { status: data.onboardingStatus || 'complete' },
         }
       );
-    } catch (err: unknown) {
-      if (!error && err instanceof Error) {
-        setError({
-          title: 'Network Error',
-          status: 0,
-          detail: err.message,
-        });
-      }
-      throw err;
     } finally {
       setIsLoading(false);
     }
@@ -184,12 +187,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(true);
 
     try {
-      const res = await fetch('/api/auth/signup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(params),
-      });
+      let res: Response;
+      try {
+        res = await fetch('/api/auth/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(params),
+        });
+      } catch (networkErr: unknown) {
+        const message = networkErr instanceof Error ? networkErr.message : 'Network request failed';
+        const netErr: RFC7807Error = {
+          title: 'Network Error',
+          status: 0,
+          detail: message,
+        };
+        setError(netErr);
+        throw new Error(message);
+      }
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({
@@ -204,15 +219,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const data = await res.json();
       setUser(data.user);
       setInstitution(data.institution);
-    } catch (err: unknown) {
-      if (!error && err instanceof Error) {
-        setError({
-          title: 'Network Error',
-          status: 0,
-          detail: err.message,
-        });
-      }
-      throw err;
     } finally {
       setIsLoading(false);
     }

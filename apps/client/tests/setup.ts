@@ -12,11 +12,22 @@ declare module 'vitest' {
 
 expect.extend(matchers);
 
-// Mock matchMedia for jsdom
+// Configurable matchMedia for jsdom
+const mediaQueryStore: Record<string, boolean> = {};
+
+export function setMediaQueryMatch(query: string, matches: boolean) {
+  mediaQueryStore[query] = matches;
+}
+
+export function resetMediaQueryStore() {
+  Object.keys(mediaQueryStore).forEach((key) => delete mediaQueryStore[key]);
+}
+
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
+  configurable: true,
   value: (query: string) => ({
-    matches: false,
+    matches: Boolean(mediaQueryStore[query]),
     media: query,
     onchange: null,
     addListener: () => {},

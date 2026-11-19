@@ -2,10 +2,12 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { axe } from 'vitest-axe';
 import { LoginPage } from '../src/pages/LoginPage';
 import { SignupPage } from '../src/pages/SignupPage';
 import { ForgotPasswordPage } from '../src/pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '../src/pages/ResetPasswordPage';
+import { NotFoundPage } from '../src/pages/NotFoundPage';
 import { AuthContext, AuthContextType } from '../src/context/AuthContext';
 
 function renderWithContext(ui: React.ReactElement, authOverrides: Partial<AuthContextType> = {}) {
@@ -179,6 +181,38 @@ describe('Auth Forms Validation & Interaction Suite', () => {
       fireEvent.click(screen.getByRole('button', { name: /update password/i }));
 
       expect(await screen.findByText(/passwords do not match|at least 10 characters/i)).toBeInTheDocument();
+    });
+  });
+
+  describe('Automated Axe Accessibility Suite across Public Auth Pages', () => {
+    it('passes axe scan on LoginPage with zero critical violations', async () => {
+      const { container } = renderWithContext(<LoginPage />);
+      const results = await axe(container);
+      expect(results).toHaveNoViolations();
+    });
+
+    it('passes axe scan on SignupPage with zero critical violations', async () => {
+      const { container } = renderWithContext(<SignupPage />);
+      const results = await axe(container);
+      expect(results).toHaveNoViolations();
+    });
+
+    it('passes axe scan on ForgotPasswordPage with zero critical violations', async () => {
+      const { container } = renderWithContext(<ForgotPasswordPage />);
+      const results = await axe(container);
+      expect(results).toHaveNoViolations();
+    });
+
+    it('passes axe scan on ResetPasswordPage with zero critical violations', async () => {
+      const { container } = renderWithContext(<ResetPasswordPage />);
+      const results = await axe(container);
+      expect(results).toHaveNoViolations();
+    });
+
+    it('passes axe scan on NotFoundPage with zero critical violations', async () => {
+      const { container } = renderWithContext(<NotFoundPage />);
+      const results = await axe(container);
+      expect(results).toHaveNoViolations();
     });
   });
 });

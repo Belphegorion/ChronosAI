@@ -122,15 +122,21 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
       - `ResetPasswordPage` (`/reset-password`): token query parameter handling and new password validation.
     - Built `OnboardingPage` (`/onboarding`), `SettingsPage` (`/app/settings`), and `NotFoundPage` (`404`).
     - Preserved existing `WorkspacePage` (`/app`) visual design, conflict auditing, and telemetry HUD without alteration.
+    - Integrated Lenis smooth scrolling with fine pointer gating and `destroyLenis()` cleanup on `LandingPage`.
+    - Hardened interactive elements across all landing and auth pages to ensure minimum 44x44px touch targets.
+    - Re-architected `HeroSolverSimulation` to execute mini-grid solver simulation purely via GSAP transform and opacity with zero React state re-renders and zero `act()` test warnings.
+    - Resolved critical error handling bug in `AuthContext.tsx` where RFC 7807 problem details from backend were overwritten with generic Network Error status 0.
+    - Configured Vite `manualChunks` separating `vendor` and `motion` runtimes, eliminating chunk size warnings.
   - **Verification Suites in `apps/client/tests/`**:
     - `tests/routes.test.tsx` (12 tests): route guard matrix across unauthenticated, authenticated complete, authenticated in-progress, role restrictions, and 404 routing.
-    - `tests/auth-forms.test.tsx` (9 tests): form field validation, show/hide password toggle, instant demo login, and RFC 7807 error banner presentation.
-    - `tests/landing.test.tsx` (9 tests): semantic landmarks, zero em-dash rule, proof telemetry, progression cards, SAT clauses, and automated `axe-core` accessibility scan (0 violations).
+    - `tests/auth-context.test.tsx` (6 tests): session rehydration, login 200, login 401 RFC 7807 retention, offline network failure, signup 409 conflict, and demo mode.
+    - `tests/auth-forms.test.tsx` (14 tests): form field validation, show/hide password toggle, instant demo login, RFC 7807 error banner presentation, and automated `axe-core` accessibility scans across all public auth pages (LoginPage, SignupPage, ForgotPasswordPage, ResetPasswordPage, NotFoundPage).
+    - `tests/landing.test.tsx` (10 tests): semantic landmarks, zero em-dash rule, proof telemetry, progression cards, SAT clauses, `prefers-reduced-motion: reduce` verification, and automated `axe-core` accessibility scan (0 violations).
 - **Verification Gates**:
   - `npm run typecheck`: Green (0 errors across `packages/shared-types`, `apps/server`, `apps/client`).
   - `npm run lint`: Green (0 errors, 0 warnings across monorepo).
-  - `npm test`: Green (113/113 tests passing: 23 in shared-types, 30 in client, 58 in server, 2 in solver).
-  - `npm run build`: Green (dist assets: 153.53 kB gzipped JS, 8.45 kB CSS, meeting < 160 kB budget).
+  - `npm test`: Green (125/125 tests passing: 23 in shared-types, 42 in client, 58 in server, 2 in solver).
+  - `npm run build`: Green (dist assets: 154.25 kB gzipped JS, 8.48 kB CSS, meeting < 160 kB budget with zero chunk warnings).
   - `npm run ci`: 100% green pass end-to-end.
 - **Deviations from Plan**: None.
 - **Next Milestone**: Milestone 3 — Parameterized Solver Microservice (`apps/solver`) / Academic Data APIs (`apps/server`).

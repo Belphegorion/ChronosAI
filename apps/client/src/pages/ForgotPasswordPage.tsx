@@ -33,7 +33,7 @@ export const ForgotPasswordPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-canvas flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+    <div className="min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom)] bg-canvas flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <Link to="/" className="flex items-center justify-center space-x-2 text-primary font-bold">
           <span className="flex h-8 w-8 items-center justify-center rounded bg-primary text-canvas font-mono text-sm font-black">
@@ -107,7 +107,7 @@ export const ForgotPasswordPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full h-10 flex items-center justify-center rounded-lg bg-cta-bg text-cta-text text-xs font-semibold hover:bg-cta-hover transition-colors disabled:opacity-60 tactile-button shadow-sm"
+                className="w-full h-11 flex items-center justify-center rounded-lg bg-cta-bg text-cta-text text-xs font-semibold hover:bg-cta-hover transition-colors disabled:opacity-60 tactile-button shadow-sm"
               >
                 {isLoading ? (
                   <>
@@ -125,7 +125,7 @@ export const ForgotPasswordPage: React.FC = () => {
               <div className="text-center pt-2">
                 <Link
                   to="/login"
-                  className="inline-flex items-center text-xs font-medium text-secondary hover:text-primary transition-colors"
+                  className="min-h-[44px] inline-flex items-center text-xs font-medium text-secondary hover:text-primary transition-colors"
                 >
                   <ArrowLeft className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                   <span>Back to login</span>

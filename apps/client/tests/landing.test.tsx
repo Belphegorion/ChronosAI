@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { axe } from 'vitest-axe';
+import { setMediaQueryMatch, resetMediaQueryStore } from './setup';
 import { LandingPage } from '../src/pages/LandingPage';
 import { AuthContext, AuthContextType } from '../src/context/AuthContext';
 
@@ -83,6 +84,13 @@ describe('Landing Page Specification & Motion Suite', () => {
   it('renders the Real DOM hero mini-grid solver simulation', () => {
     renderLanding();
     expect(screen.getByTestId('hero-solver-simulation')).toBeInTheDocument();
+  });
+
+  it('honours prefers-reduced-motion: reduce by immediately showing optimal conflict-free state', () => {
+    setMediaQueryMatch('(prefers-reduced-motion: reduce)', true);
+    renderLanding();
+    expect(screen.getByText(/100% CLASH-FREE PROVEN/i)).toBeInTheDocument();
+    resetMediaQueryStore();
   });
 
   it('passes automated axe accessibility scan with 0 critical violations', async () => {

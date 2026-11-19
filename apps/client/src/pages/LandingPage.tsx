@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HeroSolverSimulation } from '../components/HeroSolverSimulation';
 import { useAuth } from '../context/AuthContext';
 import { useTheme, ThemeMode } from '../context/ThemeContext';
+import { initLenis, destroyLenis } from '../lib/lenisScroll';
 import {
   CheckCircle,
   ArrowRight,
@@ -18,6 +19,13 @@ export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'before' | 'after'>('before');
 
+  useEffect(() => {
+    initLenis();
+    return () => {
+      destroyLenis();
+    };
+  }, []);
+
   const handleDemoClick = () => {
     demoLogin();
     navigate('/app');
@@ -30,7 +38,7 @@ export const LandingPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-canvas text-primary flex flex-col selection:bg-zinc-800 selection:text-white">
+    <div className="min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom)] bg-canvas text-primary flex flex-col selection:bg-zinc-800 selection:text-white">
       {/* 2.0 Sticky Navigation Bar */}
       <nav
         aria-label="Main Navigation"
@@ -73,7 +81,7 @@ export const LandingPage: React.FC = () => {
             type="button"
             onClick={cycleTheme}
             aria-label={`Toggle color theme. Current theme: ${theme}`}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-hairline bg-surface text-secondary hover:text-primary hover:bg-elevated transition-colors"
+            className="flex h-11 w-11 items-center justify-center rounded-lg border border-hairline bg-surface text-secondary hover:text-primary hover:bg-elevated transition-colors"
           >
             {theme === 'light' && <Sun className="h-4 w-4" aria-hidden="true" />}
             {theme === 'dark' && <Moon className="h-4 w-4" aria-hidden="true" />}
@@ -82,14 +90,14 @@ export const LandingPage: React.FC = () => {
 
           <Link
             to="/login"
-            className="hidden sm:inline-flex items-center justify-center h-9 px-3.5 text-xs font-medium rounded-lg border border-hairline bg-surface text-primary hover:bg-elevated transition-colors tactile-button"
+            className="hidden sm:inline-flex items-center justify-center h-11 px-4 text-xs font-medium rounded-lg border border-hairline bg-surface text-primary hover:bg-elevated transition-colors tactile-button"
           >
             Log in
           </Link>
 
           <Link
             to="/signup"
-            className="inline-flex items-center justify-center h-9 px-4 text-xs font-semibold rounded-lg bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors tactile-button shadow-sm"
+            className="inline-flex items-center justify-center h-11 px-4 text-xs font-semibold rounded-lg bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors tactile-button shadow-sm"
           >
             Start free
           </Link>
@@ -340,7 +348,7 @@ export const LandingPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setActiveTab('before')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  className={`min-h-[44px] px-4 py-2.5 rounded-lg text-xs font-semibold transition-colors ${
                     activeTab === 'before'
                       ? 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/30'
                       : 'text-secondary hover:text-primary'
@@ -351,7 +359,7 @@ export const LandingPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setActiveTab('after')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  className={`min-h-[44px] px-4 py-2.5 rounded-lg text-xs font-semibold transition-colors ${
                     activeTab === 'after'
                       ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                       : 'text-secondary hover:text-primary'
@@ -481,7 +489,7 @@ export const LandingPage: React.FC = () => {
 
             <div className="space-y-4 max-w-3xl">
               <details className="group border border-hairline bg-surface p-4 rounded-xl cursor-pointer">
-                <summary className="font-semibold text-sm text-primary flex items-center justify-between list-none">
+                <summary className="font-semibold text-sm text-primary flex items-center justify-between list-none min-h-[44px] py-1">
                   <span>How does ChronosAI guarantee zero teacher clashes?</span>
                   <ChevronDown className="h-4 w-4 text-muted group-open:rotate-180 transition-transform" aria-hidden="true" />
                 </summary>
@@ -493,7 +501,7 @@ export const LandingPage: React.FC = () => {
               </details>
 
               <details className="group border border-hairline bg-surface p-4 rounded-xl cursor-pointer">
-                <summary className="font-semibold text-sm text-primary flex items-center justify-between list-none">
+                <summary className="font-semibold text-sm text-primary flex items-center justify-between list-none min-h-[44px] py-1">
                   <span>Can our university configure custom slot lengths and break times?</span>
                   <ChevronDown className="h-4 w-4 text-muted group-open:rotate-180 transition-transform" aria-hidden="true" />
                 </summary>
@@ -505,7 +513,7 @@ export const LandingPage: React.FC = () => {
               </details>
 
               <details className="group border border-hairline bg-surface p-4 rounded-xl cursor-pointer">
-                <summary className="font-semibold text-sm text-primary flex items-center justify-between list-none">
+                <summary className="font-semibold text-sm text-primary flex items-center justify-between list-none min-h-[44px] py-1">
                   <span>How does the CSV import handle formatting errors?</span>
                   <ChevronDown className="h-4 w-4 text-muted group-open:rotate-180 transition-transform" aria-hidden="true" />
                 </summary>
@@ -517,7 +525,7 @@ export const LandingPage: React.FC = () => {
               </details>
 
               <details className="group border border-hairline bg-surface p-4 rounded-xl cursor-pointer">
-                <summary className="font-semibold text-sm text-primary flex items-center justify-between list-none">
+                <summary className="font-semibold text-sm text-primary flex items-center justify-between list-none min-h-[44px] py-1">
                   <span>Can department heads adjust rules without writing code?</span>
                   <ChevronDown className="h-4 w-4 text-muted group-open:rotate-180 transition-transform" aria-hidden="true" />
                 </summary>

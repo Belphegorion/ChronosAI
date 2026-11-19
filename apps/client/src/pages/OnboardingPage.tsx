@@ -14,7 +14,7 @@ export const OnboardingPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-canvas text-primary flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom)] bg-canvas text-primary flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-2xl mx-auto w-full border border-hairline bg-surface p-8 rounded-xl shadow-sm">
         <div className="flex items-center space-x-2 text-xs font-mono text-muted uppercase tracking-wider mb-2">
           <Layers className="h-4 w-4" aria-hidden="true" />

@@ -4,7 +4,7 @@ import { ArrowLeft, Compass } from 'lucide-react';
 
 export const NotFoundPage: React.FC = () => {
   return (
-    <div className="min-h-screen bg-canvas text-primary flex flex-col justify-center items-center p-4">
+    <div className="min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom)] bg-canvas text-primary flex flex-col justify-center items-center p-4">
       <div className="max-w-md w-full border border-hairline bg-surface p-8 rounded-xl shadow-sm text-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-elevated text-secondary mx-auto mb-4">
           <Compass className="h-6 w-6" aria-hidden="true" />
@@ -21,14 +21,14 @@ export const NotFoundPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row gap-2 justify-center">
           <Link
             to="/"
-            className="inline-flex items-center justify-center h-10 px-4 rounded-lg bg-cta-bg text-cta-text text-xs font-semibold hover:bg-cta-hover transition-colors"
+            className="inline-flex items-center justify-center h-11 px-4 rounded-lg bg-cta-bg text-cta-text text-xs font-semibold hover:bg-cta-hover transition-colors"
           >
             <ArrowLeft className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
             <span>Return to Home</span>
           </Link>
           <Link
             to="/app"
-            className="inline-flex items-center justify-center h-10 px-4 rounded-lg border border-hairline bg-surface text-secondary hover:text-primary hover:bg-elevated text-xs font-semibold transition-colors"
+            className="inline-flex items-center justify-center h-11 px-4 rounded-lg border border-hairline bg-surface text-secondary hover:text-primary hover:bg-elevated text-xs font-semibold transition-colors"
           >
             Open Workspace
           </Link>

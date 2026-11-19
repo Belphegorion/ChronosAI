@@ -1,9 +1,17 @@
 import Lenis from 'lenis';
 
 let lenisInstance: Lenis | null = null;
+let rafId: number | null = null;
 
-export function initLenis(): Lenis {
-  if (typeof window === 'undefined') return {} as Lenis;
+export function isLenisSupported(): boolean {
+  if (typeof window === 'undefined') return false;
+  const isFinePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return isFinePointer && !prefersReducedMotion;
+}
+
+export function initLenis(): Lenis | null {
+  if (!isLenisSupported()) return null;
   if (lenisInstance) return lenisInstance;
 
   lenisInstance = new Lenis({
@@ -14,9 +22,20 @@ export function initLenis(): Lenis {
 
   function raf(time: number) {
     lenisInstance?.raf(time);
-    requestAnimationFrame(raf);
+    rafId = requestAnimationFrame(raf);
   }
 
-  requestAnimationFrame(raf);
+  rafId = requestAnimationFrame(raf);
   return lenisInstance;
+}
+
+export function destroyLenis(): void {
+  if (rafId !== null) {
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+  if (lenisInstance) {
+    lenisInstance.destroy();
+    lenisInstance = null;
+  }
 }

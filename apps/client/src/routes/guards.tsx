@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ShieldAlert, Loader2 } from 'lucide-react';
 
@@ -104,12 +104,12 @@ export const AdminGuard: React.FC<GuardProps> = ({ children }) => {
             Administrative permissions are required to access institutional configuration settings.
             Your role is currently assigned as <span className="font-mono font-semibold">{user?.role || 'VIEWER'}</span>.
           </p>
-          <a
-            href="/app"
+          <Link
+            to="/app"
             className="inline-flex items-center justify-center px-4 py-2 text-xs font-semibold rounded-lg bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors"
           >
             Return to Timetable Workspace
-          </a>
+          </Link>
         </div>
       </div>
     );
