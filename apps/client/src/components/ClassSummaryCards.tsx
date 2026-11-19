@@ -2,12 +2,15 @@ import React from 'react';
 import { Cohort, Session } from '../types/timetable';
 import { GraduationCap, MapPin, Users, BookOpen, FileSpreadsheet, Eye } from 'lucide-react';
 import { downloadSingleCohortCsv } from '../lib/exportEngine';
+import { downloadExportBlob } from '../lib/api';
 
 interface ClassSummaryCardsProps {
   cohorts: Cohort[];
   sessions: Session[];
   activeCohortId: string;
   onSelectCohort: (id: string) => void;
+  timetableId?: string;
+  academicYear?: string;
 }
 
 export const ClassSummaryCards: React.FC<ClassSummaryCardsProps> = ({
@@ -15,7 +18,24 @@ export const ClassSummaryCards: React.FC<ClassSummaryCardsProps> = ({
   sessions,
   activeCohortId,
   onSelectCohort,
+  timetableId,
+  academicYear,
 }) => {
+  const handleDownloadCohortCsv = async (cohort: Cohort) => {
+    try {
+      if (timetableId && cohort.id) {
+        await downloadExportBlob(
+          `/api/exports/csv/cohort/${cohort.id}?timetableId=${timetableId}`,
+          `Timetable_${cohort.code}.csv`
+        );
+      } else {
+        downloadSingleCohortCsv(cohort, sessions);
+      }
+    } catch {
+      downloadSingleCohortCsv(cohort, sessions);
+    }
+  };
+
   return (
     <section aria-label="Class Roster and Distribution Cards" className="no-print mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-3">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-3 border-b border-hairline pb-2 gap-1.5">
@@ -31,7 +51,7 @@ export const ClassSummaryCards: React.FC<ClassSummaryCardsProps> = ({
           </p>
         </div>
         <span className="font-mono text-[11px] text-muted hidden sm:inline shrink-0">
-          Academic Year: 2026-2027
+          Academic Year: {academicYear || cohorts[0]?.academicYear || '2026-2027'}
         </span>
       </div>
 
@@ -100,7 +120,7 @@ export const ClassSummaryCards: React.FC<ClassSummaryCardsProps> = ({
                 </button>
 
                 <button
-                  onClick={() => downloadSingleCohortCsv(cohort, sessions)}
+                  onClick={() => handleDownloadCohortCsv(cohort)}
                   aria-label={`Download CSV spreadsheet for ${cohort.code}`}
                   title="Download Class CSV"
                   className="tactile-button min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-md border border-hairline bg-elevated p-2 text-secondary hover:text-primary hover:bg-subtle flex items-center justify-center"

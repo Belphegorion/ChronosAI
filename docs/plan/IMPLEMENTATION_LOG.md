@@ -376,12 +376,20 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
       5. `Educators`: Faculty roster, employee codes, emails, workload limits.
       6. `User Invitations`: Invite user form (`inviteUserApi`) with role selection, department scope, and registered users list.
   - **Verification Suites (`apps/server/tests/export.test.ts`, `apps/client/tests/workspace-rewire.test.tsx`)**:
-    - Server export test suite (11 tests): PDF magic bytes `%PDF-`, Master CSV UTF-8 BOM & header columns, single cohort filtering, JSON archive, IDOR attack rejection, unauthenticated rejection, 400 validation.
-    - Client workspace rewire test suite (8 tests): 6-day Mon–Sat dynamic grid rendering with custom slot minutes and break divider, perspective switching (Master, Faculty, Venue), empty state rendering and CTA triggers, version switcher and publish action, unverified email gating, 6 settings tabs navigation, and user invitation submission.
+    - Server export test suite (13 tests): PDF magic bytes `%PDF-`, high-density 10-slot + 2-break PDF wall chart generation, Master CSV UTF-8 BOM & header columns, single cohort filtering by ObjectId and natural code, JSON archive, IDOR attack rejection, unauthenticated rejection, 400 validation.
+    - Client workspace rewire test suite (11 tests): 6-day Mon–Sat dynamic grid rendering with custom slot minutes and break divider, perspective switching (Master, Faculty, Venue), empty state rendering and CTA triggers, version switcher and publish action, unverified email gating, 6 settings tabs navigation, user invitation submission, export button triggers for PDF/CSV, Admin settings navigation in Navbar, and dynamic conflict auditor with custom break offsets.
+  - **Audit & Hardening Refinements**:
+    - Resolved vertical collision in `exportWallChartsPdf` where 10–14 periods per day overlapped the institutional signatories block; implemented dynamic row height scaling (22–50pt) and 3-tier typographic density adapting cell text to slot heights.
+    - Added defense-in-depth tenant check `timetable.institutionId !== institutionId` in `resolveExportData`.
+    - Added dual resolution (ObjectId + natural cohort code) in `exportCohortCsv`.
+    - Fixed `auditSchedule` in `conflictAuditor.ts` where static `STANDARD_TIMESLOTS` preempted custom `timeConfig.dayStart` and `slotMinutes`.
+    - Corrected cohort ID mapping in `WorkspacePage.tsx` to prefer MongoDB `_id`, and wired `timetableId` and dynamic `academicYear` into `ClassSummaryCards`.
 - **Verification Gates**:
   - `npm run typecheck`: Green (0 errors across `packages/shared-types`, `apps/server`, `apps/client`).
   - `npm run lint`: Green (0 errors, 0 warnings across monorepo).
-  - `npm test`: Green (235/235 tests passing: 23 in shared-types, 87 in client, 112 in server, 13 in solver).
+  - `npm test`: Green (237/237 tests passing: 23 in shared-types, 90 in client, 114 in server, 13 in solver).
   - `npm run build`: Green (all packages compiled cleanly: shared-types, server, and client Vite bundle).
 - **Deviations from Plan**: None.
+- **Next Milestone**: Milestone 7 — Disruption Management & Real-Time Rescheduling Engine.
+
 

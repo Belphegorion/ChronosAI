@@ -493,4 +493,183 @@ describe('Workspace Rewire & Dynamic Dimension Grid Suite', () => {
       });
     });
   });
+
+  // ------------------------------------------------------------------
+  // 5. Multi-Class Export Bar Triggers & Settings Navigation
+  // ------------------------------------------------------------------
+  describe('Export Actions & Settings Navigation', () => {
+    it('triggers remote PDF and CSV export downloads when buttons are clicked', async () => {
+      const downloadSpy = vi.spyOn(api, 'downloadExportBlob').mockResolvedValue(undefined);
+
+      vi.spyOn(api, 'fetchInstitution').mockResolvedValue({ id: 'inst_1', name: 'Apex', code: 'AIT' });
+      vi.spyOn(api, 'fetchCohorts').mockResolvedValue([
+        { _id: '65f123456789012345678901', name: 'B.Tech CSE Year 3 Section A', code: 'CSE-3A' },
+      ]);
+      vi.spyOn(api, 'fetchTimetables').mockResolvedValue([
+        {
+          _id: '65f987654321098765432109',
+          name: 'Published Timetable',
+          status: 'PUBLISHED',
+          academicYear: '2025-2026',
+          term: 'Semester 1',
+          sessions: [
+            {
+              _id: 'sess_1',
+              courseCode: 'CS101',
+              courseName: 'Intro to CS',
+              educatorCode: 'FAC-01',
+              educatorName: 'Dr. Turing',
+              venueCode: 'LH-101',
+              venueName: 'Turing Hall',
+              cohortCode: 'CSE-3A',
+              day: 1,
+              slot: 0,
+              duration: 1,
+              sessionType: 'LECTURE',
+            },
+          ],
+        },
+      ]);
+      vi.spyOn(api, 'fetchRules').mockResolvedValue([]);
+      vi.spyOn(api, 'fetchTimetableById').mockResolvedValue({
+        _id: '65f987654321098765432109',
+        name: 'Published Timetable',
+        status: 'PUBLISHED',
+        academicYear: '2025-2026',
+        term: 'Semester 1',
+        sessions: [
+          {
+            _id: 'sess_1',
+            courseCode: 'CS101',
+            courseName: 'Intro to CS',
+            educatorCode: 'FAC-01',
+            educatorName: 'Dr. Turing',
+            venueCode: 'LH-101',
+            venueName: 'Turing Hall',
+            cohortCode: 'CSE-3A',
+            day: 1,
+            slot: 0,
+            duration: 1,
+            sessionType: 'LECTURE',
+          },
+        ],
+      });
+
+      renderWorkspace();
+
+      await waitFor(() => {
+        expect(
+          screen.getByRole('button', { name: /Download All Classes Vector PDF Wall Charts/i })
+        ).toBeInTheDocument();
+      });
+
+      // 1. Click Download All (PDF)
+      fireEvent.click(
+        screen.getByRole('button', { name: /Download All Classes Vector PDF Wall Charts/i })
+      );
+      await waitFor(() => {
+        expect(downloadSpy).toHaveBeenCalledWith(
+          '/api/exports/pdf/wall-charts?timetableId=65f987654321098765432109',
+          'Timetable_WallCharts.pdf'
+        );
+      });
+
+      // 2. Click Master Excel (CSV)
+      fireEvent.click(
+        screen.getByRole('button', { name: /Download Master Excel CSV for all classes/i })
+      );
+      await waitFor(() => {
+        expect(downloadSpy).toHaveBeenCalledWith(
+          '/api/exports/csv/master?timetableId=65f987654321098765432109',
+          'Master_Timetable.csv'
+        );
+      });
+
+      // 3. Click Active Cohort CSV
+      fireEvent.click(screen.getByRole('button', { name: /Download CSV for active cohort CSE-3A/i }));
+      await waitFor(() => {
+        expect(downloadSpy).toHaveBeenCalledWith(
+          expect.stringContaining('/api/exports/csv/cohort/'),
+          'Timetable_CSE-3A.csv'
+        );
+      });
+    });
+
+    it('renders Settings navigation links for ADMIN user in Navbar', async () => {
+      vi.spyOn(api, 'fetchInstitution').mockResolvedValue({ id: 'inst_1', name: 'Apex', code: 'AIT' });
+      vi.spyOn(api, 'fetchCohorts').mockResolvedValue(INITIAL_COHORTS);
+      vi.spyOn(api, 'fetchTimetables').mockResolvedValue([]);
+      vi.spyOn(api, 'fetchRules').mockResolvedValue([]);
+
+      renderWorkspace({
+        user: {
+          id: 'admin_1',
+          email: 'admin@apex.edu',
+          name: 'Super Admin',
+          role: 'ADMIN',
+          emailVerified: true,
+        },
+      });
+
+      await waitFor(() => {
+        const settingsLinks = screen.getAllByRole('link', { name: /Settings/i });
+        expect(settingsLinks.length).toBeGreaterThanOrEqual(1);
+        expect(settingsLinks[0]).toHaveAttribute('href', '/app/settings');
+      });
+    });
+
+    it('dynamic conflictAuditor correctly calculates custom timeslot ranges with breaks', () => {
+      const customTimeConfig = {
+        days: [1, 2, 3, 4, 5],
+        dayStart: '08:00',
+        slotMinutes: 45,
+        slotsPerDay: 8,
+        breaks: [
+          { afterSlot: 2, minutes: 20, label: 'Morning Tea' },
+          { afterSlot: 4, minutes: 40, label: 'Lunch' },
+        ],
+      };
+
+      const conflictingSessions = [
+        {
+          id: 'sess_c1',
+          courseCode: 'CS101',
+          courseName: 'Intro',
+          educatorId: 'FAC_SAME',
+          educatorName: 'Prof. Rao',
+          venueId: 'LH-1',
+          venueName: 'Room 1',
+          cohortId: 'CSE-1',
+          cohortName: 'Cohort 1',
+          day: 1,
+          startSlot: 0,
+          duration: 1,
+          sessionType: 'LECTURE' as const,
+        },
+        {
+          id: 'sess_c2',
+          courseCode: 'CS102',
+          courseName: 'Data',
+          educatorId: 'FAC_SAME',
+          educatorName: 'Prof. Rao',
+          venueId: 'LH-2',
+          venueName: 'Room 2',
+          cohortId: 'CSE-2',
+          cohortName: 'Cohort 2',
+          day: 1,
+          startSlot: 0,
+          duration: 1,
+          sessionType: 'LECTURE' as const,
+        },
+      ];
+
+      const report = auditSchedule(conflictingSessions, customTimeConfig);
+      expect(report.hasClash).toBe(true);
+      expect(report.violations.filter((v) => v.severity === 'HARD').length).toBeGreaterThanOrEqual(1);
+
+      // Period 1 is 08:00 - 08:45
+      const violation = report.violations[0];
+      expect(violation.message).toContain('08:00 - 08:45');
+    });
+  });
 });

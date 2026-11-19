@@ -123,7 +123,7 @@ export const WorkspacePage: React.FC = () => {
         let activeCohortsList = INITIAL_COHORTS;
         if (cohortsRes.status === 'fulfilled' && Array.isArray(cohortsRes.value) && cohortsRes.value.length > 0) {
           activeCohortsList = cohortsRes.value.map((c: any) => ({
-            id: c.code || c._id?.toString(),
+            id: c._id?.toString() || c.id || c.code,
             name: c.name,
             code: c.code,
             department: c.departmentId?.name || c.departmentId || 'Academic Dept',
@@ -517,6 +517,8 @@ export const WorkspacePage: React.FC = () => {
               sessions={sessions}
               activeCohortId={activeCohortId}
               onSelectCohort={setActiveCohortId}
+              timetableId={selectedTimetableId || undefined}
+              academicYear={institution?.academicYear}
             />
 
             {/* Dynamic HOD Rule Assistant */}

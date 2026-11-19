@@ -90,6 +90,10 @@ async function resolveExportData(timetableIdStr: string, institutionId: string) 
     return null;
   }
 
+  if (timetable.institutionId && timetable.institutionId.toString() !== institutionId) {
+    return null;
+  }
+
   const institution = await Institution.findById(institutionId);
   if (!institution) {
     return null;
@@ -284,12 +288,12 @@ export function createExportController(_config: EnvConfig) {
           });
 
         // 3. Timetable Matrix Grid
-        const tableStartY = 84;
+        const tableStartY = 76;
         const timeColWidth = 80;
         const dayColWidth = (contentWidth - timeColWidth) / days.length;
+        const headerHeight = 18;
 
         // Render Table Header
-        const headerHeight = 20;
         doc.rect(leftMargin, tableStartY, contentWidth, headerHeight).fillAndStroke('#E5E7EB', '#D1D5DB');
 
         // Header - Time column
@@ -297,7 +301,7 @@ export function createExportController(_config: EnvConfig) {
           .font('Helvetica-Bold')
           .fontSize(7.5)
           .fillColor('#111827')
-          .text('TIME / PERIOD', leftMargin, tableStartY + 6, {
+          .text('TIME / PERIOD', leftMargin, tableStartY + 5, {
             width: timeColWidth,
             align: 'center',
           });
@@ -310,26 +314,45 @@ export function createExportController(_config: EnvConfig) {
             .font('Helvetica-Bold')
             .fontSize(7.5)
             .fillColor('#111827')
-            .text(getDayName(dayNum).toUpperCase(), x, tableStartY + 6, {
+            .text(getDayName(dayNum).toUpperCase(), x, tableStartY + 5, {
               width: dayColWidth,
               align: 'center',
             });
         });
 
-        // Row Height Calculation
-        const availableHeight = 405; // 495 - 90
-        const breakRowHeight = 18;
+        // Dynamic Row Height Calculation guaranteeing zero footer overlap across all slot configurations
+        const targetFooterY = 530;
+        const tableBodyStartY = tableStartY + headerHeight; // 94
+        const maxTableBodyHeight = targetFooterY - 8 - tableBodyStartY; // 428
+        const breakRowHeight = slotWindows.length > 9 ? 12 : 14;
+        const totalBreakHeight = breaks.length * breakRowHeight;
+        const availSlotHeight = maxTableBodyHeight - totalBreakHeight;
         const slotRowHeight = Math.min(
-          55,
-          Math.max(34, (availableHeight - breaks.length * breakRowHeight) / slotWindows.length)
+          50,
+          Math.max(22, Math.floor(availSlotHeight / Math.max(1, slotWindows.length)))
         );
 
-        let currentY = tableStartY + headerHeight;
+        let currentY = tableBodyStartY;
 
         // Cohort sessions
         const cohortSessions = populatedSessions.filter(
           (s) => s.cohortId.toString() === cohort._id.toString() || s.cohortCode === cohort.code
         );
+
+        // Pre-period break row check (afterSlot === 0)
+        const preBreaks = breaks.filter((b: any) => Number(b.afterSlot) === 0);
+        for (const b of preBreaks) {
+          doc.rect(leftMargin, currentY, contentWidth, breakRowHeight).fillAndStroke('#F3F4F6', '#D1D5DB');
+          doc
+            .font('Helvetica-Bold')
+            .fontSize(6.5)
+            .fillColor('#4B5563')
+            .text(`— ${String(b.label).toUpperCase()} (${b.minutes} MINS) —`, leftMargin, currentY + 3, {
+              width: contentWidth,
+              align: 'center',
+            });
+          currentY += breakRowHeight;
+        }
 
         for (const slot of slotWindows) {
           // Slot Row
@@ -337,17 +360,22 @@ export function createExportController(_config: EnvConfig) {
           doc.rect(leftMargin, currentY, timeColWidth, slotRowHeight).fillAndStroke('#F9FAFB', '#D1D5DB');
           doc
             .font('Helvetica-Bold')
-            .fontSize(7)
+            .fontSize(slotRowHeight >= 36 ? 7 : 6)
             .fillColor('#111827')
-            .text(`${slot.startTime} - ${slot.endTime}`, leftMargin + 2, currentY + slotRowHeight / 2 - 7, {
-              width: timeColWidth - 4,
-              align: 'center',
-            });
+            .text(
+              `${slot.startTime} - ${slot.endTime}`,
+              leftMargin + 2,
+              currentY + slotRowHeight / 2 - (slotRowHeight >= 36 ? 7 : 6),
+              {
+                width: timeColWidth - 4,
+                align: 'center',
+              }
+            );
           doc
             .font('Helvetica')
-            .fontSize(6)
+            .fontSize(slotRowHeight >= 36 ? 6 : 5)
             .fillColor('#6B7280')
-            .text(`Period ${slot.periodNumber}`, leftMargin + 2, currentY + slotRowHeight / 2 + 3, {
+            .text(`Period ${slot.periodNumber}`, leftMargin + 2, currentY + slotRowHeight / 2 + 2, {
               width: timeColWidth - 4,
               align: 'center',
             });
@@ -378,50 +406,133 @@ export function createExportController(_config: EnvConfig) {
 
               doc.rect(cellX, currentY, dayColWidth, slotRowHeight).fillAndStroke(bgColor, borderColor);
 
-              doc
-                .font('Helvetica-Bold')
-                .fontSize(7.5)
-                .fillColor('#1E3A8A')
-                .text(
-                  `${session.courseCode}${isLab ? ' [LAB]' : ''}`,
-                  cellX + 4,
-                  currentY + 4,
-                  { width: dayColWidth - 8, align: 'left' }
-                );
+              if (slotRowHeight >= 40) {
+                doc
+                  .font('Helvetica-Bold')
+                  .fontSize(7.5)
+                  .fillColor('#1E3A8A')
+                  .text(
+                    `${session.courseCode}${isLab ? ' [LAB]' : ''}`,
+                    cellX + 4,
+                    currentY + 4,
+                    { width: dayColWidth - 8, align: 'left' }
+                  );
 
-              doc
-                .font('Helvetica')
-                .fontSize(6.5)
-                .fillColor('#1F2937')
-                .text(session.courseName, cellX + 4, currentY + 15, {
-                  width: dayColWidth - 8,
-                  height: 14,
-                  ellipsis: true,
-                });
+                doc
+                  .font('Helvetica')
+                  .fontSize(6.5)
+                  .fillColor('#1F2937')
+                  .text(session.courseName, cellX + 4, currentY + 15, {
+                    width: dayColWidth - 8,
+                    height: 13,
+                    ellipsis: true,
+                  });
 
-              const bottomTextY = currentY + slotRowHeight - 12;
-              doc
-                .font('Helvetica')
-                .fontSize(6)
-                .fillColor('#4B5563')
-                .text(session.educatorName, cellX + 4, bottomTextY, {
-                  width: dayColWidth - 40,
-                  ellipsis: true,
-                });
+                const bottomTextY = currentY + slotRowHeight - 11;
+                doc
+                  .font('Helvetica')
+                  .fontSize(6)
+                  .fillColor('#4B5563')
+                  .text(session.educatorName, cellX + 4, bottomTextY, {
+                    width: dayColWidth - 40,
+                    ellipsis: true,
+                  });
 
-              doc
-                .font('Helvetica-Bold')
-                .fontSize(6.5)
-                .fillColor('#111827')
-                .text(session.venueCode, cellX, bottomTextY, {
-                  width: dayColWidth - 4,
-                  align: 'right',
-                });
+                doc
+                  .font('Helvetica-Bold')
+                  .fontSize(6.5)
+                  .fillColor('#111827')
+                  .text(session.venueCode, cellX, bottomTextY, {
+                    width: dayColWidth - 4,
+                    align: 'right',
+                  });
+              } else if (slotRowHeight >= 30) {
+                doc
+                  .font('Helvetica-Bold')
+                  .fontSize(7)
+                  .fillColor('#1E3A8A')
+                  .text(
+                    `${session.courseCode}${isLab ? ' [LAB]' : ''}`,
+                    cellX + 3,
+                    currentY + 3,
+                    { width: dayColWidth - 6, align: 'left' }
+                  );
+
+                doc
+                  .font('Helvetica')
+                  .fontSize(5.5)
+                  .fillColor('#1F2937')
+                  .text(session.courseName, cellX + 3, currentY + 12, {
+                    width: dayColWidth - 6,
+                    height: 9,
+                    ellipsis: true,
+                  });
+
+                const bottomTextY = currentY + slotRowHeight - 9;
+                doc
+                  .font('Helvetica')
+                  .fontSize(5.5)
+                  .fillColor('#4B5563')
+                  .text(session.educatorName, cellX + 3, bottomTextY, {
+                    width: dayColWidth - 36,
+                    ellipsis: true,
+                  });
+
+                doc
+                  .font('Helvetica-Bold')
+                  .fontSize(6)
+                  .fillColor('#111827')
+                  .text(session.venueCode, cellX, bottomTextY, {
+                    width: dayColWidth - 4,
+                    align: 'right',
+                  });
+              } else {
+                // High density (slotRowHeight < 30)
+                doc
+                  .font('Helvetica-Bold')
+                  .fontSize(6.5)
+                  .fillColor('#1E3A8A')
+                  .text(
+                    `${session.courseCode}${isLab ? ' [LAB]' : ''}`,
+                    cellX + 2,
+                    currentY + 2,
+                    { width: dayColWidth - 4, align: 'left' }
+                  );
+
+                doc
+                  .font('Helvetica')
+                  .fontSize(5)
+                  .fillColor('#1F2937')
+                  .text(session.courseName, cellX + 2, currentY + 9, {
+                    width: dayColWidth - 4,
+                    height: 7,
+                    ellipsis: true,
+                  });
+
+                const bottomTextY = currentY + slotRowHeight - 8;
+                doc
+                  .font('Helvetica')
+                  .fontSize(5)
+                  .fillColor('#4B5563')
+                  .text(session.educatorName, cellX + 2, bottomTextY, {
+                    width: dayColWidth - 30,
+                    ellipsis: true,
+                  });
+
+                doc
+                  .font('Helvetica-Bold')
+                  .fontSize(5.5)
+                  .fillColor('#111827')
+                  .text(session.venueCode, cellX, bottomTextY, {
+                    width: dayColWidth - 3,
+                    align: 'right',
+                  });
+              }
             } else if (parentSession) {
               doc.rect(cellX, currentY, dayColWidth, slotRowHeight).fillAndStroke('#FFFBEB', '#FDE68A');
               doc
                 .font('Helvetica-Bold')
-                .fontSize(6.5)
+                .fontSize(slotRowHeight >= 30 ? 6.5 : 5.5)
                 .fillColor('#92400E')
                 .text(`↑ ${parentSession.courseCode} Lab (Hour 2)`, cellX + 2, currentY + slotRowHeight / 2 - 4, {
                   width: dayColWidth - 4,
@@ -440,9 +551,9 @@ export function createExportController(_config: EnvConfig) {
             doc.rect(leftMargin, currentY, contentWidth, breakRowHeight).fillAndStroke('#F3F4F6', '#D1D5DB');
             doc
               .font('Helvetica-Bold')
-              .fontSize(7)
+              .fontSize(slotWindows.length > 9 ? 6 : 7)
               .fillColor('#4B5563')
-              .text(`— ${String(b.label).toUpperCase()} (${b.minutes} MINS) —`, leftMargin, currentY + 5, {
+              .text(`— ${String(b.label).toUpperCase()} (${b.minutes} MINS) —`, leftMargin, currentY + (slotWindows.length > 9 ? 2.5 : 4), {
                 width: contentWidth,
                 align: 'center',
               });
@@ -451,7 +562,7 @@ export function createExportController(_config: EnvConfig) {
         }
 
         // 4. Institutional Ratification & Signatories
-        const footerY = 505;
+        const footerY = Math.max(targetFooterY, currentY + 8);
         doc
           .font('Helvetica')
           .fontSize(6.5)
@@ -472,7 +583,7 @@ export function createExportController(_config: EnvConfig) {
               ];
 
         const sigWidth = contentWidth / signatories.length;
-        const sigLineY = footerY + 32;
+        const sigLineY = footerY + 24;
 
         signatories.forEach((sig: any, sIdx: number) => {
           const sigX = leftMargin + sIdx * sigWidth;
@@ -490,7 +601,7 @@ export function createExportController(_config: EnvConfig) {
               .font('Helvetica-Bold')
               .fontSize(7)
               .fillColor('#111827')
-              .text(sig.name, sigX + linePad, sigLineY - 11, {
+              .text(sig.name, sigX + linePad, sigLineY - 10, {
                 width: sigWidth - 2 * linePad,
                 align: 'center',
               });
@@ -501,7 +612,7 @@ export function createExportController(_config: EnvConfig) {
             .font('Helvetica-Bold')
             .fontSize(7.5)
             .fillColor('#4B5563')
-            .text(sig.role || 'Authorized Signatory', sigX + linePad, sigLineY + 4, {
+            .text(sig.role || 'Authorized Signatory', sigX + linePad, sigLineY + 3, {
               width: sigWidth - 2 * linePad,
               align: 'center',
             });
@@ -606,12 +717,12 @@ export function createExportController(_config: EnvConfig) {
       const cohortId = Array.isArray(req.params.cohortId) ? req.params.cohortId[0] : req.params.cohortId;
       const timetableId = req.query.timetableId as string;
 
-      if (!cohortId || !Types.ObjectId.isValid(cohortId)) {
+      if (!cohortId) {
         return res.status(400).json({
           type: 'https://chronosai.internal/errors/bad-request',
           title: 'Invalid Cohort ID',
           status: 400,
-          detail: 'cohortId path parameter must be a valid ObjectId',
+          detail: 'cohortId path parameter is required',
           instance: req.originalUrl,
         });
       }
@@ -638,8 +749,21 @@ export function createExportController(_config: EnvConfig) {
       }
 
       const { timetable, institution, cohorts, populatedSessions } = data;
-      const targetCohort = cohorts.find((c) => c._id.toString() === cohortId);
+      const isObjectId = Types.ObjectId.isValid(cohortId);
+      const targetCohort = cohorts.find(
+        (c) => (isObjectId && c._id.toString() === cohortId) || c.code.toLowerCase() === cohortId.toLowerCase()
+      );
+
       if (!targetCohort) {
+        if (!isObjectId && cohorts.every((c) => c.code.toLowerCase() !== cohortId.toLowerCase())) {
+          return res.status(400).json({
+            type: 'https://chronosai.internal/errors/bad-request',
+            title: 'Invalid Cohort ID',
+            status: 400,
+            detail: 'cohortId path parameter must be a valid ObjectId or cohort code',
+            instance: req.originalUrl,
+          });
+        }
         return res.status(404).json({
           type: 'https://chronosai.internal/errors/not-found',
           title: 'Cohort Not Found',
@@ -653,7 +777,7 @@ export function createExportController(_config: EnvConfig) {
       const slotMap = new Map(slotWindows.map((w) => [w.slotIndex, w]));
 
       const cohortSessions = populatedSessions
-        .filter((s) => s.cohortId.toString() === cohortId || s.cohortCode === targetCohort.code)
+        .filter((s) => s.cohortId.toString() === targetCohort._id.toString() || s.cohortCode === targetCohort.code)
         .sort((a, b) => {
           if (a.day !== b.day) return a.day - b.day;
           return a.slot - b.slot;

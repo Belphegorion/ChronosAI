@@ -24,6 +24,43 @@ const DAY_NAMES_MAP: Record<number, string> = {
 export function auditSchedule(sessions: Session[], timeConfig?: any): ConflictAuditReport {
   const violations: ConflictViolation[] = [];
 
+  // Precompute dynamic slot labels if timeConfig is provided
+  const dynamicSlotLabels = new Map<number, string>();
+  if (timeConfig && Number(timeConfig.slotMinutes) > 0) {
+    const dayStart = timeConfig.dayStart || '09:00';
+    const slotMinutes = Number(timeConfig.slotMinutes);
+    const slotsPerDay = Number(timeConfig.slotsPerDay) || 7;
+    const breaks = Array.isArray(timeConfig.breaks) ? timeConfig.breaks : [];
+
+    const [h, m] = dayStart.split(':').map((v: string) => parseInt(v, 10) || 0);
+    let currentMins = h * 60 + m;
+
+    for (const b of breaks) {
+      if (Number(b.afterSlot) === 0 && Number(b.minutes) > 0) {
+        currentMins += Number(b.minutes);
+      }
+    }
+
+    const fmt = (mins: number) => {
+      const hh = Math.floor(mins / 60) % 24;
+      const mm = mins % 60;
+      return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    };
+
+    for (let s = 1; s <= Math.max(slotsPerDay, 14); s++) {
+      const startStr = fmt(currentMins);
+      currentMins += slotMinutes;
+      const endStr = fmt(currentMins);
+      dynamicSlotLabels.set(s - 1, `${startStr} - ${endStr}`);
+
+      for (const b of breaks) {
+        if (Number(b.afterSlot) === s && Number(b.minutes) > 0) {
+          currentMins += Number(b.minutes);
+        }
+      }
+    }
+  }
+
   // Active occupancy maps: Key -> array of sessionIds occupying that slot
   const educatorSlots = new Map<string, string[]>();
   const venueSlots = new Map<string, string[]>();
@@ -43,15 +80,10 @@ export function auditSchedule(sessions: Session[], timeConfig?: any): ConflictAu
         `Day ${day}`;
 
       let timeLabel = `Period ${slotIndex + 1}`;
-      if (STANDARD_TIMESLOTS.find((s) => s.index === slotIndex)) {
+      if (dynamicSlotLabels.has(slotIndex)) {
+        timeLabel = dynamicSlotLabels.get(slotIndex)!;
+      } else if (STANDARD_TIMESLOTS.find((s) => s.index === slotIndex)) {
         timeLabel = STANDARD_TIMESLOTS.find((s) => s.index === slotIndex)!.label;
-      } else if (timeConfig?.dayStart && timeConfig?.slotMinutes) {
-        const [h, m] = timeConfig.dayStart.split(':').map(Number);
-        const startMins = h * 60 + m + slotIndex * timeConfig.slotMinutes;
-        const endMins = startMins + timeConfig.slotMinutes;
-        const fmt = (mins: number) =>
-          `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
-        timeLabel = `${fmt(startMins)} - ${fmt(endMins)}`;
       }
 
       // 1. Educator Key

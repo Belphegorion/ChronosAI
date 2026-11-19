@@ -291,6 +291,34 @@ describe('Multi-Class Export Endpoints (/api/exports/*)', () => {
       expect(buffer.toString('utf8', 0, 5)).toBe('%PDF-');
     });
 
+    it('generates PDF wall charts cleanly across high-density dimensions (10 slots + 2 breaks)', async () => {
+      // Configure high-density 10 slots and 2 breaks
+      await Institution.findByIdAndUpdate(institutionA._id, {
+        $set: {
+          timeConfig: {
+            days: [1, 2, 3, 4, 5, 6],
+            dayStart: '08:00',
+            slotMinutes: 45,
+            slotsPerDay: 10,
+            breaks: [
+              { afterSlot: 0, minutes: 15, label: 'Assembly' },
+              { afterSlot: 4, minutes: 30, label: 'Mid-Day Lunch' },
+            ],
+          },
+        },
+      });
+
+      const res = await request(app)
+        .get(`/api/exports/pdf/wall-charts?timetableId=${timetableA._id}`)
+        .set('Cookie', [`accessToken=${tokenAdminA}`])
+        .expect(200);
+
+      expect(res.headers['content-type']).toBe('application/pdf');
+      const buffer = Buffer.isBuffer(res.body) ? res.body : Buffer.from(res.text || '');
+      expect(buffer.length).toBeGreaterThan(1000);
+      expect(buffer.toString('utf8', 0, 5)).toBe('%PDF-');
+    });
+
     it('returns 400 when timetableId is missing or invalid', async () => {
       const res1 = await request(app)
         .get('/api/exports/pdf/wall-charts')
@@ -384,6 +412,18 @@ describe('Multi-Class Export Endpoints (/api/exports/*)', () => {
       const cleanText = text.slice(1);
       expect(cleanText).toContain('CSE-3A');
       expect(cleanText).not.toContain('CSE-3B'); // Only includes cohortA1
+    });
+
+    it('streams targeted single-cohort CSV when queried by natural cohort code', async () => {
+      const res = await request(app)
+        .get(`/api/exports/csv/cohort/${cohortA1.code}?timetableId=${timetableA._id}`)
+        .set('Cookie', [`accessToken=${tokenAdminA}`])
+        .expect(200);
+
+      expect(res.headers['content-type']).toContain('text/csv');
+      expect(res.headers['content-disposition']).toContain(`CSE-3A`);
+      expect(res.text.charCodeAt(0)).toBe(0xfeff);
+      expect(res.text).toContain('CSE-3A');
     });
 
     it('returns 404 when cohortId belongs to another tenant', async () => {
