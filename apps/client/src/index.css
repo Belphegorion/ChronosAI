@@ -1,0 +1,275 @@
+@import "tailwindcss";
+
+@variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', Consolas, Monaco, monospace;
+
+    /* Light Mode Tokens (Soft Paper & Deep Charcoal Zinc) */
+    --bg-canvas: #FAFAFA;
+    --bg-surface: #FFFFFF;
+    --bg-elevated: #F4F4F5;
+    --bg-subtle: #F4F4F5;
+
+    --border-hairline: #E4E4E7;      /* Zinc 200 */
+    --border-strong: #D4D4D8;        /* Zinc 300 */
+    --border-focus: #18181B;         /* Zinc 900 */
+
+    --text-primary: #18181B;         /* Zinc 900 (16.5:1 WCAG AAA) */
+    --text-secondary: #52525B;       /* Zinc 600 */
+    --text-muted: #71717A;           /* Zinc 500 */
+    --text-faint: #A1A1AA;           /* Zinc 400 */
+
+    --cta-bg: #18181B;
+    --cta-text: #FAFAFA;
+    --cta-hover: #27272A;
+
+    /* Gated Semantic Alerts */
+    --clash-text: #DC2626;           /* Red 600 */
+    --clash-bg: rgba(239, 68, 68, 0.08);
+    --clash-border: rgba(239, 68, 68, 0.35);
+
+    --warning-text: #D97706;         /* Amber 600 */
+    --warning-bg: rgba(245, 158, 11, 0.08);
+    --warning-border: rgba(245, 158, 11, 0.35);
+
+    --status-emerald: #10B981;
+
+    /* WCAG 2.5.5 / 2.5.8 Touch Target Compliance */
+    --target-size: 36px;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+
+    /* Safe Area Insets for Mobile Displays */
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+
+    color-scheme: light dark;
+  }
+
+  .dark {
+    /* Dark Mode Tokens (Deep Architectural Zinc & Paper) */
+    --bg-canvas: #121215;            /* Deep warm zinc; avoids OLED eye fatigue */
+    --bg-surface: #16161A;
+    --bg-elevated: #1E1E24;          /* Distinct elevated surface */
+    --bg-subtle: #18181B;
+
+    --border-hairline: #27272A;      /* Zinc 800 */
+    --border-strong: #3F3F46;        /* Zinc 700 */
+    --border-focus: #FAFAFA;         /* Soft paper white */
+
+    --text-primary: #FAFAFA;         /* Soft paper white (14.8:1 WCAG AAA) */
+    --text-secondary: #D4D4D8;       /* Zinc 300 */
+    --text-muted: #A1A1AA;           /* Zinc 400 */
+    --text-faint: #71717A;           /* Zinc 500 */
+
+    --cta-bg: #F4F4F5;
+    --cta-text: #18181B;
+    --cta-hover: #FFFFFF;
+
+    /* Gated Semantic Alerts */
+    --clash-text: #F87171;           /* Red 400 */
+    --clash-bg: rgba(239, 68, 68, 0.12);
+    --clash-border: rgba(239, 68, 68, 0.4);
+
+    --warning-text: #FBBF24;         /* Amber 400 */
+    --warning-bg: rgba(245, 158, 11, 0.12);
+    --warning-border: rgba(245, 158, 11, 0.4);
+
+    --status-emerald: #10B981;
+  }
+
+  @media (pointer: coarse) {
+    :root {
+      --target-size: 44px;
+    }
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 150ms ease-out, color 150ms ease-out;
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  /* Modern Web Guidance: typographic orphan prevention */
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+}
+
+/* Custom Semantic Tokens */
+.bg-canvas { background-color: var(--bg-canvas); }
+.bg-surface { background-color: var(--bg-surface); }
+.bg-elevated { background-color: var(--bg-elevated); }
+.bg-subtle { background-color: var(--bg-subtle); }
+.border-hairline { border-color: var(--border-hairline); }
+.border-strong { border-color: var(--border-strong); }
+.text-primary { color: var(--text-primary); }
+.text-secondary { color: var(--text-secondary); }
+.text-muted { color: var(--text-muted); }
+.text-faint { color: var(--text-faint); }
+
+/* Custom Architectural Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* No-scrollbar utility for mobile horizontal carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Touch and Click Feedback: Emil Kowalski Spring Micro-Interactions */
+.tactile-button {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform 120ms var(--ease-spring), background-color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+.tactile-button:active {
+  transform: scale(0.97);
+}
+
+/* Pointer Hover Gating: Hover lift only on fine pointer devices */
+@media (hover: hover) and (pointer: fine) {
+  .tactile-hover:hover {
+    transform: translateY(-1px);
+    transition: transform 150ms var(--ease-out);
+  }
+}
+
+/* Modal and Bottom-Sheet Transitions (Emil Kowalski and /mobile-motion) */
+.popover-enter {
+  animation: modalScaleIn 200ms var(--ease-spring) forwards;
+  overscroll-behavior: contain;
+}
+
+.bottom-sheet-enter {
+  animation: bottomSheetSlideUp 260ms var(--ease-drawer) forwards;
+  overscroll-behavior: contain;
+}
+
+@keyframes modalScaleIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes bottomSheetSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Modal backdrop overscroll containment */
+.modal-overlay {
+  overscroll-behavior: contain;
+}
+
+/* Reduced Motion Compliance */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Print Rules for Wall Chart A4 Landscape Multi-Class Export */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm 10mm 10mm 10mm;
+  }
+
+  body {
+    background-color: #FFFFFF !important;
+    color: #18181B !important;
+    font-size: 8.5pt !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .cohort-page {
+    page-break-after: always;
+    page-break-inside: avoid;
+    break-after: page;
+    min-height: 98vh;
+    padding-bottom: 20px;
+    background: #FFFFFF !important;
+    color: #18181B !important;
+  }
+
+  .cohort-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .print-card {
+    border: 1px solid #D4D4D8 !important;
+    background: #FAFAFA !important;
+    color: #18181B !important;
+    box-shadow: none !important;
+  }
+
+  .print-header {
+    background: #F4F4F5 !important;
+    color: #18181B !important;
+    border: 1px solid #E4E4E7 !important;
+  }
+
+  .print-text-dark {
+    color: #18181B !important;
+  }
+
+  .print-text-muted {
+    color: #52525B !important;
+  }
+}

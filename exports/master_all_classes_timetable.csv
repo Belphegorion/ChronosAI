@@ -1,0 +1,38 @@
+﻿Cohort Code,Cohort Name,Department,Semester,Academic Year,Day of Week,Timeslot Index,Timeslot Window,Course Code,Course Title,Session Type,Duration (Hours),Educator Name,Venue Code
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Monday,0,09:00 - 10:00,CS301,Design & Analysis of Algorithms,LECTURE,1,Prof. A. Rao,LH-101
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Monday,1,10:00 - 11:00,CS302,Database Management Systems,LECTURE,1,Dr. M. Sundaram,LH-101
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Monday,2,11:00 - 12:00,CS303,Operating Systems & Kernels,LECTURE,1,Prof. Neha Sharma,LH-101
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Monday,4,14:00 - 15:00,CS391,AI & Data Engineering Studio (2-Hr Block),PRACTICAL,2,Dr. Vikram Kapoor,LAB-AI
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Tuesday,0,09:00 - 10:00,CS304,Artificial Intelligence & Neural Nets,LECTURE,1,Dr. Vikram Kapoor,LH-101
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Tuesday,1,10:00 - 11:00,CS301,Design & Analysis of Algorithms,LECTURE,1,Prof. A. Rao,LH-101
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Tuesday,2,11:00 - 12:00,CS392,DBMS Enterprise Lab (2-Hr Block),PRACTICAL,2,Dr. M. Sundaram,LAB-SFT
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Tuesday,5,15:00 - 16:00,CS305,Computer Networks & Security,LECTURE,1,Dr. Rajesh Verma,LH-101
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Wednesday,0,09:00 - 10:00,CS303,Operating Systems & Kernels,LECTURE,1,Prof. Neha Sharma,LH-101
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Wednesday,1,10:00 - 11:00,CS302,Database Management Systems,LECTURE,1,Dr. M. Sundaram,LH-101
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Wednesday,2,11:00 - 12:00,CS301,Algorithms Tutorial & Analysis,TUTORIAL,1,Prof. A. Rao,LH-101
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Wednesday,4,14:00 - 15:00,CS305,Computer Networks & Security,LECTURE,1,Dr. Rajesh Verma,LH-101
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Thursday,0,09:00 - 10:00,CS304,Artificial Intelligence & Neural Nets,LECTURE,1,Dr. Vikram Kapoor,LH-101
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Thursday,1,10:00 - 11:00,CS305,Computer Networks & Security,LECTURE,1,Dr. Rajesh Verma,LH-101
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Thursday,4,14:00 - 15:00,CS393,OS & Systems Programming Lab (2-Hr Block),PRACTICAL,2,Prof. Neha Sharma,LAB-SYS
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Friday,0,09:00 - 10:00,CS301,Design & Analysis of Algorithms,LECTURE,1,Prof. A. Rao,LH-101
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Friday,1,10:00 - 11:00,CS302,Database Management Systems,LECTURE,1,Dr. M. Sundaram,LH-101
+CSE-3A,B.Tech Computer Science & Engineering (Year 3 - Sec A),Computer Science & Engineering,5,2026-2027,Friday,2,11:00 - 12:00,CS303,Operating Systems & Kernels,LECTURE,1,Prof. Neha Sharma,LH-101
+CSE-3B,B.Tech Computer Science & Engineering (Year 3 - Sec B),Computer Science & Engineering,5,2026-2027,Monday,0,09:00 - 10:00,CS302,Database Management Systems,LECTURE,1,Dr. M. Sundaram,LH-102
+CSE-3B,B.Tech Computer Science & Engineering (Year 3 - Sec B),Computer Science & Engineering,5,2026-2027,Monday,1,10:00 - 11:00,CS301,Design & Analysis of Algorithms,LECTURE,1,Prof. A. Rao,LH-102
+CSE-3B,B.Tech Computer Science & Engineering (Year 3 - Sec B),Computer Science & Engineering,5,2026-2027,Monday,4,14:00 - 15:00,CS392,DBMS Enterprise Lab (2-Hr Block),PRACTICAL,2,Dr. M. Sundaram,LAB-SFT
+CSE-3B,B.Tech Computer Science & Engineering (Year 3 - Sec B),Computer Science & Engineering,5,2026-2027,Tuesday,1,10:00 - 11:00,CS303,Operating Systems & Kernels,LECTURE,1,Prof. Neha Sharma,LH-102
+CSE-3B,B.Tech Computer Science & Engineering (Year 3 - Sec B),Computer Science & Engineering,5,2026-2027,Tuesday,2,11:00 - 12:00,CS304,Artificial Intelligence & Neural Nets,LECTURE,1,Dr. Vikram Kapoor,LH-102
+CSE-3B,B.Tech Computer Science & Engineering (Year 3 - Sec B),Computer Science & Engineering,5,2026-2027,Tuesday,4,14:00 - 15:00,CS393,OS & Systems Programming Lab (2-Hr Block),PRACTICAL,2,Prof. Neha Sharma,LAB-SYS
+CSE-3B,B.Tech Computer Science & Engineering (Year 3 - Sec B),Computer Science & Engineering,5,2026-2027,Wednesday,0,09:00 - 10:00,CS301,Design & Analysis of Algorithms,LECTURE,1,Prof. A. Rao,LH-102
+CSE-3B,B.Tech Computer Science & Engineering (Year 3 - Sec B),Computer Science & Engineering,5,2026-2027,Wednesday,1,10:00 - 11:00,CS305,Computer Networks & Security,LECTURE,1,Dr. Rajesh Verma,LH-102
+CSE-3B,B.Tech Computer Science & Engineering (Year 3 - Sec B),Computer Science & Engineering,5,2026-2027,Thursday,0,09:00 - 10:00,CS302,Database Management Systems,LECTURE,1,Dr. M. Sundaram,LH-102
+CSE-3B,B.Tech Computer Science & Engineering (Year 3 - Sec B),Computer Science & Engineering,5,2026-2027,Thursday,1,10:00 - 11:00,CS303,Operating Systems & Kernels,LECTURE,1,Prof. Neha Sharma,LH-102
+ECE-2A,B.Tech Electronics & Communication Engineering (Year 2 - Sec A),Electronics & Communication,3,2026-2027,Monday,0,09:00 - 10:00,EC201,Signals & Systems,LECTURE,1,Prof. Priyanka Sen,LH-201
+ECE-2A,B.Tech Electronics & Communication Engineering (Year 2 - Sec A),Electronics & Communication,3,2026-2027,Monday,1,10:00 - 11:00,EC202,Analog Electronic Circuits,LECTURE,1,Dr. Arvind Gupta,LH-201
+ECE-2A,B.Tech Electronics & Communication Engineering (Year 2 - Sec A),Electronics & Communication,3,2026-2027,Monday,4,14:00 - 15:00,EC291,Analog Hardware Studio (2-Hr Block),PRACTICAL,2,Dr. Arvind Gupta,LH-201
+ECE-2A,B.Tech Electronics & Communication Engineering (Year 2 - Sec A),Electronics & Communication,3,2026-2027,Tuesday,0,09:00 - 10:00,EC201,Signals & Systems,LECTURE,1,Prof. Priyanka Sen,LH-201
+ECE-2A,B.Tech Electronics & Communication Engineering (Year 2 - Sec A),Electronics & Communication,3,2026-2027,Tuesday,1,10:00 - 11:00,EC203,Electromagnetic Field Theory,LECTURE,1,Dr. Rajesh Verma,LH-201
+AIML-3A,B.Tech AI & Machine Learning (Year 3 - Sec A),Computer Science & Engineering (AI/ML),5,2026-2027,Monday,1,10:00 - 11:00,AI301,Deep Reinforcement Learning,LECTURE,1,Dr. Vikram Kapoor,LAB-AI
+AIML-3A,B.Tech AI & Machine Learning (Year 3 - Sec A),Computer Science & Engineering (AI/ML),5,2026-2027,Monday,2,11:00 - 12:00,AI302,NLP & Large Language Models,LECTURE,1,Prof. A. Rao,LAB-AI
+AIML-3A,B.Tech AI & Machine Learning (Year 3 - Sec A),Computer Science & Engineering (AI/ML),5,2026-2027,Wednesday,4,14:00 - 15:00,AI391,Foundation Models Studio (2-Hr Block),PRACTICAL,2,Dr. Vikram Kapoor,LAB-AI
+AIML-3A,B.Tech AI & Machine Learning (Year 3 - Sec A),Computer Science & Engineering (AI/ML),5,2026-2027,Thursday,2,11:00 - 12:00,AI301,Deep Reinforcement Learning,LECTURE,1,Dr. Vikram Kapoor,LAB-AI

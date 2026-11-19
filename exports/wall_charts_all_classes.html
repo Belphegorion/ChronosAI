@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ChronosAI — Multi-Class Institutional Timetable Wall Charts</title>
+  <style>
+    @page {
+      size: A4 landscape;
+      margin: 8mm 10mm 10mm 10mm;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 8.5pt;
+      line-height: 1.4;
+      color: #09090B;
+      background: #FFFFFF;
+      padding: 10px;
+    }
+    .cohort-sheet {
+      page-break-after: always;
+      break-after: page;
+      min-height: 94vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px;
+      margin-bottom: 25px;
+      border: 1.5px solid #09090B;
+    }
+    .cohort-sheet:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    .header-box {
+      border-bottom: 2px solid #09090B;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    .inst-title {
+      font-size: 14pt;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      text-transform: uppercase;
+    }
+    .cohort-title {
+      font-size: 11pt;
+      font-weight: 700;
+      color: #2563EB;
+      margin-top: 2px;
+    }
+    .meta-box {
+      text-align: right;
+      font-size: 7.5pt;
+      color: #52525B;
+    }
+    table.matrix {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      margin-bottom: 12px;
+    }
+    table.matrix th, table.matrix td {
+      border: 1px solid #D4D4D8;
+      padding: 6px;
+      vertical-align: top;
+      text-align: left;
+    }
+    table.matrix th {
+      background: #F4F4F5;
+      font-weight: 700;
+      text-align: center;
+      font-size: 7.5pt;
+      padding: 8px 4px;
+    }
+    .time-col {
+      width: 90px;
+      background: #FAFAFA;
+      font-weight: 700;
+      text-align: center !important;
+      font-size: 7pt;
+    }
+    .lunch-cell {
+      background: #F4F4F5;
+      text-align: center !important;
+      font-weight: 700;
+      color: #71717A;
+      font-size: 7.5pt;
+    }
+    .session-card {
+      border-left: 3.5px solid #2563EB;
+      background: #EFF6FF;
+      padding: 5px;
+      border-radius: 2px;
+    }
+    .session-practical {
+      border-left-color: #D97706;
+      background: #FEF3C7;
+    }
+    .session-code {
+      font-weight: 800;
+      font-size: 8pt;
+      color: #09090B;
+    }
+    .session-name {
+      font-size: 7pt;
+      color: #27272A;
+      margin-top: 1px;
+    }
+    .session-faculty {
+      font-size: 6.8pt;
+      font-weight: 600;
+      color: #4B5563;
+      margin-top: 3px;
+    }
+    .session-venue {
+      display: inline-block;
+      font-size: 6.5pt;
+      font-weight: 700;
+      background: #E5E7EB;
+      padding: 1px 4px;
+      border-radius: 2px;
+      margin-top: 2px;
+    }
+    .footer-box {
+      border-top: 1px solid #E4E4E7;
+      padding-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 7pt;
+      color: #71717A;
+    }
+    .sig-line {
+      width: 130px;
+      border-top: 1px dashed #71717A;
+      margin-top: 25px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="cohort-sheet">
+    <div>
+      <div class="header-box">
+        <div>
+          <div class="inst-title">COLLEGE OF ENGINEERING & TECHNOLOGY</div>
+          <div class="cohort-title">B.Tech Computer Science & Engineering (Year 3 - Sec A) (CSE-3A)</div>
+          <div style="font-size:7.5pt; color:#52525B; margin-top:2px;">
+            Department: Computer Science & Engineering &bull; Semester 5 &bull; Academic Year: 2026-2027
+          </div>
+        </div>
+        <div class="meta-box">
+          <div>Anchor Room: <strong>LH-101</strong></div>
+          <div>Faculty Advisor: <strong>Dr. Meenakshi Sundaram</strong></div>
+          <div>Enrolled: <strong>64 Students</strong></div>
+          <div style="color:#059669; font-weight:700;">Verified 100% Conflict-Free</div>
+        </div>
+      </div>
+
+      <table class="matrix">
+        <thead>
+          <tr>
+            <th style="width: 90px;">Time</th>
+            <th>Monday</th><th>Tuesday</th><th>Wednesday</th><th>Thursday</th><th>Friday</th>
+          </tr>
+        </thead>
+        <tbody>
+
+          <tr>
+            <td class="time-col">09:00 - 10:00<br><span style="font-size:6.5pt; color:#71717A;">Period 1</span></td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS301 </div>
+                <div class="session-name">Design & Analysis of Algorithms</div>
+                <div class="session-faculty">Prof. A. Rao</div>
+                <div class="session-venue">LH-101</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS304 </div>
+                <div class="session-name">Artificial Intelligence & Neural Nets</div>
+                <div class="session-faculty">Dr. Vikram Kapoor</div>
+                <div class="session-venue">LH-101</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS303 </div>
+                <div class="session-name">Operating Systems & Kernels</div>
+                <div class="session-faculty">Prof. Neha Sharma</div>
+                <div class="session-venue">LH-101</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS304 </div>
+                <div class="session-name">Artificial Intelligence & Neural Nets</div>
+                <div class="session-faculty">Dr. Vikram Kapoor</div>
+                <div class="session-venue">LH-101</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS301 </div>
+                <div class="session-name">Design & Analysis of Algorithms</div>
+                <div class="session-faculty">Prof. A. Rao</div>
+                <div class="session-venue">LH-101</div>
+              </div>
+            </td>
+</tr>
+
+          <tr>
+            <td class="time-col">10:00 - 11:00<br><span style="font-size:6.5pt; color:#71717A;">Period 2</span></td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS302 </div>
+                <div class="session-name">Database Management Systems</div>
+                <div class="session-faculty">Dr. M. Sundaram</div>
+                <div class="session-venue">LH-101</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS301 </div>
+                <div class="session-name">Design & Analysis of Algorithms</div>
+                <div class="session-faculty">Prof. A. Rao</div>
+                <div class="session-venue">LH-101</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS302 </div>
+                <div class="session-name">Database Management Systems</div>
+                <div class="session-faculty">Dr. M. Sundaram</div>
+                <div class="session-venue">LH-101</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS305 </div>
+                <div class="session-name">Computer Networks & Security</div>
+                <div class="session-faculty">Dr. Rajesh Verma</div>
+                <div class="session-venue">LH-101</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS302 </div>
+                <div class="session-name">Database Management Systems</div>
+                <div class="session-faculty">Dr. M. Sundaram</div>
+                <div class="session-venue">LH-101</div>
+              </div>
+            </td>
+</tr>
+
+          <tr>
+            <td class="time-col">11:00 - 12:00<br><span style="font-size:6.5pt; color:#71717A;">Period 3</span></td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS303 </div>
+                <div class="session-name">Operating Systems & Kernels</div>
+                <div class="session-faculty">Prof. Neha Sharma</div>
+                <div class="session-venue">LH-101</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card session-practical">
+                <div class="session-code">CS392 <span style="color:#D97706; font-size:6.5pt;">[2-Hr Block]</span></div>
+                <div class="session-name">DBMS Enterprise Lab (2-Hr Block)</div>
+                <div class="session-faculty">Dr. M. Sundaram</div>
+                <div class="session-venue">LAB-SFT</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS301 </div>
+                <div class="session-name">Algorithms Tutorial & Analysis</div>
+                <div class="session-faculty">Prof. A. Rao</div>
+                <div class="session-venue">LH-101</div>
+              </div>
+            </td>
+<td>&nbsp;</td>
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS303 </div>
+                <div class="session-name">Operating Systems & Kernels</div>
+                <div class="session-faculty">Prof. Neha Sharma</div>
+                <div class="session-venue">LH-101</div>
+              </div>
+            </td>
+</tr>
+
+          <tr>
+            <td class="time-col">12:00 - 13:00<br><span style="font-size:6.5pt; color:#71717A;">Period 4</span></td>
+<td>&nbsp;</td>
+            <td style="background:#FEF3C7; text-align:center; vertical-align:middle; color:#92400E; font-size:7pt;">
+              &uarr; CS392 Lab (Hour 2)
+            </td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">13:00 - 14:00</td>
+            <td colspan="5" class="lunch-cell">&mdash; LUNCH RECESS & CAMPUS TRANSIT RECESS (Zero Classes Permitted) &mdash;</td>
+          </tr>
+
+          <tr>
+            <td class="time-col">14:00 - 15:00<br><span style="font-size:6.5pt; color:#71717A;">Period 5</span></td>
+
+            <td>
+              <div class="session-card session-practical">
+                <div class="session-code">CS391 <span style="color:#D97706; font-size:6.5pt;">[2-Hr Block]</span></div>
+                <div class="session-name">AI & Data Engineering Studio (2-Hr Block)</div>
+                <div class="session-faculty">Dr. Vikram Kapoor</div>
+                <div class="session-venue">LAB-AI</div>
+              </div>
+            </td>
+<td>&nbsp;</td>
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS305 </div>
+                <div class="session-name">Computer Networks & Security</div>
+                <div class="session-faculty">Dr. Rajesh Verma</div>
+                <div class="session-venue">LH-101</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card session-practical">
+                <div class="session-code">CS393 <span style="color:#D97706; font-size:6.5pt;">[2-Hr Block]</span></div>
+                <div class="session-name">OS & Systems Programming Lab (2-Hr Block)</div>
+                <div class="session-faculty">Prof. Neha Sharma</div>
+                <div class="session-venue">LAB-SYS</div>
+              </div>
+            </td>
+<td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">15:00 - 16:00<br><span style="font-size:6.5pt; color:#71717A;">Period 6</span></td>
+
+            <td style="background:#FEF3C7; text-align:center; vertical-align:middle; color:#92400E; font-size:7pt;">
+              &uarr; CS391 Lab (Hour 2)
+            </td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS305 </div>
+                <div class="session-name">Computer Networks & Security</div>
+                <div class="session-faculty">Dr. Rajesh Verma</div>
+                <div class="session-venue">LH-101</div>
+              </div>
+            </td>
+<td>&nbsp;</td>
+            <td style="background:#FEF3C7; text-align:center; vertical-align:middle; color:#92400E; font-size:7pt;">
+              &uarr; CS393 Lab (Hour 2)
+            </td>
+<td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">16:00 - 17:00<br><span style="font-size:6.5pt; color:#71717A;">Period 7</span></td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+        </tbody>
+      </table>
+    </div>
+
+    <div class="footer-box">
+      <div>ChronosAI Academic Scheduling Engine &bull; Official Ratified Notice Board Timetable</div>
+      <div style="display:flex; gap: 40px;">
+        <div class="sig-line">Timetable Incharge</div>
+        <div class="sig-line">Head of Department</div>
+        <div class="sig-line">Dean of Academics</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cohort-sheet">
+    <div>
+      <div class="header-box">
+        <div>
+          <div class="inst-title">COLLEGE OF ENGINEERING & TECHNOLOGY</div>
+          <div class="cohort-title">B.Tech Computer Science & Engineering (Year 3 - Sec B) (CSE-3B)</div>
+          <div style="font-size:7.5pt; color:#52525B; margin-top:2px;">
+            Department: Computer Science & Engineering &bull; Semester 5 &bull; Academic Year: 2026-2027
+          </div>
+        </div>
+        <div class="meta-box">
+          <div>Anchor Room: <strong>LH-102</strong></div>
+          <div>Faculty Advisor: <strong>Prof. Neha Sharma</strong></div>
+          <div>Enrolled: <strong>62 Students</strong></div>
+          <div style="color:#059669; font-weight:700;">Verified 100% Conflict-Free</div>
+        </div>
+      </div>
+
+      <table class="matrix">
+        <thead>
+          <tr>
+            <th style="width: 90px;">Time</th>
+            <th>Monday</th><th>Tuesday</th><th>Wednesday</th><th>Thursday</th><th>Friday</th>
+          </tr>
+        </thead>
+        <tbody>
+
+          <tr>
+            <td class="time-col">09:00 - 10:00<br><span style="font-size:6.5pt; color:#71717A;">Period 1</span></td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS302 </div>
+                <div class="session-name">Database Management Systems</div>
+                <div class="session-faculty">Dr. M. Sundaram</div>
+                <div class="session-venue">LH-102</div>
+              </div>
+            </td>
+<td>&nbsp;</td>
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS301 </div>
+                <div class="session-name">Design & Analysis of Algorithms</div>
+                <div class="session-faculty">Prof. A. Rao</div>
+                <div class="session-venue">LH-102</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS302 </div>
+                <div class="session-name">Database Management Systems</div>
+                <div class="session-faculty">Dr. M. Sundaram</div>
+                <div class="session-venue">LH-102</div>
+              </div>
+            </td>
+<td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">10:00 - 11:00<br><span style="font-size:6.5pt; color:#71717A;">Period 2</span></td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS301 </div>
+                <div class="session-name">Design & Analysis of Algorithms</div>
+                <div class="session-faculty">Prof. A. Rao</div>
+                <div class="session-venue">LH-102</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS303 </div>
+                <div class="session-name">Operating Systems & Kernels</div>
+                <div class="session-faculty">Prof. Neha Sharma</div>
+                <div class="session-venue">LH-102</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS305 </div>
+                <div class="session-name">Computer Networks & Security</div>
+                <div class="session-faculty">Dr. Rajesh Verma</div>
+                <div class="session-venue">LH-102</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS303 </div>
+                <div class="session-name">Operating Systems & Kernels</div>
+                <div class="session-faculty">Prof. Neha Sharma</div>
+                <div class="session-venue">LH-102</div>
+              </div>
+            </td>
+<td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">11:00 - 12:00<br><span style="font-size:6.5pt; color:#71717A;">Period 3</span></td>
+<td>&nbsp;</td>
+            <td>
+              <div class="session-card ">
+                <div class="session-code">CS304 </div>
+                <div class="session-name">Artificial Intelligence & Neural Nets</div>
+                <div class="session-faculty">Dr. Vikram Kapoor</div>
+                <div class="session-venue">LH-102</div>
+              </div>
+            </td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">12:00 - 13:00<br><span style="font-size:6.5pt; color:#71717A;">Period 4</span></td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">13:00 - 14:00</td>
+            <td colspan="5" class="lunch-cell">&mdash; LUNCH RECESS & CAMPUS TRANSIT RECESS (Zero Classes Permitted) &mdash;</td>
+          </tr>
+
+          <tr>
+            <td class="time-col">14:00 - 15:00<br><span style="font-size:6.5pt; color:#71717A;">Period 5</span></td>
+
+            <td>
+              <div class="session-card session-practical">
+                <div class="session-code">CS392 <span style="color:#D97706; font-size:6.5pt;">[2-Hr Block]</span></div>
+                <div class="session-name">DBMS Enterprise Lab (2-Hr Block)</div>
+                <div class="session-faculty">Dr. M. Sundaram</div>
+                <div class="session-venue">LAB-SFT</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card session-practical">
+                <div class="session-code">CS393 <span style="color:#D97706; font-size:6.5pt;">[2-Hr Block]</span></div>
+                <div class="session-name">OS & Systems Programming Lab (2-Hr Block)</div>
+                <div class="session-faculty">Prof. Neha Sharma</div>
+                <div class="session-venue">LAB-SYS</div>
+              </div>
+            </td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">15:00 - 16:00<br><span style="font-size:6.5pt; color:#71717A;">Period 6</span></td>
+
+            <td style="background:#FEF3C7; text-align:center; vertical-align:middle; color:#92400E; font-size:7pt;">
+              &uarr; CS392 Lab (Hour 2)
+            </td>
+
+            <td style="background:#FEF3C7; text-align:center; vertical-align:middle; color:#92400E; font-size:7pt;">
+              &uarr; CS393 Lab (Hour 2)
+            </td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">16:00 - 17:00<br><span style="font-size:6.5pt; color:#71717A;">Period 7</span></td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+        </tbody>
+      </table>
+    </div>
+
+    <div class="footer-box">
+      <div>ChronosAI Academic Scheduling Engine &bull; Official Ratified Notice Board Timetable</div>
+      <div style="display:flex; gap: 40px;">
+        <div class="sig-line">Timetable Incharge</div>
+        <div class="sig-line">Head of Department</div>
+        <div class="sig-line">Dean of Academics</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cohort-sheet">
+    <div>
+      <div class="header-box">
+        <div>
+          <div class="inst-title">COLLEGE OF ENGINEERING & TECHNOLOGY</div>
+          <div class="cohort-title">B.Tech Electronics & Communication Engineering (Year 2 - Sec A) (ECE-2A)</div>
+          <div style="font-size:7.5pt; color:#52525B; margin-top:2px;">
+            Department: Electronics & Communication &bull; Semester 3 &bull; Academic Year: 2026-2027
+          </div>
+        </div>
+        <div class="meta-box">
+          <div>Anchor Room: <strong>LH-201</strong></div>
+          <div>Faculty Advisor: <strong>Prof. Priyanka Sen</strong></div>
+          <div>Enrolled: <strong>58 Students</strong></div>
+          <div style="color:#059669; font-weight:700;">Verified 100% Conflict-Free</div>
+        </div>
+      </div>
+
+      <table class="matrix">
+        <thead>
+          <tr>
+            <th style="width: 90px;">Time</th>
+            <th>Monday</th><th>Tuesday</th><th>Wednesday</th><th>Thursday</th><th>Friday</th>
+          </tr>
+        </thead>
+        <tbody>
+
+          <tr>
+            <td class="time-col">09:00 - 10:00<br><span style="font-size:6.5pt; color:#71717A;">Period 1</span></td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">EC201 </div>
+                <div class="session-name">Signals & Systems</div>
+                <div class="session-faculty">Prof. Priyanka Sen</div>
+                <div class="session-venue">LH-201</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">EC201 </div>
+                <div class="session-name">Signals & Systems</div>
+                <div class="session-faculty">Prof. Priyanka Sen</div>
+                <div class="session-venue">LH-201</div>
+              </div>
+            </td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">10:00 - 11:00<br><span style="font-size:6.5pt; color:#71717A;">Period 2</span></td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">EC202 </div>
+                <div class="session-name">Analog Electronic Circuits</div>
+                <div class="session-faculty">Dr. Arvind Gupta</div>
+                <div class="session-venue">LH-201</div>
+              </div>
+            </td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">EC203 </div>
+                <div class="session-name">Electromagnetic Field Theory</div>
+                <div class="session-faculty">Dr. Rajesh Verma</div>
+                <div class="session-venue">LH-201</div>
+              </div>
+            </td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">11:00 - 12:00<br><span style="font-size:6.5pt; color:#71717A;">Period 3</span></td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">12:00 - 13:00<br><span style="font-size:6.5pt; color:#71717A;">Period 4</span></td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">13:00 - 14:00</td>
+            <td colspan="5" class="lunch-cell">&mdash; LUNCH RECESS & CAMPUS TRANSIT RECESS (Zero Classes Permitted) &mdash;</td>
+          </tr>
+
+          <tr>
+            <td class="time-col">14:00 - 15:00<br><span style="font-size:6.5pt; color:#71717A;">Period 5</span></td>
+
+            <td>
+              <div class="session-card session-practical">
+                <div class="session-code">EC291 <span style="color:#D97706; font-size:6.5pt;">[2-Hr Block]</span></div>
+                <div class="session-name">Analog Hardware Studio (2-Hr Block)</div>
+                <div class="session-faculty">Dr. Arvind Gupta</div>
+                <div class="session-venue">LH-201</div>
+              </div>
+            </td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">15:00 - 16:00<br><span style="font-size:6.5pt; color:#71717A;">Period 6</span></td>
+
+            <td style="background:#FEF3C7; text-align:center; vertical-align:middle; color:#92400E; font-size:7pt;">
+              &uarr; EC291 Lab (Hour 2)
+            </td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">16:00 - 17:00<br><span style="font-size:6.5pt; color:#71717A;">Period 7</span></td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+        </tbody>
+      </table>
+    </div>
+
+    <div class="footer-box">
+      <div>ChronosAI Academic Scheduling Engine &bull; Official Ratified Notice Board Timetable</div>
+      <div style="display:flex; gap: 40px;">
+        <div class="sig-line">Timetable Incharge</div>
+        <div class="sig-line">Head of Department</div>
+        <div class="sig-line">Dean of Academics</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cohort-sheet">
+    <div>
+      <div class="header-box">
+        <div>
+          <div class="inst-title">COLLEGE OF ENGINEERING & TECHNOLOGY</div>
+          <div class="cohort-title">B.Tech AI & Machine Learning (Year 3 - Sec A) (AIML-3A)</div>
+          <div style="font-size:7.5pt; color:#52525B; margin-top:2px;">
+            Department: Computer Science & Engineering (AI/ML) &bull; Semester 5 &bull; Academic Year: 2026-2027
+          </div>
+        </div>
+        <div class="meta-box">
+          <div>Anchor Room: <strong>LAB-AI</strong></div>
+          <div>Faculty Advisor: <strong>Dr. Vikram Kapoor</strong></div>
+          <div>Enrolled: <strong>60 Students</strong></div>
+          <div style="color:#059669; font-weight:700;">Verified 100% Conflict-Free</div>
+        </div>
+      </div>
+
+      <table class="matrix">
+        <thead>
+          <tr>
+            <th style="width: 90px;">Time</th>
+            <th>Monday</th><th>Tuesday</th><th>Wednesday</th><th>Thursday</th><th>Friday</th>
+          </tr>
+        </thead>
+        <tbody>
+
+          <tr>
+            <td class="time-col">09:00 - 10:00<br><span style="font-size:6.5pt; color:#71717A;">Period 1</span></td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">10:00 - 11:00<br><span style="font-size:6.5pt; color:#71717A;">Period 2</span></td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">AI301 </div>
+                <div class="session-name">Deep Reinforcement Learning</div>
+                <div class="session-faculty">Dr. Vikram Kapoor</div>
+                <div class="session-venue">LAB-AI</div>
+              </div>
+            </td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">11:00 - 12:00<br><span style="font-size:6.5pt; color:#71717A;">Period 3</span></td>
+
+            <td>
+              <div class="session-card ">
+                <div class="session-code">AI302 </div>
+                <div class="session-name">NLP & Large Language Models</div>
+                <div class="session-faculty">Prof. A. Rao</div>
+                <div class="session-venue">LAB-AI</div>
+              </div>
+            </td>
+<td>&nbsp;</td><td>&nbsp;</td>
+            <td>
+              <div class="session-card ">
+                <div class="session-code">AI301 </div>
+                <div class="session-name">Deep Reinforcement Learning</div>
+                <div class="session-faculty">Dr. Vikram Kapoor</div>
+                <div class="session-venue">LAB-AI</div>
+              </div>
+            </td>
+<td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">12:00 - 13:00<br><span style="font-size:6.5pt; color:#71717A;">Period 4</span></td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">13:00 - 14:00</td>
+            <td colspan="5" class="lunch-cell">&mdash; LUNCH RECESS & CAMPUS TRANSIT RECESS (Zero Classes Permitted) &mdash;</td>
+          </tr>
+
+          <tr>
+            <td class="time-col">14:00 - 15:00<br><span style="font-size:6.5pt; color:#71717A;">Period 5</span></td>
+<td>&nbsp;</td><td>&nbsp;</td>
+            <td>
+              <div class="session-card session-practical">
+                <div class="session-code">AI391 <span style="color:#D97706; font-size:6.5pt;">[2-Hr Block]</span></div>
+                <div class="session-name">Foundation Models Studio (2-Hr Block)</div>
+                <div class="session-faculty">Dr. Vikram Kapoor</div>
+                <div class="session-venue">LAB-AI</div>
+              </div>
+            </td>
+<td>&nbsp;</td><td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">15:00 - 16:00<br><span style="font-size:6.5pt; color:#71717A;">Period 6</span></td>
+<td>&nbsp;</td><td>&nbsp;</td>
+            <td style="background:#FEF3C7; text-align:center; vertical-align:middle; color:#92400E; font-size:7pt;">
+              &uarr; AI391 Lab (Hour 2)
+            </td>
+<td>&nbsp;</td><td>&nbsp;</td></tr>
+
+          <tr>
+            <td class="time-col">16:00 - 17:00<br><span style="font-size:6.5pt; color:#71717A;">Period 7</span></td>
+<td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+        </tbody>
+      </table>
+    </div>
+
+    <div class="footer-box">
+      <div>ChronosAI Academic Scheduling Engine &bull; Official Ratified Notice Board Timetable</div>
+      <div style="display:flex; gap: 40px;">
+        <div class="sig-line">Timetable Incharge</div>
+        <div class="sig-line">Head of Department</div>
+        <div class="sig-line">Dean of Academics</div>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

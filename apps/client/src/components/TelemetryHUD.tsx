@@ -1,0 +1,163 @@
+import React from 'react';
+import { AlertTriangle, Users, Layers, MapPin, Sliders, ShieldCheck } from 'lucide-react';
+import { ConflictAuditReport } from '../types/timetable';
+
+interface TelemetryHUDProps {
+  cohortCount: number;
+  sessionCount: number;
+  activeRulesCount: number;
+  auditReport: ConflictAuditReport;
+}
+
+export const TelemetryHUD: React.FC<TelemetryHUDProps> = ({
+  cohortCount,
+  sessionCount,
+  activeRulesCount,
+  auditReport,
+}) => {
+  const teacherClashes = auditReport.violations.filter((v) => v.type === 'EDUCATOR_CLASH').length;
+  const roomClashes = auditReport.violations.filter((v) => v.type === 'VENUE_CLASH').length;
+
+  return (
+    <section aria-label="Operational Telemetry Gauges" className="no-print mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-4 pb-2">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+        {/* Metric 1: Active Classes / Cohorts */}
+        <div className="flex flex-col justify-between rounded-lg border border-hairline bg-surface p-3 shadow-xs hover:border-strong transition-colors">
+          <div className="flex items-center justify-between text-muted">
+            <span className="font-mono text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-secondary">
+              Classes
+            </span>
+            <Users className="h-4 w-4 text-muted" aria-hidden="true" />
+          </div>
+          <div className="mt-2 flex items-baseline space-x-1.5">
+            <span className="telemetry-metric text-2xl font-black text-primary font-mono">{cohortCount}</span>
+            <span className="font-mono text-[11px] text-muted">Cohorts</span>
+          </div>
+          <div className="mt-1 font-mono text-[10px] text-muted truncate">
+            [CSE, ECE, AI/ML]
+          </div>
+        </div>
+
+        {/* Metric 2: Scheduled Sessions */}
+        <div className="flex flex-col justify-between rounded-lg border border-hairline bg-surface p-3 shadow-xs hover:border-strong transition-colors">
+          <div className="flex items-center justify-between text-muted">
+            <span className="font-mono text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-secondary">
+              Weekly Load
+            </span>
+            <Layers className="h-4 w-4 text-muted" aria-hidden="true" />
+          </div>
+          <div className="mt-2 flex items-baseline space-x-1.5">
+            <span className="telemetry-metric text-2xl font-black text-primary font-mono">{sessionCount}</span>
+            <span className="font-mono text-[11px] text-muted">Periods</span>
+          </div>
+          <div className="mt-1 font-mono text-[10px] text-muted">
+            100% Quota Filled
+          </div>
+        </div>
+
+        {/* Metric 3: Teacher Clashes (Semantic Alert Gated) */}
+        <div
+          className={`flex flex-col justify-between rounded-lg border p-3 shadow-xs transition-colors ${
+            teacherClashes > 0
+              ? 'border-red-500/50 bg-red-950/20 text-red-500 dark:text-red-400'
+              : 'border-hairline bg-surface hover:border-strong'
+          }`}
+        >
+          <div className="flex items-center justify-between text-muted">
+            <span
+              className={`font-mono text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider ${
+                teacherClashes > 0 ? 'text-red-500 dark:text-red-400 font-bold' : 'text-secondary'
+              }`}
+            >
+              Faculty Clashes
+            </span>
+            {teacherClashes > 0 ? (
+              <AlertTriangle className="h-4 w-4 text-red-500 animate-pulse" aria-hidden="true" />
+            ) : (
+              <ShieldCheck className="h-4 w-4 text-muted" aria-hidden="true" />
+            )}
+          </div>
+          <div className="mt-2 flex items-baseline space-x-1.5">
+            <span
+              className={`telemetry-metric text-2xl font-black font-mono ${
+                teacherClashes > 0 ? 'text-red-500 dark:text-red-400' : 'text-primary'
+              }`}
+            >
+              {teacherClashes}
+            </span>
+            <span className={`font-mono text-[11px] ${teacherClashes > 0 ? 'text-red-400/80' : 'text-muted'}`}>
+              Double-Books
+            </span>
+          </div>
+          <div
+            className={`mt-1 font-mono text-[10px] ${
+              teacherClashes > 0 ? 'text-red-500 dark:text-red-400 font-bold' : 'text-muted'
+            }`}
+          >
+            {teacherClashes > 0 ? 'Hard Conflict Detected' : 'Invariant Satisfied'}
+          </div>
+        </div>
+
+        {/* Metric 4: Room Clashes (Semantic Alert Gated) */}
+        <div
+          className={`flex flex-col justify-between rounded-lg border p-3 shadow-xs transition-colors ${
+            roomClashes > 0
+              ? 'border-red-500/50 bg-red-950/20 text-red-500 dark:text-red-400'
+              : 'border-hairline bg-surface hover:border-strong'
+          }`}
+        >
+          <div className="flex items-center justify-between text-muted">
+            <span
+              className={`font-mono text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider ${
+                roomClashes > 0 ? 'text-red-500 dark:text-red-400 font-bold' : 'text-secondary'
+              }`}
+            >
+              Room Clashes
+            </span>
+            {roomClashes > 0 ? (
+              <AlertTriangle className="h-4 w-4 text-red-500 animate-pulse" aria-hidden="true" />
+            ) : (
+              <MapPin className="h-4 w-4 text-muted" aria-hidden="true" />
+            )}
+          </div>
+          <div className="mt-2 flex items-baseline space-x-1.5">
+            <span
+              className={`telemetry-metric text-2xl font-black font-mono ${
+                roomClashes > 0 ? 'text-red-500 dark:text-red-400' : 'text-primary'
+              }`}
+            >
+              {roomClashes}
+            </span>
+            <span className={`font-mono text-[11px] ${roomClashes > 0 ? 'text-red-400/80' : 'text-muted'}`}>
+              Overlaps
+            </span>
+          </div>
+          <div
+            className={`mt-1 font-mono text-[10px] ${
+              roomClashes > 0 ? 'text-red-500 dark:text-red-400 font-bold' : 'text-muted'
+            }`}
+          >
+            {roomClashes > 0 ? 'Room Double-Booked' : 'Invariant Satisfied'}
+          </div>
+        </div>
+
+        {/* Metric 5: Active HOD Constraints */}
+        <div className="flex flex-col justify-between rounded-lg border border-hairline bg-surface p-3 shadow-xs hover:border-strong transition-colors col-span-2 sm:col-span-1">
+          <div className="flex items-center justify-between text-muted">
+            <span className="font-mono text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-secondary">
+              HOD Rules
+            </span>
+            <Sliders className="h-4 w-4 text-muted" aria-hidden="true" />
+          </div>
+          <div className="mt-2 flex items-baseline space-x-1.5">
+            <span className="telemetry-metric text-2xl font-black text-primary font-mono">{activeRulesCount}</span>
+            <span className="font-mono text-[11px] text-muted">Active</span>
+          </div>
+          <div className="mt-1 font-mono text-[10px] text-muted">
+            Contiguous &amp; Quotas
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};

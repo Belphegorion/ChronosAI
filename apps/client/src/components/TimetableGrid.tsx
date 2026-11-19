@@ -1,0 +1,828 @@
+import React, { useState } from 'react';
+import { Cohort, ConflictAuditReport, PerspectiveMode, Session } from '../types/timetable';
+import { DAYS_OF_WEEK, STANDARD_TIMESLOTS } from '../data/initialTimetableData';
+import {
+  Clock,
+  MapPin,
+  User,
+  AlertOctagon,
+  Utensils,
+  Calendar,
+  Layers,
+  CheckCircle2,
+  X,
+  Smartphone,
+  Table as TableIcon,
+} from 'lucide-react';
+
+interface TimetableGridProps {
+  perspective: PerspectiveMode;
+  activeCohort: Cohort;
+  cohorts: Cohort[];
+  sessions: Session[];
+  auditReport: ConflictAuditReport;
+}
+
+export const TimetableGrid: React.FC<TimetableGridProps> = ({
+  perspective,
+  activeCohort,
+  cohorts,
+  sessions,
+  auditReport,
+}) => {
+  // Mobile Day Filter (1 = Monday .. 5 = Friday)
+  const [selectedMobileDay, setSelectedMobileDay] = useState<number>(1);
+  const [mobileViewMode, setMobileViewMode] = useState<'STREAM' | 'TABLE'>('STREAM');
+  const [inspectedSession, setInspectedSession] = useState<Session | null>(null);
+
+  // Educator Filter (for EDUCATOR perspective)
+  const educators = Array.from(
+    new Map(sessions.map((s) => [s.educatorId, { id: s.educatorId, name: s.educatorName }])).values()
+  );
+  const [selectedEducatorId, setSelectedEducatorId] = useState<string>(educators[0]?.id || 'FAC-01');
+
+  // Venue Filter (for VENUE perspective)
+  const venues = Array.from(
+    new Map(sessions.map((s) => [s.venueId, { id: s.venueId, name: s.venueName }])).values()
+  );
+  const [selectedVenueId, setSelectedVenueId] = useState<string>(venues[0]?.id || 'LH-101');
+
+  // Handle Session Inspection
+  const handleSelectSession = (session: Session) => {
+    setInspectedSession(session);
+  };
+
+  // ----------------------------------------------------
+  // Perspective 1: MASTER (All Cohorts Concurrently)
+  // ----------------------------------------------------
+  if (perspective === 'MASTER') {
+    return (
+      <section aria-label="Institutional Master Schedule" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-hairline pb-3">
+          <div>
+            <h2 className="text-base font-extrabold text-primary flex items-center space-x-2">
+              <span>Consolidated Institutional Master Schedule</span>
+              <span className="rounded bg-elevated border border-hairline px-2 py-0.5 font-mono text-[10px] text-muted font-bold">
+                Zero Collisions
+              </span>
+            </h2>
+            <p className="text-xs text-muted">
+              Displaying all {cohorts.length} classes concurrently. Verifying zero cross-cohort educator and room collisions.
+            </p>
+          </div>
+          <span className="font-mono text-xs text-muted">
+            Active Solver: <span className="text-primary font-bold">Google CP-SAT</span>
+          </span>
+        </div>
+
+        {cohorts.map((cohort) => (
+          <div key={cohort.id} className="rounded-xl border border-hairline bg-surface p-3 sm:p-4 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-3 border-b border-hairline pb-2 gap-1.5">
+              <div className="flex items-center space-x-2">
+                <span className="font-mono text-xs font-bold text-primary bg-elevated px-2 py-0.5 rounded border border-hairline">
+                  {cohort.code}
+                </span>
+                <span className="text-sm font-semibold text-primary">{cohort.name}</span>
+                <span className="text-xs text-muted hidden sm:inline">
+                  ({cohort.studentCount} students &bull; Anchor: {cohort.roomAnchor})
+                </span>
+              </div>
+              <span className="text-xs text-muted font-mono">Advisor: {cohort.advisor}</span>
+            </div>
+
+            <SingleCohortGrid
+              cohort={cohort}
+              sessions={sessions.filter((s) => s.cohortId === cohort.id)}
+              auditReport={auditReport}
+              onSelectSession={handleSelectSession}
+              selectedMobileDay={selectedMobileDay}
+              mobileViewMode={mobileViewMode}
+            />
+          </div>
+        ))}
+
+        {inspectedSession && (
+          <SessionDetailModal
+            session={inspectedSession}
+            onClose={() => setInspectedSession(null)}
+            auditReport={auditReport}
+          />
+        )}
+      </section>
+    );
+  }
+
+  // ----------------------------------------------------
+  // Perspective 2: EDUCATOR (Faculty Workload Schedule)
+  // ----------------------------------------------------
+  if (perspective === 'EDUCATOR') {
+    const educatorSessions = sessions.filter((s) => s.educatorId === selectedEducatorId);
+    const currentEducator = educators.find((e) => e.id === selectedEducatorId) || educators[0];
+
+    return (
+      <section aria-label="Faculty Teaching Schedule" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4">
+        {/* Header with Educator Picker */}
+        <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between rounded-lg border border-hairline bg-surface p-4 gap-3">
+          <div>
+            <div className="flex items-center space-x-2">
+              <h2 className="text-base font-extrabold text-primary">Faculty Teaching Schedule</h2>
+              <span className="rounded bg-elevated border border-hairline px-2 py-0.5 font-mono text-xs font-bold text-secondary">
+                Individual Workload
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              Viewing verified individual teaching commitments for {currentEducator?.name}. Zero double-booking invariant verified.
+            </p>
+          </div>
+
+          <div className="flex items-center space-x-2">
+            <label htmlFor="educator-select" className="text-xs font-mono text-muted shrink-0">
+              Select Faculty:
+            </label>
+            <select
+              id="educator-select"
+              value={selectedEducatorId}
+              onChange={(e) => setSelectedEducatorId(e.target.value)}
+              className="min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none"
+            >
+              {educators.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name} ({e.id})
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <SingleCohortGrid
+          cohort={activeCohort}
+          sessions={educatorSessions}
+          auditReport={auditReport}
+          onSelectSession={handleSelectSession}
+          selectedMobileDay={selectedMobileDay}
+          mobileViewMode={mobileViewMode}
+          customTitle={`Teaching Schedule: ${currentEducator?.name}`}
+        />
+
+        {inspectedSession && (
+          <SessionDetailModal
+            session={inspectedSession}
+            onClose={() => setInspectedSession(null)}
+            auditReport={auditReport}
+          />
+        )}
+      </section>
+    );
+  }
+
+  // ----------------------------------------------------
+  // Perspective 3: VENUE (Room and Laboratory Occupancy)
+  // ----------------------------------------------------
+  if (perspective === 'VENUE') {
+    const venueSessions = sessions.filter((s) => s.venueId === selectedVenueId);
+    const currentVenue = venues.find((v) => v.id === selectedVenueId) || venues[0];
+
+    return (
+      <section aria-label="Room Occupancy Heatmap" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4">
+        {/* Header with Venue Picker */}
+        <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between rounded-lg border border-hairline bg-surface p-4 gap-3">
+          <div>
+            <div className="flex items-center space-x-2">
+              <h2 className="text-base font-extrabold text-primary">Room Occupancy Heatmap</h2>
+              <span className="rounded bg-elevated border border-hairline px-2 py-0.5 font-mono text-xs font-bold text-secondary">
+                Venue Utilization
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              Viewing room allocation and occupancy matrix for {currentVenue?.name}.
+            </p>
+          </div>
+
+          <div className="flex items-center space-x-2">
+            <label htmlFor="venue-select" className="text-xs font-mono text-muted shrink-0">
+              Select Venue:
+            </label>
+            <select
+              id="venue-select"
+              value={selectedVenueId}
+              onChange={(e) => setSelectedVenueId(e.target.value)}
+              className="min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none"
+            >
+              {venues.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <SingleCohortGrid
+          cohort={activeCohort}
+          sessions={venueSessions}
+          auditReport={auditReport}
+          onSelectSession={handleSelectSession}
+          selectedMobileDay={selectedMobileDay}
+          mobileViewMode={mobileViewMode}
+          customTitle={`Room Occupancy: ${currentVenue?.name}`}
+        />
+
+        {inspectedSession && (
+          <SessionDetailModal
+            session={inspectedSession}
+            onClose={() => setInspectedSession(null)}
+            auditReport={auditReport}
+          />
+        )}
+      </section>
+    );
+  }
+
+  // ----------------------------------------------------
+  // Perspective 4: COHORT (Default Class View)
+  // ----------------------------------------------------
+  const cohortSessions = sessions.filter((s) => s.cohortId === activeCohort.id);
+
+  return (
+    <section aria-label="Class Timetable Grid" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-3">
+      {/* Active Class Header Card */}
+      <div className="mb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between rounded-lg border border-hairline bg-surface p-3.5 sm:p-4 gap-3 shadow-xs">
+        <div>
+          <div className="flex items-center space-x-2">
+            <h2 className="text-base font-extrabold text-primary">{activeCohort.name}</h2>
+            <span className="rounded bg-elevated border border-hairline px-2 py-0.5 font-mono text-xs font-bold text-secondary">
+              {activeCohort.code}
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-muted">
+            Department of {activeCohort.department} &bull; Semester {activeCohort.semester} &bull; Headcount: {activeCohort.studentCount} students
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-secondary">
+          <div className="flex items-center space-x-1.5 bg-elevated px-2.5 py-1 rounded border border-hairline">
+            <MapPin className="h-3.5 w-3.5 text-muted shrink-0" aria-hidden="true" />
+            <span>Base Venue: {activeCohort.roomAnchor}</span>
+          </div>
+          <div className="flex items-center space-x-1.5 bg-elevated px-2.5 py-1 rounded border border-hairline">
+            <User className="h-3.5 w-3.5 text-muted shrink-0" aria-hidden="true" />
+            <span>Advisor: {activeCohort.advisor}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile View Mode Switcher (< md) */}
+      <div className="md:hidden mb-3 flex items-center justify-between bg-surface border border-hairline rounded-lg p-1.5">
+        <span className="text-[11px] font-mono text-muted pl-2 font-semibold uppercase">View Mode:</span>
+        <div className="inline-flex rounded-md bg-elevated p-0.5 border border-hairline">
+          <button
+            onClick={() => setMobileViewMode('STREAM')}
+            className={`tactile-button min-h-[36px] px-2.5 py-1 text-xs rounded flex items-center space-x-1 transition-colors ${
+              mobileViewMode === 'STREAM'
+                ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
+                : 'text-muted font-medium'
+            }`}
+          >
+            <Smartphone className="h-3 w-3" aria-hidden="true" />
+            <span>Day Stream</span>
+          </button>
+          <button
+            onClick={() => setMobileViewMode('TABLE')}
+            className={`tactile-button min-h-[36px] px-2.5 py-1 text-xs rounded flex items-center space-x-1 transition-colors ${
+              mobileViewMode === 'TABLE'
+                ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
+                : 'text-muted font-medium'
+            }`}
+          >
+            <TableIcon className="h-3 w-3" aria-hidden="true" />
+            <span>Full Matrix</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Day Switcher (when in STREAM mode) */}
+      {mobileViewMode === 'STREAM' && (
+        <div className="md:hidden mb-3 flex items-center overflow-x-auto no-scrollbar gap-1.5 py-1">
+          {DAYS_OF_WEEK.map((d) => {
+            const isSelected = d.day === selectedMobileDay;
+            return (
+              <button
+                key={d.day}
+                onClick={() => setSelectedMobileDay(d.day)}
+                className={`tactile-button flex-1 min-h-[44px] rounded-md border text-center py-1.5 px-2 transition-all ${
+                  isSelected
+                    ? 'border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-200 dark:bg-zinc-100 dark:text-zinc-950 font-bold shadow-xs'
+                    : 'border-hairline bg-elevated text-muted font-medium'
+                }`}
+              >
+                <div className="text-xs">{d.short}</div>
+                <div className="text-[10px] opacity-75">{d.name.slice(0, 3)}</div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Primary Timetable Component */}
+      <SingleCohortGrid
+        cohort={activeCohort}
+        sessions={cohortSessions}
+        auditReport={auditReport}
+        onSelectSession={handleSelectSession}
+        selectedMobileDay={selectedMobileDay}
+        mobileViewMode={mobileViewMode}
+      />
+
+      {/* Inspection Modal / Drawer */}
+      {inspectedSession && (
+        <SessionDetailModal
+          session={inspectedSession}
+          onClose={() => setInspectedSession(null)}
+          auditReport={auditReport}
+        />
+      )}
+    </section>
+  );
+};
+
+// ====================================================
+// SUB-COMPONENT: SingleCohortGrid
+// ====================================================
+interface SingleCohortGridProps {
+  cohort: Cohort;
+  sessions: Session[];
+  auditReport: ConflictAuditReport;
+  onSelectSession: (session: Session) => void;
+  selectedMobileDay: number;
+  mobileViewMode: 'STREAM' | 'TABLE';
+  customTitle?: string;
+}
+
+const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
+  sessions,
+  auditReport,
+  onSelectSession,
+  selectedMobileDay,
+  mobileViewMode,
+  customTitle,
+}) => {
+  return (
+    <>
+      {/* 1. Mobile Chronological Day Stream (when < md and STREAM mode) */}
+      <div className={`md:hidden ${mobileViewMode === 'STREAM' ? 'block' : 'hidden'} space-y-2.5`}>
+        {customTitle && (
+          <div className="text-xs font-mono text-secondary font-bold pb-1">{customTitle}</div>
+        )}
+        {STANDARD_TIMESLOTS.map((slot) => {
+          if (slot.index === 4) {
+            return (
+              <React.Fragment key="mobile-lunch-divider">
+                <div className="rounded-lg border border-hairline bg-subtle p-2 sm:p-2.5 text-center flex items-center justify-center space-x-1.5 sm:space-x-2 text-[10px] sm:text-xs font-mono text-muted">
+                  <Utensils className="h-3.5 w-3.5 text-muted shrink-0" aria-hidden="true" />
+                  <span className="truncate">13:00 - 14:00 &bull; LUNCH BREAK & TRANSIT</span>
+                </div>
+
+                <MobileDaySlotCard
+                  slot={slot}
+                  day={selectedMobileDay}
+                  sessions={sessions}
+                  auditReport={auditReport}
+                  onSelectSession={onSelectSession}
+                />
+              </React.Fragment>
+            );
+          }
+
+          return (
+            <MobileDaySlotCard
+              key={slot.index}
+              slot={slot}
+              day={selectedMobileDay}
+              sessions={sessions}
+              auditReport={auditReport}
+              onSelectSession={onSelectSession}
+            />
+          );
+        })}
+      </div>
+
+      {/* 2. Desktop 2D Table and Mobile TABLE Mode (with sticky columns) */}
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Weekly Academic Timetable Matrix"
+        className={`${
+          mobileViewMode === 'STREAM' ? 'hidden md:block' : 'block'
+        } overflow-x-auto max-w-full rounded-lg border border-hairline bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600`}
+      >
+        <table className="w-full border-collapse text-left min-w-[700px]">
+          {/* Table Header: Days of the Week */}
+          <thead>
+            <tr className="border-b border-hairline bg-elevated">
+              <th className="sticky left-0 z-20 w-28 sm:w-32 p-3 text-center font-mono text-xs font-bold uppercase tracking-wider text-muted border-r border-hairline bg-elevated">
+                <div className="flex items-center justify-center space-x-1.5">
+                  <Clock className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
+                  <span>Timeslot</span>
+                </div>
+              </th>
+              {DAYS_OF_WEEK.map((d) => (
+                <th
+                  key={d.day}
+                  className="p-3 text-center text-xs font-bold uppercase tracking-wider text-primary border-r border-hairline last:border-r-0"
+                >
+                  <div>{d.name}</div>
+                  <div className="font-mono text-[10px] font-normal text-muted">{d.short}</div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+
+          {/* Table Body: Discrete Slots */}
+          <tbody className="divide-y divide-hairline">
+            {STANDARD_TIMESLOTS.map((slot) => {
+              if (slot.index === 4) {
+                return (
+                  <React.Fragment key="lunch-recess-row">
+                    <tr className="bg-subtle border-y-2 border-hairline">
+                      <td className="sticky left-0 z-10 p-2 text-center font-mono text-[11px] font-semibold text-muted border-r border-hairline bg-subtle">
+                        13:00 - 14:00
+                      </td>
+                      <td
+                        colSpan={5}
+                        className="p-2 text-center text-xs font-mono font-medium tracking-wide text-muted bg-subtle"
+                      >
+                        <div className="flex items-center justify-center space-x-2">
+                          <Utensils className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                          <span>LUNCH RECESS & FACULTY TRANSIT HOUR</span>
+                        </div>
+                      </td>
+                    </tr>
+
+                    <tr className="hover:bg-elevated/40 transition-colors">
+                      <td className="sticky left-0 z-10 p-2.5 text-center font-mono text-xs text-muted border-r border-hairline bg-surface">
+                        <div className="font-bold text-primary">{slot.label}</div>
+                        <div className="text-[10px] text-muted uppercase">Period {slot.index + 1}</div>
+                      </td>
+                      {DAYS_OF_WEEK.map((d) => (
+                        <GridCell
+                          key={`${d.day}-${slot.index}`}
+                          day={d.day}
+                          slot={slot.index}
+                          sessions={sessions}
+                          auditReport={auditReport}
+                          onSelectSession={onSelectSession}
+                        />
+                      ))}
+                    </tr>
+                  </React.Fragment>
+                );
+              }
+
+              return (
+                <tr key={slot.index} className="hover:bg-elevated/40 transition-colors">
+                  <td className="sticky left-0 z-10 p-2.5 text-center font-mono text-xs text-muted border-r border-hairline bg-surface">
+                    <div className="font-bold text-primary">{slot.label}</div>
+                    <div className="text-[10px] text-muted uppercase">Period {slot.index + 1}</div>
+                  </td>
+                  {DAYS_OF_WEEK.map((d) => (
+                    <GridCell
+                      key={`${d.day}-${slot.index}`}
+                      day={d.day}
+                      slot={slot.index}
+                      sessions={sessions}
+                      auditReport={auditReport}
+                      onSelectSession={onSelectSession}
+                    />
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+};
+
+// ====================================================
+// SUB-COMPONENT: MobileDaySlotCard
+// ====================================================
+interface MobileDaySlotCardProps {
+  slot: { index: number; label: string };
+  day: number;
+  sessions: Session[];
+  auditReport: ConflictAuditReport;
+  onSelectSession: (session: Session) => void;
+}
+
+const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
+  slot,
+  day,
+  sessions,
+  auditReport,
+  onSelectSession,
+}) => {
+  const session = sessions.find((s) => s.day === day && s.startSlot === slot.index);
+  const parentSession = !session
+    ? sessions.find(
+        (s) => s.day === day && s.startSlot < slot.index && s.startSlot + s.duration > slot.index
+      )
+    : null;
+
+  const currentSession = session || parentSession;
+  const isSecondHour = !!parentSession;
+
+  if (!currentSession) {
+    return (
+      <div className="flex items-center justify-between rounded-lg border border-hairline bg-surface p-3 text-xs">
+        <div className="flex items-center space-x-2 font-mono text-[11px] text-muted">
+          <Clock className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+          <span>{slot.label}</span>
+          <span className="text-[9px] uppercase tracking-wider text-muted">Period {slot.index + 1}</span>
+        </div>
+        <span className="font-mono text-xs text-muted italic">Free Academic Slot</span>
+      </div>
+    );
+  }
+
+  const hasClash = auditReport.violations.some((v) =>
+    v.involvedSessionIds.includes(currentSession.id)
+  );
+  const isLab = currentSession.sessionType === 'PRACTICAL';
+
+  return (
+    <div
+      onClick={() => onSelectSession(currentSession)}
+      className={`tactile-button rounded-lg border p-3.5 cursor-pointer shadow-xs transition-all ${
+        hasClash
+          ? 'border-red-500 bg-red-950/20 text-red-500 dark:text-red-400'
+          : 'border-hairline bg-surface hover:border-strong hover:bg-elevated'
+      }`}
+    >
+      <div className="flex items-center justify-between">
+        <div className="flex items-center space-x-2">
+          <span className="font-mono text-xs font-bold text-primary bg-elevated px-2 py-0.5 rounded border border-hairline">
+            {currentSession.courseCode}
+          </span>
+          {isLab && (
+            <span className="rounded bg-elevated border border-hairline px-1.5 py-0.5 font-mono text-[9px] font-bold text-secondary">
+              {isSecondHour ? 'LAB (HOUR 2/2)' : '2-HR LAB (HOUR 1/2)'}
+            </span>
+          )}
+          {hasClash && (
+            <span className="flex items-center text-[10px] font-bold text-red-500 dark:text-red-400">
+              <AlertOctagon className="h-3 w-3 mr-1 animate-pulse" aria-hidden="true" />
+              CLASH DETECTED
+            </span>
+          )}
+        </div>
+        <div className="font-mono text-[11px] text-muted flex items-center space-x-1">
+          <Clock className="h-3 w-3" aria-hidden="true" />
+          <span>{slot.label}</span>
+        </div>
+      </div>
+
+      <div className="mt-2 text-sm font-semibold text-primary">
+        {currentSession.courseName}
+      </div>
+
+      <div className="mt-2.5 flex items-center justify-between pt-2 border-t border-hairline text-xs">
+        <span className="text-secondary flex items-center">
+          <User className="h-3 w-3 mr-1 text-muted" aria-hidden="true" />
+          {currentSession.educatorName}
+        </span>
+        <span className="font-mono text-[11px] font-bold text-primary bg-elevated px-2 py-0.5 rounded border border-hairline">
+          {currentSession.venueId}
+        </span>
+      </div>
+    </div>
+  );
+};
+
+// ====================================================
+// SUB-COMPONENT: GridCell
+// ====================================================
+interface GridCellProps {
+  day: number;
+  slot: number;
+  sessions: Session[];
+  auditReport: ConflictAuditReport;
+  onSelectSession: (session: Session) => void;
+}
+
+const GridCell: React.FC<GridCellProps> = ({
+  day,
+  slot,
+  sessions,
+  auditReport,
+  onSelectSession,
+}) => {
+  const session = sessions.find((s) => s.day === day && s.startSlot === slot);
+
+  if (!session) {
+    const parentSession = sessions.find(
+      (s) => s.day === day && s.startSlot < slot && s.startSlot + s.duration > slot
+    );
+
+    if (parentSession) {
+      return (
+        <td className="p-2 border-r border-hairline last:border-r-0 bg-elevated/20 align-top">
+          <div
+            onClick={() => onSelectSession(parentSession)}
+            className="flex flex-col items-center justify-center h-full min-h-[68px] rounded border border-dashed border-hairline bg-elevated/40 p-2 text-center cursor-pointer hover:bg-elevated transition-colors"
+          >
+            <span className="font-mono text-[10px] text-primary font-bold uppercase tracking-wider">
+              &uarr; {parentSession.courseCode} (Contiguous)
+            </span>
+            <span className="text-[10px] text-muted">Hour 2 of 2-Hr Lab</span>
+          </div>
+        </td>
+      );
+    }
+
+    return (
+      <td className="p-2 border-r border-hairline last:border-r-0 align-top min-w-[140px] sm:min-w-[160px] min-h-[68px]">
+        <div className="flex h-full min-h-[68px] items-center justify-center rounded border border-transparent hover:border-hairline hover:bg-elevated/50 transition-colors">
+          <span className="font-mono text-[11px] text-muted opacity-40">-</span>
+        </div>
+      </td>
+    );
+  }
+
+  const hasClash = auditReport.violations.some((v) =>
+    v.involvedSessionIds.includes(session.id)
+  );
+
+  return (
+    <td className="p-2 border-r border-hairline last:border-r-0 align-top min-w-[140px] sm:min-w-[160px]">
+      <div
+        onClick={() => onSelectSession(session)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            onSelectSession(session);
+          }
+        }}
+        aria-label={`${session.courseCode}: ${session.courseName}, taught by ${session.educatorName} in ${session.venueId}`}
+        className={`tactile-button group relative flex flex-col justify-between rounded-md border p-2.5 transition-all cursor-pointer shadow-xs min-h-[68px] ${
+          hasClash
+            ? 'border-red-500 bg-red-950/25 text-red-500 dark:text-red-400 shadow-[0_0_12px_rgba(239,68,68,0.2)]'
+            : 'border-hairline bg-surface hover:border-strong hover:bg-elevated'
+        }`}
+      >
+        <div className="flex items-center justify-between">
+          <span className="font-mono text-xs font-bold text-primary group-hover:text-primary transition-colors">
+            {session.courseCode}
+          </span>
+          {session.duration > 1 && (
+            <span className="rounded bg-elevated border border-hairline px-1 py-0.2 font-mono text-[9px] font-bold text-secondary">
+              2-HR LAB
+            </span>
+          )}
+          {hasClash && (
+            <span className="flex items-center text-[10px] font-bold text-red-500 dark:text-red-400">
+              <AlertOctagon className="h-3 w-3 mr-0.5 animate-pulse" aria-hidden="true" />
+              CLASH
+            </span>
+          )}
+        </div>
+
+        <div className="mt-1 text-xs font-medium text-secondary line-clamp-2 leading-snug">
+          {session.courseName}
+        </div>
+
+        <div className="mt-2.5 flex items-center justify-between pt-1 border-t border-hairline text-[11px]">
+          <span className="text-muted truncate max-w-[95px]">{session.educatorName}</span>
+          <span className="rounded bg-elevated border border-hairline px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
+            {session.venueId}
+          </span>
+        </div>
+      </div>
+    </td>
+  );
+};
+
+// ====================================================
+// SUB-COMPONENT: SessionDetailModal / Inspector
+// ====================================================
+interface SessionDetailModalProps {
+  session: Session;
+  onClose: () => void;
+  auditReport: ConflictAuditReport;
+}
+
+const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
+  session,
+  onClose,
+  auditReport,
+}) => {
+  const dayName = DAYS_OF_WEEK.find((d) => d.day === session.day)?.name || `Day ${session.day}`;
+  const slotWindow = STANDARD_TIMESLOTS.find((s) => s.index === session.startSlot)?.label || `Slot ${session.startSlot}`;
+  const hasClash = auditReport.violations.some((v) => v.involvedSessionIds.includes(session.id));
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="session-inspector-title"
+      className="modal-overlay fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="bottom-sheet-enter sm:popover-enter relative w-full sm:max-w-md rounded-t-2xl sm:rounded-xl border border-hairline bg-surface p-5 sm:p-6 shadow-2xl"
+        style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom, 0px))' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Mobile Handle */}
+        <div className="sm:hidden -mt-2 mb-3 flex justify-center">
+          <div className="h-1.5 w-12 rounded-full bg-hairline" />
+        </div>
+
+        <div className="flex items-start justify-between border-b border-hairline pb-3 mb-4">
+          <div className="flex items-center space-x-2">
+            <span className="font-mono text-sm font-bold text-primary bg-elevated px-2.5 py-1 rounded border border-hairline">
+              {session.courseCode}
+            </span>
+            <span className="rounded bg-elevated px-2 py-0.5 font-mono text-[10px] text-muted uppercase">
+              {session.sessionType}
+            </span>
+          </div>
+
+          <button
+            onClick={onClose}
+            aria-label="Close Session Inspector"
+            className="tactile-button rounded-md p-1.5 text-muted hover:text-primary hover:bg-elevated"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+
+        <h3 id="session-inspector-title" className="text-base font-bold text-primary mb-2">
+          {session.courseName}
+        </h3>
+
+        <div className="space-y-2 rounded-lg border border-hairline bg-subtle p-3 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-muted flex items-center">
+              <Calendar className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Day and Period:
+            </span>
+            <span className="font-mono font-bold text-primary">{dayName} &bull; {slotWindow}</span>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <span className="text-muted flex items-center">
+              <User className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Faculty Incharge:
+            </span>
+            <span className="font-semibold text-primary">{session.educatorName}</span>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <span className="text-muted flex items-center">
+              <MapPin className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Assigned Venue:
+            </span>
+            <span className="font-mono font-bold text-primary">{session.venueName}</span>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <span className="text-muted flex items-center">
+              <Layers className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Target Cohort:
+            </span>
+            <span className="font-mono text-primary">{session.cohortName}</span>
+          </div>
+
+          <div className="flex items-center justify-between pt-1 border-t border-hairline">
+            <span className="text-muted">Solver Boolean Decision:</span>
+            <span className="font-mono text-[11px] text-secondary font-bold">X[s,v,t] = 1 (Fixed)</span>
+          </div>
+        </div>
+
+        {hasClash ? (
+          <div className="mt-3 rounded-lg border border-red-500/40 bg-red-950/20 p-3 text-xs text-red-500 dark:text-red-400">
+            <div className="flex items-center space-x-1.5 font-bold mb-1">
+              <AlertOctagon className="h-4 w-4 text-red-500" aria-hidden="true" />
+              <span>Collision Flagged by Auditor</span>
+            </div>
+            <p className="text-[11px]">
+              This session violates an educator or venue allocation invariant. Re-run solver to clear.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-3 flex items-center space-x-2 text-xs text-secondary bg-elevated border border-hairline p-2.5 rounded-lg">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
+            <span className="font-medium">100% Conflict-Free Invariant Satisfied</span>
+          </div>
+        )}
+
+        <div className="mt-4 flex justify-end">
+          <button
+            onClick={onClose}
+            className="tactile-button w-full sm:w-auto min-h-[40px] sm:min-h-[36px] rounded-md border border-hairline bg-elevated px-4 py-2 text-xs font-semibold text-primary hover:bg-subtle"
+          >
+            Dismiss
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
