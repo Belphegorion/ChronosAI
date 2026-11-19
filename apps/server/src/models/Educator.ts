@@ -1,0 +1,103 @@
+import { Schema, model, type Document, type Model, type Types } from 'mongoose';
+import { tenantScopingPlugin } from '../plugins/tenantScopingPlugin.js';
+
+export interface IEducatorSlot {
+  day: number;
+  slot: number;
+}
+
+export interface IEducatorDocument extends Document {
+  institutionId: Types.ObjectId;
+  employeeCode: string;
+  name: string;
+  email: string;
+  departmentId: Types.ObjectId;
+  qualifiedCourseIds: Types.ObjectId[];
+  maxHoursPerDay: number;
+  maxHoursPerWeek: number;
+  unavailableSlots: IEducatorSlot[];
+  preferredSlots: IEducatorSlot[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const SlotSchema = new Schema<IEducatorSlot>(
+  {
+    day: { type: Number, required: true },
+    slot: { type: Number, required: true },
+  },
+  { _id: false }
+);
+
+export const EducatorSchema = new Schema<IEducatorDocument>(
+  {
+    institutionId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Institution',
+      required: true,
+      index: true,
+    },
+    employeeCode: {
+      type: String,
+      required: true,
+      uppercase: true,
+      trim: true,
+    },
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    email: {
+      type: String,
+      required: true,
+      lowercase: true,
+      trim: true,
+    },
+    departmentId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Department',
+      required: true,
+      index: true,
+    },
+    qualifiedCourseIds: {
+      type: [{ type: Schema.Types.ObjectId, ref: 'Course' }],
+      default: [],
+    },
+    maxHoursPerDay: {
+      type: Number,
+      required: true,
+      default: 4,
+      min: 1,
+      max: 16,
+    },
+    maxHoursPerWeek: {
+      type: Number,
+      required: true,
+      default: 18,
+      min: 1,
+      max: 80,
+    },
+    unavailableSlots: {
+      type: [SlotSchema],
+      default: [],
+    },
+    preferredSlots: {
+      type: [SlotSchema],
+      default: [],
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+EducatorSchema.plugin(tenantScopingPlugin);
+EducatorSchema.index({ institutionId: 1, employeeCode: 1 }, { unique: true });
+EducatorSchema.index({ institutionId: 1, email: 1 }, { unique: true });
+EducatorSchema.index({ institutionId: 1, departmentId: 1 });
+
+export const Educator: Model<IEducatorDocument> = model<IEducatorDocument>(
+  'Educator',
+  EducatorSchema
+);

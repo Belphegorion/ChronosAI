@@ -1,0 +1,1388 @@
+import type { Request, Response } from 'express';
+import {
+  Department,
+  Program,
+  Cohort,
+  StudentGroup,
+  VenueType,
+  Venue,
+  Educator,
+  Course,
+  ElectiveBasket,
+  CourseOffering,
+  DynamicHODRule,
+  Institution,
+} from '../models/index.js';
+import {
+  canFitOfferingDuration,
+  checkIntervalBreakStraddle,
+  validateSlotIndices,
+} from '../utils/timeConfigValidator.js';
+import {
+  DepartmentSchema,
+  ProgramSchema,
+  CohortSchema,
+  StudentGroupSchema,
+  VenueTypeSchema,
+  VenueSchema,
+  EducatorSchema,
+  CourseSchema,
+  ElectiveBasketSchema,
+  CourseOfferingSchema,
+  DynamicHODRuleSchema,
+} from '@chronosai/shared-types';
+
+const DEFAULT_TIME_CONFIG = {
+  days: [1, 2, 3, 4, 5],
+  dayStart: '09:00',
+  slotMinutes: 60,
+  slotsPerDay: 7,
+  breaks: [],
+};
+
+async function getTimeConfig(institutionId: any) {
+  const institution = await Institution.findById(institutionId);
+  return institution?.timeConfig || DEFAULT_TIME_CONFIG;
+}
+
+// ----------------- DEPARTMENTS -----------------
+export const getDepartments = async (req: Request, res: Response) => {
+  const filter: any = {};
+  if (req.user?.role === 'HOD' && req.user.departmentId) {
+    filter._id = req.user.departmentId;
+  }
+  const items = await Department.find(filter).sort({ name: 1 });
+  res.status(200).json(items);
+};
+
+export const getDepartmentById = async (req: Request, res: Response) => {
+  const item = await Department.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Department Not Found',
+      status: 404,
+      detail: `Department with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json(item);
+};
+
+export const createDepartment = async (req: Request, res: Response) => {
+  const parseResult = DepartmentSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(422).json({
+      type: 'https://chronosai.internal/errors/validation-failed',
+      title: 'Validation Failed',
+      status: 422,
+      detail: 'Department validation failed',
+      errors: parseResult.error.errors,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const existing = await Department.findOne({ code: parseResult.data.code });
+  if (existing) {
+    res.status(409).json({
+      type: 'https://chronosai.internal/errors/conflict',
+      title: 'Conflict',
+      status: 409,
+      detail: `Department code '${parseResult.data.code}' already exists`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const item = await Department.create(parseResult.data);
+  res.status(201).json(item);
+};
+
+export const updateDepartment = async (req: Request, res: Response) => {
+  const item = await Department.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Department Not Found',
+      status: 404,
+      detail: `Department with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  if (req.body.code && req.body.code !== item.code) {
+    const existing = await Department.findOne({ code: req.body.code });
+    if (existing) {
+      res.status(409).json({
+        type: 'https://chronosai.internal/errors/conflict',
+        title: 'Conflict',
+        status: 409,
+        detail: `Department code '${req.body.code}' already exists`,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  Object.assign(item, req.body);
+  await item.save();
+  res.status(200).json(item);
+};
+
+export const deleteDepartment = async (req: Request, res: Response) => {
+  const item = await Department.findByIdAndDelete(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Department Not Found',
+      status: 404,
+      detail: `Department with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json({ success: true, deletedId: req.params.id });
+};
+
+// ----------------- PROGRAMS -----------------
+export const getPrograms = async (req: Request, res: Response) => {
+  const filter: any = {};
+  if (req.query.departmentId) filter.departmentId = req.query.departmentId;
+  if (req.user?.role === 'HOD' && req.user.departmentId) {
+    filter.departmentId = req.user.departmentId;
+  }
+  const items = await Program.find(filter).sort({ name: 1 });
+  res.status(200).json(items);
+};
+
+export const getProgramById = async (req: Request, res: Response) => {
+  const item = await Program.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Program Not Found',
+      status: 404,
+      detail: `Program with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json(item);
+};
+
+export const createProgram = async (req: Request, res: Response) => {
+  const parseResult = ProgramSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(422).json({
+      type: 'https://chronosai.internal/errors/validation-failed',
+      title: 'Validation Failed',
+      status: 422,
+      detail: 'Program validation failed',
+      errors: parseResult.error.errors,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const existing = await Program.findOne({ code: parseResult.data.code });
+  if (existing) {
+    res.status(409).json({
+      type: 'https://chronosai.internal/errors/conflict',
+      title: 'Conflict',
+      status: 409,
+      detail: `Program code '${parseResult.data.code}' already exists`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const item = await Program.create(parseResult.data);
+  res.status(201).json(item);
+};
+
+export const updateProgram = async (req: Request, res: Response) => {
+  const item = await Program.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Program Not Found',
+      status: 404,
+      detail: `Program with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  if (req.body.code && req.body.code !== item.code) {
+    const existing = await Program.findOne({ code: req.body.code });
+    if (existing) {
+      res.status(409).json({
+        type: 'https://chronosai.internal/errors/conflict',
+        title: 'Conflict',
+        status: 409,
+        detail: `Program code '${req.body.code}' already exists`,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  Object.assign(item, req.body);
+  await item.save();
+  res.status(200).json(item);
+};
+
+export const deleteProgram = async (req: Request, res: Response) => {
+  const item = await Program.findByIdAndDelete(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Program Not Found',
+      status: 404,
+      detail: `Program with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json({ success: true, deletedId: req.params.id });
+};
+
+// ----------------- COHORTS & BULK GENERATOR -----------------
+export const getCohorts = async (req: Request, res: Response) => {
+  const filter: any = {};
+  if (req.query.departmentId) filter.departmentId = req.query.departmentId;
+  if (req.query.programId) filter.programId = req.query.programId;
+  if (req.user?.role === 'HOD' && req.user.departmentId) {
+    filter.departmentId = req.user.departmentId;
+  }
+  const items = await Cohort.find(filter).sort({ code: 1 });
+  res.status(200).json(items);
+};
+
+export const getCohortById = async (req: Request, res: Response) => {
+  const item = await Cohort.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Cohort Not Found',
+      status: 404,
+      detail: `Cohort with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json(item);
+};
+
+export const createCohort = async (req: Request, res: Response) => {
+  const parseResult = CohortSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(422).json({
+      type: 'https://chronosai.internal/errors/validation-failed',
+      title: 'Validation Failed',
+      status: 422,
+      detail: 'Cohort validation failed',
+      errors: parseResult.error.errors,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const existing = await Cohort.findOne({ code: parseResult.data.code });
+  if (existing) {
+    res.status(409).json({
+      type: 'https://chronosai.internal/errors/conflict',
+      title: 'Conflict',
+      status: 409,
+      detail: `Cohort code '${parseResult.data.code}' already exists`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const item = await Cohort.create(parseResult.data);
+  res.status(201).json(item);
+};
+
+export const updateCohort = async (req: Request, res: Response) => {
+  const item = await Cohort.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Cohort Not Found',
+      status: 404,
+      detail: `Cohort with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  if (req.body.code && req.body.code !== item.code) {
+    const existing = await Cohort.findOne({ code: req.body.code });
+    if (existing) {
+      res.status(409).json({
+        type: 'https://chronosai.internal/errors/conflict',
+        title: 'Conflict',
+        status: 409,
+        detail: `Cohort code '${req.body.code}' already exists`,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  Object.assign(item, req.body);
+  await item.save();
+  res.status(200).json(item);
+};
+
+export const deleteCohort = async (req: Request, res: Response) => {
+  const item = await Cohort.findByIdAndDelete(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Cohort Not Found',
+      status: 404,
+      detail: `Cohort with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json({ success: true, deletedId: req.params.id });
+};
+
+export const bulkGenerateCohorts = async (req: Request, res: Response) => {
+  const { departmentId, programId, academicYear, semester, sections, headcount, baseVenueId } = req.body;
+
+  if (!departmentId || !programId || !academicYear || !sections || !headcount) {
+    res.status(400).json({
+      type: 'https://chronosai.internal/errors/bad-request',
+      title: 'Missing Required Fields',
+      status: 400,
+      detail: 'departmentId, programId, academicYear, sections, and headcount are required.',
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const [dept, prog] = await Promise.all([
+    Department.findById(departmentId),
+    Program.findById(programId),
+  ]);
+
+  if (!dept || !prog) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Department or Program Not Found',
+      status: 404,
+      detail: 'Specified department or program does not exist.',
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  let sectionList: string[] = [];
+  if (Array.isArray(sections)) {
+    sectionList = sections.map((s) => String(s).trim().toUpperCase());
+  } else if (typeof sections === 'string') {
+    if (sections.includes('-')) {
+      const [start, end] = sections.split('-').map((s) => s.trim().toUpperCase());
+      const startCharCode = start.charCodeAt(0);
+      const endCharCode = end.charCodeAt(0);
+      for (let c = startCharCode; c <= endCharCode; c++) {
+        sectionList.push(String.fromCharCode(c));
+      }
+    } else {
+      sectionList = sections.split(',').map((s) => s.trim().toUpperCase());
+    }
+  }
+
+  const sem = semester ?? (Number(academicYear) * 2 - 1);
+  const created: any[] = [];
+
+  for (const sec of sectionList) {
+    const code = `${dept.code}-${academicYear}${sec}`;
+    const name = `${prog.name} Year ${academicYear} Section ${sec}`;
+
+    let cohort = await Cohort.findOne({ code });
+    if (!cohort) {
+      cohort = await Cohort.create({
+        departmentId: dept._id,
+        programId: prog._id,
+        code,
+        name,
+        academicYear: Number(academicYear),
+        semester: Number(sem),
+        section: sec,
+        headcount: Number(headcount),
+        baseVenueId,
+      });
+    }
+    created.push(cohort);
+  }
+
+  res.status(201).json({
+    created,
+    count: created.length,
+  });
+};
+
+// ----------------- STUDENT GROUPS -----------------
+export const getStudentGroups = async (req: Request, res: Response) => {
+  const filter: any = {};
+  if (req.query.cohortId) filter.cohortId = req.query.cohortId;
+  const items = await StudentGroup.find(filter).sort({ code: 1 });
+  res.status(200).json(items);
+};
+
+export const getStudentGroupById = async (req: Request, res: Response) => {
+  const item = await StudentGroup.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'StudentGroup Not Found',
+      status: 404,
+      detail: `StudentGroup with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json(item);
+};
+
+export const createStudentGroup = async (req: Request, res: Response) => {
+  const parseResult = StudentGroupSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(422).json({
+      type: 'https://chronosai.internal/errors/validation-failed',
+      title: 'Validation Failed',
+      status: 422,
+      detail: 'StudentGroup validation failed',
+      errors: parseResult.error.errors,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const existing = await StudentGroup.findOne({ code: parseResult.data.code });
+  if (existing) {
+    res.status(409).json({
+      type: 'https://chronosai.internal/errors/conflict',
+      title: 'Conflict',
+      status: 409,
+      detail: `StudentGroup code '${parseResult.data.code}' already exists`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const item = await StudentGroup.create(parseResult.data);
+  res.status(201).json(item);
+};
+
+export const updateStudentGroup = async (req: Request, res: Response) => {
+  const item = await StudentGroup.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'StudentGroup Not Found',
+      status: 404,
+      detail: `StudentGroup with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  if (req.body.code && req.body.code !== item.code) {
+    const existing = await StudentGroup.findOne({ code: req.body.code });
+    if (existing) {
+      res.status(409).json({
+        type: 'https://chronosai.internal/errors/conflict',
+        title: 'Conflict',
+        status: 409,
+        detail: `StudentGroup code '${req.body.code}' already exists`,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  Object.assign(item, req.body);
+  await item.save();
+  res.status(200).json(item);
+};
+
+export const deleteStudentGroup = async (req: Request, res: Response) => {
+  const item = await StudentGroup.findByIdAndDelete(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'StudentGroup Not Found',
+      status: 404,
+      detail: `StudentGroup with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json({ success: true, deletedId: req.params.id });
+};
+
+// ----------------- VENUE TYPES -----------------
+export const getVenueTypes = async (_req: Request, res: Response) => {
+  const items = await VenueType.find({}).sort({ code: 1 });
+  res.status(200).json(items);
+};
+
+export const getVenueTypeById = async (req: Request, res: Response) => {
+  const item = await VenueType.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'VenueType Not Found',
+      status: 404,
+      detail: `VenueType with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json(item);
+};
+
+export const createVenueType = async (req: Request, res: Response) => {
+  const parseResult = VenueTypeSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(422).json({
+      type: 'https://chronosai.internal/errors/validation-failed',
+      title: 'Validation Failed',
+      status: 422,
+      detail: 'VenueType validation failed',
+      errors: parseResult.error.errors,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const existing = await VenueType.findOne({ code: parseResult.data.code });
+  if (existing) {
+    res.status(409).json({
+      type: 'https://chronosai.internal/errors/conflict',
+      title: 'Conflict',
+      status: 409,
+      detail: `VenueType code '${parseResult.data.code}' already exists`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const item = await VenueType.create(parseResult.data);
+  res.status(201).json(item);
+};
+
+export const updateVenueType = async (req: Request, res: Response) => {
+  const item = await VenueType.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'VenueType Not Found',
+      status: 404,
+      detail: `VenueType with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  if (req.body.code && req.body.code !== item.code) {
+    const existing = await VenueType.findOne({ code: req.body.code });
+    if (existing) {
+      res.status(409).json({
+        type: 'https://chronosai.internal/errors/conflict',
+        title: 'Conflict',
+        status: 409,
+        detail: `VenueType code '${req.body.code}' already exists`,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  Object.assign(item, req.body);
+  await item.save();
+  res.status(200).json(item);
+};
+
+export const deleteVenueType = async (req: Request, res: Response) => {
+  const item = await VenueType.findByIdAndDelete(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'VenueType Not Found',
+      status: 404,
+      detail: `VenueType with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json({ success: true, deletedId: req.params.id });
+};
+
+// ----------------- VENUES -----------------
+export const getVenues = async (req: Request, res: Response) => {
+  const filter: any = {};
+  if (req.query.venueTypeId) filter.venueTypeId = req.query.venueTypeId;
+  const items = await Venue.find(filter).sort({ code: 1 });
+  res.status(200).json(items);
+};
+
+export const getVenueById = async (req: Request, res: Response) => {
+  const item = await Venue.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Venue Not Found',
+      status: 404,
+      detail: `Venue with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json(item);
+};
+
+export const createVenue = async (req: Request, res: Response) => {
+  const parseResult = VenueSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(422).json({
+      type: 'https://chronosai.internal/errors/validation-failed',
+      title: 'Validation Failed',
+      status: 422,
+      detail: 'Venue validation failed',
+      errors: parseResult.error.errors,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const existing = await Venue.findOne({ code: parseResult.data.code });
+  if (existing) {
+    res.status(409).json({
+      type: 'https://chronosai.internal/errors/conflict',
+      title: 'Conflict',
+      status: 409,
+      detail: `Venue code '${parseResult.data.code}' already exists`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const timeConfig = await getTimeConfig(req.user?.institutionId);
+  if (parseResult.data.unavailableSlots && parseResult.data.unavailableSlots.length > 0) {
+    const slotCheck = validateSlotIndices(parseResult.data.unavailableSlots, timeConfig, 'unavailableSlots');
+    if (!slotCheck.valid) {
+      res.status(422).json({
+        type: 'https://chronosai.internal/errors/validation-failed',
+        title: 'Invalid Slot Configuration',
+        status: 422,
+        detail: slotCheck.message,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  const item = await Venue.create(parseResult.data);
+  res.status(201).json(item);
+};
+
+export const updateVenue = async (req: Request, res: Response) => {
+  const item = await Venue.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Venue Not Found',
+      status: 404,
+      detail: `Venue with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  if (req.body.code && req.body.code !== item.code) {
+    const existing = await Venue.findOne({ code: req.body.code });
+    if (existing) {
+      res.status(409).json({
+        type: 'https://chronosai.internal/errors/conflict',
+        title: 'Conflict',
+        status: 409,
+        detail: `Venue code '${req.body.code}' already exists`,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  if (req.body.unavailableSlots) {
+    const timeConfig = await getTimeConfig(req.user?.institutionId);
+    const slotCheck = validateSlotIndices(req.body.unavailableSlots, timeConfig, 'unavailableSlots');
+    if (!slotCheck.valid) {
+      res.status(422).json({
+        type: 'https://chronosai.internal/errors/validation-failed',
+        title: 'Invalid Slot Configuration',
+        status: 422,
+        detail: slotCheck.message,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  Object.assign(item, req.body);
+  await item.save();
+  res.status(200).json(item);
+};
+
+export const deleteVenue = async (req: Request, res: Response) => {
+  const item = await Venue.findByIdAndDelete(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Venue Not Found',
+      status: 404,
+      detail: `Venue with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json({ success: true, deletedId: req.params.id });
+};
+
+// ----------------- EDUCATORS -----------------
+export const getEducators = async (req: Request, res: Response) => {
+  const filter: any = {};
+  if (req.query.departmentId) filter.departmentId = req.query.departmentId;
+  if (req.user?.role === 'HOD' && req.user.departmentId) {
+    filter.departmentId = req.user.departmentId;
+  }
+  const items = await Educator.find(filter).sort({ name: 1 });
+  res.status(200).json(items);
+};
+
+export const getEducatorById = async (req: Request, res: Response) => {
+  const item = await Educator.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Educator Not Found',
+      status: 404,
+      detail: `Educator with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json(item);
+};
+
+export const createEducator = async (req: Request, res: Response) => {
+  const parseResult = EducatorSchema.safeParse({
+    ...req.body,
+    institutionId: req.user?.institutionId || '000000000000000000000000',
+  });
+  if (!parseResult.success) {
+    res.status(422).json({
+      type: 'https://chronosai.internal/errors/validation-failed',
+      title: 'Validation Failed',
+      status: 422,
+      detail: 'Educator validation failed',
+      errors: parseResult.error.errors,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const existing = await Educator.findOne({
+    $or: [{ employeeCode: parseResult.data.employeeCode }, { email: parseResult.data.email }],
+  });
+  if (existing) {
+    res.status(409).json({
+      type: 'https://chronosai.internal/errors/conflict',
+      title: 'Conflict',
+      status: 409,
+      detail: 'Educator employeeCode or email already exists',
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const timeConfig = await getTimeConfig(req.user?.institutionId);
+  if (parseResult.data.unavailableSlots && parseResult.data.unavailableSlots.length > 0) {
+    const slotCheck = validateSlotIndices(parseResult.data.unavailableSlots, timeConfig, 'unavailableSlots');
+    if (!slotCheck.valid) {
+      res.status(422).json({
+        type: 'https://chronosai.internal/errors/validation-failed',
+        title: 'Invalid Slot Configuration',
+        status: 422,
+        detail: slotCheck.message,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+  if (parseResult.data.preferredSlots && parseResult.data.preferredSlots.length > 0) {
+    const slotCheck = validateSlotIndices(parseResult.data.preferredSlots, timeConfig, 'preferredSlots');
+    if (!slotCheck.valid) {
+      res.status(422).json({
+        type: 'https://chronosai.internal/errors/validation-failed',
+        title: 'Invalid Slot Configuration',
+        status: 422,
+        detail: slotCheck.message,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  const item = await Educator.create(parseResult.data);
+  res.status(201).json(item);
+};
+
+export const updateEducator = async (req: Request, res: Response) => {
+  const item = await Educator.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Educator Not Found',
+      status: 404,
+      detail: `Educator with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  if (req.body.employeeCode && req.body.employeeCode !== item.employeeCode) {
+    const existing = await Educator.findOne({ employeeCode: req.body.employeeCode });
+    if (existing) {
+      res.status(409).json({
+        type: 'https://chronosai.internal/errors/conflict',
+        title: 'Conflict',
+        status: 409,
+        detail: `Educator employeeCode '${req.body.employeeCode}' already exists`,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  if (req.body.email && req.body.email !== item.email) {
+    const existing = await Educator.findOne({ email: req.body.email });
+    if (existing) {
+      res.status(409).json({
+        type: 'https://chronosai.internal/errors/conflict',
+        title: 'Conflict',
+        status: 409,
+        detail: `Educator email '${req.body.email}' already exists`,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  const timeConfig = await getTimeConfig(req.user?.institutionId);
+  if (req.body.unavailableSlots) {
+    const slotCheck = validateSlotIndices(req.body.unavailableSlots, timeConfig, 'unavailableSlots');
+    if (!slotCheck.valid) {
+      res.status(422).json({
+        type: 'https://chronosai.internal/errors/validation-failed',
+        title: 'Invalid Slot Configuration',
+        status: 422,
+        detail: slotCheck.message,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+  if (req.body.preferredSlots) {
+    const slotCheck = validateSlotIndices(req.body.preferredSlots, timeConfig, 'preferredSlots');
+    if (!slotCheck.valid) {
+      res.status(422).json({
+        type: 'https://chronosai.internal/errors/validation-failed',
+        title: 'Invalid Slot Configuration',
+        status: 422,
+        detail: slotCheck.message,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  Object.assign(item, req.body);
+  await item.save();
+  res.status(200).json(item);
+};
+
+export const deleteEducator = async (req: Request, res: Response) => {
+  const item = await Educator.findByIdAndDelete(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Educator Not Found',
+      status: 404,
+      detail: `Educator with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json({ success: true, deletedId: req.params.id });
+};
+
+// ----------------- COURSES -----------------
+export const getCourses = async (req: Request, res: Response) => {
+  const filter: any = {};
+  if (req.query.departmentId) filter.departmentId = req.query.departmentId;
+  if (req.user?.role === 'HOD' && req.user.departmentId) {
+    filter.departmentId = req.user.departmentId;
+  }
+  const items = await Course.find(filter).sort({ code: 1 });
+  res.status(200).json(items);
+};
+
+export const getCourseById = async (req: Request, res: Response) => {
+  const item = await Course.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Course Not Found',
+      status: 404,
+      detail: `Course with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json(item);
+};
+
+export const createCourse = async (req: Request, res: Response) => {
+  const parseResult = CourseSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(422).json({
+      type: 'https://chronosai.internal/errors/validation-failed',
+      title: 'Validation Failed',
+      status: 422,
+      detail: 'Course validation failed',
+      errors: parseResult.error.errors,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const existing = await Course.findOne({ code: parseResult.data.code });
+  if (existing) {
+    res.status(409).json({
+      type: 'https://chronosai.internal/errors/conflict',
+      title: 'Conflict',
+      status: 409,
+      detail: `Course code '${parseResult.data.code}' already exists`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const item = await Course.create(parseResult.data);
+  res.status(201).json(item);
+};
+
+export const updateCourse = async (req: Request, res: Response) => {
+  const item = await Course.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Course Not Found',
+      status: 404,
+      detail: `Course with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  if (req.body.code && req.body.code !== item.code) {
+    const existing = await Course.findOne({ code: req.body.code });
+    if (existing) {
+      res.status(409).json({
+        type: 'https://chronosai.internal/errors/conflict',
+        title: 'Conflict',
+        status: 409,
+        detail: `Course code '${req.body.code}' already exists`,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  Object.assign(item, req.body);
+  await item.save();
+  res.status(200).json(item);
+};
+
+export const deleteCourse = async (req: Request, res: Response) => {
+  const item = await Course.findByIdAndDelete(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Course Not Found',
+      status: 404,
+      detail: `Course with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json({ success: true, deletedId: req.params.id });
+};
+
+// ----------------- ELECTIVE BASKETS -----------------
+export const getElectiveBaskets = async (req: Request, res: Response) => {
+  const filter: any = {};
+  if (req.query.departmentId) filter.departmentId = req.query.departmentId;
+  if (req.user?.role === 'HOD' && req.user.departmentId) {
+    filter.departmentId = req.user.departmentId;
+  }
+  const items = await ElectiveBasket.find(filter).sort({ code: 1 });
+  res.status(200).json(items);
+};
+
+export const getElectiveBasketById = async (req: Request, res: Response) => {
+  const item = await ElectiveBasket.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'ElectiveBasket Not Found',
+      status: 404,
+      detail: `ElectiveBasket with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json(item);
+};
+
+export const createElectiveBasket = async (req: Request, res: Response) => {
+  const parseResult = ElectiveBasketSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(422).json({
+      type: 'https://chronosai.internal/errors/validation-failed',
+      title: 'Validation Failed',
+      status: 422,
+      detail: 'ElectiveBasket validation failed',
+      errors: parseResult.error.errors,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const existing = await ElectiveBasket.findOne({ code: parseResult.data.code });
+  if (existing) {
+    res.status(409).json({
+      type: 'https://chronosai.internal/errors/conflict',
+      title: 'Conflict',
+      status: 409,
+      detail: `ElectiveBasket code '${parseResult.data.code}' already exists`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const item = await ElectiveBasket.create(parseResult.data);
+  res.status(201).json(item);
+};
+
+export const updateElectiveBasket = async (req: Request, res: Response) => {
+  const item = await ElectiveBasket.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'ElectiveBasket Not Found',
+      status: 404,
+      detail: `ElectiveBasket with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  if (req.body.code && req.body.code !== item.code) {
+    const existing = await ElectiveBasket.findOne({ code: req.body.code });
+    if (existing) {
+      res.status(409).json({
+        type: 'https://chronosai.internal/errors/conflict',
+        title: 'Conflict',
+        status: 409,
+        detail: `ElectiveBasket code '${req.body.code}' already exists`,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  Object.assign(item, req.body);
+  await item.save();
+  res.status(200).json(item);
+};
+
+export const deleteElectiveBasket = async (req: Request, res: Response) => {
+  const item = await ElectiveBasket.findByIdAndDelete(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'ElectiveBasket Not Found',
+      status: 404,
+      detail: `ElectiveBasket with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json({ success: true, deletedId: req.params.id });
+};
+
+// ----------------- COURSE OFFERINGS -----------------
+export const getOfferings = async (req: Request, res: Response) => {
+  const filter: any = {};
+  if (req.query.cohortId) filter.cohortId = req.query.cohortId;
+  if (req.query.courseId) filter.courseId = req.query.courseId;
+  if (req.query.educatorId) filter.educatorId = req.query.educatorId;
+  const items = await CourseOffering.find(filter);
+  res.status(200).json(items);
+};
+
+export const getOfferingById = async (req: Request, res: Response) => {
+  const item = await CourseOffering.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Offering Not Found',
+      status: 404,
+      detail: `CourseOffering with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json(item);
+};
+
+export const createOffering = async (req: Request, res: Response) => {
+  const parseResult = CourseOfferingSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(422).json({
+      type: 'https://chronosai.internal/errors/validation-failed',
+      title: 'Validation Failed',
+      status: 422,
+      detail: 'CourseOffering validation failed',
+      errors: parseResult.error.errors,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  // Validate break straddling / slotsPerDay
+  const timeConfig = await getTimeConfig(req.user?.institutionId);
+  const durCheck = canFitOfferingDuration(parseResult.data.sessionDurationSlots, timeConfig);
+  if (!durCheck.valid) {
+    res.status(422).json({
+      type: 'https://chronosai.internal/errors/validation-failed',
+      title: 'Invalid Offering Duration',
+      status: 422,
+      detail: durCheck.message,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const item = await CourseOffering.create(parseResult.data);
+  res.status(201).json(item);
+};
+
+export const updateOffering = async (req: Request, res: Response) => {
+  const item = await CourseOffering.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Offering Not Found',
+      status: 404,
+      detail: `CourseOffering with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  if (req.body.sessionDurationSlots !== undefined) {
+    const timeConfig = await getTimeConfig(req.user?.institutionId);
+    const durCheck = canFitOfferingDuration(req.body.sessionDurationSlots, timeConfig);
+    if (!durCheck.valid) {
+      res.status(422).json({
+        type: 'https://chronosai.internal/errors/validation-failed',
+        title: 'Invalid Offering Duration',
+        status: 422,
+        detail: durCheck.message,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  Object.assign(item, req.body);
+  await item.save();
+  res.status(200).json(item);
+};
+
+export const deleteOffering = async (req: Request, res: Response) => {
+  const item = await CourseOffering.findByIdAndDelete(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Offering Not Found',
+      status: 404,
+      detail: `CourseOffering with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json({ success: true, deletedId: req.params.id });
+};
+
+// ----------------- DYNAMIC HOD RULES -----------------
+export const getRules = async (req: Request, res: Response) => {
+  const filter: any = {};
+  if (req.query.departmentId) filter.departmentId = req.query.departmentId;
+  if (req.user?.role === 'HOD' && req.user.departmentId) {
+    filter.departmentId = req.user.departmentId;
+  }
+  const items = await DynamicHODRule.find(filter);
+  res.status(200).json(items);
+};
+
+export const getRuleById = async (req: Request, res: Response) => {
+  const item = await DynamicHODRule.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Rule Not Found',
+      status: 404,
+      detail: `DynamicHODRule with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json(item);
+};
+
+export const createRule = async (req: Request, res: Response) => {
+  const parseResult = DynamicHODRuleSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(422).json({
+      type: 'https://chronosai.internal/errors/validation-failed',
+      title: 'Validation Failed',
+      status: 422,
+      detail: 'DynamicHODRule validation failed',
+      errors: parseResult.error.errors,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const timeConfig = await getTimeConfig(req.user?.institutionId);
+
+  if (parseResult.data.targetDay !== undefined) {
+    if (!timeConfig.days.includes(parseResult.data.targetDay)) {
+      res.status(422).json({
+        type: 'https://chronosai.internal/errors/validation-failed',
+        title: 'Invalid Target Day',
+        status: 422,
+        detail: `Day ${parseResult.data.targetDay} is not in configured academic days [${timeConfig.days.join(', ')}]`,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  if (parseResult.data.targetSlot !== undefined && parseResult.data.targetDuration !== undefined) {
+    const straddleCheck = checkIntervalBreakStraddle(
+      parseResult.data.targetSlot,
+      parseResult.data.targetDuration,
+      timeConfig
+    );
+    if (!straddleCheck.valid) {
+      res.status(422).json({
+        type: 'https://chronosai.internal/errors/validation-failed',
+        title: 'Break Straddle or Exceeded Day Limit',
+        status: 422,
+        detail: straddleCheck.message,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  const item = await DynamicHODRule.create(parseResult.data);
+  res.status(201).json(item);
+};
+
+export const updateRule = async (req: Request, res: Response) => {
+  const item = await DynamicHODRule.findById(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Rule Not Found',
+      status: 404,
+      detail: `DynamicHODRule with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const timeConfig = await getTimeConfig(req.user?.institutionId);
+
+  const targetDay = req.body.targetDay !== undefined ? req.body.targetDay : item.targetDay;
+  if (targetDay !== undefined && !timeConfig.days.includes(targetDay)) {
+    res.status(422).json({
+      type: 'https://chronosai.internal/errors/validation-failed',
+      title: 'Invalid Target Day',
+      status: 422,
+      detail: `Day ${targetDay} is not in configured academic days [${timeConfig.days.join(', ')}]`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const targetSlot = req.body.targetSlot !== undefined ? req.body.targetSlot : item.targetSlot;
+  const targetDuration = req.body.targetDuration !== undefined ? req.body.targetDuration : item.targetDuration;
+  if (targetSlot !== undefined && targetDuration !== undefined) {
+    const straddleCheck = checkIntervalBreakStraddle(targetSlot, targetDuration, timeConfig);
+    if (!straddleCheck.valid) {
+      res.status(422).json({
+        type: 'https://chronosai.internal/errors/validation-failed',
+        title: 'Break Straddle or Exceeded Day Limit',
+        status: 422,
+        detail: straddleCheck.message,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+  }
+
+  Object.assign(item, req.body);
+  await item.save();
+  res.status(200).json(item);
+};
+
+export const deleteRule = async (req: Request, res: Response) => {
+  const item = await DynamicHODRule.findByIdAndDelete(req.params.id);
+  if (!item) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Rule Not Found',
+      status: 404,
+      detail: `DynamicHODRule with ID '${req.params.id}' not found`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+  res.status(200).json({ success: true, deletedId: req.params.id });
+};

@@ -139,6 +139,74 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
   - `npm run build`: Green (dist assets: 154.25 kB gzipped JS, 8.48 kB CSS, meeting < 160 kB budget with zero chunk warnings).
   - `npm run ci`: 100% green pass end-to-end.
 - **Deviations from Plan**: None.
-- **Next Milestone**: Milestone 3 — Parameterized Solver Microservice (`apps/solver`) / Academic Data APIs (`apps/server`).
+- **Next Milestone**: Milestone 3 — Academic Data APIs (`apps/server`) / Parameterized Solver Microservice (`apps/solver`).
+
+---
+
+## Milestone 3: Academic Data APIs (`apps/server`)
+- **Status**: COMPLETED
+- **Date**: 2026-11-19
+- **Tasks Delivered**:
+  - **Mongoose Domain Models (`apps/server/src/models/`)**:
+    - Implemented tenant-scoped Mongoose models registered with `tenantScopingPlugin` and tenant-first compound indexes:
+      1. `Department.ts`: `name`, `code`, `hodName`. Index: `{ institutionId: 1, code: 1 }` (unique).
+      2. `Program.ts`: `departmentId`, `name`, `code`, `durationYears`. Indexes: `{ institutionId: 1, code: 1 }` (unique), `{ institutionId: 1, departmentId: 1 }`.
+      3. `Cohort.ts`: `programId`, `departmentId`, `code`, `name`, `academicYear`, `semester`, `section`, `headcount`, `baseVenueId`, `advisorName`. Indexes: `{ institutionId: 1, code: 1 }` (unique), `{ institutionId: 1, departmentId: 1 }`.
+      4. `StudentGroup.ts`: `cohortId`, `code`, `name`, `headcount`. Indexes: `{ institutionId: 1, code: 1 }` (unique), `{ institutionId: 1, cohortId: 1 }`.
+      5. `VenueType.ts`: `code`, `name`, `isSpecialized`. Index: `{ institutionId: 1, code: 1 }` (unique).
+      6. `Venue.ts`: `code`, `name`, `building`, `floor`, `capacity`, `venueTypeId`, `equipmentTags`, `unavailableSlots`. Indexes: `{ institutionId: 1, code: 1 }` (unique), `{ institutionId: 1, venueTypeId: 1, capacity: 1 }`.
+      7. `Educator.ts`: `employeeCode`, `name`, `email`, `departmentId`, `qualifiedCourseIds`, `maxHoursPerDay`, `maxHoursPerWeek`, `unavailableSlots`, `preferredSlots`. Indexes: `{ institutionId: 1, employeeCode: 1 }` (unique), `{ institutionId: 1, email: 1 }` (unique), `{ institutionId: 1, departmentId: 1 }`.
+      8. `Course.ts`: `departmentId`, `code`, `name`, `type` (`THEORY`, `LAB`, `TUTORIAL`, `ELECTIVE`), `lectureHours`, `tutorialHours`, `practicalHours`, `requiredVenueTypeId`. Index: `{ institutionId: 1, code: 1 }` (unique).
+      9. `ElectiveBasket.ts`: `departmentId`, `code`, `name`, `courseIds`, `cohortIds`. Index: `{ institutionId: 1, code: 1 }` (unique).
+      10. `CourseOffering.ts`: `courseId`, `cohortId`, `educatorId`, `studentGroupId`, `electiveBasketId`, `sessionsPerWeek`, `sessionDurationSlots`, `requiredVenueTypeId`, `pinnedVenueId`. Indexes: `{ institutionId: 1, cohortId: 1, courseId: 1 }`, `{ institutionId: 1, educatorId: 1 }`.
+      11. `DynamicHODRule.ts`: `departmentId`, `name`, `ruleType`, `courseOfferingId`, `educatorId`, `targetDay`, `targetSlot`, `targetDuration`, `quotaCount`, `isHard`, `weight`, `active`. Index: `{ institutionId: 1, departmentId: 1, active: 1 }`.
+    - Exported all models from `apps/server/src/models/index.ts`.
+  - **Time Configuration & Break Straddling Validator (`apps/server/src/utils/timeConfigValidator.ts`)**:
+    - `validateSlotIndices`: verifies day index and slot boundary validity against active institution's `timeConfig.days` and `slotsPerDay`.
+    - `canFitOfferingDuration`: evaluates contiguous time blocks partitioned by configured lunch/recess breaks, rejecting durations exceeding maximum contiguous slot chunks.
+    - `checkIntervalBreakStraddle`: verifies whether an explicit slot duration interval crosses any configured break boundaries (`afterSlot`), returning RFC 7807 problem details on violation.
+  - **Academic CRUD Controllers & Router (`apps/server/src/controllers/academicController.ts`, `apps/server/src/routes/academicRoutes.ts`)**:
+    - RESTful CRUD routes with RBAC (`ADMIN`, `COORDINATOR`, `HOD`, `VIEWER`):
+      - `/api/departments`
+      - `/api/programs`
+      - `/api/cohorts` & `/api/cohorts/bulk-generate` (rapid cohort generator with section expansion)
+      - `/api/student-groups`
+      - `/api/venue-types`
+      - `/api/venues` (with slot index validation)
+      - `/api/educators` (with slot index validation)
+      - `/api/courses`
+      - `/api/elective-baskets`
+      - `/api/offerings` (with break straddle verification)
+      - `/api/rules` (with break straddle and temporal blackout verification)
+    - Enforced `requireDepartmentScope` for HOD role mutations.
+  - **Onboarding Autosave & Step Lifecycle (`apps/server/src/controllers/onboardingController.ts`, `apps/server/src/routes/onboardingRoutes.ts`)**:
+    - `GET /api/onboarding/state`: returns active step, institution configuration, and draft data.
+    - `PATCH /api/onboarding/step/:stepIndex`: saves debounced payload into `institution.onboarding.draftData`, updates institution metadata/timeConfig, and advances status.
+    - `POST /api/onboarding/complete`: ratifies onboarding as complete with timestamp.
+  - **Atomic CSV Import Pipeline (`apps/server/src/controllers/importController.ts`, `apps/server/src/routes/importRoutes.ts`)**:
+    - Multi-entity CSV batch parser for `venues`, `educators`, `courses`, `offerings`, `cohorts`.
+    - Foreign reference resolution using natural unique codes (Department Code, Program Code, VenueType Code, Course Code, Educator EmployeeCode).
+    - `dryRun=true|false` query parameter support.
+    - Strict atomic batch integrity: any single invalid row rejects the entire batch with `400 Bad Request` and exact row-by-row error manifest `{ totalRows, validRows, insertedRows: 0, errors: [{ row, field, value, reason }] }` with 0 database records written.
+    - Template download endpoints `GET /api/import/templates/:entityType` streaming pre-formatted CSVs with RFC headers.
+  - **Mathematical Feasibility Engine (`apps/server/src/utils/feasibilityEngine.ts`, `POST /api/onboarding/feasibility-check`)**:
+    - Implemented the 3 pre-solve mathematical bounds from `docs/plan/05-wizard-spec.md` Section 3:
+      - Formula 1: Cohort Timeslot Capacity Bound ($\sum \text{sessions} \times \text{duration} \le |D| \times S_{\text{day}} - |B_c|$)
+      - Formula 2: Educator Workload Bound ($\sum \text{load} \le \min(\text{maxHoursPerWeek}, |D| \times \text{maxHoursPerDay})$)
+      - Formula 3: Specialized Venue Type Sufficiency Bound ($\sum \text{demand} \le \sum \text{supply}$)
+    - Returns `200 OK` with detailed cohort metrics when feasible.
+    - Returns `422 Unprocessable Entity` with RFC 7807 problem details and plain-English deficits when broken.
+  - **Verification Suites in `apps/server/tests/`**:
+    - `tests/academic-crud.test.ts` (11 tests): CRUD operations, cross-tenant isolation, bulk cohort generator, timeConfig validation, HOD departmental boundary enforcement, and onboarding step autosave lifecycle.
+    - `tests/csv-import.test.ts` (9 tests): template downloads, atomic rollback on invalid row (zero records written), dry-run mode, intra-batch duplicate rejection, and full relational ingestion pipeline.
+    - `tests/feasibility.test.ts` (6 tests): feasible baseline, Formula 1 cohort capacity overflow, Formula 2 educator workload overload, Formula 3 specialized lab deficit, venue unavailable slots reduction, and simultaneous multi-bound deficit aggregation.
+- **Verification Gates**:
+  - `npm run typecheck`: Green (0 errors across `packages/shared-types`, `apps/server`, `apps/client`).
+  - `npm run lint`: Green (0 errors, 0 warnings across monorepo).
+  - `npm test`: Green (151/151 tests passing: 23 in shared-types, 42 in client, 84 in server, 2 in solver).
+  - `npm run build`: Green (all packages compiled cleanly).
+- **Deviations from Plan**: None.
+- **Next Milestone**: Milestone 4 / Milestone 3 Solver Microservice (`apps/solver`).
+
 
 
