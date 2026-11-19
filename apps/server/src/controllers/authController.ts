@@ -729,5 +729,41 @@ export function createAuthController(config: EnvConfig) {
         next(err);
       }
     },
+
+    async getUsers(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        if (!req.user) {
+          res.status(401).json({
+            type: 'https://chronosai.internal/errors/unauthorized',
+            title: 'Unauthorized',
+            status: 401,
+            detail: 'Authentication required',
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        const users = await User.find({ institutionId: new Types.ObjectId(req.user.institutionId) })
+          .select('name email role departmentId emailVerified createdAt')
+          .populate('departmentId', 'name code')
+          .sort({ createdAt: -1 })
+          .lean();
+
+        res.status(200).json(
+          users.map((u) => ({
+            id: u._id.toString(),
+            name: u.name,
+            email: u.email,
+            role: u.role,
+            departmentId: u.departmentId ? ((u.departmentId as any)._id?.toString() || (u.departmentId as any).toString()) : undefined,
+            departmentName: (u.departmentId as any)?.name,
+            emailVerified: u.emailVerified,
+            createdAt: u.createdAt,
+          }))
+        );
+      } catch (err) {
+        next(err);
+      }
+    },
   };
 }

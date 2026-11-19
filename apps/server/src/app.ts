@@ -8,6 +8,7 @@ import { createAcademicRouter } from './routes/academicRoutes.js';
 import { createOnboardingRouter } from './routes/onboardingRoutes.js';
 import { createImportRouter } from './routes/importRoutes.js';
 import { createTimetableRouter } from './routes/timetableRoutes.js';
+import { createExportRouter } from './routes/exportRoutes.js';
 import type { RateLimiterOptions } from './middleware/rateLimiters.js';
 
 export function createApp(
@@ -54,6 +55,7 @@ export function createApp(
   app.use('/api/onboarding', createOnboardingRouter(config));
   app.use('/api/import', createImportRouter(config));
   app.use('/api/timetables', createTimetableRouter(config));
+  app.use('/api/exports', createExportRouter(config));
   app.use('/api', createAcademicRouter(config));
 
   // Root Endpoint

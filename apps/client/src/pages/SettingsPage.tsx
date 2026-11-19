@@ -1,14 +1,323 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { ShieldCheck, ArrowLeft, Users, Clock, Sliders } from 'lucide-react';
+import {
+  fetchInstitution,
+  updateInstitutionApi,
+  fetchDepartments,
+  fetchPrograms,
+  fetchCohorts,
+  fetchVenues,
+  fetchVenueTypes,
+  fetchEducators,
+  fetchUsers,
+  inviteUserApi,
+} from '../lib/api';
+import { MiniTimeGridPreview, BreakConfig } from '../components/wizard/MiniTimeGridPreview';
+import {
+  ShieldCheck,
+  ArrowLeft,
+  Building,
+  Clock,
+  GraduationCap,
+  DoorOpen,
+  Users,
+  MailPlus,
+  CheckCircle2,
+  AlertCircle,
+  Save,
+  Plus,
+  Trash2,
+  Loader2,
+} from 'lucide-react';
+
+export type SettingsTabId =
+  | 'profile'
+  | 'time_structure'
+  | 'academic_units'
+  | 'venues'
+  | 'educators'
+  | 'user_invitations';
+
+const DAYS_META = [
+  { day: 1, label: 'Monday', short: 'Mon' },
+  { day: 2, label: 'Tuesday', short: 'Tue' },
+  { day: 3, label: 'Wednesday', short: 'Wed' },
+  { day: 4, label: 'Thursday', short: 'Thu' },
+  { day: 5, label: 'Friday', short: 'Fri' },
+  { day: 6, label: 'Saturday', short: 'Sat' },
+  { day: 7, label: 'Sunday', short: 'Sun' },
+];
 
 export const SettingsPage: React.FC = () => {
-  const { user, institution } = useAuth();
+  const { user, institution: authInstitution, updateInstitution } = useAuth();
+  const [activeTab, setActiveTab] = useState<SettingsTabId>('profile');
+
+  // Institution State
+  const [institution, setInstitution] = useState<any>(authInstitution || {});
+  const [instName, setInstName] = useState(authInstitution?.name || '');
+  const [instCode, setInstCode] = useState(authInstitution?.code || '');
+  const [academicYear, setAcademicYear] = useState('2025-2026');
+  const [term, setTerm] = useState('Semester 1');
+  const [timezone, setTimezone] = useState('UTC+05:30 (Asia/Kolkata)');
+  const [address, setAddress] = useState('');
+
+  // Time Structure State
+  const [operatingDays, setOperatingDays] = useState<number[]>([1, 2, 3, 4, 5]);
+  const [dayStart, setDayStart] = useState('09:00');
+  const [slotMinutes, setSlotMinutes] = useState(60);
+  const [slotsPerDay, setSlotsPerDay] = useState(7);
+  const [breaks, setBreaks] = useState<BreakConfig[]>([
+    { afterSlot: 4, minutes: 60, label: 'Lunch Recess' },
+  ]);
+
+  // Academic Entities State
+  const [departments, setDepartments] = useState<any[]>([]);
+  const [programs, setPrograms] = useState<any[]>([]);
+  const [cohorts, setCohorts] = useState<any[]>([]);
+  const [venues, setVenues] = useState<any[]>([]);
+  const [venueTypes, setVenueTypes] = useState<any[]>([]);
+  const [educators, setEducators] = useState<any[]>([]);
+  const [usersList, setUsersList] = useState<any[]>([]);
+
+  // User Invite Form State
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteName, setInviteName] = useState('');
+  const [inviteRole, setInviteRole] = useState<'ADMIN' | 'HOD' | 'COORDINATOR' | 'VIEWER'>('COORDINATOR');
+  const [inviteDepartmentId, setInviteDepartmentId] = useState('');
+  const [inviteSuccessNotice, setInviteSuccessNotice] = useState<string | null>(null);
+  const [inviteDebugToken, setInviteDebugToken] = useState<string | null>(null);
+
+  // Status & Feedback
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  // Load All Institutional Settings
+  useEffect(() => {
+    let mounted = true;
+
+    async function loadData() {
+      setIsLoading(true);
+      try {
+        const [
+          instRes,
+          deptRes,
+          progRes,
+          cohortRes,
+          venueRes,
+          vtRes,
+          eduRes,
+          usersRes,
+        ] = await Promise.allSettled([
+          fetchInstitution(),
+          fetchDepartments(),
+          fetchPrograms(),
+          fetchCohorts(),
+          fetchVenues(),
+          fetchVenueTypes(),
+          fetchEducators(),
+          fetchUsers(),
+        ]);
+
+        if (!mounted) return;
+
+        if (instRes.status === 'fulfilled' && instRes.value) {
+          const inst = instRes.value;
+          setInstitution(inst);
+          setInstName(inst.name || '');
+          setInstCode(inst.code || '');
+          setAcademicYear(inst.academicYear || '2025-2026');
+          setTerm(inst.term || 'Semester 1');
+          setTimezone(inst.timezone || 'UTC+05:30 (Asia/Kolkata)');
+          setAddress(inst.address || '');
+
+          if (inst.timeConfig) {
+            setOperatingDays(inst.timeConfig.days || [1, 2, 3, 4, 5]);
+            setDayStart(inst.timeConfig.dayStart || '09:00');
+            setSlotMinutes(inst.timeConfig.slotMinutes || 60);
+            setSlotsPerDay(inst.timeConfig.slotsPerDay || 7);
+            setBreaks(inst.timeConfig.breaks || []);
+          }
+        }
+
+        if (deptRes.status === 'fulfilled' && Array.isArray(deptRes.value)) setDepartments(deptRes.value);
+        if (progRes.status === 'fulfilled' && Array.isArray(progRes.value)) setPrograms(progRes.value);
+        if (cohortRes.status === 'fulfilled' && Array.isArray(cohortRes.value)) setCohorts(cohortRes.value);
+        if (venueRes.status === 'fulfilled' && Array.isArray(venueRes.value)) setVenues(venueRes.value);
+        if (vtRes.status === 'fulfilled' && Array.isArray(vtRes.value)) setVenueTypes(vtRes.value);
+        if (eduRes.status === 'fulfilled' && Array.isArray(eduRes.value)) setEducators(eduRes.value);
+        if (usersRes.status === 'fulfilled' && Array.isArray(usersRes.value)) setUsersList(usersRes.value);
+      } catch (err) {
+        console.warn('Failed to load settings data:', err);
+      } finally {
+        if (mounted) setIsLoading(false);
+      }
+    }
+
+    loadData();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Save Profile Details
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaving(true);
+    setFeedback(null);
+
+    try {
+      const updated = await updateInstitutionApi({
+        name: instName,
+        code: instCode,
+        academicYear,
+        term,
+        timezone,
+        address,
+      });
+      setInstitution(updated);
+      if (updateInstitution) {
+        updateInstitution(updated);
+      }
+      setFeedback({ type: 'success', message: 'Institution profile saved successfully.' });
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        message: err?.problem?.detail || err?.message || 'Failed to update institution profile.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // Save Time Structure
+  const handleSaveTimeStructure = async () => {
+    setIsSaving(true);
+    setFeedback(null);
+
+    try {
+      const updatedTimeConfig = {
+        days: operatingDays,
+        dayStart,
+        slotMinutes: Number(slotMinutes),
+        slotsPerDay: Number(slotsPerDay),
+        breaks,
+      };
+
+      const updated = await updateInstitutionApi({
+        timeConfig: updatedTimeConfig,
+      });
+
+      setInstitution(updated);
+      if (updateInstitution) {
+        updateInstitution(updated);
+      }
+      setFeedback({ type: 'success', message: 'Time grid structure and campus breaks saved successfully.' });
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        message: err?.problem?.detail || err?.message || 'Failed to update time structure.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // Toggle Day
+  const handleToggleDay = (dayNum: number) => {
+    setOperatingDays((prev) => {
+      if (prev.includes(dayNum)) {
+        if (prev.length <= 1) return prev; // Keep at least 1 day
+        return prev.filter((d) => d !== dayNum).sort();
+      }
+      return [...prev, dayNum].sort();
+    });
+  };
+
+  // Add Break
+  const handleAddBreak = () => {
+    setBreaks((prev) => [
+      ...prev,
+      { afterSlot: Math.min(2, slotsPerDay), minutes: 15, label: 'Short Break' },
+    ]);
+  };
+
+  // Remove Break
+  const handleRemoveBreak = (idx: number) => {
+    setBreaks((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  // Update Break
+  const handleUpdateBreak = (idx: number, patch: Partial<BreakConfig>) => {
+    setBreaks((prev) =>
+      prev.map((b, i) => (i === idx ? { ...b, ...patch } : b))
+    );
+  };
+
+  // Invite User Submit
+  const handleInviteUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inviteEmail || !inviteName) return;
+
+    setIsSaving(true);
+    setInviteSuccessNotice(null);
+    setInviteDebugToken(null);
+    setFeedback(null);
+
+    try {
+      const res = await inviteUserApi({
+        email: inviteEmail.trim(),
+        name: inviteName.trim(),
+        role: inviteRole,
+        departmentId: inviteDepartmentId || undefined,
+      });
+
+      setInviteSuccessNotice(`Invitation sent to ${inviteEmail}.`);
+      if (res.inviteToken || res.activationUrl || (res as any).debugInviteToken) {
+        setInviteDebugToken(res.activationUrl || res.inviteToken || (res as any).debugInviteToken);
+      }
+
+      // Add to local list
+      if (res.user) {
+        const deptObj = departments.find((d) => d._id === inviteDepartmentId || d.id === inviteDepartmentId);
+        setUsersList((prev) => [
+          {
+            ...res.user,
+            departmentName: deptObj?.name,
+            createdAt: new Date().toISOString(),
+          },
+          ...prev,
+        ]);
+      }
+
+      setInviteEmail('');
+      setInviteName('');
+      setInviteDepartmentId('');
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        message: err?.problem?.detail || err?.message || 'Failed to dispatch user invitation.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const tabs: Array<{ id: SettingsTabId; label: string; icon: React.FC<any> }> = [
+    { id: 'profile', label: 'Profile', icon: Building },
+    { id: 'time_structure', label: 'Time Structure', icon: Clock },
+    { id: 'academic_units', label: 'Academic Units', icon: GraduationCap },
+    { id: 'venues', label: 'Venues', icon: DoorOpen },
+    { id: 'educators', label: 'Educators', icon: Users },
+    { id: 'user_invitations', label: 'User Invitations', icon: MailPlus },
+  ];
 
   return (
-    <div className="min-h-screen bg-canvas text-primary flex flex-col">
-      <header className="border-b border-hairline bg-surface px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
+    <div className="min-h-screen bg-canvas text-primary flex flex-col transition-colors duration-150">
+      {/* Top Header */}
+      <header className="border-b border-hairline bg-surface/95 backdrop-blur-md px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between sticky top-0 z-30">
         <div className="flex items-center space-x-3">
           <Link
             to="/app"
@@ -18,65 +327,766 @@ export const SettingsPage: React.FC = () => {
             <span>Back to Workspace</span>
           </Link>
           <span className="text-muted">/</span>
-          <span className="text-xs font-bold text-primary">Institutional Settings</span>
+          <span className="text-xs font-bold text-primary truncate max-w-[200px] sm:max-w-none">
+            {institution?.name || 'Institutional Settings'}
+          </span>
         </div>
         <div className="flex items-center space-x-2 text-xs font-mono text-muted">
           <ShieldCheck className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-          <span>Role: {user?.role}</span>
+          <span>Role: <strong className="text-primary">{user?.role || 'ADMIN'}</strong></span>
         </div>
       </header>
 
-      <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      {/* Main Content Area */}
+      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-primary">
+          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-primary">
             Settings &amp; Institutional Governance
           </h1>
           <p className="text-xs text-secondary mt-1">
-            Manage academic parameters, time structures, faculty rosters, and RBAC users for{' '}
-            <span className="font-semibold text-primary">{institution?.name || 'Your University'}</span>.
+            Configure campus operating hours, time structures, academic registries, and RBAC user permissions.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="border border-hairline bg-surface p-5 rounded-xl shadow-sm">
-            <div className="flex items-center space-x-2.5 mb-2">
-              <Clock className="h-4 w-4 text-muted" aria-hidden="true" />
-              <h2 className="text-sm font-bold text-primary">Time Grid &amp; Recesses</h2>
-            </div>
-            <p className="text-xs text-secondary leading-relaxed">
-              Configure teaching days (Mon–Sat), period slot minutes (30–60m), and campus-wide break intervals.
-            </p>
-            <div className="mt-4 pt-3 border-t border-hairline text-[10px] font-mono text-muted">
-              Active: 5 Days &bull; 60m Slots
-            </div>
+        {/* Dynamic Feedback Banner */}
+        {feedback && (
+          <div
+            role="alert"
+            aria-live="polite"
+            className={`rounded-lg border p-3 text-xs flex items-center space-x-2.5 ${
+              feedback.type === 'success'
+                ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold'
+                : 'border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400 font-semibold'
+            }`}
+          >
+            {feedback.type === 'success' ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            )}
+            <span>{feedback.message}</span>
           </div>
+        )}
 
-          <div className="border border-hairline bg-surface p-5 rounded-xl shadow-sm">
-            <div className="flex items-center space-x-2.5 mb-2">
-              <Users className="h-4 w-4 text-muted" aria-hidden="true" />
-              <h2 className="text-sm font-bold text-primary">User Governance &amp; RBAC</h2>
-            </div>
-            <p className="text-xs text-secondary leading-relaxed">
-              Issue secure single-use email invitations for HODs, Coordinators, and Viewers with departmental scoping.
-            </p>
-            <div className="mt-4 pt-3 border-t border-hairline text-[10px] font-mono text-muted">
-              Admin: {user?.email}
-            </div>
-          </div>
-
-          <div className="border border-hairline bg-surface p-5 rounded-xl shadow-sm">
-            <div className="flex items-center space-x-2.5 mb-2">
-              <Sliders className="h-4 w-4 text-muted" aria-hidden="true" />
-              <h2 className="text-sm font-bold text-primary">CP-SAT Parameters</h2>
-            </div>
-            <p className="text-xs text-secondary leading-relaxed">
-              Adjust solver timeout limits, maximum solver workers, and default soft constraint weighting multipliers.
-            </p>
-            <div className="mt-4 pt-3 border-t border-hairline text-[10px] font-mono text-muted">
-              Timeout: 30s &bull; Workers: 8
-            </div>
-          </div>
+        {/* Accessible Segmented Tabs */}
+        <div
+          role="tablist"
+          aria-label="Settings Categories"
+          className="no-scrollbar flex items-center overflow-x-auto rounded-lg border border-hairline bg-elevated p-1 gap-1"
+        >
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isSelected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                role="tab"
+                id={`tab-${tab.id}`}
+                aria-selected={isSelected}
+                aria-controls={`panel-${tab.id}`}
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setFeedback(null);
+                }}
+                className={`tactile-button min-h-[38px] sm:min-h-[34px] inline-flex items-center space-x-2 rounded-md px-3.5 py-1.5 text-xs whitespace-nowrap transition-all ${
+                  isSelected
+                    ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
+                    : 'text-muted hover:text-primary font-medium'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0 text-secondary" aria-hidden="true" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
+
+        {/* Tab Loading Skeleton */}
+        {isLoading && (
+          <div className="py-16 flex flex-col items-center justify-center space-y-3">
+            <Loader2 className="h-8 w-8 animate-spin text-muted" aria-hidden="true" />
+            <p className="text-xs font-mono text-secondary">Loading configuration parameters...</p>
+          </div>
+        )}
+
+        {!isLoading && (
+          <>
+            {/* ---------------------------------------------------- */}
+            {/* Tab 1: Profile */}
+            {/* ---------------------------------------------------- */}
+            {activeTab === 'profile' && (
+              <section
+                id="panel-profile"
+                role="tabpanel"
+                aria-labelledby="tab-profile"
+                className="rounded-xl border border-hairline bg-surface p-5 sm:p-6 shadow-sm space-y-6"
+              >
+                <div className="border-b border-hairline pb-4">
+                  <h2 className="text-base font-bold text-primary">Institution Profile</h2>
+                  <p className="text-xs text-secondary mt-0.5">
+                    Primary institutional identification, academic calendar, and regional parameters.
+                  </p>
+                </div>
+
+                <form onSubmit={handleSaveProfile} className="space-y-4 max-w-2xl">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="inst-name" className="block text-xs font-semibold text-secondary mb-1">
+                        Institution Name *
+                      </label>
+                      <input
+                        id="inst-name"
+                        type="text"
+                        required
+                        value={instName}
+                        onChange={(e) => setInstName(e.target.value)}
+                        className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                        placeholder="e.g. Apex Institute of Technology"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="inst-code" className="block text-xs font-semibold text-secondary mb-1">
+                        Institution Code *
+                      </label>
+                      <input
+                        id="inst-code"
+                        type="text"
+                        required
+                        value={instCode}
+                        onChange={(e) => setInstCode(e.target.value)}
+                        className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-mono text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 uppercase"
+                        placeholder="e.g. AIT"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="academic-year" className="block text-xs font-semibold text-secondary mb-1">
+                        Academic Year
+                      </label>
+                      <input
+                        id="academic-year"
+                        type="text"
+                        value={academicYear}
+                        onChange={(e) => setAcademicYear(e.target.value)}
+                        className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                        placeholder="e.g. 2025-2026"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="academic-term" className="block text-xs font-semibold text-secondary mb-1">
+                        Current Term / Semester
+                      </label>
+                      <input
+                        id="academic-term"
+                        type="text"
+                        value={term}
+                        onChange={(e) => setTerm(e.target.value)}
+                        className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                        placeholder="e.g. Semester 1 (Autumn)"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="timezone" className="block text-xs font-semibold text-secondary mb-1">
+                      Timezone
+                    </label>
+                    <input
+                      id="timezone"
+                      type="text"
+                      value={timezone}
+                      onChange={(e) => setTimezone(e.target.value)}
+                      className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                      placeholder="e.g. UTC+05:30 (Asia/Kolkata)"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="address" className="block text-xs font-semibold text-secondary mb-1">
+                      Campus Address / Location
+                    </label>
+                    <textarea
+                      id="address"
+                      rows={2}
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      className="w-full rounded-md border border-hairline bg-elevated px-3 py-2 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                      placeholder="e.g. 100 Innovation Boulevard, Tech City, Karnataka"
+                    />
+                  </div>
+
+                  <div className="pt-2">
+                    <button
+                      type="submit"
+                      disabled={isSaving}
+                      className="tactile-button inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-canvas hover:opacity-90 transition-opacity shadow-sm disabled:opacity-50"
+                    >
+                      <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{isSaving ? 'Saving Changes...' : 'Save Profile Changes'}</span>
+                    </button>
+                  </div>
+                </form>
+              </section>
+            )}
+
+            {/* ---------------------------------------------------- */}
+            {/* Tab 2: Time Structure & MiniTimeGridPreview */}
+            {/* ---------------------------------------------------- */}
+            {activeTab === 'time_structure' && (
+              <section
+                id="panel-time_structure"
+                role="tabpanel"
+                aria-labelledby="tab-time_structure"
+                className="space-y-6"
+              >
+                <div className="rounded-xl border border-hairline bg-surface p-5 sm:p-6 shadow-sm space-y-6">
+                  <div className="border-b border-hairline pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-bold text-primary">Time Grid &amp; Recesses</h2>
+                      <p className="text-xs text-secondary mt-0.5">
+                        Define teaching days, period slot duration, start hour, and mandatory campus breaks.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleSaveTimeStructure}
+                      disabled={isSaving}
+                      className="tactile-button self-start sm:self-auto inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-canvas hover:opacity-90 transition-opacity shadow-sm disabled:opacity-50"
+                    >
+                      <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{isSaving ? 'Saving Grid...' : 'Save Time Structure'}</span>
+                    </button>
+                  </div>
+
+                  {/* Grid Parameters Form */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label htmlFor="day-start" className="block text-xs font-semibold text-secondary mb-1">
+                        Campus Day Start Time
+                      </label>
+                      <input
+                        id="day-start"
+                        type="time"
+                        value={dayStart}
+                        onChange={(e) => setDayStart(e.target.value)}
+                        className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="slot-minutes" className="block text-xs font-semibold text-secondary mb-1">
+                        Period Slot Duration (Minutes)
+                      </label>
+                      <input
+                        id="slot-minutes"
+                        type="number"
+                        min={30}
+                        max={120}
+                        step={5}
+                        value={slotMinutes}
+                        onChange={(e) => setSlotMinutes(Number(e.target.value))}
+                        className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="slots-per-day" className="block text-xs font-semibold text-secondary mb-1">
+                        Daily Teaching Periods
+                      </label>
+                      <input
+                        id="slots-per-day"
+                        type="number"
+                        min={4}
+                        max={12}
+                        value={slotsPerDay}
+                        onChange={(e) => setSlotsPerDay(Number(e.target.value))}
+                        className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Operating Days Selector */}
+                  <div>
+                    <label className="block text-xs font-semibold text-secondary mb-2">
+                      Campus Operating Days
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {DAYS_META.map((d) => {
+                        const isActive = operatingDays.includes(d.day);
+                        return (
+                          <button
+                            key={d.day}
+                            type="button"
+                            onClick={() => handleToggleDay(d.day)}
+                            aria-pressed={isActive}
+                            className={`tactile-button min-h-[36px] px-3.5 py-1.5 rounded-lg border text-xs font-semibold transition-all ${
+                              isActive
+                                ? 'border-primary bg-primary text-canvas shadow-xs'
+                                : 'border-hairline bg-elevated text-muted hover:text-primary hover:border-strong'
+                            }`}
+                          >
+                            <span>{d.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Breaks & Recesses Editor */}
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="block text-xs font-semibold text-secondary">
+                        Campus Break Recesses
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleAddBreak}
+                        className="tactile-button inline-flex items-center space-x-1 text-xs font-semibold text-primary hover:underline"
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Add Break Interval</span>
+                      </button>
+                    </div>
+
+                    <div className="space-y-2">
+                      {breaks.map((b, idx) => (
+                        <div
+                          key={idx}
+                          className="flex flex-wrap items-center gap-2 p-2.5 rounded-lg border border-hairline bg-elevated"
+                        >
+                          <div className="flex-1 min-w-[120px]">
+                            <input
+                              type="text"
+                              value={b.label}
+                              onChange={(e) => handleUpdateBreak(idx, { label: e.target.value })}
+                              placeholder="Break label"
+                              className="w-full min-h-[32px] rounded border border-hairline bg-canvas px-2.5 py-1 text-xs text-primary focus:outline-none"
+                            />
+                          </div>
+                          <div className="w-32">
+                            <select
+                              value={b.afterSlot}
+                              onChange={(e) => handleUpdateBreak(idx, { afterSlot: Number(e.target.value) })}
+                              className="w-full min-h-[32px] rounded border border-hairline bg-canvas px-2 py-1 text-xs text-primary focus:outline-none"
+                            >
+                              <option value={0}>Before Period 1</option>
+                              {Array.from({ length: slotsPerDay }).map((_, s) => (
+                                <option key={s + 1} value={s + 1}>
+                                  After Period {s + 1}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="w-24">
+                            <input
+                              type="number"
+                              min={5}
+                              max={120}
+                              step={5}
+                              value={b.minutes}
+                              onChange={(e) => handleUpdateBreak(idx, { minutes: Number(e.target.value) })}
+                              className="w-full min-h-[32px] rounded border border-hairline bg-canvas px-2 py-1 text-xs font-mono text-primary focus:outline-none"
+                              placeholder="Mins"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveBreak(idx)}
+                            aria-label={`Remove ${b.label}`}
+                            className="tactile-button p-1.5 rounded hover:bg-surface text-muted hover:text-red-500 transition-colors"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live MiniTimeGridPreview Component */}
+                <div className="rounded-xl border border-hairline bg-surface p-5 sm:p-6 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between border-b border-hairline pb-3">
+                    <h3 className="text-sm font-bold text-primary flex items-center space-x-2">
+                      <Clock className="h-4 w-4 text-muted" aria-hidden="true" />
+                      <span>Live Time Structure Preview</span>
+                    </h3>
+                    <span className="text-[11px] font-mono text-muted">
+                      {operatingDays.length} Teaching Days &bull; {slotsPerDay} Periods/Day
+                    </span>
+                  </div>
+                  <MiniTimeGridPreview
+                    days={operatingDays}
+                    dayStart={dayStart}
+                    slotMinutes={slotMinutes}
+                    slotsPerDay={slotsPerDay}
+                    breaks={breaks}
+                  />
+                </div>
+              </section>
+            )}
+
+            {/* ---------------------------------------------------- */}
+            {/* Tab 3: Academic Units */}
+            {/* ---------------------------------------------------- */}
+            {activeTab === 'academic_units' && (
+              <section
+                id="panel-academic_units"
+                role="tabpanel"
+                aria-labelledby="tab-academic_units"
+                className="space-y-6"
+              >
+                {/* Metric Summary */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="rounded-xl border border-hairline bg-surface p-4 shadow-sm">
+                    <div className="text-xs font-semibold text-muted uppercase tracking-wider">Departments</div>
+                    <div className="text-2xl font-black text-primary mt-1 font-mono">{departments.length}</div>
+                    <div className="text-[11px] text-secondary mt-1">Academic faculties</div>
+                  </div>
+                  <div className="rounded-xl border border-hairline bg-surface p-4 shadow-sm">
+                    <div className="text-xs font-semibold text-muted uppercase tracking-wider">Programs</div>
+                    <div className="text-2xl font-black text-primary mt-1 font-mono">{programs.length}</div>
+                    <div className="text-[11px] text-secondary mt-1">Degree curriculums</div>
+                  </div>
+                  <div className="rounded-xl border border-hairline bg-surface p-4 shadow-sm">
+                    <div className="text-xs font-semibold text-muted uppercase tracking-wider">Student Cohorts</div>
+                    <div className="text-2xl font-black text-primary mt-1 font-mono">{cohorts.length}</div>
+                    <div className="text-[11px] text-secondary mt-1">Sections &amp; class rosters</div>
+                  </div>
+                </div>
+
+                {/* Cohorts List Table */}
+                <div className="rounded-xl border border-hairline bg-surface p-5 shadow-sm space-y-4">
+                  <h3 className="text-sm font-bold text-primary">Class Cohorts</h3>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-hairline text-muted font-semibold">
+                          <th className="py-2.5 px-3">Code</th>
+                          <th className="py-2.5 px-3">Name</th>
+                          <th className="py-2.5 px-3">Semester</th>
+                          <th className="py-2.5 px-3">Headcount</th>
+                          <th className="py-2.5 px-3">Advisor</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-hairline">
+                        {cohorts.map((c) => (
+                          <tr key={c._id || c.id || c.code} className="hover:bg-elevated/40">
+                            <td className="py-2 px-3 font-mono font-bold text-primary">{c.code}</td>
+                            <td className="py-2 px-3 text-secondary">{c.name}</td>
+                            <td className="py-2 px-3 font-mono text-muted">Sem {c.semester || 1}</td>
+                            <td className="py-2 px-3 font-mono text-secondary">{c.headcount || 60} students</td>
+                            <td className="py-2 px-3 text-muted">{c.advisorName || '—'}</td>
+                          </tr>
+                        ))}
+                        {cohorts.length === 0 && (
+                          <tr>
+                            <td colSpan={5} className="py-4 text-center text-muted">
+                              No cohorts configured yet. Complete the onboarding wizard to populate units.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* ---------------------------------------------------- */}
+            {/* Tab 4: Venues */}
+            {/* ---------------------------------------------------- */}
+            {activeTab === 'venues' && (
+              <section
+                id="panel-venues"
+                role="tabpanel"
+                aria-labelledby="tab-venues"
+                className="space-y-6"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="rounded-xl border border-hairline bg-surface p-4 shadow-sm">
+                    <div className="text-xs font-semibold text-muted uppercase tracking-wider">Total Venues</div>
+                    <div className="text-2xl font-black text-primary mt-1 font-mono">{venues.length}</div>
+                    <div className="text-[11px] text-secondary mt-1">Classrooms, lecture halls, and laboratories</div>
+                  </div>
+                  <div className="rounded-xl border border-hairline bg-surface p-4 shadow-sm">
+                    <div className="text-xs font-semibold text-muted uppercase tracking-wider">Venue Categories</div>
+                    <div className="text-2xl font-black text-primary mt-1 font-mono">{venueTypes.length}</div>
+                    <div className="text-[11px] text-secondary mt-1">Room classification types</div>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-hairline bg-surface p-5 shadow-sm space-y-4">
+                  <h3 className="text-sm font-bold text-primary">Physical Venues &amp; Auditoriums</h3>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-hairline text-muted font-semibold">
+                          <th className="py-2.5 px-3">Code</th>
+                          <th className="py-2.5 px-3">Name</th>
+                          <th className="py-2.5 px-3">Building / Floor</th>
+                          <th className="py-2.5 px-3">Capacity</th>
+                          <th className="py-2.5 px-3">Type</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-hairline">
+                        {venues.map((v) => {
+                          const vt = venueTypes.find((t) => t._id === v.venueTypeId || t.id === v.venueTypeId);
+                          return (
+                            <tr key={v._id || v.id || v.code} className="hover:bg-elevated/40">
+                              <td className="py-2 px-3 font-mono font-bold text-primary">{v.code}</td>
+                              <td className="py-2 px-3 text-secondary">{v.name}</td>
+                              <td className="py-2 px-3 text-muted">
+                                {v.building || 'Main Block'} (Floor {v.floor ?? 1})
+                              </td>
+                              <td className="py-2 px-3 font-mono text-secondary">{v.capacity || 60} seats</td>
+                              <td className="py-2 px-3 text-muted">{vt?.name || 'Classroom'}</td>
+                            </tr>
+                          );
+                        })}
+                        {venues.length === 0 && (
+                          <tr>
+                            <td colSpan={5} className="py-4 text-center text-muted">
+                              No venues registered yet.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* ---------------------------------------------------- */}
+            {/* Tab 5: Educators */}
+            {/* ---------------------------------------------------- */}
+            {activeTab === 'educators' && (
+              <section
+                id="panel-educators"
+                role="tabpanel"
+                aria-labelledby="tab-educators"
+                className="space-y-6"
+              >
+                <div className="rounded-xl border border-hairline bg-surface p-4 shadow-sm flex items-center justify-between">
+                  <div>
+                    <div className="text-xs font-semibold text-muted uppercase tracking-wider">Faculty Roster</div>
+                    <div className="text-2xl font-black text-primary mt-1 font-mono">{educators.length}</div>
+                  </div>
+                  <span className="text-xs font-mono text-muted">Teaching Staff Members</span>
+                </div>
+
+                <div className="rounded-xl border border-hairline bg-surface p-5 shadow-sm space-y-4">
+                  <h3 className="text-sm font-bold text-primary">Educators &amp; Workload Capacity</h3>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-hairline text-muted font-semibold">
+                          <th className="py-2.5 px-3">Employee Code</th>
+                          <th className="py-2.5 px-3">Name</th>
+                          <th className="py-2.5 px-3">Email</th>
+                          <th className="py-2.5 px-3">Max Hours / Day</th>
+                          <th className="py-2.5 px-3">Max Hours / Wk</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-hairline">
+                        {educators.map((e) => (
+                          <tr key={e._id || e.id || e.employeeCode} className="hover:bg-elevated/40">
+                            <td className="py-2 px-3 font-mono font-bold text-primary">{e.employeeCode}</td>
+                            <td className="py-2 px-3 text-secondary font-medium">{e.name}</td>
+                            <td className="py-2 px-3 text-muted font-mono">{e.email}</td>
+                            <td className="py-2 px-3 font-mono text-secondary">{e.maxHoursPerDay ?? 4} hrs</td>
+                            <td className="py-2 px-3 font-mono text-secondary">{e.maxHoursPerWeek ?? 18} hrs</td>
+                          </tr>
+                        ))}
+                        {educators.length === 0 && (
+                          <tr>
+                            <td colSpan={5} className="py-4 text-center text-muted">
+                              No educators registered yet.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* ---------------------------------------------------- */}
+            {/* Tab 6: User Invitations & RBAC */}
+            {/* ---------------------------------------------------- */}
+            {activeTab === 'user_invitations' && (
+              <section
+                id="panel-user_invitations"
+                role="tabpanel"
+                aria-labelledby="tab-user_invitations"
+                className="space-y-6"
+              >
+                {/* Invite Form Card */}
+                <div className="rounded-xl border border-hairline bg-surface p-5 sm:p-6 shadow-sm space-y-5">
+                  <div className="border-b border-hairline pb-4">
+                    <h2 className="text-base font-bold text-primary flex items-center space-x-2">
+                      <MailPlus className="h-4 w-4 text-muted" aria-hidden="true" />
+                      <span>Issue Institutional Invitation</span>
+                    </h2>
+                    <p className="text-xs text-secondary mt-0.5">
+                      Invite department chairs (HODs), timetable coordinators, and faculty viewers with scoped access.
+                    </p>
+                  </div>
+
+                  {inviteSuccessNotice && (
+                    <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3 text-xs text-emerald-600 dark:text-emerald-400 font-semibold space-y-2">
+                      <div className="flex items-center space-x-2">
+                        <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{inviteSuccessNotice}</span>
+                      </div>
+                      {inviteDebugToken && (
+                        <div className="font-mono text-[11px] bg-canvas/60 p-2 rounded border border-emerald-500/20 break-all select-all flex items-center justify-between">
+                          <span>Token / Link: {inviteDebugToken}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleInviteUser} className="space-y-4 max-w-2xl">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label htmlFor="invite-name" className="block text-xs font-semibold text-secondary mb-1">
+                          Full Name *
+                        </label>
+                        <input
+                          id="invite-name"
+                          type="text"
+                          required
+                          value={inviteName}
+                          onChange={(e) => setInviteName(e.target.value)}
+                          className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                          placeholder="e.g. Prof. Jane Doe"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="invite-email" className="block text-xs font-semibold text-secondary mb-1">
+                          Email Address *
+                        </label>
+                        <input
+                          id="invite-email"
+                          type="email"
+                          required
+                          value={inviteEmail}
+                          onChange={(e) => setInviteEmail(e.target.value)}
+                          className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                          placeholder="e.g. j.doe@institution.edu"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="invite-role" className="block text-xs font-semibold text-secondary mb-1">
+                          Role &amp; Permission Tier
+                        </label>
+                        <select
+                          id="invite-role"
+                          value={inviteRole}
+                          onChange={(e) => setInviteRole(e.target.value as any)}
+                          className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                        >
+                          <option value="COORDINATOR">Coordinator (Edit Schedules &amp; Solve)</option>
+                          <option value="HOD">HOD (Head of Department - Scoped Rules)</option>
+                          <option value="ADMIN">Administrator (Full Institutional Governance)</option>
+                          <option value="VIEWER">Viewer (Read-Only Wall Charts)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label htmlFor="invite-dept" className="block text-xs font-semibold text-secondary mb-1">
+                          Department Scope (Optional)
+                        </label>
+                        <select
+                          id="invite-dept"
+                          value={inviteDepartmentId}
+                          onChange={(e) => setInviteDepartmentId(e.target.value)}
+                          className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                        >
+                          <option value="">All Departments (Campus-wide)</option>
+                          {departments.map((d) => (
+                            <option key={d._id || d.id} value={d._id || d.id}>
+                              {d.name} ({d.code})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="pt-2">
+                      <button
+                        type="submit"
+                        disabled={isSaving}
+                        className="tactile-button inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-canvas hover:opacity-90 transition-opacity shadow-sm disabled:opacity-50"
+                      >
+                        <MailPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{isSaving ? 'Dispatching Invitation...' : 'Send Invitation'}</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                {/* Registered / Invited Users Table */}
+                <div className="rounded-xl border border-hairline bg-surface p-5 shadow-sm space-y-4">
+                  <h3 className="text-sm font-bold text-primary">Institutional Users &amp; Invites</h3>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-hairline text-muted font-semibold">
+                          <th className="py-2.5 px-3">Name</th>
+                          <th className="py-2.5 px-3">Email</th>
+                          <th className="py-2.5 px-3">Role</th>
+                          <th className="py-2.5 px-3">Department</th>
+                          <th className="py-2.5 px-3">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-hairline">
+                        {usersList.map((u) => (
+                          <tr key={u.id || u._id || u.email} className="hover:bg-elevated/40">
+                            <td className="py-2 px-3 font-semibold text-primary">{u.name}</td>
+                            <td className="py-2 px-3 font-mono text-secondary">{u.email}</td>
+                            <td className="py-2 px-3">
+                              <span className="rounded bg-elevated px-2 py-0.5 font-mono text-[10px] font-bold text-muted border border-hairline uppercase">
+                                {u.role}
+                              </span>
+                            </td>
+                            <td className="py-2 px-3 text-muted">{u.departmentName || 'Campus-wide'}</td>
+                            <td className="py-2 px-3">
+                              {u.emailVerified ? (
+                                <span className="inline-flex items-center space-x-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                                  <span>Active</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center space-x-1 text-[11px] text-amber-600 dark:text-amber-400 font-semibold">
+                                  <Clock className="h-3 w-3" aria-hidden="true" />
+                                  <span>Invited</span>
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                        {usersList.length === 0 && (
+                          <tr>
+                            <td colSpan={5} className="py-4 text-center text-muted">
+                              No additional users found.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </section>
+            )}
+          </>
+        )}
       </main>
     </div>
   );

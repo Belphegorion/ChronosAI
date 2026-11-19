@@ -11,6 +11,11 @@ export function createAcademicRouter(config: EnvConfig): Router {
   const readAccess = requireRole('ADMIN', 'COORDINATOR', 'HOD', 'VIEWER');
   const deptScope = requireDepartmentScope();
 
+  // Institution Profile & Config
+  router.get('/institution', auth, readAccess, asyncHandler(academicCtrl.getInstitution));
+  router.patch('/institution', auth, requireRole('ADMIN'), asyncHandler(academicCtrl.updateInstitution));
+  router.put('/institution', auth, requireRole('ADMIN'), asyncHandler(academicCtrl.updateInstitution));
+
   // Departments
   router.get('/departments', auth, readAccess, asyncHandler(academicCtrl.getDepartments));
   router.get('/departments/:id', auth, readAccess, asyncHandler(academicCtrl.getDepartmentById));

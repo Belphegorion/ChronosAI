@@ -25,6 +25,14 @@ export function createTimetableRouter(config: EnvConfig): Router {
     asyncHandler(controller.list)
   );
 
+  // GET /api/timetables/active - Retrieves active published or latest timetable
+  router.get(
+    '/active',
+    auth,
+    requireRole('ADMIN', 'COORDINATOR', 'HOD', 'VIEWER'),
+    asyncHandler(controller.getActive)
+  );
+
   // GET /api/timetables/:id - Retrieves timetable with populated session metadata
   router.get(
     '/:id',

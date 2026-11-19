@@ -6,7 +6,22 @@ import { ConflictAuditReport, ConflictViolation, Session } from '../types/timeta
  * Interface: auditSchedule(sessions: Session[]): ConflictAuditReport
  * Depth: Evaluates bitmask slot intersections across Educator, Venue, and Cohort dimensions in < 3ms.
  */
-export function auditSchedule(sessions: Session[]): ConflictAuditReport {
+const DAY_NAMES_MAP: Record<number, string> = {
+  1: 'Monday',
+  2: 'Tuesday',
+  3: 'Wednesday',
+  4: 'Thursday',
+  5: 'Friday',
+  6: 'Saturday',
+  7: 'Sunday',
+};
+
+/**
+ * Deep Module: ConflictAuditor
+ * Interface: auditSchedule(sessions: Session[], timeConfig?: any): ConflictAuditReport
+ * Depth: Evaluates bitmask slot intersections across Educator, Venue, and Cohort dimensions in < 3ms.
+ */
+export function auditSchedule(sessions: Session[], timeConfig?: any): ConflictAuditReport {
   const violations: ConflictViolation[] = [];
 
   // Active occupancy maps: Key -> array of sessionIds occupying that slot
@@ -22,8 +37,22 @@ export function auditSchedule(sessions: Session[]): ConflictAuditReport {
     // Check slot bounds
     for (let offset = 0; offset < dur; offset++) {
       const slotIndex = start + offset;
-      const dayName = DAYS_OF_WEEK.find((d) => d.day === day)?.name || `Day ${day}`;
-      const timeLabel = STANDARD_TIMESLOTS.find((s) => s.index === slotIndex)?.label || `Slot ${slotIndex}`;
+      const dayName =
+        DAY_NAMES_MAP[day] ||
+        DAYS_OF_WEEK.find((d) => d.day === day)?.name ||
+        `Day ${day}`;
+
+      let timeLabel = `Period ${slotIndex + 1}`;
+      if (STANDARD_TIMESLOTS.find((s) => s.index === slotIndex)) {
+        timeLabel = STANDARD_TIMESLOTS.find((s) => s.index === slotIndex)!.label;
+      } else if (timeConfig?.dayStart && timeConfig?.slotMinutes) {
+        const [h, m] = timeConfig.dayStart.split(':').map(Number);
+        const startMins = h * 60 + m + slotIndex * timeConfig.slotMinutes;
+        const endMins = startMins + timeConfig.slotMinutes;
+        const fmt = (mins: number) =>
+          `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+        timeLabel = `${fmt(startMins)} - ${fmt(endMins)}`;
+      }
 
       // 1. Educator Key
       const eKey = `${session.educatorId}|d${day}|s${slotIndex}`;

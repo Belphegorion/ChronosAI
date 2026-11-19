@@ -11,6 +11,53 @@ import {
   SolverTimeoutError,
 } from '../solver/timetableSolverAdapter.js';
 
+export async function populateTimetableDoc(timetable: any) {
+  const courseIds = timetable.sessions.map((s: any) => s.courseId);
+  const educatorIds = timetable.sessions.map((s: any) => s.educatorId);
+  const venueIds = timetable.sessions.map((s: any) => s.venueId);
+  const cohortIds = timetable.sessions.map((s: any) => s.cohortId);
+
+  const [courses, educators, venues, cohorts] = await Promise.all([
+    Course.find({ _id: { $in: courseIds } }),
+    Educator.find({ _id: { $in: educatorIds } }),
+    Venue.find({ _id: { $in: venueIds } }),
+    Cohort.find({ _id: { $in: cohortIds } }),
+  ]);
+
+  const courseMap = new Map(courses.map((c) => [c._id.toString(), c]));
+  const educatorMap = new Map(educators.map((e) => [e._id.toString(), e]));
+  const venueMap = new Map(venues.map((v) => [v._id.toString(), v]));
+  const cohortMap = new Map(cohorts.map((c) => [c._id.toString(), c]));
+
+  const populatedSessions = timetable.sessions.map((s: any) => {
+    const c = courseMap.get(s.courseId.toString());
+    const e = educatorMap.get(s.educatorId.toString());
+    const v = venueMap.get(s.venueId.toString());
+    const co = cohortMap.get(s.cohortId.toString());
+
+    return {
+      ...s.toObject(),
+      id: s._id?.toString() || s.id,
+      courseCode: c?.code,
+      courseName: c?.name,
+      educatorName: e?.name,
+      educatorCode: e?.employeeCode,
+      venueCode: v?.code,
+      venueName: v?.name || v?.code,
+      cohortCode: co?.code,
+      cohortName: co?.name || co?.code,
+      startSlot: s.slot ?? s.startSlotIndex ?? 0,
+      duration: s.duration ?? s.durationSlots ?? 1,
+      day: s.day ?? s.dayOfWeek ?? 1,
+      sessionType: s.sessionType || 'LECTURE',
+    };
+  });
+
+  const responseObj = timetable.toObject();
+  responseObj.sessions = populatedSessions;
+  return responseObj;
+}
+
 export function createTimetableController(config: EnvConfig) {
   return {
     /**
@@ -112,6 +159,30 @@ export function createTimetableController(config: EnvConfig) {
     },
 
     /**
+     * GET /api/timetables/active
+     * Retrieves active published timetable, or falls back to latest draft.
+     */
+    getActive: async (req: Request, res: Response) => {
+      let timetable = await Timetable.findOne({ status: 'PUBLISHED' }).sort({ publishedAt: -1, version: -1, createdAt: -1 });
+      if (!timetable) {
+        timetable = await Timetable.findOne().sort({ version: -1, createdAt: -1 });
+      }
+
+      if (!timetable) {
+        return res.status(404).json({
+          type: 'https://chronosai.internal/errors/not-found',
+          title: 'Timetable Not Found',
+          status: 404,
+          detail: 'No timetable exists for this institution',
+          instance: req.originalUrl,
+        });
+      }
+
+      const populated = await populateTimetableDoc(timetable);
+      return res.status(200).json(populated);
+    },
+
+    /**
      * GET /api/timetables/:id
      * Retrieves single timetable with enriched session metadata.
      */
@@ -138,45 +209,8 @@ export function createTimetableController(config: EnvConfig) {
         });
       }
 
-      // Populate session references for enriched viewing
-      const courseIds = timetable.sessions.map((s) => s.courseId);
-      const educatorIds = timetable.sessions.map((s) => s.educatorId);
-      const venueIds = timetable.sessions.map((s) => s.venueId);
-      const cohortIds = timetable.sessions.map((s) => s.cohortId);
-
-      const [courses, educators, venues, cohorts] = await Promise.all([
-        Course.find({ _id: { $in: courseIds } }),
-        Educator.find({ _id: { $in: educatorIds } }),
-        Venue.find({ _id: { $in: venueIds } }),
-        Cohort.find({ _id: { $in: cohortIds } }),
-      ]);
-
-      const courseMap = new Map(courses.map((c) => [c._id.toString(), c]));
-      const educatorMap = new Map(educators.map((e) => [e._id.toString(), e]));
-      const venueMap = new Map(venues.map((v) => [v._id.toString(), v]));
-      const cohortMap = new Map(cohorts.map((c) => [c._id.toString(), c]));
-
-      const populatedSessions = timetable.sessions.map((s: any) => {
-        const c = courseMap.get(s.courseId.toString());
-        const e = educatorMap.get(s.educatorId.toString());
-        const v = venueMap.get(s.venueId.toString());
-        const co = cohortMap.get(s.cohortId.toString());
-
-        return {
-          ...s.toObject(),
-          courseCode: c?.code,
-          courseName: c?.name,
-          educatorName: e?.name,
-          educatorCode: e?.employeeCode,
-          venueCode: v?.code,
-          cohortCode: co?.code,
-        };
-      });
-
-      const responseObj = timetable.toObject();
-      responseObj.sessions = populatedSessions;
-
-      return res.status(200).json(responseObj);
+      const populated = await populateTimetableDoc(timetable);
+      return res.status(200).json(populated);
     },
 
     /**

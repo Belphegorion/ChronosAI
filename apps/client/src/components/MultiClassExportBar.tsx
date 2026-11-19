@@ -6,6 +6,7 @@ import {
   downloadSingleCohortCsv,
   downloadJsonArchive,
 } from '../lib/exportEngine';
+import { downloadExportBlob } from '../lib/api';
 import {
   Download,
   FileSpreadsheet,
@@ -25,6 +26,7 @@ interface MultiClassExportBarProps {
   rules: DynamicHODRule[];
   isOpenModal: boolean;
   onCloseModal: () => void;
+  timetableId?: string;
 }
 
 export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
@@ -34,6 +36,7 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
   rules,
   isOpenModal,
   onCloseModal,
+  timetableId,
 }) => {
   const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
   const modalContentRef = useRef<HTMLDivElement>(null);
@@ -49,24 +52,68 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpenModal, onCloseModal]);
 
-  const handleDownloadAllPdf = () => {
-    downloadAllClassesPrintable(cohorts, sessions);
-    showNotice(`Generated printable vector wall charts for all ${cohorts.length} classes!`);
+  const handleDownloadAllPdf = async () => {
+    try {
+      if (timetableId) {
+        await downloadExportBlob(
+          `/api/exports/pdf/wall-charts?timetableId=${timetableId}`,
+          'Timetable_WallCharts.pdf'
+        );
+      } else {
+        downloadAllClassesPrintable(cohorts, sessions);
+      }
+      showNotice(`Generated printable vector wall charts for all ${cohorts.length} classes!`);
+    } catch (err: any) {
+      showNotice(`Export failed: ${err.message || 'Error generating PDF'}`);
+    }
   };
 
-  const handleDownloadMasterCsv = () => {
-    downloadMasterCsv(cohorts, sessions);
-    showNotice(`Downloaded master spreadsheet for all ${cohorts.length} classes (.CSV)!`);
+  const handleDownloadMasterCsv = async () => {
+    try {
+      if (timetableId) {
+        await downloadExportBlob(
+          `/api/exports/csv/master?timetableId=${timetableId}`,
+          'Master_Timetable.csv'
+        );
+      } else {
+        downloadMasterCsv(cohorts, sessions);
+      }
+      showNotice(`Downloaded master spreadsheet for all ${cohorts.length} classes (.CSV)!`);
+    } catch (err: any) {
+      showNotice(`Export failed: ${err.message || 'Error generating CSV'}`);
+    }
   };
 
-  const handleDownloadCurrentCsv = () => {
-    downloadSingleCohortCsv(activeCohort, sessions);
-    showNotice(`Downloaded timetable spreadsheet for ${activeCohort.code}!`);
+  const handleDownloadCurrentCsv = async () => {
+    try {
+      if (timetableId && activeCohort.id) {
+        await downloadExportBlob(
+          `/api/exports/csv/cohort/${activeCohort.id}?timetableId=${timetableId}`,
+          `Timetable_${activeCohort.code}.csv`
+        );
+      } else {
+        downloadSingleCohortCsv(activeCohort, sessions);
+      }
+      showNotice(`Downloaded timetable spreadsheet for ${activeCohort.code}!`);
+    } catch (err: any) {
+      showNotice(`Export failed: ${err.message || 'Error generating CSV'}`);
+    }
   };
 
-  const handleDownloadJson = () => {
-    downloadJsonArchive(cohorts, sessions, rules);
-    showNotice(`Exported complete institutional JSON timetable archive!`);
+  const handleDownloadJson = async () => {
+    try {
+      if (timetableId) {
+        await downloadExportBlob(
+          `/api/exports/json?timetableId=${timetableId}`,
+          'Timetable_Archive.json'
+        );
+      } else {
+        downloadJsonArchive(cohorts, sessions, rules);
+      }
+      showNotice(`Exported complete institutional JSON timetable archive!`);
+    } catch (err: any) {
+      showNotice(`Export failed: ${err.message || 'Error generating JSON'}`);
+    }
   };
 
   const showNotice = (msg: string) => {

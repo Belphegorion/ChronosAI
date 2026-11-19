@@ -1695,3 +1695,84 @@ export const deleteRule = async (req: Request, res: Response) => {
   await item.deleteOne();
   res.status(200).json({ success: true, deletedId: req.params.id });
 };
+
+export const getInstitution = async (req: Request, res: Response) => {
+  const institutionId = req.user?.institutionId;
+  if (!institutionId) {
+    res.status(400).json({
+      type: 'https://chronosai.internal/errors/missing-tenant',
+      title: 'Missing Institution Context',
+      status: 400,
+      detail: 'No institution ID found in session',
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const institution = await Institution.findById(institutionId);
+  if (!institution) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Institution Not Found',
+      status: 404,
+      detail: `Institution '${institutionId}' does not exist`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  res.status(200).json(institution);
+};
+
+export const updateInstitution = async (req: Request, res: Response) => {
+  const institutionId = req.user?.institutionId;
+  if (!institutionId) {
+    res.status(400).json({
+      type: 'https://chronosai.internal/errors/missing-tenant',
+      title: 'Missing Institution Context',
+      status: 400,
+      detail: 'No institution ID found in session',
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const institution = await Institution.findById(institutionId);
+  if (!institution) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Institution Not Found',
+      status: 404,
+      detail: `Institution '${institutionId}' does not exist`,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const {
+    name,
+    code,
+    logoUrl,
+    address,
+    timezone,
+    academicYear,
+    term,
+    timeConfig,
+    terminology,
+    signatories,
+  } = req.body;
+
+  if (name !== undefined) institution.name = name;
+  if (code !== undefined) institution.code = code;
+  if (logoUrl !== undefined) institution.logoUrl = logoUrl;
+  if (address !== undefined) institution.address = address;
+  if (timezone !== undefined) institution.timezone = timezone;
+  if (academicYear !== undefined) institution.academicYear = academicYear;
+  if (term !== undefined) institution.term = term;
+  if (timeConfig !== undefined) institution.timeConfig = timeConfig;
+  if (terminology !== undefined) institution.terminology = terminology;
+  if (signatories !== undefined) institution.signatories = signatories;
+
+  await institution.save();
+  res.status(200).json(institution);
+};

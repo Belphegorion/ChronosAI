@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Cohort, ConflictAuditReport, PerspectiveMode, Session } from '../types/timetable';
 import { DAYS_OF_WEEK, STANDARD_TIMESLOTS } from '../data/initialTimetableData';
 import {
@@ -15,12 +15,31 @@ import {
   Table as TableIcon,
 } from 'lucide-react';
 
+export interface GridSlot {
+  index: number;
+  label: string;
+  name: string;
+  isBreakAfter?: boolean;
+  breakInfo?: { label: string; minutes: number; timeRange?: string };
+}
+
+const DAY_NAMES_LOOKUP: Record<number, { name: string; short: string }> = {
+  1: { name: 'Monday', short: 'Mon' },
+  2: { name: 'Tuesday', short: 'Tue' },
+  3: { name: 'Wednesday', short: 'Wed' },
+  4: { name: 'Thursday', short: 'Thu' },
+  5: { name: 'Friday', short: 'Fri' },
+  6: { name: 'Saturday', short: 'Sat' },
+  7: { name: 'Sunday', short: 'Sun' },
+};
+
 interface TimetableGridProps {
   perspective: PerspectiveMode;
   activeCohort: Cohort;
   cohorts: Cohort[];
   sessions: Session[];
   auditReport: ConflictAuditReport;
+  timeConfig?: any;
 }
 
 export const TimetableGrid: React.FC<TimetableGridProps> = ({
@@ -29,11 +48,84 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
   cohorts,
   sessions,
   auditReport,
+  timeConfig,
 }) => {
-  // Mobile Day Filter (1 = Monday .. 5 = Friday)
-  const [selectedMobileDay, setSelectedMobileDay] = useState<number>(1);
+  // Dynamic Days from timeConfig
+  const activeDays: Array<{ day: number; name: string; short: string }> = useMemo(() => {
+    if (timeConfig?.days && Array.isArray(timeConfig.days) && timeConfig.days.length > 0) {
+      return timeConfig.days.map((d: number) => ({
+        day: Number(d),
+        name: DAY_NAMES_LOOKUP[d]?.name || `Day ${d}`,
+        short: DAY_NAMES_LOOKUP[d]?.short || `D${d}`,
+      }));
+    }
+    return DAYS_OF_WEEK;
+  }, [timeConfig?.days]);
+
+  // Dynamic Slots and Breaks from timeConfig
+  const gridSlots = useMemo(() => {
+    const slotsPerDay = Number(timeConfig?.slotsPerDay) > 0 ? Number(timeConfig.slotsPerDay) : 7;
+    const slotMinutes = Number(timeConfig?.slotMinutes) > 0 ? Number(timeConfig.slotMinutes) : 60;
+    const dayStart = timeConfig?.dayStart || '09:00';
+    const breaks = Array.isArray(timeConfig?.breaks) ? timeConfig.breaks : [];
+
+    const [startH, startM] = dayStart.split(':').map((v: string) => parseInt(v, 10) || 0);
+    let currentMins = startH * 60 + startM;
+
+    // Check pre-period break
+    for (const b of breaks) {
+      if (Number(b.afterSlot) === 0 && Number(b.minutes) > 0) {
+        currentMins += Number(b.minutes);
+      }
+    }
+
+    const fmt = (mins: number) => {
+      const h = Math.floor(mins / 60) % 24;
+      const m = mins % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    };
+
+    const slots: GridSlot[] = [];
+    for (let s = 1; s <= slotsPerDay; s++) {
+      const startStr = fmt(currentMins);
+      currentMins += slotMinutes;
+      const endStr = fmt(currentMins);
+
+      const matchedBreak = breaks.find((b: any) => Number(b.afterSlot) === s);
+      let breakInfo: { label: string; minutes: number; timeRange: string } | undefined;
+      if (matchedBreak && Number(matchedBreak.minutes) > 0) {
+        const bStart = fmt(currentMins);
+        currentMins += Number(matchedBreak.minutes);
+        const bEnd = fmt(currentMins);
+        breakInfo = {
+          label: matchedBreak.label || 'Recess',
+          minutes: Number(matchedBreak.minutes),
+          timeRange: `${bStart} - ${bEnd}`,
+        };
+      }
+
+      slots.push({
+        index: s - 1,
+        label: `${startStr} - ${endStr}`,
+        name: `Period ${s}`,
+        isBreakAfter: !!breakInfo,
+        breakInfo,
+      });
+    }
+
+    return slots;
+  }, [timeConfig?.slotsPerDay, timeConfig?.slotMinutes, timeConfig?.dayStart, timeConfig?.breaks]);
+
+  // Mobile Day Filter
+  const [selectedMobileDay, setSelectedMobileDay] = useState<number>(activeDays[0]?.day || 1);
   const [mobileViewMode, setMobileViewMode] = useState<'STREAM' | 'TABLE'>('STREAM');
   const [inspectedSession, setInspectedSession] = useState<Session | null>(null);
+
+  useEffect(() => {
+    if (activeDays.length > 0 && !activeDays.some((d) => d.day === selectedMobileDay)) {
+      setSelectedMobileDay(activeDays[0].day);
+    }
+  }, [activeDays, selectedMobileDay]);
 
   // Educator Filter (for EDUCATOR perspective)
   const educators = Array.from(
@@ -92,11 +184,13 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
 
             <SingleCohortGrid
               cohort={cohort}
-              sessions={sessions.filter((s) => s.cohortId === cohort.id)}
+              sessions={sessions.filter((s) => s.cohortId === cohort.id || s.cohortId === cohort.code)}
               auditReport={auditReport}
               onSelectSession={handleSelectSession}
               selectedMobileDay={selectedMobileDay}
               mobileViewMode={mobileViewMode}
+              activeDays={activeDays}
+              gridSlots={gridSlots}
             />
           </div>
         ))}
@@ -162,6 +256,8 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
           selectedMobileDay={selectedMobileDay}
           mobileViewMode={mobileViewMode}
           customTitle={`Teaching Schedule: ${currentEducator?.name}`}
+          activeDays={activeDays}
+          gridSlots={gridSlots}
         />
 
         {inspectedSession && (
@@ -225,6 +321,8 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
           selectedMobileDay={selectedMobileDay}
           mobileViewMode={mobileViewMode}
           customTitle={`Room Occupancy: ${currentVenue?.name}`}
+          activeDays={activeDays}
+          gridSlots={gridSlots}
         />
 
         {inspectedSession && (
@@ -241,7 +339,9 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
   // ----------------------------------------------------
   // Perspective 4: COHORT (Default Class View)
   // ----------------------------------------------------
-  const cohortSessions = sessions.filter((s) => s.cohortId === activeCohort.id);
+  const cohortSessions = sessions.filter(
+    (s) => s.cohortId === activeCohort.id || s.cohortId === activeCohort.code
+  );
 
   return (
     <section aria-label="Class Timetable Grid" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-3">
@@ -303,7 +403,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
       {/* Mobile Day Switcher (when in STREAM mode) */}
       {mobileViewMode === 'STREAM' && (
         <div className="md:hidden mb-3 flex items-center overflow-x-auto no-scrollbar gap-1.5 py-1">
-          {DAYS_OF_WEEK.map((d) => {
+          {activeDays.map((d) => {
             const isSelected = d.day === selectedMobileDay;
             return (
               <button
@@ -331,6 +431,8 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
         onSelectSession={handleSelectSession}
         selectedMobileDay={selectedMobileDay}
         mobileViewMode={mobileViewMode}
+        activeDays={activeDays}
+        gridSlots={gridSlots}
       />
 
       {/* Inspection Modal / Drawer */}
@@ -356,6 +458,8 @@ interface SingleCohortGridProps {
   selectedMobileDay: number;
   mobileViewMode: 'STREAM' | 'TABLE';
   customTitle?: string;
+  activeDays: Array<{ day: number; name: string; short: string }>;
+  gridSlots: GridSlot[];
 }
 
 const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
@@ -365,6 +469,8 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
   selectedMobileDay,
   mobileViewMode,
   customTitle,
+  activeDays,
+  gridSlots,
 }) => {
   return (
     <>
@@ -373,37 +479,24 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
         {customTitle && (
           <div className="text-xs font-mono text-secondary font-bold pb-1">{customTitle}</div>
         )}
-        {STANDARD_TIMESLOTS.map((slot) => {
-          if (slot.index === 4) {
-            return (
-              <React.Fragment key="mobile-lunch-divider">
-                <div className="rounded-lg border border-hairline bg-subtle p-2 sm:p-2.5 text-center flex items-center justify-center space-x-1.5 sm:space-x-2 text-[10px] sm:text-xs font-mono text-muted">
-                  <Utensils className="h-3.5 w-3.5 text-muted shrink-0" aria-hidden="true" />
-                  <span className="truncate">13:00 - 14:00 &bull; LUNCH BREAK & TRANSIT</span>
-                </div>
-
-                <MobileDaySlotCard
-                  slot={slot}
-                  day={selectedMobileDay}
-                  sessions={sessions}
-                  auditReport={auditReport}
-                  onSelectSession={onSelectSession}
-                />
-              </React.Fragment>
-            );
-          }
-
-          return (
+        {gridSlots.map((slot) => (
+          <React.Fragment key={slot.index}>
             <MobileDaySlotCard
-              key={slot.index}
               slot={slot}
               day={selectedMobileDay}
               sessions={sessions}
               auditReport={auditReport}
               onSelectSession={onSelectSession}
             />
-          );
-        })}
+
+            {slot.isBreakAfter && slot.breakInfo && (
+              <div className="rounded-lg border border-hairline bg-subtle p-2 sm:p-2.5 text-center flex items-center justify-center space-x-1.5 sm:space-x-2 text-[10px] sm:text-xs font-mono text-muted">
+                <Utensils className="h-3.5 w-3.5 text-muted shrink-0" aria-hidden="true" />
+                <span className="truncate">{slot.breakInfo.timeRange} &bull; {slot.breakInfo.label.toUpperCase()}</span>
+              </div>
+            )}
+          </React.Fragment>
+        ))}
       </div>
 
       {/* 2. Desktop 2D Table and Mobile TABLE Mode (with sticky columns) */}
@@ -425,7 +518,7 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
                   <span>Timeslot</span>
                 </div>
               </th>
-              {DAYS_OF_WEEK.map((d) => (
+              {activeDays.map((d) => (
                 <th
                   key={d.day}
                   className="p-3 text-center text-xs font-bold uppercase tracking-wider text-primary border-r border-hairline last:border-r-0"
@@ -439,52 +532,14 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
 
           {/* Table Body: Discrete Slots */}
           <tbody className="divide-y divide-hairline">
-            {STANDARD_TIMESLOTS.map((slot) => {
-              if (slot.index === 4) {
-                return (
-                  <React.Fragment key="lunch-recess-row">
-                    <tr className="bg-subtle border-y-2 border-hairline">
-                      <td className="sticky left-0 z-10 p-2 text-center font-mono text-[11px] font-semibold text-muted border-r border-hairline bg-subtle">
-                        13:00 - 14:00
-                      </td>
-                      <td
-                        colSpan={5}
-                        className="p-2 text-center text-xs font-mono font-medium tracking-wide text-muted bg-subtle"
-                      >
-                        <div className="flex items-center justify-center space-x-2">
-                          <Utensils className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-                          <span>LUNCH RECESS & FACULTY TRANSIT HOUR</span>
-                        </div>
-                      </td>
-                    </tr>
-
-                    <tr className="hover:bg-elevated/40 transition-colors">
-                      <td className="sticky left-0 z-10 p-2.5 text-center font-mono text-xs text-muted border-r border-hairline bg-surface">
-                        <div className="font-bold text-primary">{slot.label}</div>
-                        <div className="text-[10px] text-muted uppercase">Period {slot.index + 1}</div>
-                      </td>
-                      {DAYS_OF_WEEK.map((d) => (
-                        <GridCell
-                          key={`${d.day}-${slot.index}`}
-                          day={d.day}
-                          slot={slot.index}
-                          sessions={sessions}
-                          auditReport={auditReport}
-                          onSelectSession={onSelectSession}
-                        />
-                      ))}
-                    </tr>
-                  </React.Fragment>
-                );
-              }
-
-              return (
-                <tr key={slot.index} className="hover:bg-elevated/40 transition-colors">
+            {gridSlots.map((slot) => (
+              <React.Fragment key={slot.index}>
+                <tr className="hover:bg-elevated/40 transition-colors">
                   <td className="sticky left-0 z-10 p-2.5 text-center font-mono text-xs text-muted border-r border-hairline bg-surface">
                     <div className="font-bold text-primary">{slot.label}</div>
-                    <div className="text-[10px] text-muted uppercase">Period {slot.index + 1}</div>
+                    <div className="text-[10px] text-muted uppercase">{slot.name}</div>
                   </td>
-                  {DAYS_OF_WEEK.map((d) => (
+                  {activeDays.map((d) => (
                     <GridCell
                       key={`${d.day}-${slot.index}`}
                       day={d.day}
@@ -495,8 +550,25 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
                     />
                   ))}
                 </tr>
-              );
-            })}
+
+                {slot.isBreakAfter && slot.breakInfo && (
+                  <tr className="bg-subtle border-y-2 border-hairline">
+                    <td className="sticky left-0 z-10 p-2 text-center font-mono text-[11px] font-semibold text-muted border-r border-hairline bg-subtle">
+                      {slot.breakInfo.timeRange}
+                    </td>
+                    <td
+                      colSpan={activeDays.length}
+                      className="p-2 text-center text-xs font-mono font-medium tracking-wide text-muted bg-subtle"
+                    >
+                      <div className="flex items-center justify-center space-x-2">
+                        <Utensils className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                        <span>{slot.breakInfo.label.toUpperCase()} ({slot.breakInfo.minutes} MINS)</span>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </React.Fragment>
+            ))}
           </tbody>
         </table>
       </div>

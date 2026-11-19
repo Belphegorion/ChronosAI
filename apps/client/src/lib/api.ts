@@ -405,3 +405,89 @@ export async function triggerSolveApi(options?: {
     body: JSON.stringify(options || {}),
   });
 }
+
+// Institution Endpoints
+export async function fetchInstitution() {
+  return request<any>('/api/institution');
+}
+
+export async function updateInstitutionApi(data: any) {
+  return request<any>('/api/institution', {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  });
+}
+
+// Timetable Endpoints
+export async function fetchTimetables(params?: { academicYear?: string; term?: string; status?: string }) {
+  const query = new URLSearchParams();
+  if (params?.academicYear) query.set('academicYear', params.academicYear);
+  if (params?.term) query.set('term', params.term);
+  if (params?.status) query.set('status', params.status);
+  const qStr = query.toString();
+  return request<any[]>(`/api/timetables${qStr ? `?${qStr}` : ''}`);
+}
+
+export async function fetchActiveTimetable() {
+  return request<any>('/api/timetables/active');
+}
+
+export async function fetchTimetableById(id: string) {
+  return request<any>(`/api/timetables/${id}`);
+}
+
+export async function publishTimetableApi(id: string) {
+  return request<{ message: string; timetable: any }>(`/api/timetables/${id}/publish`, {
+    method: 'PATCH',
+  });
+}
+
+// User Invitations
+export async function fetchUsers() {
+  return request<any[]>('/api/auth/users');
+}
+
+export async function inviteUserApi(data: {
+  email: string;
+  name: string;
+  role: string;
+  departmentId?: string;
+}) {
+  return request<{ message: string; user: any; inviteToken: string; activationUrl: string }>(
+    '/api/auth/invite',
+    {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }
+  );
+}
+
+// Export Trigger Helper
+export async function downloadExportBlob(url: string, filename: string): Promise<void> {
+  const res = await fetch(url, {
+    credentials: 'include',
+  });
+  if (!res.ok) {
+    let errBody: any;
+    try {
+      errBody = await res.json();
+    } catch {
+      errBody = { title: 'Export Download Failed', detail: res.statusText };
+    }
+    throw new ApiError({
+      status: res.status,
+      title: errBody.title || 'Export Failed',
+      detail: errBody.detail || 'Unable to download export archive',
+    });
+  }
+
+  const blob = await res.blob();
+  const blobUrl = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = blobUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.URL.revokeObjectURL(blobUrl);
+}

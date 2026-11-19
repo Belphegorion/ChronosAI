@@ -340,3 +340,48 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
   - `npm run build`: Green (all packages compiled cleanly: shared-types, server, and client Vite bundle).
 - **Deviations from Plan**: None.
 - **Next Milestone**: Milestone 6 — Timetable Workspace & Interactive Schedule Matrix (`apps/client`).
+
+---
+
+## Milestone 6: Workspace Rewire & Multi-Class Exporter
+- **Status**: COMPLETED
+- **Date**: 2026-11-20
+- **Tasks Delivered**:
+  - **Backend Export Engine & Multi-Class Endpoints (`apps/server/src/controllers/exportController.ts`, `apps/server/src/routes/exportRoutes.ts`)**:
+    - Installed `pdfkit` (v0.17.2) and `@types/pdfkit`.
+    - Implemented `exportWallChartsPdf`: Publication-ready A4 landscape vector PDF (`PDFDocument`) featuring official institution letterhead, cohort metadata, dynamic table matrix across days and periods, styled break divider intervals, and official signatories block (Dean Academics, Time Table Coordinator, Principal/Director).
+    - Implemented `exportMasterCsv`: Consolidated UTF-8 BOM (`\uFEFF`) CSV containing all sessions across all cohorts with standard columns (`CohortCode,CohortName,Day,Period,StartTime,EndTime,CourseCode,CourseName,EducatorName,VenueCode`).
+    - Implemented `exportCohortCsv`: Targeted single-cohort UTF-8 BOM CSV.
+    - Implemented `exportJson`: Structured JSON archive of timetable metadata, cohort lists, sessions, and HOD rules.
+    - Added strict tenant scoping and IDOR protection: rejects cross-tenant timetable requests with 404 Not Found.
+    - Mounted `/api/exports/*` in `apps/server/src/app.ts`.
+  - **Active Timetable & Institution Endpoints (`apps/server/src/controllers/academicController.ts`, `timetableController.ts`, `authController.ts`)**:
+    - Added `GET /api/timetables/active` returning the currently published timetable.
+    - Added `GET /api/institution` and `PATCH/PUT /api/institution` for profile and timeConfig updates.
+    - Added `GET /api/auth/users` for ADMIN inspection of tenant users in Settings.
+  - **Client Workspace Rewire (`apps/client/src/pages/WorkspacePage.tsx`)**:
+    - Connected live API queries (`fetchInstitution`, `fetchCohorts`, `fetchTimetables`, `fetchRules`).
+    - Normalization of server timetable sessions to client `Session[]`.
+    - Timetable Version Switcher: Drafts vs Published selector with live status badges.
+    - Admin Publishing Action: "Publish Timetable" button calling `publishTimetableApi` with email verification gating.
+    - Architectural Empty State: High-contrast card rendered when no timetables exist, featuring "Generate Clash-Free Timetable" CTA and "Edit Setup" link.
+    - Dynamic Grid Dimensions: Passed `timeConfig` to `TimetableGrid` and `auditSchedule`.
+    - Integrated `MultiClassExportBar` passing `timetableId` for server export streaming with local fallback.
+  - **Client Settings Page (`apps/client/src/pages/SettingsPage.tsx`)**:
+    - 6 accessible tabs with keyboard navigation (`role="tablist"`/`role="tab"`/`role="tabpanel"`):
+      1. `Profile`: Name, code, academic year, term, timezone, address (`updateInstitutionApi`).
+      2. `Time Structure`: Operating days, day start, slot minutes, daily periods, breaks editor, and live `MiniTimeGridPreview`.
+      3. `Academic Units`: Departments, Programs, Cohorts overview & counts.
+      4. `Venues`: Physical venues and venue types list with capacities.
+      5. `Educators`: Faculty roster, employee codes, emails, workload limits.
+      6. `User Invitations`: Invite user form (`inviteUserApi`) with role selection, department scope, and registered users list.
+  - **Verification Suites (`apps/server/tests/export.test.ts`, `apps/client/tests/workspace-rewire.test.tsx`)**:
+    - Server export test suite (11 tests): PDF magic bytes `%PDF-`, Master CSV UTF-8 BOM & header columns, single cohort filtering, JSON archive, IDOR attack rejection, unauthenticated rejection, 400 validation.
+    - Client workspace rewire test suite (8 tests): 6-day Mon–Sat dynamic grid rendering with custom slot minutes and break divider, perspective switching (Master, Faculty, Venue), empty state rendering and CTA triggers, version switcher and publish action, unverified email gating, 6 settings tabs navigation, and user invitation submission.
+- **Verification Gates**:
+  - `npm run typecheck`: Green (0 errors across `packages/shared-types`, `apps/server`, `apps/client`).
+  - `npm run lint`: Green (0 errors, 0 warnings across monorepo).
+  - `npm test`: Green (235/235 tests passing: 23 in shared-types, 87 in client, 112 in server, 13 in solver).
+  - `npm run build`: Green (all packages compiled cleanly: shared-types, server, and client Vite bundle).
+- **Deviations from Plan**: None.
+
