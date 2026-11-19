@@ -1,0 +1,45 @@
+import { Router } from 'express';
+import type { EnvConfig } from '@chronosai/shared-types';
+import { authenticate, requireRole } from '../middleware/auth.js';
+import { asyncHandler } from '../middleware/asyncHandler.js';
+import { createTimetableController } from '../controllers/timetableController.js';
+
+export function createTimetableRouter(config: EnvConfig): Router {
+  const router = Router();
+  const auth = authenticate(config);
+  const controller = createTimetableController(config);
+
+  // POST /api/timetables/solve - Triggers compilation and solving (ADMIN or COORDINATOR)
+  router.post(
+    '/solve',
+    auth,
+    requireRole('ADMIN', 'COORDINATOR'),
+    asyncHandler(controller.solve)
+  );
+
+  // GET /api/timetables - Lists all timetables for active tenant
+  router.get(
+    '/',
+    auth,
+    requireRole('ADMIN', 'COORDINATOR', 'HOD', 'VIEWER'),
+    asyncHandler(controller.list)
+  );
+
+  // GET /api/timetables/:id - Retrieves timetable with populated session metadata
+  router.get(
+    '/:id',
+    auth,
+    requireRole('ADMIN', 'COORDINATOR', 'HOD', 'VIEWER'),
+    asyncHandler(controller.getById)
+  );
+
+  // PATCH /api/timetables/:id/publish - Promotes draft to PUBLISHED status (ADMIN only with verified email)
+  router.patch(
+    '/:id/publish',
+    auth,
+    requireRole('ADMIN'),
+    asyncHandler(controller.publish)
+  );
+
+  return router;
+}

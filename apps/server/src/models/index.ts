@@ -12,3 +12,4 @@ export * from './Course.js';
 export * from './ElectiveBasket.js';
 export * from './CourseOffering.js';
 export * from './DynamicHODRule.js';
+export * from './Timetable.js';

@@ -9,6 +9,7 @@ export interface AccessTokenPayload {
   institutionId: string;
   role: UserRole;
   departmentId?: string;
+  emailVerified?: boolean;
 }
 
 export async function hashPassword(password: string): Promise<string> {

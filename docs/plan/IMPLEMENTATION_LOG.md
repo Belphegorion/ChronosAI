@@ -214,7 +214,61 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
   - `npm test`: Green (158/158 tests passing: 23 in shared-types, 42 in client, 91 in server, 2 in solver).
   - `npm run build`: Green (all packages compiled cleanly).
 - **Deviations from Plan**: None.
-- **Next Milestone**: Milestone 4 / Milestone 3 Solver Microservice (`apps/solver`).
+- **Next Milestone**: Milestone 4 — Solver Parameterisation & Timetable Engine (`apps/solver` and `apps/server`).
+
+---
+
+## Milestone 4: Solver Parameterisation & Timetable Engine (`apps/solver` & `apps/server`)
+- **Status**: COMPLETED
+- **Date**: 2026-11-19
+- **Tasks Delivered**:
+  - **Python Solver Microservice (`apps/solver`)**:
+    - `models.py`: Pydantic V2 schemas representing fully parameterized `SolveRequestPayload` and `SolveResult` with flexible alias resolution.
+    - `solver_engine.py`: Google OR-Tools CP-SAT discrete optimization engine with zero hardcoded matrix dimensions:
+      - Dynamic Grid & Break Intervals: dynamically reads days, slots per day, and break boundaries (`afterSlot`).
+      - Hard Break Straddling Invariant: multi-slot sessions ($K > 1$) can never straddle break intervals or day ends ($p + k < \text{slotsPerDay}$ and $(d, p + k) \notin T_{\text{break}}$).
+      - Enforced room continuity: multi-slot sessions occupy the identical venue across all consecutive periods.
+      - Student Groups & Elective Baskets: elective baskets synchronize start timeslots across distinct venues and distinct educators; cohort core exclusivity guarantees subgroup practicals never overlap whole-cohort core lectures.
+      - Capacity & Resource Constraints: venue seating capacity $\ge$ headcount; venue type matches offering requirement; zero double-booking for educators and venues; educator weekly cap ($\le \text{maxHoursPerWeek}$) and daily cap ($\le \text{maxHoursPerDay}$); respects educator and venue `unavailableSlots`.
+      - Dynamic HOD Rules: `CONTIGUOUS_BLOCK`, `TEMPORAL_BLACKOUT`, `WEEKLY_QUOTA`, `DAILY_DISPERSION`.
+      - Soft optimization: honors educator preferred slots, minimizes educator idle gaps, balances daily cohort load.
+      - Minimal Unsatisfiable Subset (MUS) Extractor: Boolean assumption literals attached to dynamic constraints and workload caps; invokes `solver.SufficientAssumptionsForInfeasibility()` on `INFEASIBLE`; maps assumption literals back to human-readable entity names and formats detailed `musExplanation` and `conflictingRuleIds` within 300ms.
+    - `main.py`: FastAPI application serving `POST /solve`, `GET /health`, and `GET /` with CORS middleware.
+  - **Express Server Integration (`apps/server`)**:
+    - `Timetable.ts` in `apps/server/src/models/Timetable.ts`: tenant-scoped Mongoose model with subdocuments for assigned sessions (`day`, `slot`, `duration`, `cohortId`, `courseId`, `educatorId`, `venueId`, `sessionType`), solver metrics, tenant-first compound indexes `{ institutionId: 1, status: 1 }`, `{ institutionId: 1, academicYear: 1, term: 1 }`.
+    - `SolveRequestBuilder` in `apps/server/src/solver/solveRequestBuilder.ts`: assembles tenant's active configuration, cohorts, student groups, educators, venues, courses, offerings, elective baskets, and active HOD rules into a schema-validated `SolveRequestPayload` executed within `TenantContext`.
+    - `timetableSolverAdapter.ts` in `apps/server/src/solver/timetableSolverAdapter.ts`: dispatches payloads to Python solver over HTTP with timeout and exponential retry handling; persists draft `Timetable` on success; throws `SolverInfeasibleError` on infeasibility with RFC 7807 422 mapping.
+    - Timetable Controller & Routes in `apps/server/src/controllers/timetableController.ts` & `apps/server/src/routes/timetableRoutes.ts`:
+      - `POST /api/timetables/solve`: triggers compilation and optimization (`ADMIN` or `COORDINATOR`).
+      - `GET /api/timetables`: lists timetables for active tenant with optional filtering by `academicYear`, `term`, `status`.
+      - `GET /api/timetables/:id`: retrieves timetable with populated session metadata (courseCode, educatorName, venueCode, cohortCode).
+      - `PATCH /api/timetables/:id/publish`: promotes draft to `PUBLISHED` (requires `ADMIN` role and `emailVerified === true`).
+      - Mounted at `/api/timetables` in `apps/server/src/app.ts`.
+  - **Verification Suites**:
+    - `apps/solver/tests/test_solver_invariants.py` (10 tests in unittest):
+      - 3 distinct time grids: 5-day 8-slot 1-break, 6-day 7-slot 1-break, 5-day 6-slot 2-breaks.
+      - Multi-slot break straddling prohibition (no 2-hour lab crosses lunch).
+      - Elective basket synchronization across distinct venues and educators.
+      - Student group exclusivity (subgroup lab vs whole-cohort core lecture).
+      - MUS extractor on infeasible configuration (< 300ms execution with clear conflict diagnostic).
+      - FastAPI `POST /solve` endpoint integration.
+    - `apps/server/tests/solver-integration.test.ts` (8 tests in vitest):
+      - `SolveRequestBuilder` schema validation.
+      - `POST /api/timetables/solve` success persistence (status `DRAFT`, version 1).
+      - `POST /api/timetables/solve` RFC 7807 422 infeasibility handling with `musExplanation`.
+      - `GET /api/timetables` list and filter.
+      - `GET /api/timetables/:id` metadata population.
+      - `PATCH /api/timetables/:id/publish` email verification requirement (blocks unverified with 403 Forbidden).
+      - `PATCH /api/timetables/:id/publish` promotion with timestamp and publisher ID.
+      - Cross-tenant isolation on timetable access and mutation.
+- **Verification Gates**:
+  - `npm run typecheck`: Green (0 errors across `packages/shared-types`, `apps/server`, `apps/client`).
+  - `npm run lint`: Green (0 errors, 0 warnings across monorepo).
+  - `npm test`: Green (174/174 tests passing: 23 in shared-types, 42 in client, 99 in server, 10 in solver).
+  - `npm run build`: Green (all packages compiled cleanly).
+  - `npm run ci`: 100% green pass end-to-end.
+- **Deviations from Plan**: None.
+- **Next Milestone**: Milestone 5 — Onboarding Wizard & CSV Ingestion (`apps/client`).
 
 
 

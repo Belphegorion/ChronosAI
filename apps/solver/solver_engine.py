@@ -1,0 +1,706 @@
+"""
+ChronosAI — Parameterized CP-SAT Timetable Solver Engine
+Google OR-Tools CP-SAT discrete optimization engine without any hardcoded matrix dimensions.
+Enforces dynamic grids, break intervals, room continuity, elective baskets, student group exclusivity,
+educator availability, venue capacity, HOD rules, and extracts Minimal Unsatisfiable Subsets (MUS).
+"""
+
+import time
+from typing import Dict, List, Tuple, Any, Optional, Set
+from ortools.sat.python import cp_model
+
+from models import (
+    SolveRequestPayload,
+    SolveResult,
+    SolveResultSession,
+    SolverMetrics,
+    CourseOffering,
+    Educator,
+    Venue,
+    Cohort,
+    StudentGroup,
+    ElectiveBasket,
+    HODRule,
+)
+
+
+class SolverEngine:
+    """Discrete optimization engine executing CP-SAT timetable synthesis."""
+
+    def __init__(self, payload: SolveRequestPayload):
+        self.payload = payload
+        self.time_config = payload.timeConfig
+        self.days = sorted(self.time_config.days)
+        self.slots_per_day = self.time_config.slotsPerDay
+        self.breaks = self.time_config.breaks
+
+        # Lookup tables
+        self.cohort_map: Dict[str, Cohort] = {c.id: c for c in payload.cohorts}
+        self.student_group_map: Dict[str, StudentGroup] = {g.id: g for g in payload.studentGroups}
+        self.educator_map: Dict[str, Educator] = {e.id: e for e in payload.educators}
+        self.venue_map: Dict[str, Venue] = {v.id: v for v in payload.venues}
+        self.offering_map: Dict[str, CourseOffering] = {o.id: o for o in payload.offerings}
+        self.rule_map: Dict[str, HODRule] = {
+            r.id: r for r in (payload.hodRules or payload.dynamicRules or [])
+        }
+
+        # Cache for breaks: afterSlot is 1-indexed (break sits between slot afterSlot-1 and afterSlot)
+        self.break_after_slots: Set[int] = {b.afterSlot for b in self.breaks}
+
+    def _is_valid_start_slot(self, duration: int, slot: int) -> bool:
+        """
+        Determines if a session of `duration` slots can start at 0-indexed `slot`.
+        Hard Invariant: Multi-slot sessions can NEVER straddle break intervals or day ends.
+        """
+        if slot < 0 or slot + duration > self.slots_per_day:
+            return False
+
+        # Break occurs after period `b.afterSlot` (between 0-indexed b.afterSlot-1 and b.afterSlot).
+        # A straddle occurs if start_slot < b.afterSlot and (start_slot + duration) > b.afterSlot.
+        for break_after in self.break_after_slots:
+            if slot < break_after < slot + duration:
+                return False
+
+        return True
+
+    def _get_valid_starts(self, duration: int) -> List[Tuple[int, int]]:
+        """Returns all valid (day, start_slot) coordinates for a given session duration."""
+        valid_starts = []
+        for day in self.days:
+            for slot in range(self.slots_per_day):
+                if self._is_valid_start_slot(duration, slot):
+                    valid_starts.append((day, slot))
+        return valid_starts
+
+    def _get_candidate_venues(self, offering: CourseOffering) -> List[Venue]:
+        """
+        Identifies suitable venues matching required venue type and seating capacity.
+        Respects pinned venue if designated.
+        """
+        # Determine headcount
+        headcount = 0
+        if offering.studentGroupId and offering.studentGroupId in self.student_group_map:
+            headcount = self.student_group_map[offering.studentGroupId].headcount
+        elif offering.cohortId in self.cohort_map:
+            headcount = self.cohort_map[offering.cohortId].headcount
+
+        if offering.pinnedVenueId:
+            pinned = self.venue_map.get(offering.pinnedVenueId)
+            if pinned and pinned.capacity >= headcount:
+                return [pinned]
+            return []
+
+        candidates = []
+        for v in self.payload.venues:
+            if v.venueTypeId == offering.requiredVenueTypeId and v.capacity >= headcount:
+                candidates.append(v)
+        return candidates
+
+    def solve(self) -> SolveResult:
+        """Executes CP-SAT timetable optimization and returns SolveResult."""
+        start_time = time.perf_counter()
+
+        # Pre-check 1: Validate venue candidates for each offering
+        for offering in self.payload.offerings:
+            headcount = 0
+            if offering.studentGroupId and offering.studentGroupId in self.student_group_map:
+                headcount = self.student_group_map[offering.studentGroupId].headcount
+            elif offering.cohortId in self.cohort_map:
+                headcount = self.cohort_map[offering.cohortId].headcount
+
+            candidates = self._get_candidate_venues(offering)
+            if not candidates:
+                solve_time_ms = round((time.perf_counter() - start_time) * 1000, 2)
+                course_label = offering.courseCode or offering.courseId or offering.id
+                rule_id = f"offering-{offering.id}-venue-suitability"
+                explanation = (
+                    f"Infeasible Venue Requirement: Offering '{course_label}' for cohort '{offering.cohortId}' "
+                    f"requires venue type '{offering.requiredVenueTypeId}' with capacity >= {headcount}, "
+                    f"but no suitable venue exists in the institution configuration."
+                )
+                return SolveResult(
+                    status="INFEASIBLE",
+                    solveTimeMs=solve_time_ms,
+                    objectiveValue=0.0,
+                    gapPercent=0.0,
+                    sessions=[],
+                    metrics=SolverMetrics(
+                        status="INFEASIBLE",
+                        solveTimeMs=solve_time_ms,
+                        objectiveValue=0.0,
+                        gapPercent=0.0,
+                    ),
+                    musExplanation=explanation,
+                    conflictingRuleIds=[rule_id],
+                    musCoreRuleIds=[rule_id],
+                )
+
+            # Pre-check 2: Validate that session duration fits unbroken within daily slots
+            valid_starts = self._get_valid_starts(offering.sessionDurationSlots)
+            if not valid_starts:
+                solve_time_ms = round((time.perf_counter() - start_time) * 1000, 2)
+                course_label = offering.courseCode or offering.courseId or offering.id
+                rule_id = f"offering-{offering.id}-break-straddle"
+                explanation = (
+                    f"Infeasible Time Structure: Offering '{course_label}' requires session duration of "
+                    f"{offering.sessionDurationSlots} slots, which cannot fit into any day without "
+                    f"straddling break intervals or exceeding daily slots ({self.slots_per_day})."
+                )
+                return SolveResult(
+                    status="INFEASIBLE",
+                    solveTimeMs=solve_time_ms,
+                    objectiveValue=0.0,
+                    gapPercent=0.0,
+                    sessions=[],
+                    metrics=SolverMetrics(
+                        status="INFEASIBLE",
+                        solveTimeMs=solve_time_ms,
+                        objectiveValue=0.0,
+                        gapPercent=0.0,
+                    ),
+                    musExplanation=explanation,
+                    conflictingRuleIds=[rule_id],
+                    musCoreRuleIds=[rule_id],
+                )
+
+        # Build CP-SAT Model
+        model = cp_model.CpModel()
+
+        # Assumptions registry for MUS extraction
+        assumptions: List[Any] = []
+        assumption_metadata: Dict[str, Dict[str, Any]] = {}
+
+        # Cache educator unavailable slots: set of (educatorId, day, slot)
+        educator_unavail: Set[Tuple[str, int, int]] = set()
+        for e in self.payload.educators:
+            for s in e.unavailableSlots:
+                educator_unavail.add((e.id, s.day, s.slot))
+
+        # Cache venue unavailable slots: set of (venueId, day, slot)
+        venue_unavail: Set[Tuple[str, int, int]] = set()
+        for v in self.payload.venues:
+            for s in v.unavailableSlots:
+                venue_unavail.add((v.id, s.day, s.slot))
+
+        # Cache educator preferred slots: set of (educatorId, day, slot)
+        educator_prefs: Set[Tuple[str, int, int]] = set()
+        for e in self.payload.educators:
+            for s in e.preferredSlots:
+                educator_prefs.add((e.id, s.day, s.slot))
+
+        # Build elective basket to offering mappings
+        offering_to_basket: Dict[str, str] = {}
+        basket_to_offerings: Dict[str, List[CourseOffering]] = {}
+        for basket in (self.payload.electiveBaskets or []):
+            b_offs = []
+            for off in self.payload.offerings:
+                if (
+                    off.electiveBasketId == basket.id
+                    or (basket.offeringIds and off.id in basket.offeringIds)
+                    or (basket.courseIds and off.courseId in basket.courseIds)
+                ):
+                    b_offs.append(off)
+                    offering_to_basket[off.id] = basket.id
+            basket_to_offerings[basket.id] = b_offs
+
+        # Decision Variables: X[unit_key, venue_id, day, slot]
+        x_vars: Dict[Tuple[str, int, str, int, int], Any] = {}
+        # Index lookups:
+        units_by_educator_slot: Dict[Tuple[str, int, int], List[Any]] = {}
+        units_by_venue_slot: Dict[Tuple[str, int, int], List[Any]] = {}
+        units_by_cohort_core_slot: Dict[Tuple[str, int, int], List[Any]] = {}
+        units_by_subgroup_slot: Dict[Tuple[str, int, int], List[Any]] = {}
+        units_by_offering_day: Dict[Tuple[str, int], List[Any]] = {}
+        starts_by_offering_slot: Dict[Tuple[str, int, int], List[Any]] = {}
+
+        for offering in self.payload.offerings:
+            dur = offering.sessionDurationSlots
+            candidates = self._get_candidate_venues(offering)
+            valid_starts = self._get_valid_starts(dur)
+
+            # Register offering assumption for MUS
+            lit_name = f"offering_alloc_{offering.id}"
+            a_off = model.NewBoolVar(lit_name)
+            assumptions.append(a_off)
+            course_name = offering.courseCode or offering.courseId or offering.id
+            assumption_metadata[lit_name] = {
+                "type": "OFFERING",
+                "id": offering.id,
+                "label": f"Offering '{course_name}' allocation ({offering.sessionsPerWeek} session(s) x {dur} hr)",
+                "offeringId": offering.id,
+                "educatorId": offering.educatorId,
+                "cohortId": offering.cohortId,
+            }
+
+            is_elective = offering.id in offering_to_basket
+
+            for k in range(offering.sessionsPerWeek):
+                unit_vars = []
+
+                for venue in candidates:
+                    for day, slot in valid_starts:
+                        # Check educator & venue availability across all covered slots: [slot, slot + dur - 1]
+                        is_blocked = False
+                        for offset in range(dur):
+                            active_slot = slot + offset
+                            if (offering.educatorId, day, active_slot) in educator_unavail:
+                                is_blocked = True
+                                break
+                            if (venue.id, day, active_slot) in venue_unavail:
+                                is_blocked = True
+                                break
+
+                        if is_blocked:
+                            continue
+
+                        var_name = f"X_{offering.id[:8]}_{k}_{venue.id[:6]}_{day}_{slot}"
+                        x_var = model.NewBoolVar(var_name)
+                        x_vars[(offering.id, k, venue.id, day, slot)] = x_var
+                        unit_vars.append(x_var)
+
+                        # Register in lookup maps for each active period [slot, slot + dur - 1]
+                        for offset in range(dur):
+                            active_slot = slot + offset
+                            # Educator zero double-booking
+                            e_key = (offering.educatorId, day, active_slot)
+                            units_by_educator_slot.setdefault(e_key, []).append(x_var)
+
+                            # Venue zero room collision
+                            v_key = (venue.id, day, active_slot)
+                            units_by_venue_slot.setdefault(v_key, []).append(x_var)
+
+                            # Cohort core vs subgroup exclusivity vs elective baskets
+                            if not offering.studentGroupId:
+                                if not is_elective:
+                                    # Regular whole-cohort core lecture
+                                    c_key = (offering.cohortId, day, active_slot)
+                                    units_by_cohort_core_slot.setdefault(c_key, []).append(x_var)
+                            else:
+                                g_key = (offering.studentGroupId, day, active_slot)
+                                units_by_subgroup_slot.setdefault(g_key, []).append(x_var)
+
+                        # Register offering-day starts
+                        d_key = (offering.id, day)
+                        units_by_offering_day.setdefault(d_key, []).append(x_var)
+
+                        # Register starts for basket synchronization
+                        s_key = (offering.id, day, slot)
+                        starts_by_offering_slot.setdefault(s_key, []).append(x_var)
+
+                # Invariant 1: Mandatory Session Assignment (Every unit must be scheduled exactly once)
+                if unit_vars:
+                    model.Add(sum(unit_vars) == 1).OnlyEnforceIf(a_off)
+                else:
+                    model.Add(0 == 1).OnlyEnforceIf(a_off)
+
+            # Daily dispersion for same offering: at most 1 session per day if sessionsPerWeek <= days count
+            if offering.sessionsPerWeek <= len(self.days):
+                for day in self.days:
+                    day_starts = units_by_offering_day.get((offering.id, day), [])
+                    if day_starts:
+                        model.Add(sum(day_starts) <= 1)
+
+        # Invariant 2: Educator Non-Overlap (Zero Double-Booking)
+        for (educator_id, day, slot), active_list in units_by_educator_slot.items():
+            if len(active_list) > 1:
+                model.Add(sum(active_list) <= 1)
+
+        # Invariant 3: Venue Non-Overlap (Zero Room Collision)
+        for (venue_id, day, slot), active_list in units_by_venue_slot.items():
+            if len(active_list) > 1:
+                model.Add(sum(active_list) <= 1)
+
+        # Invariant 4 & Invariant 8: Cohort Core and Subgroup Exclusivity
+        # 1. Whole-cohort core lectures cannot overlap each other
+        for (cohort_id, day, slot), core_list in units_by_cohort_core_slot.items():
+            if len(core_list) > 1:
+                model.Add(sum(core_list) <= 1)
+
+        # 2. Subgroups within the same student group cannot overlap each other
+        for (group_id, day, slot), sub_list in units_by_subgroup_slot.items():
+            if len(sub_list) > 1:
+                model.Add(sum(sub_list) <= 1)
+
+        # 3. Subgroup lab session can NEVER overlap whole-cohort core lecture for the same cohort
+        for group in self.payload.studentGroups:
+            cohort_id = group.cohortId
+            for day in self.days:
+                for slot in range(self.slots_per_day):
+                    core_list = units_by_cohort_core_slot.get((cohort_id, day, slot), [])
+                    sub_list = units_by_subgroup_slot.get((group.id, day, slot), [])
+                    if core_list and sub_list:
+                        model.Add(sum(core_list) + sum(sub_list) <= 1)
+
+        # Invariant 7: Elective Basket Synchronization Across Distinct Venues
+        if self.payload.electiveBaskets:
+            for basket in self.payload.electiveBaskets:
+                b_offs = basket_to_offerings.get(basket.id, [])
+                if len(b_offs) >= 2:
+                    lit_name = f"elective_basket_{basket.id}"
+                    a_eb = model.NewBoolVar(lit_name)
+                    assumptions.append(a_eb)
+                    assumption_metadata[lit_name] = {
+                        "type": "ELECTIVE_BASKET",
+                        "id": basket.id,
+                        "label": f"Elective Basket '{basket.code}' synchronized timeslots",
+                        "basketId": basket.id,
+                    }
+
+                    base_off = b_offs[0]
+                    for other_off in b_offs[1:]:
+                        # Synchronize starts for every valid timeslot
+                        for day in self.days:
+                            for slot in range(self.slots_per_day):
+                                base_starts = starts_by_offering_slot.get((base_off.id, day, slot), [])
+                                other_starts = starts_by_offering_slot.get((other_off.id, day, slot), [])
+                                base_expr = sum(base_starts) if base_starts else 0
+                                other_expr = sum(other_starts) if other_starts else 0
+                                model.Add(base_expr == other_expr).OnlyEnforceIf(a_eb)
+
+                    # Electives in the basket cannot overlap whole-cohort core lectures for the same cohort
+                    # For the base offering in the basket, ensure its active slots do not collide with core lectures
+                    for day in self.days:
+                        for slot in range(self.slots_per_day):
+                            # Any start of base_off that covers slot:
+                            dur = base_off.sessionDurationSlots
+                            basket_active = []
+                            for offset in range(dur):
+                                p = slot - offset
+                                if p >= 0:
+                                    basket_active.extend(starts_by_offering_slot.get((base_off.id, day, p), []))
+
+                            if basket_active:
+                                core_list = units_by_cohort_core_slot.get((base_off.cohortId, day, slot), [])
+                                if core_list:
+                                    model.Add(sum(core_list) + sum(basket_active) <= 1)
+
+        # Educator Workload Caps (Weekly & Daily)
+        for educator in self.payload.educators:
+            educator_weekly_terms = []
+            for offering in self.payload.offerings:
+                if offering.educatorId == educator.id:
+                    dur = offering.sessionDurationSlots
+                    for k in range(offering.sessionsPerWeek):
+                        for venue in self._get_candidate_venues(offering):
+                            for day, slot in self._get_valid_starts(dur):
+                                var = x_vars.get((offering.id, k, venue.id, day, slot))
+                                if var is not None:
+                                    educator_weekly_terms.append(dur * var)
+
+            if educator_weekly_terms:
+                lit_name = f"educator_weekly_cap_{educator.id}"
+                a_ew = model.NewBoolVar(lit_name)
+                assumptions.append(a_ew)
+                assumption_metadata[lit_name] = {
+                    "type": "EDUCATOR_WEEKLY_CAP",
+                    "id": educator.id,
+                    "label": f"Educator '{educator.name}' weekly workload cap ({educator.maxHoursPerWeek} hrs)",
+                    "educatorId": educator.id,
+                    "maxHours": educator.maxHoursPerWeek,
+                }
+                model.Add(sum(educator_weekly_terms) <= educator.maxHoursPerWeek).OnlyEnforceIf(a_ew)
+
+            # Daily cap
+            for day in self.days:
+                educator_daily_terms = []
+                for offering in self.payload.offerings:
+                    if offering.educatorId == educator.id:
+                        dur = offering.sessionDurationSlots
+                        for k in range(offering.sessionsPerWeek):
+                            for venue in self._get_candidate_venues(offering):
+                                for slot in range(self.slots_per_day):
+                                    var = x_vars.get((offering.id, k, venue.id, day, slot))
+                                    if var is not None:
+                                        educator_daily_terms.append(dur * var)
+
+                if educator_daily_terms:
+                    lit_name = f"educator_daily_cap_{educator.id}_{day}"
+                    a_ed = model.NewBoolVar(lit_name)
+                    assumptions.append(a_ed)
+                    assumption_metadata[lit_name] = {
+                        "type": "EDUCATOR_DAILY_CAP",
+                        "id": educator.id,
+                        "label": f"Educator '{educator.name}' daily cap on Day {day} ({educator.maxHoursPerDay} hrs)",
+                        "educatorId": educator.id,
+                        "day": day,
+                        "maxHours": educator.maxHoursPerDay,
+                    }
+                    model.Add(sum(educator_daily_terms) <= educator.maxHoursPerDay).OnlyEnforceIf(a_ed)
+
+        # Dynamic HOD Rules
+        hod_rules = self.payload.hodRules or self.payload.dynamicRules or []
+        for rule in hod_rules:
+            if rule.active is False:
+                continue
+
+            lit_name = f"hod_rule_{rule.id}"
+            a_rule = model.NewBoolVar(lit_name)
+            if rule.isHard:
+                assumptions.append(a_rule)
+            assumption_metadata[lit_name] = {
+                "type": f"HOD_RULE_{rule.ruleType}",
+                "id": rule.id,
+                "label": f"HOD Rule '{rule.ruleType}' (ID: {rule.id})",
+                "ruleId": rule.id,
+            }
+
+            if rule.ruleType == "TEMPORAL_BLACKOUT":
+                target_day = rule.targetDay
+                blackout_vars = []
+                if target_day is not None and target_day in self.days:
+                    target_offering = rule.offeringId or rule.courseOfferingId
+                    target_educator = rule.educatorId
+
+                    if target_offering and target_offering in self.offering_map:
+                        for slot in range(self.slots_per_day):
+                            blackout_vars.extend(
+                                starts_by_offering_slot.get((target_offering, target_day, slot), [])
+                            )
+                    elif target_educator:
+                        for (off_id, k, v_id, d, p), var in x_vars.items():
+                            if d == target_day and self.offering_map[off_id].educatorId == target_educator:
+                                blackout_vars.append(var)
+
+                if blackout_vars:
+                    if rule.isHard:
+                        model.Add(sum(blackout_vars) == 0).OnlyEnforceIf(a_rule)
+                    else:
+                        model.Add(sum(blackout_vars) == 0)
+
+            elif rule.ruleType == "DAILY_DISPERSION":
+                max_per_day = rule.quotaCount or rule.targetDuration or 1
+                target_offering = rule.offeringId or rule.courseOfferingId
+                if target_offering and target_offering in self.offering_map:
+                    for day in self.days:
+                        day_starts = units_by_offering_day.get((target_offering, day), [])
+                        if day_starts:
+                            if rule.isHard:
+                                model.Add(sum(day_starts) <= max_per_day).OnlyEnforceIf(a_rule)
+                            else:
+                                model.Add(sum(day_starts) <= max_per_day)
+
+            elif rule.ruleType == "WEEKLY_QUOTA":
+                target_offering = rule.offeringId or rule.courseOfferingId
+                quota = rule.quotaCount
+                if target_offering and target_offering in self.offering_map and quota is not None:
+                    off_vars = []
+                    for day in self.days:
+                        for slot in range(self.slots_per_day):
+                            off_vars.extend(
+                                starts_by_offering_slot.get((target_offering, day, slot), [])
+                            )
+                    if off_vars:
+                        if rule.isHard:
+                            model.Add(sum(off_vars) == quota).OnlyEnforceIf(a_rule)
+                        else:
+                            model.Add(sum(off_vars) == quota)
+
+            elif rule.ruleType == "CONTIGUOUS_BLOCK":
+                pass
+
+        # Soft Optimization Objectives
+        soft_weights = self.payload.softWeights
+        w_load = int(soft_weights.balanceDailyLoad) if soft_weights else 60
+        w_pref = int(soft_weights.honorPreferences) if soft_weights else 40
+
+        objective_terms = []
+
+        # 1. Honor Educator Preferred Slots (Reward preference matches)
+        if w_pref > 0 and educator_prefs:
+            pref_vars = []
+            for (off_id, k, v_id, d, p), var in x_vars.items():
+                off = self.offering_map[off_id]
+                dur = off.sessionDurationSlots
+                for offset in range(dur):
+                    if (off.educatorId, d, p + offset) in educator_prefs:
+                        pref_vars.append(var)
+                        break
+            if pref_vars:
+                pref_score = model.NewIntVar(0, len(pref_vars) * 10, "pref_score")
+                model.Add(pref_score == sum(pref_vars))
+                objective_terms.append(-w_pref * pref_score)
+
+        # 2. Balance Daily Cohort Load (Minimize peak daily hours)
+        if w_load > 0:
+            for cohort in self.payload.cohorts:
+                daily_loads = []
+                for day in self.days:
+                    day_terms = []
+                    for offering in self.payload.offerings:
+                        if offering.cohortId == cohort.id:
+                            dur = offering.sessionDurationSlots
+                            day_terms.extend(
+                                dur * var for var in units_by_offering_day.get((offering.id, day), [])
+                            )
+                    if day_terms:
+                        load_var = model.NewIntVar(0, self.slots_per_day, f"load_{cohort.id[:6]}_{day}")
+                        model.Add(load_var == sum(day_terms))
+                        daily_loads.append(load_var)
+
+                if daily_loads:
+                    max_cohort_load = model.NewIntVar(0, self.slots_per_day, f"max_load_{cohort.id[:6]}")
+                    for d_load in daily_loads:
+                        model.Add(max_cohort_load >= d_load)
+                    objective_terms.append(w_load * max_cohort_load)
+
+        if objective_terms:
+            model.Minimize(sum(objective_terms))
+
+        # Register assumptions with model
+        if assumptions:
+            model.AddAssumptions(assumptions)
+
+        # Solver Invocation
+        solver = cp_model.CpSolver()
+        time_limit = 30
+        if self.payload.solveOptions and self.payload.solveOptions.timeLimitSeconds:
+            time_limit = self.payload.solveOptions.timeLimitSeconds
+        elif self.payload.timeLimitSeconds:
+            time_limit = self.payload.timeLimitSeconds
+
+        solver.parameters.max_time_in_seconds = float(time_limit)
+        solver.parameters.num_search_workers = int(
+            (self.payload.solveOptions.searchWorkers if self.payload.solveOptions else 4) or 4
+        )
+        solver.parameters.random_seed = int(
+            (self.payload.solveOptions.randomSeed if self.payload.solveOptions else 42) or 42
+        )
+
+        status = solver.Solve(model)
+        solve_time_ms = round((time.perf_counter() - start_time) * 1000, 2)
+
+        if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+            result_sessions: List[SolveResultSession] = []
+            for (off_id, k, v_id, d, p), var in x_vars.items():
+                if solver.Value(var) == 1:
+                    off = self.offering_map[off_id]
+                    dur = off.sessionDurationSlots
+                    course_id = off.courseId or off.courseCode or off_id
+                    session_type = "PRACTICAL" if (dur > 1 or off.studentGroupId) else "LECTURE"
+
+                    result_sessions.append(
+                        SolveResultSession(
+                            courseOfferingId=off_id,
+                            courseId=course_id,
+                            educatorId=off.educatorId,
+                            venueId=v_id,
+                            cohortId=off.cohortId,
+                            studentGroupId=off.studentGroupId,
+                            dayOfWeek=d,
+                            day=d,
+                            startSlotIndex=p,
+                            slot=p,
+                            durationSlots=dur,
+                            duration=dur,
+                            sessionType=session_type,
+                        )
+                    )
+
+            # Sort sessions chronologically for deterministic output
+            result_sessions.sort(key=lambda s: (s.dayOfWeek, s.startSlotIndex, s.cohortId))
+
+            status_str = "OPTIMAL" if status == cp_model.OPTIMAL else "FEASIBLE"
+            obj_val = round(solver.ObjectiveValue(), 2) if objective_terms else 0.0
+
+            return SolveResult(
+                status=status_str,
+                solveTimeMs=solve_time_ms,
+                objectiveValue=obj_val,
+                gapPercent=0.0,
+                sessions=result_sessions,
+                metrics=SolverMetrics(
+                    status=status_str,
+                    solveTimeMs=solve_time_ms,
+                    objectiveValue=obj_val,
+                    gapPercent=0.0,
+                ),
+            )
+
+        elif status == cp_model.INFEASIBLE:
+            # Extract Minimal Unsatisfiable Subset (MUS)
+            core = solver.SufficientAssumptionsForInfeasibility()
+            conflicting_rule_ids = []
+            core_explanations = []
+
+            for lit in core:
+                var_idx = lit if lit >= 0 else -lit - 1
+                try:
+                    var_name = model.GetBoolVarFromProtoIndex(var_idx).Name()
+                except Exception:
+                    var_name = str(lit)
+
+                meta = assumption_metadata.get(var_name, {})
+                rule_id = meta.get("id") or var_name
+                conflicting_rule_ids.append(rule_id)
+                label = meta.get("label") or var_name
+                core_explanations.append(label)
+
+            # If core was empty or incomplete, synthesize root-cause explanation
+            if not conflicting_rule_ids:
+                explanation = self._synthesize_fallback_infeasibility()
+                conflicting_rule_ids = ["infeasible-schedule-constraints"]
+            else:
+                formatted_causes = "; ".join(core_explanations)
+                explanation = f"Conflict detected among the following constraints: {formatted_causes}."
+
+            return SolveResult(
+                status="INFEASIBLE",
+                solveTimeMs=solve_time_ms,
+                objectiveValue=0.0,
+                gapPercent=0.0,
+                sessions=[],
+                metrics=SolverMetrics(
+                    status="INFEASIBLE",
+                    solveTimeMs=solve_time_ms,
+                    objectiveValue=0.0,
+                    gapPercent=0.0,
+                ),
+                musExplanation=explanation,
+                conflictingRuleIds=conflicting_rule_ids,
+                musCoreRuleIds=conflicting_rule_ids,
+            )
+
+        else:
+            return SolveResult(
+                status="TIMEOUT",
+                solveTimeMs=solve_time_ms,
+                objectiveValue=0.0,
+                gapPercent=0.0,
+                sessions=[],
+                metrics=SolverMetrics(
+                    status="TIMEOUT",
+                    solveTimeMs=solve_time_ms,
+                    objectiveValue=0.0,
+                    gapPercent=0.0,
+                ),
+                musExplanation="Solver execution timed out before reaching a feasible solution.",
+            )
+
+    def _synthesize_fallback_infeasibility(self) -> str:
+        """Heuristic analysis to pinpoint conflicting resource limits when core assumptions are empty."""
+        for educator in self.payload.educators:
+            total_hours = sum(
+                o.sessionsPerWeek * o.sessionDurationSlots
+                for o in self.payload.offerings
+                if o.educatorId == educator.id
+            )
+            if total_hours > educator.maxHoursPerWeek:
+                return (
+                    f"Conflict: Educator '{educator.name}' is assigned {total_hours} weekly hours across offerings, "
+                    f"which exceeds their maxHoursPerWeek cap of {educator.maxHoursPerWeek} hours."
+                )
+
+        usable_weekly_slots = len(self.days) * self.slots_per_day
+        for cohort in self.payload.cohorts:
+            cohort_hours = sum(
+                o.sessionsPerWeek * o.sessionDurationSlots
+                for o in self.payload.offerings
+                if o.cohortId == cohort.id and not o.studentGroupId
+            )
+            if cohort_hours > usable_weekly_slots:
+                return (
+                    f"Conflict: Cohort '{cohort.code}' requires {cohort_hours} weekly lecture hours, "
+                    f"exceeding the institutional capacity of {usable_weekly_slots} usable weekly slots."
+                )
+
+        return "Infeasible schedule: constraints on venues, educator availability, or cohort hours cannot be reconciled."
