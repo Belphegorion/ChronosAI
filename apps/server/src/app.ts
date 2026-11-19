@@ -81,14 +81,32 @@ export function createApp(
 
   // RFC 7807 Error Handler
   app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
-    const status = typeof err.status === 'number' ? err.status : 500;
-    const title = err.title || (status === 500 ? 'Internal Server Error' : 'Request Error');
-    const detail = config.NODE_ENV === 'production' && status === 500
-      ? 'An unexpected internal error occurred.'
-      : err.message || 'Unknown error';
+    let status = typeof err.status === 'number' ? err.status : 500;
+    let title = err.title || (status === 500 ? 'Internal Server Error' : 'Request Error');
+    let type = err.type || 'https://chronosai.internal/errors/server-error';
+    let detail = err.message || 'Unknown error';
+
+    if (err.name === 'CastError') {
+      status = 400;
+      title = 'Invalid Resource ID Format';
+      type = 'https://chronosai.internal/errors/bad-request';
+      detail = `Invalid identifier format: '${err.value}'`;
+    } else if (err.name === 'ValidationError') {
+      status = 422;
+      title = 'Validation Failed';
+      type = 'https://chronosai.internal/errors/validation-failed';
+      detail = err.message;
+    } else if (err.code === 11000) {
+      status = 409;
+      title = 'Duplicate Resource Conflict';
+      type = 'https://chronosai.internal/errors/conflict';
+      detail = 'A resource with this unique key already exists.';
+    } else if (config.NODE_ENV === 'production' && status === 500) {
+      detail = 'An unexpected internal error occurred.';
+    }
 
     res.status(status).json({
-      type: err.type || 'https://chronosai.internal/errors/server-error',
+      type,
       title,
       status,
       detail,

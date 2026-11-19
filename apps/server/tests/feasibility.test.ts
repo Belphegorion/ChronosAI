@@ -419,5 +419,38 @@ describe('Pre-Solve Feasibility Engine (/api/onboarding/feasibility-check)', () 
     expect(types).toContain('EDUCATOR_WORKLOAD');
     expect(types).toContain('VENUE_CAPACITY');
   });
+
+  it('correctly accounts for educator unavailableSlots when calculating educator capacity', async () => {
+    // Educator Rao has maxHoursPerWeek: 16, usable slots in week: 35
+    // Add 25 unavailable slots -> available slots becomes Math.min(16, 35 - 25) = 10
+    educatorRao.unavailableSlots = Array.from({ length: 25 }, (_, i) => ({
+      day: Math.floor(i / 7) + 1,
+      slot: i % 7,
+    }));
+    await educatorRao.save();
+
+    // Offering demands 12 slots (6 sessions * 2 slots), which is <= maxHoursPerWeek (16)
+    // but exceeds available slots (10) due to blackouts
+    await CourseOffering.create({
+      institutionId: institution._id,
+      courseId: courseAlgorithms._id,
+      cohortId: cohortA._id,
+      educatorId: educatorRao._id,
+      sessionsPerWeek: 6,
+      sessionDurationSlots: 2,
+      requiredVenueTypeId: vtHall._id,
+    });
+
+    const res = await request(app)
+      .post('/api/onboarding/feasibility-check')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(422);
+    const educatorDeficit = res.body.deficits.find((d: any) => d.type === 'EDUCATOR_WORKLOAD');
+    expect(educatorDeficit).toBeDefined();
+    expect(educatorDeficit.assignedSlots).toBe(12);
+    expect(educatorDeficit.maxSlots).toBe(10);
+    expect(educatorDeficit.excess).toBe(2);
+  });
 });
 

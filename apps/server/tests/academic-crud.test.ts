@@ -590,6 +590,146 @@ describe('Academic CRUD & Tenant Isolation (/api/*)', () => {
         .set('Authorization', `Bearer ${tokenA}`);
       expect(delBasket.status).toBe(200);
     });
+
+    it('prevents HOD from accessing, updating, or deleting resources in other departments (IDOR guard)', async () => {
+      const deptCS = (await request(app).post('/api/departments').set('Authorization', `Bearer ${tokenA}`).send({ name: 'CS Dept', code: 'CS_IDOR' })).body;
+      const deptECE = (await request(app).post('/api/departments').set('Authorization', `Bearer ${tokenA}`).send({ name: 'ECE Dept', code: 'ECE_IDOR' })).body;
+
+      // HOD user for CS Dept
+      const hodUser = await User.create({
+        institutionId: institutionA._id,
+        email: 'hod.cs@ait.edu',
+        passwordHash: 'dummy',
+        name: 'HOD CS',
+        role: 'HOD',
+        departmentId: deptCS._id,
+      });
+
+      const tokenHOD = signAccessToken(
+        {
+          userId: hodUser._id.toString(),
+          institutionId: institutionA._id.toString(),
+          role: hodUser.role,
+          departmentId: deptCS._id.toString(),
+        },
+        testConfig.JWT_ACCESS_SECRET
+      );
+
+      // Create resources in ECE Dept using Admin token
+      const progECE = (await request(app).post('/api/programs').set('Authorization', `Bearer ${tokenA}`).send({
+        departmentId: deptECE._id,
+        name: 'ECE BTech',
+        code: 'BTECH_ECE_IDOR',
+      })).body;
+
+      const cohortECE = (await request(app).post('/api/cohorts').set('Authorization', `Bearer ${tokenA}`).send({
+        departmentId: deptECE._id,
+        programId: progECE._id,
+        code: 'ECE-IDOR-1A',
+        name: 'ECE Year 1 Sec A',
+        academicYear: 1,
+        semester: 1,
+        section: 'A',
+        headcount: 50,
+      })).body;
+
+      const courseECE = (await request(app).post('/api/courses').set('Authorization', `Bearer ${tokenA}`).send({
+        departmentId: deptECE._id,
+        code: 'EC_IDOR_101',
+        name: 'Circuits 101',
+        type: 'THEORY',
+        lectureHours: 3,
+      })).body;
+
+      const educatorECE = (await request(app).post('/api/educators').set('Authorization', `Bearer ${tokenA}`).send({
+        departmentId: deptECE._id,
+        employeeCode: 'EMP_ECE_IDOR',
+        name: 'Prof ECE',
+        email: 'prof.ece@ait.edu',
+        maxHoursPerDay: 4,
+        maxHoursPerWeek: 16,
+      })).body;
+
+      // 1. GET by ID outside department -> 403 Forbidden
+      const getProg = await request(app).get(`/api/programs/${progECE._id}`).set('Authorization', `Bearer ${tokenHOD}`);
+      expect(getProg.status).toBe(403);
+
+      const getCourse = await request(app).get(`/api/courses/${courseECE._id}`).set('Authorization', `Bearer ${tokenHOD}`);
+      expect(getCourse.status).toBe(403);
+
+      const getCohort = await request(app).get(`/api/cohorts/${cohortECE._id}`).set('Authorization', `Bearer ${tokenHOD}`);
+      expect(getCohort.status).toBe(403);
+
+      const getEducator = await request(app).get(`/api/educators/${educatorECE._id}`).set('Authorization', `Bearer ${tokenHOD}`);
+      expect(getEducator.status).toBe(403);
+
+      // 2. PUT outside department -> 403 Forbidden
+      const putProg = await request(app).put(`/api/programs/${progECE._id}`).set('Authorization', `Bearer ${tokenHOD}`).send({ name: 'Hacked Name' });
+      expect(putProg.status).toBe(403);
+
+      const putCourse = await request(app).put(`/api/courses/${courseECE._id}`).set('Authorization', `Bearer ${tokenHOD}`).send({ name: 'Hacked Course' });
+      expect(putCourse.status).toBe(403);
+
+      const putEducator = await request(app).put(`/api/educators/${educatorECE._id}`).set('Authorization', `Bearer ${tokenHOD}`).send({ name: 'Hacked Prof' });
+      expect(putEducator.status).toBe(403);
+
+      // 3. DELETE outside department -> 403 Forbidden
+      const delProg = await request(app).delete(`/api/programs/${progECE._id}`).set('Authorization', `Bearer ${tokenHOD}`);
+      expect(delProg.status).toBe(403);
+
+      const delCourse = await request(app).delete(`/api/courses/${courseECE._id}`).set('Authorization', `Bearer ${tokenHOD}`);
+      expect(delCourse.status).toBe(403);
+
+      const delCohort = await request(app).delete(`/api/cohorts/${cohortECE._id}`).set('Authorization', `Bearer ${tokenHOD}`);
+      expect(delCohort.status).toBe(403);
+
+      const delEducator = await request(app).delete(`/api/educators/${educatorECE._id}`).set('Authorization', `Bearer ${tokenHOD}`);
+      expect(delEducator.status).toBe(403);
+    });
+
+    it('returns RFC 7807 400 Bad Request when an invalid ObjectId is supplied in params', async () => {
+      const res = await request(app)
+        .get('/api/departments/not-a-valid-object-id')
+        .set('Authorization', `Bearer ${tokenA}`);
+
+      expect(res.status).toBe(400);
+      expect(res.body.type).toBe('https://chronosai.internal/errors/bad-request');
+      expect(res.body.title).toBe('Invalid Resource ID Format');
+      expect(res.body.detail).toContain('not-a-valid-object-id');
+    });
+
+    it('handles nested institution payload on Onboarding Step 1 and validates timeConfig on Step 2', async () => {
+      // Step 1: nested { institution: { name, code } }
+      const step1Res = await request(app)
+        .patch('/api/onboarding/step/1')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          institution: {
+            name: 'Updated Alpha Tech Institute',
+            code: 'AIT_UPDATED',
+          },
+        });
+      expect(step1Res.status).toBe(200);
+      expect(step1Res.body.success).toBe(true);
+      const updated = await Institution.findById(institutionA._id);
+      expect(updated?.name).toBe('Updated Alpha Tech Institute');
+
+      // Step 2: Invalid timeConfig (empty days array or slotsPerDay > 16)
+      const step2BadRes = await request(app)
+        .patch('/api/onboarding/step/2')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          timeConfig: {
+            days: [],
+            dayStart: '09:00',
+            slotMinutes: 60,
+            slotsPerDay: 25, // schema max is 16
+            breaks: [],
+          },
+        });
+      expect(step2BadRes.status).toBe(422);
+      expect(step2BadRes.body.title).toBe('Invalid Time Configuration');
+    });
   });
 });
 

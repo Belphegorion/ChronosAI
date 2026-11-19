@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { TimeConfigSchema } from '@chronosai/shared-types';
 import { Institution } from '../models/index.js';
 import { runFeasibilityCheck } from '../utils/feasibilityEngine.js';
 
@@ -76,21 +77,36 @@ export async function saveOnboardingStep(req: Request, res: Response): Promise<v
 
   // Synchronize entity parameters if provided
   if (stepIndex === 1) {
-    if (req.body.name) institution.name = req.body.name;
-    if (req.body.academicYear) institution.academicYear = req.body.academicYear;
-    if (req.body.term) institution.term = req.body.term;
-    if (req.body.timezone) institution.timezone = req.body.timezone;
-    if (req.body.signatories) institution.signatories = req.body.signatories;
+    const instData = req.body.institution || req.body;
+    if (instData.name) institution.name = instData.name;
+    if (instData.academicYear) institution.academicYear = instData.academicYear;
+    if (instData.term) institution.term = instData.term;
+    if (instData.timezone) institution.timezone = instData.timezone;
+    if (instData.signatories) institution.signatories = instData.signatories;
+    if (instData.terminology) institution.terminology = instData.terminology;
   } else if (stepIndex === 2) {
     const tc = req.body.timeConfig || req.body;
     if (tc.days || tc.slotsPerDay || tc.dayStart || tc.slotMinutes || tc.breaks) {
-      institution.timeConfig = {
+      const mergedConfig = {
         days: tc.days || institution.timeConfig.days,
         dayStart: tc.dayStart || institution.timeConfig.dayStart,
         slotMinutes: tc.slotMinutes || institution.timeConfig.slotMinutes,
         slotsPerDay: tc.slotsPerDay || institution.timeConfig.slotsPerDay,
         breaks: tc.breaks !== undefined ? tc.breaks : institution.timeConfig.breaks,
       };
+      const parseResult = TimeConfigSchema.safeParse(mergedConfig);
+      if (!parseResult.success) {
+        res.status(422).json({
+          type: 'https://chronosai.internal/errors/validation-failed',
+          title: 'Invalid Time Configuration',
+          status: 422,
+          detail: 'One or more time structure parameters are invalid.',
+          errors: parseResult.error.errors,
+          instance: req.originalUrl,
+        });
+        return;
+      }
+      institution.timeConfig = parseResult.data;
       institution.markModified('timeConfig');
     }
   }

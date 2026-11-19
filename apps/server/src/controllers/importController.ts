@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import type { Request, Response } from 'express';
 import { parseCSV } from '../utils/csvParser.js';
 import { canFitOfferingDuration } from '../utils/timeConfigValidator.js';
@@ -138,16 +139,39 @@ export async function importCSV(req: Request, res: Response): Promise<void> {
   }
 
   if (!dryRun) {
-    if (normalizedType === 'venues') {
-      await Venue.insertMany(docsToInsert);
-    } else if (normalizedType === 'educators') {
-      await Educator.insertMany(docsToInsert);
-    } else if (normalizedType === 'courses') {
-      await Course.insertMany(docsToInsert);
-    } else if (normalizedType === 'offerings') {
-      await CourseOffering.insertMany(docsToInsert);
-    } else if (normalizedType === 'cohorts') {
-      await Cohort.insertMany(docsToInsert);
+    const insertedDocIds: Types.ObjectId[] = [];
+    try {
+      let createdDocs: any[] = [];
+      if (normalizedType === 'venues') {
+        createdDocs = await Venue.insertMany(docsToInsert, { ordered: true });
+      } else if (normalizedType === 'educators') {
+        createdDocs = await Educator.insertMany(docsToInsert, { ordered: true });
+      } else if (normalizedType === 'courses') {
+        createdDocs = await Course.insertMany(docsToInsert, { ordered: true });
+      } else if (normalizedType === 'offerings') {
+        createdDocs = await CourseOffering.insertMany(docsToInsert, { ordered: true });
+      } else if (normalizedType === 'cohorts') {
+        createdDocs = await Cohort.insertMany(docsToInsert, { ordered: true });
+      }
+
+      if (createdDocs && createdDocs.length > 0) {
+        insertedDocIds.push(...createdDocs.map((d) => d._id));
+      }
+    } catch (insertError: any) {
+      if (insertedDocIds.length > 0) {
+        const ModelMap: Record<string, any> = {
+          venues: Venue,
+          educators: Educator,
+          courses: Course,
+          offerings: CourseOffering,
+          cohorts: Cohort,
+        };
+        const ModelToRollback = ModelMap[normalizedType];
+        if (ModelToRollback) {
+          await ModelToRollback.deleteMany({ _id: { $in: insertedDocIds } }).setOptions({ skipTenantScoping: true });
+        }
+      }
+      throw insertError;
     }
   }
 
@@ -475,6 +499,8 @@ async function processOfferingsCSV(
     venueMap.set(v.code.toUpperCase(), v);
   }
 
+  const batchOfferings = new Set<string>();
+
   for (const { line, data } of rows) {
     const courseCode = getField(data, 'CourseCode', 'courseCode', 'course').trim().toUpperCase();
     const cohortCode = getField(data, 'CohortCode', 'cohortCode', 'cohort').trim().toUpperCase();
@@ -483,6 +509,17 @@ async function processOfferingsCSV(
     const durationStr = getField(data, 'DurationSlots', 'durationSlots', 'duration').trim();
     const reqVenueTypeCode = getField(data, 'RequiredVenueType', 'requiredVenueType', 'venueType').trim().toUpperCase();
     const pinnedVenueCode = getField(data, 'PinnedVenueCode', 'pinnedVenueCode', 'pinnedVenue').trim().toUpperCase();
+
+    const offeringKey = `${courseCode}::${cohortCode}::${educatorCode}`;
+    if (batchOfferings.has(offeringKey)) {
+      errors.push({
+        row: line,
+        field: 'courseCode',
+        value: courseCode,
+        reason: `Duplicate course offering for course '${courseCode}' and cohort '${cohortCode}' within uploaded batch`,
+      });
+    }
+    batchOfferings.add(offeringKey);
 
     const course = courseMap.get(courseCode);
     if (!course) {
@@ -588,6 +625,8 @@ async function processCohortsCSV(
     const prog = programMap.get(progCode);
     if (!prog) {
       errors.push({ row: line, field: 'programCode', value: progCode, reason: `Program '${progCode}' not found` });
+    } else if (dept && prog.departmentId.toString() !== dept._id.toString()) {
+      errors.push({ row: line, field: 'programCode', value: progCode, reason: `Program '${progCode}' does not belong to Department '${deptCode}'` });
     }
 
     const academicYear = parseInt(yearStr, 10);

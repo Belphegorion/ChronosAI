@@ -177,9 +177,12 @@ export async function runFeasibilityCheck(institutionId: string | Types.ObjectId
       0
     );
 
+    const unavail = educator.unavailableSlots?.length || 0;
+    const availableSlots = Math.max(0, usableSlotsPerWeek - unavail);
     const maxWeeklyBound = Math.min(
       educator.maxHoursPerWeek,
-      numDays * educator.maxHoursPerDay
+      numDays * educator.maxHoursPerDay,
+      availableSlots
     );
 
     if (assignedSlots > maxWeeklyBound) {

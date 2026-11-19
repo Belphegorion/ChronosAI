@@ -196,14 +196,22 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
       - Formula 3: Specialized Venue Type Sufficiency Bound ($\sum \text{demand} \le \sum \text{supply}$)
     - Returns `200 OK` with detailed cohort metrics when feasible.
     - Returns `422 Unprocessable Entity` with RFC 7807 problem details and plain-English deficits when broken.
+  - **Hardening & Skeptical Review Improvements**:
+    - **IDOR Remediation**: Hardened departmental authorization in `academicController.ts`. The prior middleware only inspected route params/body; we added controller-level enforcement (`isHODUnauthorizedForDept`) verifying the existing document's `departmentId` against `req.user.departmentId` across `GET /:id`, `PUT /:id`, and `DELETE /:id` for Program, Cohort, StudentGroup, Educator, Course, ElectiveBasket, CourseOffering, and DynamicHODRule.
+    - **Document Lifecycle Integrity**: Replaced raw `findByIdAndDelete` calls with `findById` + authorization check + `item.deleteOne()` across all academic controllers to ensure Mongoose middleware hooks and tenant boundaries fire consistently.
+    - **Async Exception Interception**: Wrapped all academic, import, and onboarding route handlers in `asyncHandler` and updated `app.ts` RFC 7807 error handler to convert Mongoose `CastError` to 400 Bad Request (`Invalid Resource ID Format`), preventing unhandled promise rejections and hung Express 4 connections.
+    - **Excel BOM Stripping**: Enhanced `csvParser.ts` to automatically strip UTF-8 Byte Order Marks (`\uFEFF`), preventing corrupted first-column headers on Excel and Windows CSV exports.
+    - **Atomic CSV Import & Relational Alignment**: Added ordered batch insertion with instant rollback guard deleting inserted records upon database failure, intra-batch duplicate check for course offerings, and validated that cohort programs belong to the designated department during ingestion.
+    - **Formula 2 Blackout Deduction**: Updated pre-solve feasibility engine (`feasibilityEngine.ts`) to deduct educator `unavailableSlots.length` from usable weekly slots (`availableSlots = Math.max(0, usableSlotsPerWeek - unavail)`), preventing workload over-allocation for heavily blacked-out faculty.
+    - **Onboarding Payload & Schema Validation**: Supported nested `{ institution: { ... } }` payload on Step 1 autosaves per wizard spec, and enforced `TimeConfigSchema` Zod validation on Step 2 returning 422 for invalid time grids.
   - **Verification Suites in `apps/server/tests/`**:
-    - `tests/academic-crud.test.ts` (11 tests): CRUD operations, cross-tenant isolation, bulk cohort generator, timeConfig validation, HOD departmental boundary enforcement, and onboarding step autosave lifecycle.
-    - `tests/csv-import.test.ts` (9 tests): template downloads, atomic rollback on invalid row (zero records written), dry-run mode, intra-batch duplicate rejection, and full relational ingestion pipeline.
-    - `tests/feasibility.test.ts` (6 tests): feasible baseline, Formula 1 cohort capacity overflow, Formula 2 educator workload overload, Formula 3 specialized lab deficit, venue unavailable slots reduction, and simultaneous multi-bound deficit aggregation.
+    - `tests/academic-crud.test.ts` (14 tests): CRUD operations, cross-tenant isolation, bulk cohort generator, timeConfig validation, HOD departmental boundary enforcement, HOD cross-department IDOR prevention across GET/PUT/DELETE, RFC 7807 400 CastError handling, and onboarding step autosave lifecycle with schema validation.
+    - `tests/csv-import.test.ts` (12 tests): template downloads, atomic rollback on invalid row (zero records written), dry-run mode, intra-batch duplicate rejection, UTF-8 BOM handling, duplicate offering rejection, program-department mismatch rejection, and full relational ingestion pipeline.
+    - `tests/feasibility.test.ts` (7 tests): feasible baseline, Formula 1 cohort capacity overflow, Formula 2 educator workload overload, Formula 2 educator unavailable slots blackout reduction, Formula 3 specialized lab deficit, venue unavailable slots reduction, and simultaneous multi-bound deficit aggregation.
 - **Verification Gates**:
   - `npm run typecheck`: Green (0 errors across `packages/shared-types`, `apps/server`, `apps/client`).
   - `npm run lint`: Green (0 errors, 0 warnings across monorepo).
-  - `npm test`: Green (151/151 tests passing: 23 in shared-types, 42 in client, 84 in server, 2 in solver).
+  - `npm test`: Green (158/158 tests passing: 23 in shared-types, 42 in client, 91 in server, 2 in solver).
   - `npm run build`: Green (all packages compiled cleanly).
 - **Deviations from Plan**: None.
 - **Next Milestone**: Milestone 4 / Milestone 3 Solver Microservice (`apps/solver`).

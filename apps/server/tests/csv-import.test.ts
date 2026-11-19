@@ -360,6 +360,71 @@ EMP-999,Prof Invalid,invalid@iit.edu,CS,8,6`;
       expect(err).toBeDefined();
       expect(err.reason).toContain('maxHoursPerDay cannot be greater than maxHoursPerWeek');
     });
+
+    it('handles UTF-8 BOM in uploaded CSV files seamlessly without corrupting headers', async () => {
+      await VenueType.create({
+        institutionId: institution._id,
+        code: 'LECTURE_HALL',
+        name: 'Lecture Hall',
+        isSpecialized: false,
+      });
+
+      const bomCsv = '\uFEFFCode,Name,Building,Floor,Capacity,VenueType,EquipmentTags\nLH-BOM,BOM Hall,Main,1,50,LECTURE_HALL,';
+      const res = await request(app)
+        .post('/api/import/csv/venues')
+        .set('Authorization', `Bearer ${token}`)
+        .attach('file', Buffer.from(bomCsv, 'utf8'), 'venues_bom.csv');
+
+      expect(res.status).toBe(200);
+      expect(res.body.insertedRows).toBe(1);
+      const inserted = await Venue.findOne({ code: 'LH-BOM' }).setOptions({ skipTenantScoping: true });
+      expect(inserted).toBeDefined();
+      expect(inserted?.name).toBe('BOM Hall');
+    });
+
+    it('rejects batch when course offerings contains duplicate course+cohort within same batch', async () => {
+      const dept = await Department.create({ institutionId: institution._id, name: 'CS', code: 'CS_DUP' });
+      const prog = await Program.create({ institutionId: institution._id, departmentId: dept._id, name: 'CS', code: 'CS_P' });
+      await Cohort.create({ institutionId: institution._id, departmentId: dept._id, programId: prog._id, code: 'C_DUP', name: 'Cohort Dup', academicYear: 1, semester: 1, section: 'A', headcount: 50 });
+      await Course.create({ institutionId: institution._id, departmentId: dept._id, code: 'CRS_DUP', name: 'Course Dup', type: 'THEORY', lectureHours: 3 });
+      await Educator.create({ institutionId: institution._id, departmentId: dept._id, employeeCode: 'EMP_DUP', name: 'Prof Dup', email: 'dup@iit.edu', maxHoursPerDay: 4, maxHoursPerWeek: 16 });
+
+      const dupOfferingsCsv = `CourseCode,CohortCode,EducatorCode,SessionsPerWeek,DurationSlots,RequiredVenueType,PinnedVenueCode
+CRS_DUP,C_DUP,EMP_DUP,3,1,,
+CRS_DUP,C_DUP,EMP_DUP,2,1,,`;
+
+      const res = await request(app)
+        .post('/api/import/csv/offerings')
+        .set('Authorization', `Bearer ${token}`)
+        .attach('file', Buffer.from(dupOfferingsCsv), 'offerings_dup.csv');
+
+      expect(res.status).toBe(400);
+      expect(res.body.insertedRows).toBe(0);
+      const err = res.body.errors.find((e: any) => e.field === 'courseCode');
+      expect(err).toBeDefined();
+      expect(err.reason).toContain('Duplicate course offering');
+    });
+
+    it('rejects cohort import when program belongs to a different department', async () => {
+      const deptCS = await Department.create({ institutionId: institution._id, name: 'CS', code: 'CS_MIS' });
+      const _deptEE = await Department.create({ institutionId: institution._id, name: 'EE', code: 'EE_MIS' });
+      await Program.create({ institutionId: institution._id, departmentId: deptCS._id, name: 'CS Prog', code: 'PROG_CS' });
+
+      // CSV specifies DepartmentCode EE_MIS but ProgramCode PROG_CS (which belongs to CS_MIS)
+      const misCohortCsv = `DepartmentCode,ProgramCode,Code,Name,Year,Semester,Section,Headcount,BaseVenueCode
+EE_MIS,PROG_CS,EE-MIS-1A,EE Mismatched Sec A,1,1,A,50,`;
+
+      const res = await request(app)
+        .post('/api/import/csv/cohorts')
+        .set('Authorization', `Bearer ${token}`)
+        .attach('file', Buffer.from(misCohortCsv), 'cohorts_mis.csv');
+
+      expect(res.status).toBe(400);
+      expect(res.body.insertedRows).toBe(0);
+      const err = res.body.errors.find((e: any) => e.field === 'programCode');
+      expect(err).toBeDefined();
+      expect(err.reason).toContain('does not belong to Department');
+    });
   });
 });
 

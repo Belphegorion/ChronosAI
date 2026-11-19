@@ -2,13 +2,19 @@
  * Robust CSV parser supporting quotes, commas within quotes, CRLF/LF, and empty lines.
  */
 export function parseCSV(content: string): { headers: string[]; rows: { line: number; data: Record<string, string> }[] } {
+  // Strip UTF-8 Byte Order Mark (BOM) if present
+  let cleanContent = content;
+  if (cleanContent.charCodeAt(0) === 0xfeff) {
+    cleanContent = cleanContent.slice(1);
+  }
+
   const lines: string[] = [];
   let currentLine = '';
   let insideQuotes = false;
 
-  for (let i = 0; i < content.length; i++) {
-    const char = content[i];
-    const nextChar = content[i + 1];
+  for (let i = 0; i < cleanContent.length; i++) {
+    const char = cleanContent[i];
+    const nextChar = cleanContent[i + 1];
 
     if (char === '"') {
       if (insideQuotes && nextChar === '"') {

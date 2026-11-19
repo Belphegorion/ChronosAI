@@ -45,6 +45,24 @@ async function getTimeConfig(institutionId: any) {
   return institution?.timeConfig || DEFAULT_TIME_CONFIG;
 }
 
+function isHODUnauthorizedForDept(req: Request, departmentId: any): boolean {
+  if (req.user?.role === 'HOD') {
+    if (!req.user.departmentId) return true;
+    return departmentId.toString() !== req.user.departmentId.toString();
+  }
+  return false;
+}
+
+function sendHODForbidden(res: Response, req: Request): void {
+  res.status(403).json({
+    type: 'https://chronosai.internal/errors/forbidden',
+    title: 'Forbidden',
+    status: 403,
+    detail: 'HOD cannot manage resources outside their designated department',
+    instance: req.originalUrl,
+  });
+}
+
 // ----------------- DEPARTMENTS -----------------
 export const getDepartments = async (req: Request, res: Response) => {
   const filter: any = {};
@@ -65,6 +83,10 @@ export const getDepartmentById = async (req: Request, res: Response) => {
       detail: `Department with ID '${req.params.id}' not found`,
       instance: req.originalUrl,
     });
+    return;
+  }
+  if (isHODUnauthorizedForDept(req, item._id)) {
+    sendHODForbidden(res, req);
     return;
   }
   res.status(200).json(item);
@@ -133,7 +155,7 @@ export const updateDepartment = async (req: Request, res: Response) => {
 };
 
 export const deleteDepartment = async (req: Request, res: Response) => {
-  const item = await Department.findByIdAndDelete(req.params.id);
+  const item = await Department.findById(req.params.id);
   if (!item) {
     res.status(404).json({
       type: 'https://chronosai.internal/errors/not-found',
@@ -144,6 +166,7 @@ export const deleteDepartment = async (req: Request, res: Response) => {
     });
     return;
   }
+  await item.deleteOne();
   res.status(200).json({ success: true, deletedId: req.params.id });
 };
 
@@ -170,6 +193,10 @@ export const getProgramById = async (req: Request, res: Response) => {
     });
     return;
   }
+  if (isHODUnauthorizedForDept(req, item.departmentId)) {
+    sendHODForbidden(res, req);
+    return;
+  }
   res.status(200).json(item);
 };
 
@@ -184,6 +211,11 @@ export const createProgram = async (req: Request, res: Response) => {
       errors: parseResult.error.errors,
       instance: req.originalUrl,
     });
+    return;
+  }
+
+  if (isHODUnauthorizedForDept(req, parseResult.data.departmentId)) {
+    sendHODForbidden(res, req);
     return;
   }
 
@@ -216,6 +248,11 @@ export const updateProgram = async (req: Request, res: Response) => {
     return;
   }
 
+  if (isHODUnauthorizedForDept(req, item.departmentId) || (req.body.departmentId && isHODUnauthorizedForDept(req, req.body.departmentId))) {
+    sendHODForbidden(res, req);
+    return;
+  }
+
   if (req.body.code && req.body.code !== item.code) {
     const existing = await Program.findOne({ code: req.body.code });
     if (existing) {
@@ -236,7 +273,7 @@ export const updateProgram = async (req: Request, res: Response) => {
 };
 
 export const deleteProgram = async (req: Request, res: Response) => {
-  const item = await Program.findByIdAndDelete(req.params.id);
+  const item = await Program.findById(req.params.id);
   if (!item) {
     res.status(404).json({
       type: 'https://chronosai.internal/errors/not-found',
@@ -247,6 +284,13 @@ export const deleteProgram = async (req: Request, res: Response) => {
     });
     return;
   }
+
+  if (isHODUnauthorizedForDept(req, item.departmentId)) {
+    sendHODForbidden(res, req);
+    return;
+  }
+
+  await item.deleteOne();
   res.status(200).json({ success: true, deletedId: req.params.id });
 };
 
@@ -274,6 +318,10 @@ export const getCohortById = async (req: Request, res: Response) => {
     });
     return;
   }
+  if (isHODUnauthorizedForDept(req, item.departmentId)) {
+    sendHODForbidden(res, req);
+    return;
+  }
   res.status(200).json(item);
 };
 
@@ -286,6 +334,23 @@ export const createCohort = async (req: Request, res: Response) => {
       status: 422,
       detail: 'Cohort validation failed',
       errors: parseResult.error.errors,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  if (isHODUnauthorizedForDept(req, parseResult.data.departmentId)) {
+    sendHODForbidden(res, req);
+    return;
+  }
+
+  const prog = await Program.findById(parseResult.data.programId);
+  if (!prog || prog.departmentId.toString() !== parseResult.data.departmentId.toString()) {
+    res.status(422).json({
+      type: 'https://chronosai.internal/errors/validation-failed',
+      title: 'Invalid Program For Department',
+      status: 422,
+      detail: 'Program does not belong to the specified department',
       instance: req.originalUrl,
     });
     return;
@@ -320,6 +385,11 @@ export const updateCohort = async (req: Request, res: Response) => {
     return;
   }
 
+  if (isHODUnauthorizedForDept(req, item.departmentId) || (req.body.departmentId && isHODUnauthorizedForDept(req, req.body.departmentId))) {
+    sendHODForbidden(res, req);
+    return;
+  }
+
   if (req.body.code && req.body.code !== item.code) {
     const existing = await Cohort.findOne({ code: req.body.code });
     if (existing) {
@@ -340,7 +410,7 @@ export const updateCohort = async (req: Request, res: Response) => {
 };
 
 export const deleteCohort = async (req: Request, res: Response) => {
-  const item = await Cohort.findByIdAndDelete(req.params.id);
+  const item = await Cohort.findById(req.params.id);
   if (!item) {
     res.status(404).json({
       type: 'https://chronosai.internal/errors/not-found',
@@ -351,6 +421,13 @@ export const deleteCohort = async (req: Request, res: Response) => {
     });
     return;
   }
+
+  if (isHODUnauthorizedForDept(req, item.departmentId)) {
+    sendHODForbidden(res, req);
+    return;
+  }
+
+  await item.deleteOne();
   res.status(200).json({ success: true, deletedId: req.params.id });
 };
 
@@ -368,6 +445,11 @@ export const bulkGenerateCohorts = async (req: Request, res: Response) => {
     return;
   }
 
+  if (isHODUnauthorizedForDept(req, departmentId)) {
+    sendHODForbidden(res, req);
+    return;
+  }
+
   const [dept, prog] = await Promise.all([
     Department.findById(departmentId),
     Program.findById(programId),
@@ -379,6 +461,17 @@ export const bulkGenerateCohorts = async (req: Request, res: Response) => {
       title: 'Department or Program Not Found',
       status: 404,
       detail: 'Specified department or program does not exist.',
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  if (prog.departmentId.toString() !== dept._id.toString()) {
+    res.status(422).json({
+      type: 'https://chronosai.internal/errors/validation-failed',
+      title: 'Invalid Program For Department',
+      status: 422,
+      detail: 'Program does not belong to the specified department',
       instance: req.originalUrl,
     });
     return;
@@ -434,6 +527,18 @@ export const bulkGenerateCohorts = async (req: Request, res: Response) => {
 export const getStudentGroups = async (req: Request, res: Response) => {
   const filter: any = {};
   if (req.query.cohortId) filter.cohortId = req.query.cohortId;
+  if (req.user?.role === 'HOD' && req.user.departmentId) {
+    const deptCohorts = await Cohort.find({ departmentId: req.user.departmentId }, { _id: 1 });
+    const cohortIds = deptCohorts.map((c) => c._id);
+    if (filter.cohortId) {
+      if (!cohortIds.some((id) => id.toString() === filter.cohortId.toString())) {
+        res.status(200).json([]);
+        return;
+      }
+    } else {
+      filter.cohortId = { $in: cohortIds };
+    }
+  }
   const items = await StudentGroup.find(filter).sort({ code: 1 });
   res.status(200).json(items);
 };
@@ -450,6 +555,15 @@ export const getStudentGroupById = async (req: Request, res: Response) => {
     });
     return;
   }
+
+  if (req.user?.role === 'HOD') {
+    const cohort = await Cohort.findById(item.cohortId);
+    if (!cohort || isHODUnauthorizedForDept(req, cohort.departmentId)) {
+      sendHODForbidden(res, req);
+      return;
+    }
+  }
+
   res.status(200).json(item);
 };
 
@@ -465,6 +579,14 @@ export const createStudentGroup = async (req: Request, res: Response) => {
       instance: req.originalUrl,
     });
     return;
+  }
+
+  if (req.user?.role === 'HOD') {
+    const cohort = await Cohort.findById(parseResult.data.cohortId);
+    if (!cohort || isHODUnauthorizedForDept(req, cohort.departmentId)) {
+      sendHODForbidden(res, req);
+      return;
+    }
   }
 
   const existing = await StudentGroup.findOne({ code: parseResult.data.code });
@@ -496,6 +618,21 @@ export const updateStudentGroup = async (req: Request, res: Response) => {
     return;
   }
 
+  if (req.user?.role === 'HOD') {
+    const cohort = await Cohort.findById(item.cohortId);
+    if (!cohort || isHODUnauthorizedForDept(req, cohort.departmentId)) {
+      sendHODForbidden(res, req);
+      return;
+    }
+    if (req.body.cohortId) {
+      const newCohort = await Cohort.findById(req.body.cohortId);
+      if (!newCohort || isHODUnauthorizedForDept(req, newCohort.departmentId)) {
+        sendHODForbidden(res, req);
+        return;
+      }
+    }
+  }
+
   if (req.body.code && req.body.code !== item.code) {
     const existing = await StudentGroup.findOne({ code: req.body.code });
     if (existing) {
@@ -516,7 +653,7 @@ export const updateStudentGroup = async (req: Request, res: Response) => {
 };
 
 export const deleteStudentGroup = async (req: Request, res: Response) => {
-  const item = await StudentGroup.findByIdAndDelete(req.params.id);
+  const item = await StudentGroup.findById(req.params.id);
   if (!item) {
     res.status(404).json({
       type: 'https://chronosai.internal/errors/not-found',
@@ -527,6 +664,16 @@ export const deleteStudentGroup = async (req: Request, res: Response) => {
     });
     return;
   }
+
+  if (req.user?.role === 'HOD') {
+    const cohort = await Cohort.findById(item.cohortId);
+    if (!cohort || isHODUnauthorizedForDept(req, cohort.departmentId)) {
+      sendHODForbidden(res, req);
+      return;
+    }
+  }
+
+  await item.deleteOne();
   res.status(200).json({ success: true, deletedId: req.params.id });
 };
 
@@ -614,7 +761,7 @@ export const updateVenueType = async (req: Request, res: Response) => {
 };
 
 export const deleteVenueType = async (req: Request, res: Response) => {
-  const item = await VenueType.findByIdAndDelete(req.params.id);
+  const item = await VenueType.findById(req.params.id);
   if (!item) {
     res.status(404).json({
       type: 'https://chronosai.internal/errors/not-found',
@@ -625,6 +772,7 @@ export const deleteVenueType = async (req: Request, res: Response) => {
     });
     return;
   }
+  await item.deleteOne();
   res.status(200).json({ success: true, deletedId: req.params.id });
 };
 
@@ -744,7 +892,7 @@ export const updateVenue = async (req: Request, res: Response) => {
 };
 
 export const deleteVenue = async (req: Request, res: Response) => {
-  const item = await Venue.findByIdAndDelete(req.params.id);
+  const item = await Venue.findById(req.params.id);
   if (!item) {
     res.status(404).json({
       type: 'https://chronosai.internal/errors/not-found',
@@ -755,6 +903,7 @@ export const deleteVenue = async (req: Request, res: Response) => {
     });
     return;
   }
+  await item.deleteOne();
   res.status(200).json({ success: true, deletedId: req.params.id });
 };
 
@@ -781,6 +930,10 @@ export const getEducatorById = async (req: Request, res: Response) => {
     });
     return;
   }
+  if (isHODUnauthorizedForDept(req, item.departmentId)) {
+    sendHODForbidden(res, req);
+    return;
+  }
   res.status(200).json(item);
 };
 
@@ -798,6 +951,11 @@ export const createEducator = async (req: Request, res: Response) => {
       errors: parseResult.error.errors,
       instance: req.originalUrl,
     });
+    return;
+  }
+
+  if (isHODUnauthorizedForDept(req, parseResult.data.departmentId)) {
+    sendHODForbidden(res, req);
     return;
   }
 
@@ -857,6 +1015,11 @@ export const updateEducator = async (req: Request, res: Response) => {
       detail: `Educator with ID '${req.params.id}' not found`,
       instance: req.originalUrl,
     });
+    return;
+  }
+
+  if (isHODUnauthorizedForDept(req, item.departmentId) || (req.body.departmentId && isHODUnauthorizedForDept(req, req.body.departmentId))) {
+    sendHODForbidden(res, req);
     return;
   }
 
@@ -922,7 +1085,7 @@ export const updateEducator = async (req: Request, res: Response) => {
 };
 
 export const deleteEducator = async (req: Request, res: Response) => {
-  const item = await Educator.findByIdAndDelete(req.params.id);
+  const item = await Educator.findById(req.params.id);
   if (!item) {
     res.status(404).json({
       type: 'https://chronosai.internal/errors/not-found',
@@ -933,6 +1096,13 @@ export const deleteEducator = async (req: Request, res: Response) => {
     });
     return;
   }
+
+  if (isHODUnauthorizedForDept(req, item.departmentId)) {
+    sendHODForbidden(res, req);
+    return;
+  }
+
+  await item.deleteOne();
   res.status(200).json({ success: true, deletedId: req.params.id });
 };
 
@@ -959,6 +1129,10 @@ export const getCourseById = async (req: Request, res: Response) => {
     });
     return;
   }
+  if (isHODUnauthorizedForDept(req, item.departmentId)) {
+    sendHODForbidden(res, req);
+    return;
+  }
   res.status(200).json(item);
 };
 
@@ -973,6 +1147,11 @@ export const createCourse = async (req: Request, res: Response) => {
       errors: parseResult.error.errors,
       instance: req.originalUrl,
     });
+    return;
+  }
+
+  if (isHODUnauthorizedForDept(req, parseResult.data.departmentId)) {
+    sendHODForbidden(res, req);
     return;
   }
 
@@ -1005,6 +1184,11 @@ export const updateCourse = async (req: Request, res: Response) => {
     return;
   }
 
+  if (isHODUnauthorizedForDept(req, item.departmentId) || (req.body.departmentId && isHODUnauthorizedForDept(req, req.body.departmentId))) {
+    sendHODForbidden(res, req);
+    return;
+  }
+
   if (req.body.code && req.body.code !== item.code) {
     const existing = await Course.findOne({ code: req.body.code });
     if (existing) {
@@ -1025,7 +1209,7 @@ export const updateCourse = async (req: Request, res: Response) => {
 };
 
 export const deleteCourse = async (req: Request, res: Response) => {
-  const item = await Course.findByIdAndDelete(req.params.id);
+  const item = await Course.findById(req.params.id);
   if (!item) {
     res.status(404).json({
       type: 'https://chronosai.internal/errors/not-found',
@@ -1036,6 +1220,13 @@ export const deleteCourse = async (req: Request, res: Response) => {
     });
     return;
   }
+
+  if (isHODUnauthorizedForDept(req, item.departmentId)) {
+    sendHODForbidden(res, req);
+    return;
+  }
+
+  await item.deleteOne();
   res.status(200).json({ success: true, deletedId: req.params.id });
 };
 
@@ -1062,6 +1253,10 @@ export const getElectiveBasketById = async (req: Request, res: Response) => {
     });
     return;
   }
+  if (isHODUnauthorizedForDept(req, item.departmentId)) {
+    sendHODForbidden(res, req);
+    return;
+  }
   res.status(200).json(item);
 };
 
@@ -1076,6 +1271,11 @@ export const createElectiveBasket = async (req: Request, res: Response) => {
       errors: parseResult.error.errors,
       instance: req.originalUrl,
     });
+    return;
+  }
+
+  if (isHODUnauthorizedForDept(req, parseResult.data.departmentId)) {
+    sendHODForbidden(res, req);
     return;
   }
 
@@ -1108,6 +1308,11 @@ export const updateElectiveBasket = async (req: Request, res: Response) => {
     return;
   }
 
+  if (isHODUnauthorizedForDept(req, item.departmentId) || (req.body.departmentId && isHODUnauthorizedForDept(req, req.body.departmentId))) {
+    sendHODForbidden(res, req);
+    return;
+  }
+
   if (req.body.code && req.body.code !== item.code) {
     const existing = await ElectiveBasket.findOne({ code: req.body.code });
     if (existing) {
@@ -1128,7 +1333,7 @@ export const updateElectiveBasket = async (req: Request, res: Response) => {
 };
 
 export const deleteElectiveBasket = async (req: Request, res: Response) => {
-  const item = await ElectiveBasket.findByIdAndDelete(req.params.id);
+  const item = await ElectiveBasket.findById(req.params.id);
   if (!item) {
     res.status(404).json({
       type: 'https://chronosai.internal/errors/not-found',
@@ -1139,6 +1344,13 @@ export const deleteElectiveBasket = async (req: Request, res: Response) => {
     });
     return;
   }
+
+  if (isHODUnauthorizedForDept(req, item.departmentId)) {
+    sendHODForbidden(res, req);
+    return;
+  }
+
+  await item.deleteOne();
   res.status(200).json({ success: true, deletedId: req.params.id });
 };
 
@@ -1148,6 +1360,25 @@ export const getOfferings = async (req: Request, res: Response) => {
   if (req.query.cohortId) filter.cohortId = req.query.cohortId;
   if (req.query.courseId) filter.courseId = req.query.courseId;
   if (req.query.educatorId) filter.educatorId = req.query.educatorId;
+
+  if (req.user?.role === 'HOD' && req.user.departmentId) {
+    const [deptCourses, deptCohorts] = await Promise.all([
+      Course.find({ departmentId: req.user.departmentId }, { _id: 1 }),
+      Cohort.find({ departmentId: req.user.departmentId }, { _id: 1 }),
+    ]);
+    const courseIds = deptCourses.map((c) => c._id);
+    const cohortIds = deptCohorts.map((c) => c._id);
+    const hodCondition = {
+      $or: [{ courseId: { $in: courseIds } }, { cohortId: { $in: cohortIds } }],
+    };
+    if (filter.$or) {
+      filter.$and = [{ $or: filter.$or }, hodCondition];
+      delete filter.$or;
+    } else {
+      filter.$or = hodCondition.$or;
+    }
+  }
+
   const items = await CourseOffering.find(filter);
   res.status(200).json(items);
 };
@@ -1164,6 +1395,20 @@ export const getOfferingById = async (req: Request, res: Response) => {
     });
     return;
   }
+
+  if (req.user?.role === 'HOD') {
+    const [course, cohort] = await Promise.all([
+      Course.findById(item.courseId),
+      Cohort.findById(item.cohortId),
+    ]);
+    const courseAuth = course && !isHODUnauthorizedForDept(req, course.departmentId);
+    const cohortAuth = cohort && !isHODUnauthorizedForDept(req, cohort.departmentId);
+    if (!courseAuth && !cohortAuth) {
+      sendHODForbidden(res, req);
+      return;
+    }
+  }
+
   res.status(200).json(item);
 };
 
@@ -1179,6 +1424,19 @@ export const createOffering = async (req: Request, res: Response) => {
       instance: req.originalUrl,
     });
     return;
+  }
+
+  if (req.user?.role === 'HOD') {
+    const [course, cohort] = await Promise.all([
+      Course.findById(parseResult.data.courseId),
+      Cohort.findById(parseResult.data.cohortId),
+    ]);
+    const courseAuth = course && !isHODUnauthorizedForDept(req, course.departmentId);
+    const cohortAuth = cohort && !isHODUnauthorizedForDept(req, cohort.departmentId);
+    if (!courseAuth && !cohortAuth) {
+      sendHODForbidden(res, req);
+      return;
+    }
   }
 
   // Validate break straddling / slotsPerDay
@@ -1212,6 +1470,21 @@ export const updateOffering = async (req: Request, res: Response) => {
     return;
   }
 
+  if (req.user?.role === 'HOD') {
+    const targetCourseId = req.body.courseId || item.courseId;
+    const targetCohortId = req.body.cohortId || item.cohortId;
+    const [course, cohort] = await Promise.all([
+      Course.findById(targetCourseId),
+      Cohort.findById(targetCohortId),
+    ]);
+    const courseAuth = course && !isHODUnauthorizedForDept(req, course.departmentId);
+    const cohortAuth = cohort && !isHODUnauthorizedForDept(req, cohort.departmentId);
+    if (!courseAuth && !cohortAuth) {
+      sendHODForbidden(res, req);
+      return;
+    }
+  }
+
   if (req.body.sessionDurationSlots !== undefined) {
     const timeConfig = await getTimeConfig(req.user?.institutionId);
     const durCheck = canFitOfferingDuration(req.body.sessionDurationSlots, timeConfig);
@@ -1233,7 +1506,7 @@ export const updateOffering = async (req: Request, res: Response) => {
 };
 
 export const deleteOffering = async (req: Request, res: Response) => {
-  const item = await CourseOffering.findByIdAndDelete(req.params.id);
+  const item = await CourseOffering.findById(req.params.id);
   if (!item) {
     res.status(404).json({
       type: 'https://chronosai.internal/errors/not-found',
@@ -1244,6 +1517,21 @@ export const deleteOffering = async (req: Request, res: Response) => {
     });
     return;
   }
+
+  if (req.user?.role === 'HOD') {
+    const [course, cohort] = await Promise.all([
+      Course.findById(item.courseId),
+      Cohort.findById(item.cohortId),
+    ]);
+    const courseAuth = course && !isHODUnauthorizedForDept(req, course.departmentId);
+    const cohortAuth = cohort && !isHODUnauthorizedForDept(req, cohort.departmentId);
+    if (!courseAuth && !cohortAuth) {
+      sendHODForbidden(res, req);
+      return;
+    }
+  }
+
+  await item.deleteOne();
   res.status(200).json({ success: true, deletedId: req.params.id });
 };
 
@@ -1270,6 +1558,10 @@ export const getRuleById = async (req: Request, res: Response) => {
     });
     return;
   }
+  if (isHODUnauthorizedForDept(req, item.departmentId)) {
+    sendHODForbidden(res, req);
+    return;
+  }
   res.status(200).json(item);
 };
 
@@ -1284,6 +1576,11 @@ export const createRule = async (req: Request, res: Response) => {
       errors: parseResult.error.errors,
       instance: req.originalUrl,
     });
+    return;
+  }
+
+  if (isHODUnauthorizedForDept(req, parseResult.data.departmentId)) {
+    sendHODForbidden(res, req);
     return;
   }
 
@@ -1337,6 +1634,11 @@ export const updateRule = async (req: Request, res: Response) => {
     return;
   }
 
+  if (isHODUnauthorizedForDept(req, item.departmentId) || (req.body.departmentId && isHODUnauthorizedForDept(req, req.body.departmentId))) {
+    sendHODForbidden(res, req);
+    return;
+  }
+
   const timeConfig = await getTimeConfig(req.user?.institutionId);
 
   const targetDay = req.body.targetDay !== undefined ? req.body.targetDay : item.targetDay;
@@ -1373,7 +1675,7 @@ export const updateRule = async (req: Request, res: Response) => {
 };
 
 export const deleteRule = async (req: Request, res: Response) => {
-  const item = await DynamicHODRule.findByIdAndDelete(req.params.id);
+  const item = await DynamicHODRule.findById(req.params.id);
   if (!item) {
     res.status(404).json({
       type: 'https://chronosai.internal/errors/not-found',
@@ -1384,5 +1686,12 @@ export const deleteRule = async (req: Request, res: Response) => {
     });
     return;
   }
+
+  if (isHODUnauthorizedForDept(req, item.departmentId)) {
+    sendHODForbidden(res, req);
+    return;
+  }
+
+  await item.deleteOne();
   res.status(200).json({ success: true, deletedId: req.params.id });
 };
