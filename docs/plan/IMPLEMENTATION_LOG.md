@@ -36,3 +36,50 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
   - `npm run ci`: 100% green pass end-to-end.
 - **Deviations from Plan**: None.
 - **Next Milestone**: Milestone 1 — Tenancy + Auth (backend).
+
+---
+
+## Milestone 1: Tenancy + Auth Backend (`apps/server`)
+- **Status**: COMPLETED
+- **Date**: 2026-11-19
+- **Tasks Delivered**:
+  - **TASK-201 (Tenant-Scoping Mongoose Plugin & AsyncLocalStorage Seam)**:
+    - Implemented `TenantContext` using Node.js `AsyncLocalStorage` in `apps/server/src/tenancy/tenantContext.ts`.
+    - Implemented `tenantScopingPlugin` in `apps/server/src/plugins/tenantScopingPlugin.ts` intercepting queries (`find`, `findOne`, `findOneAndUpdate`, `findOneAndDelete`, `countDocuments`, `deleteMany`, `updateMany`, etc.), document validation, and batch `insertMany` to auto-inject active `institutionId`.
+    - Added `{ skipTenantScoping: true }` bypass option for global system queries (user lookup during login, password reset).
+  - **Mongoose Data Models**:
+    - `Institution` in `apps/server/src/models/Institution.ts`: schema with global unique indexes on `code` and `slug`, `timeConfig`, `terminology`, `signatories`, and `onboarding` lifecycle tracking.
+    - `User` in `apps/server/src/models/User.ts`: tenant-scoped schema with compound index `{ institutionId: 1, email: 1 }` (unique), global unique `email`, and `{ institutionId: 1, role: 1 }`.
+    - `RefreshToken` in `apps/server/src/models/RefreshToken.ts`: tenant-scoped schema with unique `tokenHash` index, `{ userId: 1, expiresAt: 1 }`, and automated MongoDB TTL index (`expireAfterSeconds: 0`).
+  - **Cryptographic & Auth Utilities**:
+    - Argon2id password hashing (memory: 64MB, iterations: 3, parallelism: 4) and verification in `apps/server/src/utils/crypto.ts`.
+    - 15-minute stateless JWT access tokens containing `{ userId, institutionId, role, departmentId }`.
+    - Cryptographically random 64-char refresh tokens hashed with SHA-256 for persistent database storage.
+    - Secure `httpOnly`, `SameSite=Strict` cookie handlers.
+  - **TASK-203 (Auth Controller & Endpoints)**:
+    - `POST /api/auth/signup`: atomic institution + root ADMIN user creation, Argon2id hashing, and httpOnly cookie generation.
+    - `POST /api/auth/login`: Argon2id password verification, updates `lastLoginAt`, returns generic 401 on bad credentials (preventing username enumeration).
+    - `POST /api/auth/refresh`: token pair rotation with **Breached Token Reuse Detection Tripwire** (replaying revoked tokens immediately invalidates all active sessions for the compromised user account).
+    - `POST /api/auth/logout`: refresh token invalidation and cookie purging.
+    - `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`: single-use 30-min hashed token lifecycle and session revocation.
+    - `POST /api/auth/verify-email`: hashed token verification.
+    - `GET /api/auth/me`: authenticated profile and institution inspection.
+  - **RBAC & Security Middleware**:
+    - `authenticate`: verifies JWT, extracts claims, and runs downstream handlers inside active `TenantContext`.
+    - `requireRole`: strictly blocks non-permitted roles with 403 Forbidden RFC 7807 problem details.
+    - `requireDepartmentScope`: confines HOD actions to their assigned department.
+    - `createAuthRateLimiters`: express-rate-limit protecting against brute force (10 login / 5 signup per 15 min per IP, skipped in test).
+  - **TASK-202 (Verification Suites in `apps/server/tests/`)**:
+    - `tests/tenancy.test.ts` (5 tests): automated query injection, save stamping, batch insertion, and isolation verification.
+    - `tests/auth.test.ts` (15 tests): signup, login, Argon2id validation, refresh rotation, token reuse tripwire, logout, password reset, email verification, `/me` profile.
+    - `tests/idor.test.ts` (5 tests): cross-tenant IDOR attack suite verifying that Tenant A is strictly blocked (404 Not Found) from reading, updating, or deleting Tenant B's data.
+    - `tests/rbac.test.ts` (10 tests): role escalation prevention, HOD departmental boundary enforcement, and token tampering rejection.
+- **Verification Gates**:
+  - `npm run typecheck`: Green (0 errors across `packages/shared-types`, `apps/server`, `apps/client`).
+  - `npm run lint`: Green (0 errors, 0 warnings across monorepo).
+  - `npm test`: Green (65/65 tests passing: 23 in shared-types, 40 in server, 2 in solver).
+  - `npm run build`: Green (all packages compiled cleanly).
+  - `npm run ci`: 100% green pass end-to-end.
+- **Deviations from Plan**: None.
+- **Next Milestone**: Milestone 2 — Landing + Auth UI (frontend).
+

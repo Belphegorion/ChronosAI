@@ -3,8 +3,12 @@ import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import type { EnvConfig } from '@chronosai/shared-types';
+import { createAuthRouter } from './routes/authRoutes.js';
 
-export function createApp(config: EnvConfig) {
+export function createApp(
+  config: EnvConfig,
+  mountExtraRoutes?: (app: express.Express) => void
+) {
   const app = express();
 
   // Security Middleware
@@ -39,6 +43,9 @@ export function createApp(config: EnvConfig) {
     });
   });
 
+  // API Routes
+  app.use('/api/auth', createAuthRouter(config));
+
   // Root Endpoint
   app.get('/', (_req: Request, res: Response) => {
     res.status(200).json({
@@ -48,6 +55,10 @@ export function createApp(config: EnvConfig) {
       health: '/health',
     });
   });
+
+  if (mountExtraRoutes) {
+    mountExtraRoutes(app);
+  }
 
   // 404 Handler
   app.use((req: Request, res: Response) => {
