@@ -491,3 +491,60 @@ export async function downloadExportBlob(url: string, filename: string): Promise
   document.body.removeChild(a);
   window.URL.revokeObjectURL(blobUrl);
 }
+
+// Demo & Disruption Endpoints
+export async function seedDemoApi() {
+  return request<{
+    message: string;
+    demoCode: string;
+    expiresAt: string;
+    institution: any;
+    user: any;
+    timetableId: string;
+  }>('/api/demo/seed', {
+    method: 'POST',
+  });
+}
+
+export async function purgeDemoApi() {
+  return request<{ message: string }>('/api/demo/purge', {
+    method: 'DELETE',
+  });
+}
+
+export async function disruptTimetableApi(
+  timetableId: string,
+  payload: {
+    scenario: 'FACULTY_ABSENCE' | 'VENUE_UNAVAILABLE';
+    educatorId?: string;
+    venueId?: string;
+    day: number;
+    reason?: string;
+  }
+) {
+  return request<{
+    success: boolean;
+    message: string;
+    affectedCount: number;
+    reassignedCount: number;
+    retainedPercentage: number;
+    reassignments: Array<{
+      sessionId: string;
+      cohortName: string;
+      courseCode: string;
+      dayOfWeek: number;
+      slotIndex: number;
+      originalEducatorId?: string;
+      replacementEducatorId?: string;
+      originalVenueId?: string;
+      replacementVenueId?: string;
+      reason?: string;
+    }>;
+    timetable: any;
+  }>(`/api/timetables/${timetableId}/disrupt`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+

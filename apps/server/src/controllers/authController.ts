@@ -719,6 +719,8 @@ export function createAuthController(config: EnvConfig) {
                 name: institution.name,
                 code: institution.code,
                 slug: institution.slug,
+                isDemo: institution.isDemo,
+                expiresAt: institution.expiresAt,
                 onboarding: {
                   status: institution.onboarding.status,
                 },

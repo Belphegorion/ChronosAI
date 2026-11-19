@@ -59,6 +59,14 @@ export function setAuthCookies(
     maxAge: 15 * 60 * 1000, // 15 minutes
   });
 
+  res.cookie('jwt', accessToken, {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: 'strict',
+    path: '/',
+    maxAge: 15 * 60 * 1000, // 15 minutes
+  });
+
   res.cookie('refreshToken', refreshToken, {
     httpOnly: true,
     secure: isProduction,
@@ -70,6 +78,12 @@ export function setAuthCookies(
 
 export function clearAuthCookies(res: Response, isProduction: boolean = false): void {
   res.clearCookie('accessToken', {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'strict',
+    secure: isProduction,
+  });
+  res.clearCookie('jwt', {
     path: '/',
     httpOnly: true,
     sameSite: 'strict',

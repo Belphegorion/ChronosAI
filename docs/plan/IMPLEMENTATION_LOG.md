@@ -390,6 +390,41 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
   - `npm test`: Green (237/237 tests passing: 23 in shared-types, 90 in client, 114 in server, 13 in solver).
   - `npm run build`: Green (all packages compiled cleanly: shared-types, server, and client Vite bundle).
 - **Deviations from Plan**: None.
-- **Next Milestone**: Milestone 7 — Disruption Management & Real-Time Rescheduling Engine.
+- **Next Milestone**: Milestone 7 — Ephemeral Demo Sandbox & Disruption Engine.
 
+---
 
+## Milestone 7: Ephemeral Demo Sandbox & Disruption Engine
+- **Status**: COMPLETED
+- **Date**: 2026-11-20
+- **Tasks Delivered**:
+  - **Ephemeral Demo Sandbox Seeder & TTL Lifecycle (`apps/server/src/controllers/demoController.ts`, `apps/server/src/routes/demoRoutes.ts`)**:
+    - Created `POST /api/demo/seed` provisioning an ephemeral, completely isolated demo tenant with random code `DEMO-AIT-XXXX` and slug `demo-ait-xxxx`.
+    - Seeded Dean of Academics admin user (`dean.academics@demo-ait-xxxx.edu`), 4 cohorts (CS-2024-A, CS-2024-B, IT-2024-A, ECE-2024-A), 7 qualified educators, 6 physical venues (Lecture Halls & AI Labs), 11 accredited courses, course offerings with practical sub-batch allocations, and 4 dynamic HOD soft rules.
+    - Seeded and automatically published a verified conflict-free `PUBLISHED` timetable with 37 sessions.
+    - Issued `accessToken`, `jwt`, and `refreshToken` httpOnly cookies matching standard auth flow.
+    - Configured automatic 2-hour TTL expiration with MongoDB TTL index on `Institution.expiresAt` (`expireAfterSeconds: 0`).
+    - Created `DELETE /api/demo/purge` for atomic deletion of all documents across collections for the calling demo tenant and session cookie clearing.
+    - Implemented `purgeExpiredDemoTenants` (`POST /api/demo/cleanup`) for cron/background maintenance.
+  - **Autonomous Faculty & Venue Disruption Engine (`apps/server/src/controllers/timetableController.ts`, `apps/server/src/routes/timetableRoutes.ts`)**:
+    - Implemented `POST /api/timetables/:id/disrupt` with RFC 7807 problem details handling.
+    - Handled `FACULTY_ABSENCE`: detects affected sessions, resolves qualified substitute educators matching course competencies without conflicting assignments, and updates sessions while preserving $\ge 97\%$ of unaffected sessions.
+    - Handled `VENUE_UNAVAILABLE`: detects affected sessions, evaluates alternative venues of matching `venueTypeId` and sufficient capacity (taking into account practical sub-batch division), free during the designated time slots, and relocates sessions.
+    - Enforced RFC 7807 422 Unprocessable Entity rejection with descriptive `detail` when no substitute or venue can resolve the disruption.
+  - **Client Demo Sandbox & Disruption Management (`apps/client`)**:
+    - Extended `packages/shared-types` with `isDemo` and `expiresAt` on `InstitutionSchema`, plus `DisruptionScenarioSchema` and `DisruptionRequestSchema`.
+    - Integrated demo login triggers on `LandingPage.tsx` ("Explore live demo") and `LoginPage.tsx` ("Explore Demo Campus"), connecting to `POST /api/demo/seed` via `AuthContext.tsx`.
+    - Added demo sandbox top banner in `WorkspacePage.tsx`: "Demo Campus Sandbox (Auto-expires in 2 hours)" with tenant code badge and "Clear Sandbox & Sign Up" button (calls `DELETE /api/demo/purge` and navigates to `/signup`).
+    - Added Disruption Simulation Engine Bar in `WorkspacePage.tsx` with quick triggers: "Simulate Medical Leave" (Dr. Vikram Kapoor, Tuesday) and "Simulate Room Maintenance" (LAB-AI, Monday).
+    - Built Disruption Recovery Proposal Preview with impact & reassignment telemetry ($\ge 97\%$ preservation), substitution details, "Apply Recovery Plan" and "Reset Simulation" buttons.
+    - Enhanced `TimetableGrid.tsx` with `highlightedSessionIds` prop to render amber border, focus ring, and `DISRUPTED` badge on disrupted sessions.
+  - **Verification Suites (`apps/server/tests/demo-seed.test.ts`, `apps/server/tests/disruption.test.ts`, `apps/client/tests/demo-sandbox.test.tsx`)**:
+    - Server demo seed tests (5 tests): Isolated tenant creation, 4 cohorts, 7 educators, 6 venues, 37 published sessions, cookie issuance, atomic purge of all records, cross-tenant isolation.
+    - Server disruption tests (4 tests): Faculty absence substitution ($\ge 97\%$ retention invariant), venue relocation with capacity validation, RFC 7807 422 validation, IDOR protection.
+    - Client demo sandbox tests (5 tests): Landing page and login page demo triggers, 2-hour auto-expiration banner and clear sandbox purge action, faculty medical leave simulation proposal & apply, room maintenance simulation & reset.
+  - **Verification Gates**:
+    - `npm run typecheck`: Green (0 errors across `packages/shared-types`, `apps/server`, `apps/client`).
+    - `npm run lint`: Green (0 errors, 0 warnings across monorepo).
+    - `npm test`: Green (231/231 tests passing across monorepo: 95 in client, 123 in server, 13 in solver).
+    - `npm run build`: Green (all packages compiled cleanly: shared-types, server, client Vite bundle).
+- **Deviations from Plan**: None.

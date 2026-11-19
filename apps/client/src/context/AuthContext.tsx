@@ -17,6 +17,8 @@ export interface InstitutionSummary {
   name: string;
   code: string;
   slug?: string;
+  isDemo?: boolean;
+  expiresAt?: string | Date;
   onboarding?: {
     status:
       | 'step_1'
@@ -64,7 +66,8 @@ export interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   signup: (params: SignupParams) => Promise<void>;
   logout: () => Promise<void>;
-  demoLogin: () => void;
+  demoLogin: () => Promise<void> | void;
+  purgeDemo?: () => Promise<void>;
   clearError: () => void;
   updateInstitution?: (
     updater:
@@ -88,7 +91,9 @@ const DEMO_INSTITUTION: InstitutionSummary = {
   id: 'demo_inst_001',
   name: 'Apex Institute of Technology',
   code: 'AIT',
-  slug: 'ait',
+  slug: 'demo-ait',
+  isDemo: true,
+  expiresAt: new Date(Date.now() + 2 * 3600 * 1000).toISOString(),
   onboarding: { status: 'complete' },
   timeConfig: {
     days: [1, 2, 3, 4, 5],
@@ -244,10 +249,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const demoLogin = () => {
+  const demoLogin = async (): Promise<void> => {
     setUser(DEMO_USER);
     setInstitution(DEMO_INSTITUTION);
     setError(null);
+    try {
+      const res = await fetch('/api/demo/seed', {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+        credentials: 'include',
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setUser(data.user);
+        setInstitution(data.institution);
+      }
+    } catch {
+      // Keep local DEMO_USER & DEMO_INSTITUTION fallback
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const purgeDemo = async (): Promise<void> => {
+    setIsLoading(true);
+    try {
+      await fetch('/api/demo/purge', {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+    } catch {
+      // Best effort purge
+    } finally {
+      setUser(null);
+      setInstitution(null);
+      setError(null);
+      setIsLoading(false);
+    }
   };
 
   const updateInstitution = useCallback(
@@ -278,6 +316,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signup,
         logout,
         demoLogin,
+        purgeDemo,
         clearError,
         updateInstitution,
       }}

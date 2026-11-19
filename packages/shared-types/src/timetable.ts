@@ -65,3 +65,15 @@ export const TimetableSchema = z.object({
 });
 
 export type Timetable = z.infer<typeof TimetableSchema>;
+
+export const DisruptionScenarioSchema = z.enum(['FACULTY_ABSENCE', 'VENUE_UNAVAILABLE']);
+export type DisruptionScenario = z.infer<typeof DisruptionScenarioSchema>;
+
+export const DisruptionRequestSchema = z.object({
+  scenario: DisruptionScenarioSchema,
+  educatorId: z.string().optional(),
+  venueId: z.string().optional(),
+  day: z.number().int().min(1).max(7),
+  reason: z.string().optional(),
+});
+export type DisruptionRequest = z.infer<typeof DisruptionRequestSchema>;

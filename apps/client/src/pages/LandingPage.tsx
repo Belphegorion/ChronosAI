@@ -11,6 +11,7 @@ import {
   Moon,
   Monitor,
   ChevronDown,
+  Loader2,
 } from 'lucide-react';
 
 export const LandingPage: React.FC = () => {
@@ -18,6 +19,7 @@ export const LandingPage: React.FC = () => {
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'before' | 'after'>('before');
+  const [isDemoLoading, setIsDemoLoading] = useState(false);
 
   useEffect(() => {
     initLenis();
@@ -26,9 +28,16 @@ export const LandingPage: React.FC = () => {
     };
   }, []);
 
-  const handleDemoClick = () => {
-    demoLogin();
-    navigate('/app');
+  const handleDemoClick = async () => {
+    try {
+      setIsDemoLoading(true);
+      await demoLogin();
+      navigate('/app');
+    } catch {
+      navigate('/app');
+    } finally {
+      setIsDemoLoading(false);
+    }
   };
 
   const cycleTheme = () => {
@@ -141,9 +150,17 @@ export const LandingPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleDemoClick}
-                    className="inline-flex items-center justify-center h-12 px-6 text-sm font-semibold rounded-lg border border-hairline bg-surface text-primary hover:bg-elevated transition-colors tactile-button"
+                    disabled={isDemoLoading}
+                    className="inline-flex items-center justify-center h-12 px-6 text-sm font-semibold rounded-lg border border-hairline bg-surface text-primary hover:bg-elevated transition-colors tactile-button disabled:opacity-60"
                   >
-                    Explore live demo
+                    {isDemoLoading ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                        <span>Launching demo...</span>
+                      </>
+                    ) : (
+                      <span>Explore live demo</span>
+                    )}
                   </button>
                 </div>
 

@@ -18,6 +18,8 @@ export interface IInstitutionDocument extends Document {
     completedAt?: Date;
     draftData?: Record<string, any>;
   };
+  isDemo?: boolean;
+  expiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -99,6 +101,8 @@ export const InstitutionSchema = new Schema<IInstitutionDocument>(
       completedAt: { type: Date },
       draftData: { type: Schema.Types.Mixed, default: {} },
     },
+    isDemo: { type: Boolean, default: false },
+    expiresAt: { type: Date },
   },
   {
     timestamps: true,
@@ -106,6 +110,7 @@ export const InstitutionSchema = new Schema<IInstitutionDocument>(
 );
 
 InstitutionSchema.index({ 'onboarding.status': 1 });
+InstitutionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const Institution: Model<IInstitutionDocument> = model<IInstitutionDocument>(
   'Institution',

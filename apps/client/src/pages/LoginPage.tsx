@@ -13,6 +13,8 @@ export const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [validationErrors, setValidationErrors] = useState<{ email?: string; password?: string }>({});
 
+  const [isDemoLoading, setIsDemoLoading] = useState(false);
+
   const validate = (): boolean => {
     const errs: { email?: string; password?: string } = {};
     if (!email.trim()) {
@@ -44,9 +46,16 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handleDemoClick = () => {
-    demoLogin();
-    navigate('/app');
+  const handleDemoClick = async () => {
+    try {
+      setIsDemoLoading(true);
+      await demoLogin();
+      navigate('/app');
+    } catch {
+      navigate('/app');
+    } finally {
+      setIsDemoLoading(false);
+    }
   };
 
   return (
@@ -194,10 +203,20 @@ export const LoginPage: React.FC = () => {
             <button
               type="button"
               onClick={handleDemoClick}
-              className="w-full h-11 flex items-center justify-center rounded-lg border border-hairline bg-surface text-secondary hover:text-primary hover:bg-elevated text-xs font-semibold transition-colors tactile-button"
+              disabled={isDemoLoading}
+              className="w-full h-11 flex items-center justify-center rounded-lg border border-hairline bg-surface text-secondary hover:text-primary hover:bg-elevated text-xs font-semibold transition-colors tactile-button disabled:opacity-60"
             >
-              <Sparkles className="mr-2 h-3.5 w-3.5 text-muted" aria-hidden="true" />
-              <span>Explore Demo Campus (Instant)</span>
+              {isDemoLoading ? (
+                <>
+                  <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <span>Seeding demo sandbox...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="mr-2 h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                  <span>Explore Demo Campus (Instant)</span>
+                </>
+              )}
             </button>
             <p className="mt-1.5 text-center text-[10px] text-muted font-mono">
               Pre-loaded with Apex Institute verified CSE/ECE dataset

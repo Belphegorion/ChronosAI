@@ -64,6 +64,8 @@ export const InstitutionSchema = z.object({
     completedAt: z.coerce.date().optional(),
     draftData: z.record(z.any()).default({}),
   }).default({ status: 'step_1', draftData: {} }),
+  isDemo: z.boolean().default(false).optional(),
+  expiresAt: z.coerce.date().optional(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
 });

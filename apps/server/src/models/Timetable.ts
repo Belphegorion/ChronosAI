@@ -2,6 +2,8 @@ import { Schema, model, type Document, type Model, type Types } from 'mongoose';
 import { tenantScopingPlugin } from '../plugins/tenantScopingPlugin.js';
 
 export interface ITimetableSession {
+  _id?: Types.ObjectId;
+  id?: string;
   courseOfferingId?: Types.ObjectId;
   courseId: Types.ObjectId;
   cohortId: Types.ObjectId;

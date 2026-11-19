@@ -14,7 +14,7 @@ declare global {
 
 export function authenticate(config: EnvConfig) {
   return (req: Request, res: Response, next: NextFunction): void => {
-    let token = req.cookies?.accessToken;
+    let token = req.cookies?.accessToken || req.cookies?.jwt;
     if (!token && req.headers.authorization) {
       const match = req.headers.authorization.match(/^Bearer\s+(.+)$/i);
       if (match) {

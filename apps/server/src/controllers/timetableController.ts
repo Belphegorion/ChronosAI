@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
 import type { EnvConfig } from '@chronosai/shared-types';
-import { Timetable, Course, Educator, Venue, Cohort, User } from '../models/index.js';
+import { Timetable, Course, Educator, Venue, Cohort, StudentGroup, User } from '../models/index.js';
 import { TenantContext } from '../tenancy/tenantContext.js';
 import { buildSolveRequest } from '../solver/solveRequestBuilder.js';
 import {
@@ -282,6 +282,354 @@ export function createTimetableController(config: EnvConfig) {
       return res.status(200).json({
         message: 'Timetable successfully published',
         timetable,
+      });
+    },
+
+    /**
+     * POST /api/timetables/:id/disrupt
+     * Autonomous Faculty/Venue Disruption Recovery Engine.
+     * Reallocates broken sessions with qualified replacements while preserving >= 97% of unaffected sessions.
+     */
+    disrupt: async (req: Request, res: Response) => {
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      if (!id || !Types.ObjectId.isValid(id)) {
+        return res.status(400).json({
+          type: 'https://chronosai.internal/errors/bad-request',
+          title: 'Invalid Timetable ID',
+          status: 400,
+          detail: `ID '${id}' is not a valid ObjectId`,
+          instance: req.originalUrl,
+        });
+      }
+
+      const timetable = await Timetable.findById(id);
+      if (!timetable) {
+        return res.status(404).json({
+          type: 'https://chronosai.internal/errors/not-found',
+          title: 'Timetable Not Found',
+          status: 404,
+          detail: `Timetable '${id}' does not exist or belongs to another institution.`,
+          instance: req.originalUrl,
+        });
+      }
+
+      const { scenario, educatorId, venueId, day } = req.body || {};
+      if (!scenario || !['FACULTY_ABSENCE', 'VENUE_UNAVAILABLE'].includes(scenario)) {
+        return res.status(400).json({
+          type: 'https://chronosai.internal/errors/bad-request',
+          title: 'Invalid Disruption Scenario',
+          status: 400,
+          detail: "Scenario must be either 'FACULTY_ABSENCE' or 'VENUE_UNAVAILABLE'",
+          instance: req.originalUrl,
+        });
+      }
+
+      const targetDay = Number(day);
+      if (!targetDay || targetDay < 1 || targetDay > 7) {
+        return res.status(400).json({
+          type: 'https://chronosai.internal/errors/bad-request',
+          title: 'Invalid Disruption Day',
+          status: 400,
+          detail: 'Day must be an integer between 1 and 7',
+          instance: req.originalUrl,
+        });
+      }
+
+      let targetEducator: any = null;
+      let targetVenue: any = null;
+
+      if (scenario === 'FACULTY_ABSENCE') {
+        if (!educatorId) {
+          return res.status(400).json({
+            type: 'https://chronosai.internal/errors/bad-request',
+            title: 'Missing Educator ID',
+            status: 400,
+            detail: 'educatorId is required for FACULTY_ABSENCE scenario',
+            instance: req.originalUrl,
+          });
+        }
+
+        if (Types.ObjectId.isValid(educatorId)) {
+          targetEducator = await Educator.findById(educatorId);
+        }
+        if (!targetEducator) {
+          targetEducator = await Educator.findOne({
+            $or: [{ employeeCode: educatorId }, { name: educatorId }],
+          });
+        }
+        if (!targetEducator) {
+          return res.status(404).json({
+            type: 'https://chronosai.internal/errors/not-found',
+            title: 'Educator Not Found',
+            status: 404,
+            detail: `Educator '${educatorId}' could not be found`,
+            instance: req.originalUrl,
+          });
+        }
+      } else {
+        if (!venueId) {
+          return res.status(400).json({
+            type: 'https://chronosai.internal/errors/bad-request',
+            title: 'Missing Venue ID',
+            status: 400,
+            detail: 'venueId is required for VENUE_UNAVAILABLE scenario',
+            instance: req.originalUrl,
+          });
+        }
+
+        if (Types.ObjectId.isValid(venueId)) {
+          targetVenue = await Venue.findById(venueId);
+        }
+        if (!targetVenue) {
+          targetVenue = await Venue.findOne({
+            $or: [{ code: venueId }, { name: venueId }],
+          });
+        }
+        if (!targetVenue) {
+          return res.status(404).json({
+            type: 'https://chronosai.internal/errors/not-found',
+            title: 'Venue Not Found',
+            status: 404,
+            detail: `Venue '${venueId}' could not be found`,
+            instance: req.originalUrl,
+          });
+        }
+      }
+
+      // Identify affected sessions
+      const affectedSessions = timetable.sessions.filter((s: any) => {
+        const sDay = s.day ?? s.dayOfWeek;
+        if (sDay !== targetDay) return false;
+        if (scenario === 'FACULTY_ABSENCE') {
+          return s.educatorId?.toString() === targetEducator._id.toString();
+        } else {
+          return s.venueId?.toString() === targetVenue._id.toString();
+        }
+      });
+
+      if (affectedSessions.length === 0) {
+        const populated = await populateTimetableDoc(timetable);
+        return res.status(200).json({
+          success: true,
+          message: 'No sessions affected by this disruption scenario',
+          affectedCount: 0,
+          reassignedCount: 0,
+          retainedPercentage: 100,
+          reassignments: [],
+          timetable: populated,
+        });
+      }
+
+      const reassignments: any[] = [];
+      const unresolved: any[] = [];
+
+      if (scenario === 'FACULTY_ABSENCE') {
+        const allEducators = await Educator.find({
+          _id: { $ne: targetEducator._id },
+        });
+
+        for (const s of affectedSessions) {
+          const sessionSlot = s.slot ?? s.startSlotIndex ?? 0;
+          const sessionDur = s.duration ?? s.durationSlots ?? 1;
+          const courseIdStr = s.courseId.toString();
+
+          const qualifiedCandidates = allEducators.filter((cand) => {
+            // Must have course in qualifiedCourseIds
+            const isQualified = cand.qualifiedCourseIds.some(
+              (cId: any) => cId.toString() === courseIdStr
+            );
+            if (!isQualified) return false;
+
+            // Must not be in unavailableSlots
+            const isUnavailable = cand.unavailableSlots?.some((slotItem: any) => {
+              if (slotItem.day !== targetDay) return false;
+              return slotItem.slot >= sessionSlot && slotItem.slot < sessionSlot + sessionDur;
+            });
+            if (isUnavailable) return false;
+
+            // Must not clash with any session currently scheduled for this candidate
+            const hasClash = timetable.sessions.some((otherSession: any) => {
+              if (otherSession._id?.toString() === s._id?.toString()) return false;
+              if (otherSession.educatorId?.toString() !== cand._id.toString()) return false;
+              const oDay = otherSession.day ?? otherSession.dayOfWeek;
+              if (oDay !== targetDay) return false;
+              const oSlot = otherSession.slot ?? otherSession.startSlotIndex ?? 0;
+              const oDur = otherSession.duration ?? otherSession.durationSlots ?? 1;
+              return sessionSlot < oSlot + oDur && oSlot < sessionSlot + sessionDur;
+            });
+            if (hasClash) return false;
+
+            // Daily hour cap check
+            const currentDailyHours = timetable.sessions
+              .filter((other: any) => {
+                if (other._id?.toString() === s._id?.toString()) return false;
+                if (other.educatorId?.toString() !== cand._id.toString()) return false;
+                return (other.day ?? other.dayOfWeek) === targetDay;
+              })
+              .reduce((acc: number, curr: any) => acc + (curr.duration ?? curr.durationSlots ?? 1), 0);
+            if (currentDailyHours + sessionDur > cand.maxHoursPerDay) return false;
+
+            // Weekly hour cap check
+            const currentWeeklyHours = timetable.sessions
+              .filter((other: any) => {
+                if (other._id?.toString() === s._id?.toString()) return false;
+                return other.educatorId?.toString() === cand._id.toString();
+              })
+              .reduce((acc: number, curr: any) => acc + (curr.duration ?? curr.durationSlots ?? 1), 0);
+            if (currentWeeklyHours + sessionDur > cand.maxHoursPerWeek) return false;
+
+            return true;
+          });
+
+          if (qualifiedCandidates.length > 0) {
+            // Sort by lowest daily load on this day
+            qualifiedCandidates.sort((a, b) => {
+              const aLoad = timetable.sessions.filter(
+                (o: any) => o.educatorId?.toString() === a._id.toString() && (o.day ?? o.dayOfWeek) === targetDay
+              ).length;
+              const bLoad = timetable.sessions.filter(
+                (o: any) => o.educatorId?.toString() === b._id.toString() && (o.day ?? o.dayOfWeek) === targetDay
+              ).length;
+              return aLoad - bLoad;
+            });
+
+            const chosen = qualifiedCandidates[0];
+            s.educatorId = chosen._id;
+            reassignments.push({
+              sessionId: s._id?.toString() || s.id,
+              day: targetDay,
+              slot: sessionSlot,
+              duration: sessionDur,
+              courseId: s.courseId.toString(),
+              type: 'FACULTY_SUBSTITUTION',
+              originalEducatorId: targetEducator._id.toString(),
+              originalEducatorName: targetEducator.name,
+              replacementEducatorId: chosen._id.toString(),
+              replacementEducatorName: chosen.name,
+              replacementEducatorCode: chosen.employeeCode,
+            });
+          } else {
+            unresolved.push({
+              sessionId: s._id?.toString() || s.id,
+              day: targetDay,
+              slot: sessionSlot,
+              courseId: s.courseId.toString(),
+              reason: 'No qualified replacement educator available within hour caps and schedule bounds',
+            });
+          }
+        }
+      } else {
+        const allVenues = await Venue.find({
+          _id: { $ne: targetVenue._id },
+        });
+
+        for (const s of affectedSessions) {
+          const sessionSlot = s.slot ?? s.startSlotIndex ?? 0;
+          const sessionDur = s.duration ?? s.durationSlots ?? 1;
+
+          let sessionHeadcount = targetVenue.capacity;
+          if (s.studentGroupId) {
+            const grp = await StudentGroup.findById(s.studentGroupId);
+            if (grp) sessionHeadcount = grp.headcount;
+          } else if (s.cohortId) {
+            const cohortDoc = await Cohort.findById(s.cohortId);
+            if (cohortDoc) {
+              const isLab = s.sessionType === 'PRACTICAL' || sessionDur > 1 || targetVenue.code.startsWith('LAB');
+              sessionHeadcount = isLab ? Math.ceil(cohortDoc.headcount / 2) : cohortDoc.headcount;
+            }
+          }
+          const requiredCapacity = Math.min(sessionHeadcount, targetVenue.capacity);
+
+          const suitableVenues = allVenues.filter((cand) => {
+            if (cand.venueTypeId.toString() !== targetVenue.venueTypeId.toString()) return false;
+            if (cand.capacity < requiredCapacity) return false;
+
+            const isUnavailable = cand.unavailableSlots?.some((slotItem: any) => {
+              if (slotItem.day !== targetDay) return false;
+              return slotItem.slot >= sessionSlot && slotItem.slot < sessionSlot + sessionDur;
+            });
+            if (isUnavailable) return false;
+
+            const hasClash = timetable.sessions.some((otherSession: any) => {
+              if (otherSession._id?.toString() === s._id?.toString()) return false;
+              if (otherSession.venueId?.toString() !== cand._id.toString()) return false;
+              const oDay = otherSession.day ?? otherSession.dayOfWeek;
+              if (oDay !== targetDay) return false;
+              const oSlot = otherSession.slot ?? otherSession.startSlotIndex ?? 0;
+              const oDur = otherSession.duration ?? otherSession.durationSlots ?? 1;
+              return sessionSlot < oSlot + oDur && oSlot < sessionSlot + sessionDur;
+            });
+            if (hasClash) return false;
+
+            return true;
+          });
+
+          if (suitableVenues.length > 0) {
+            suitableVenues.sort((a, b) => a.capacity - b.capacity);
+            const chosenVenue = suitableVenues[0];
+            s.venueId = chosenVenue._id;
+            reassignments.push({
+              sessionId: s._id?.toString() || s.id,
+              day: targetDay,
+              slot: sessionSlot,
+              duration: sessionDur,
+              courseId: s.courseId.toString(),
+              type: 'VENUE_RELOCATION',
+              originalVenueId: targetVenue._id.toString(),
+              originalVenueCode: targetVenue.code,
+              originalVenueName: targetVenue.name,
+              replacementVenueId: chosenVenue._id.toString(),
+              replacementVenueCode: chosenVenue.code,
+              replacementVenueName: chosenVenue.name,
+            });
+          } else {
+            unresolved.push({
+              sessionId: s._id?.toString() || s.id,
+              day: targetDay,
+              slot: sessionSlot,
+              reason: 'No available alternative venue matching venue type and capacity',
+            });
+          }
+        }
+      }
+
+      // If any could not be resolved and none were reassigned, reject with 422
+      if (unresolved.length > 0 && reassignments.length === 0) {
+        return res.status(422).json({
+          type: 'https://chronosai.internal/errors/disruption-infeasible',
+          title: 'Disruption Recovery Infeasible',
+          status: 422,
+          detail: `No qualified replacement found for disrupted sessions.`,
+          affectedCount: affectedSessions.length,
+          reassignedCount: 0,
+          unresolvedSessions: unresolved,
+          instance: req.originalUrl,
+        });
+      }
+
+      timetable.markModified('sessions');
+      timetable.version = (timetable.version || 1) + 1;
+      await timetable.save();
+
+      const populated = await populateTimetableDoc(timetable);
+      const totalSessions = timetable.sessions.length;
+      const affectedCount = affectedSessions.length;
+      const reassignedCount = reassignments.length;
+      const unaffectedCount = totalSessions - affectedCount;
+      const retainedPercentage = totalSessions > 0
+        ? Number((((unaffectedCount + reassignedCount) / totalSessions) * 100).toFixed(1))
+        : 100;
+
+      return res.status(200).json({
+        success: true,
+        message: `Disruption resolved: ${reassignedCount} of ${affectedCount} session(s) reassigned successfully`,
+        scenario,
+        affectedCount,
+        reassignedCount,
+        retainedPercentage,
+        reassignments,
+        unresolvedSessions: unresolved,
+        timetable: populated,
       });
     },
   };

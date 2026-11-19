@@ -40,6 +40,7 @@ interface TimetableGridProps {
   sessions: Session[];
   auditReport: ConflictAuditReport;
   timeConfig?: any;
+  highlightedSessionIds?: string[];
 }
 
 export const TimetableGrid: React.FC<TimetableGridProps> = ({
@@ -49,6 +50,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
   sessions,
   auditReport,
   timeConfig,
+  highlightedSessionIds,
 }) => {
   // Dynamic Days from timeConfig
   const activeDays: Array<{ day: number; name: string; short: string }> = useMemo(() => {
@@ -191,6 +193,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
               mobileViewMode={mobileViewMode}
               activeDays={activeDays}
               gridSlots={gridSlots}
+              highlightedSessionIds={highlightedSessionIds}
             />
           </div>
         ))}
@@ -258,6 +261,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
           customTitle={`Teaching Schedule: ${currentEducator?.name}`}
           activeDays={activeDays}
           gridSlots={gridSlots}
+          highlightedSessionIds={highlightedSessionIds}
         />
 
         {inspectedSession && (
@@ -323,6 +327,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
           customTitle={`Room Occupancy: ${currentVenue?.name}`}
           activeDays={activeDays}
           gridSlots={gridSlots}
+          highlightedSessionIds={highlightedSessionIds}
         />
 
         {inspectedSession && (
@@ -433,6 +438,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
         mobileViewMode={mobileViewMode}
         activeDays={activeDays}
         gridSlots={gridSlots}
+        highlightedSessionIds={highlightedSessionIds}
       />
 
       {/* Inspection Modal / Drawer */}
@@ -460,6 +466,7 @@ interface SingleCohortGridProps {
   customTitle?: string;
   activeDays: Array<{ day: number; name: string; short: string }>;
   gridSlots: GridSlot[];
+  highlightedSessionIds?: string[];
 }
 
 const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
@@ -471,6 +478,7 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
   customTitle,
   activeDays,
   gridSlots,
+  highlightedSessionIds,
 }) => {
   return (
     <>
@@ -487,6 +495,7 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
               sessions={sessions}
               auditReport={auditReport}
               onSelectSession={onSelectSession}
+              highlightedSessionIds={highlightedSessionIds}
             />
 
             {slot.isBreakAfter && slot.breakInfo && (
@@ -547,6 +556,7 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
                       sessions={sessions}
                       auditReport={auditReport}
                       onSelectSession={onSelectSession}
+                      highlightedSessionIds={highlightedSessionIds}
                     />
                   ))}
                 </tr>
@@ -585,6 +595,7 @@ interface MobileDaySlotCardProps {
   sessions: Session[];
   auditReport: ConflictAuditReport;
   onSelectSession: (session: Session) => void;
+  highlightedSessionIds?: string[];
 }
 
 const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
@@ -593,6 +604,7 @@ const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
   sessions,
   auditReport,
   onSelectSession,
+  highlightedSessionIds,
 }) => {
   const session = sessions.find((s) => s.day === day && s.startSlot === slot.index);
   const parentSession = !session
@@ -620,6 +632,7 @@ const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
   const hasClash = auditReport.violations.some((v) =>
     v.involvedSessionIds.includes(currentSession.id)
   );
+  const isHighlighted = highlightedSessionIds?.includes(currentSession.id);
   const isLab = currentSession.sessionType === 'PRACTICAL';
 
   return (
@@ -628,6 +641,8 @@ const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
       className={`tactile-button rounded-lg border p-3.5 cursor-pointer shadow-xs transition-all ${
         hasClash
           ? 'border-red-500 bg-red-950/20 text-red-500 dark:text-red-400'
+          : isHighlighted
+          ? 'border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-2 ring-amber-500/50'
           : 'border-hairline bg-surface hover:border-strong hover:bg-elevated'
       }`}
     >
@@ -645,6 +660,12 @@ const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
             <span className="flex items-center text-[10px] font-bold text-red-500 dark:text-red-400">
               <AlertOctagon className="h-3 w-3 mr-1 animate-pulse" aria-hidden="true" />
               CLASH DETECTED
+            </span>
+          )}
+          {!hasClash && isHighlighted && (
+            <span className="flex items-center text-[10px] font-bold text-amber-600 dark:text-amber-400 font-mono">
+              <AlertOctagon className="h-3 w-3 mr-1 animate-pulse" aria-hidden="true" />
+              DISRUPTED
             </span>
           )}
         </div>
@@ -680,6 +701,7 @@ interface GridCellProps {
   sessions: Session[];
   auditReport: ConflictAuditReport;
   onSelectSession: (session: Session) => void;
+  highlightedSessionIds?: string[];
 }
 
 const GridCell: React.FC<GridCellProps> = ({
@@ -688,6 +710,7 @@ const GridCell: React.FC<GridCellProps> = ({
   sessions,
   auditReport,
   onSelectSession,
+  highlightedSessionIds,
 }) => {
   const session = sessions.find((s) => s.day === day && s.startSlot === slot);
 
@@ -724,6 +747,7 @@ const GridCell: React.FC<GridCellProps> = ({
   const hasClash = auditReport.violations.some((v) =>
     v.involvedSessionIds.includes(session.id)
   );
+  const isHighlighted = highlightedSessionIds?.includes(session.id);
 
   return (
     <td className="p-2 border-r border-hairline last:border-r-0 align-top min-w-[140px] sm:min-w-[160px]">
@@ -740,6 +764,8 @@ const GridCell: React.FC<GridCellProps> = ({
         className={`tactile-button group relative flex flex-col justify-between rounded-md border p-2.5 transition-all cursor-pointer shadow-xs min-h-[68px] ${
           hasClash
             ? 'border-red-500 bg-red-950/25 text-red-500 dark:text-red-400 shadow-[0_0_12px_rgba(239,68,68,0.2)]'
+            : isHighlighted
+            ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-2 ring-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.25)]'
             : 'border-hairline bg-surface hover:border-strong hover:bg-elevated'
         }`}
       >
@@ -756,6 +782,12 @@ const GridCell: React.FC<GridCellProps> = ({
             <span className="flex items-center text-[10px] font-bold text-red-500 dark:text-red-400">
               <AlertOctagon className="h-3 w-3 mr-0.5 animate-pulse" aria-hidden="true" />
               CLASH
+            </span>
+          )}
+          {!hasClash && isHighlighted && (
+            <span className="flex items-center text-[10px] font-bold text-amber-600 dark:text-amber-400 font-mono">
+              <AlertOctagon className="h-3 w-3 mr-0.5 animate-pulse" aria-hidden="true" />
+              DISRUPTED
             </span>
           )}
         </div>

@@ -49,5 +49,13 @@ export function createTimetableRouter(config: EnvConfig): Router {
     asyncHandler(controller.publish)
   );
 
+  // POST /api/timetables/:id/disrupt - Autonomous faculty/venue disruption recovery
+  router.post(
+    '/:id/disrupt',
+    auth,
+    requireRole('ADMIN', 'COORDINATOR'),
+    asyncHandler(controller.disrupt)
+  );
+
   return router;
 }
