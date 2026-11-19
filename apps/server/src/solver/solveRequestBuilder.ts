@@ -120,18 +120,25 @@ export async function buildSolveRequest(
     requiredVenueTypeId: c.requiredVenueTypeId ? c.requiredVenueTypeId.toString() : undefined,
   }));
 
-  const offerings = offeringsDocs.map((o) => ({
-    id: o._id.toString(),
-    courseId: o.courseId.toString(),
-    cohortId: o.cohortId.toString(),
-    educatorId: o.educatorId.toString(),
-    studentGroupId: o.studentGroupId ? o.studentGroupId.toString() : undefined,
-    electiveBasketId: o.electiveBasketId ? o.electiveBasketId.toString() : undefined,
-    sessionsPerWeek: o.sessionsPerWeek,
-    sessionDurationSlots: o.sessionDurationSlots,
-    requiredVenueTypeId: o.requiredVenueTypeId.toString(),
-    pinnedVenueId: o.pinnedVenueId ? o.pinnedVenueId.toString() : undefined,
-  }));
+  const courseMap = new Map(coursesDocs.map((c) => [c._id.toString(), c]));
+
+  const offerings = offeringsDocs.map((o) => {
+    const course = courseMap.get(o.courseId.toString());
+    return {
+      id: o._id.toString(),
+      courseId: o.courseId.toString(),
+      courseCode: course?.code,
+      courseName: course?.name,
+      cohortId: o.cohortId.toString(),
+      educatorId: o.educatorId.toString(),
+      studentGroupId: o.studentGroupId ? o.studentGroupId.toString() : undefined,
+      electiveBasketId: o.electiveBasketId ? o.electiveBasketId.toString() : undefined,
+      sessionsPerWeek: o.sessionsPerWeek,
+      sessionDurationSlots: o.sessionDurationSlots,
+      requiredVenueTypeId: o.requiredVenueTypeId.toString(),
+      pinnedVenueId: o.pinnedVenueId ? o.pinnedVenueId.toString() : undefined,
+    };
+  });
 
   const electiveBaskets = electiveBasketsDocs.map((b) => ({
     id: b._id.toString(),
@@ -167,6 +174,14 @@ export async function buildSolveRequest(
     offerings,
     electiveBaskets,
     hodRules,
+    softConstraintWeights: options.softConstraintWeights,
+    softWeights: options.softConstraintWeights
+      ? {
+          minimizeEducatorGaps: options.softConstraintWeights.minimizeEducatorGaps,
+          balanceDailyLoad: options.softConstraintWeights.balanceDailyLoad,
+          honorPreferences: options.softConstraintWeights.honorEducatorPreferences,
+        }
+      : undefined,
     solveOptions: {
       timeLimitSeconds: options.timeLimitSeconds ?? 30,
       searchWorkers: options.searchWorkers ?? 4,

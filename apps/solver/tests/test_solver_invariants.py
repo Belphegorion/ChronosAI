@@ -358,11 +358,157 @@ class TestSolverInvariants(unittest.TestCase):
         self.assertEqual(result.status, "INFEASIBLE")
         self.assertIsNotNone(result.musExplanation)
         self.assertIn("Conflict", result.musExplanation)
-        self.assertTrue(len(result.conflictingRuleIds) > 0)
+        # Asserts minimal core isolates the exact conflicting pair without duplicate rule IDs
+        self.assertEqual(result.conflictingRuleIds, ["off-1", "edu-1"])
         self.assertLess(elapsed_ms, 300, f"MUS extraction took {elapsed_ms:.1f}ms, exceeding 300ms SLA!")
 
     # -------------------------------------------------------------
-    # 6. FastAPI POST /solve Endpoint Integration
+    # 6. Dynamic HOD Rules: CONTIGUOUS_BLOCK & Soft Bounds
+    # -------------------------------------------------------------
+    def test_contiguous_block_rule(self):
+        """CONTIGUOUS_BLOCK rule forces consecutive periods on identical day in identical room."""
+        payload = self._create_base_payload(days=[1, 2, 3, 4, 5], slots_per_day=7)
+        payload.offerings[0].sessionsPerWeek = 2
+        payload.hodRules = [
+            HODRule(
+                id="rule-contig-1",
+                ruleType="CONTIGUOUS_BLOCK",
+                offeringId="off-1",
+                isHard=True,
+            )
+        ]
+
+        engine = SolverEngine(payload)
+        result = engine.solve()
+
+        self.assertIn(result.status, ("OPTIMAL", "FEASIBLE"))
+        off1_sessions = [s for s in result.sessions if s.courseOfferingId == "off-1"]
+        self.assertEqual(len(off1_sessions), 2)
+        s0, s1 = off1_sessions[0], off1_sessions[1]
+
+        # Must be on the exact same day
+        self.assertEqual(s0.dayOfWeek, s1.dayOfWeek)
+        # Must be consecutive periods: s1.startSlotIndex == s0.startSlotIndex + 1
+        self.assertEqual(s1.startSlotIndex, s0.startSlotIndex + 1)
+        # Must occupy the exact same room
+        self.assertEqual(s0.venueId, s1.venueId)
+
+    def test_soft_hod_rule_remains_feasible(self):
+        """Soft HOD rule (isHard=False) does not force infeasibility when conflict arises."""
+        payload = self._create_base_payload(days=[1, 2, 3, 4, 5], slots_per_day=7)
+        # off-1 requires 5 sessions (1 per day across 5 days)
+        payload.offerings[0].sessionsPerWeek = 5
+        # Soft blackout on Day 1: A hard rule would be mathematically impossible (needs 5 sessions on 4 days),
+        # but because isHard=False, the solver accepts the penalty and remains FEASIBLE.
+        payload.hodRules = [
+            HODRule(
+                id="rule-soft-blackout",
+                ruleType="TEMPORAL_BLACKOUT",
+                offeringId="off-1",
+                targetDay=1,
+                isHard=False,
+                weight=50.0,
+            )
+        ]
+
+        engine = SolverEngine(payload)
+        result = engine.solve()
+
+        # Must remain feasible because rule is soft!
+        self.assertIn(result.status, ("OPTIMAL", "FEASIBLE"))
+        self.assertTrue(len(result.sessions) > 0)
+
+    # -------------------------------------------------------------
+    # 7. Multi-Cohort Elective Baskets & Subgroup Exclusivity
+    # -------------------------------------------------------------
+    def test_multi_cohort_elective_basket_core_and_subgroup_exclusivity(self):
+        """Elective basket prevents core lectures and subgroup labs across ALL participating cohorts."""
+        payload = self._create_base_payload(days=[1, 2, 3, 4, 5], slots_per_day=7)
+
+        # Add offerings for elective basket spanning Cohort 1 and Cohort 2
+        off_elec_c1 = CourseOffering(
+            id="off-eb-c1",
+            courseId="c-algo",
+            cohortId="cohort-1",
+            educatorId="edu-1",
+            electiveBasketId="basket-multi",
+            sessionsPerWeek=1,
+            sessionDurationSlots=1,
+            requiredVenueTypeId="lecture-hall",
+        )
+        off_elec_c2 = CourseOffering(
+            id="off-eb-c2",
+            courseId="c-dbms",
+            cohortId="cohort-2",
+            educatorId="edu-2",
+            electiveBasketId="basket-multi",
+            sessionsPerWeek=1,
+            sessionDurationSlots=1,
+            requiredVenueTypeId="lecture-hall",
+        )
+        # Add a whole-cohort core lecture for Cohort 2
+        off_core_c2 = CourseOffering(
+            id="off-core-c2",
+            courseId="c-algo",
+            cohortId="cohort-2",
+            educatorId="edu-3",
+            sessionsPerWeek=2,
+            sessionDurationSlots=1,
+            requiredVenueTypeId="lecture-hall",
+        )
+        payload.offerings.extend([off_elec_c1, off_elec_c2, off_core_c2])
+        payload.electiveBaskets = [
+            ElectiveBasket(
+                id="basket-multi",
+                code="EB-MULTI",
+                courseIds=["c-algo", "c-dbms"],
+                offeringIds=["off-eb-c1", "off-eb-c2"],
+                cohortIds=["cohort-1", "cohort-2"],
+            )
+        ]
+
+        engine = SolverEngine(payload)
+        result = engine.solve()
+
+        self.assertIn(result.status, ("OPTIMAL", "FEASIBLE"))
+
+        # Find elective basket slot
+        eb_c1 = next(s for s in result.sessions if s.courseOfferingId == "off-eb-c1")
+        eb_c2 = next(s for s in result.sessions if s.courseOfferingId == "off-eb-c2")
+
+        # Must synchronize
+        self.assertEqual(eb_c1.dayOfWeek, eb_c2.dayOfWeek)
+        self.assertEqual(eb_c1.startSlotIndex, eb_c2.startSlotIndex)
+
+        # Neither Cohort 1 nor Cohort 2 can have core lectures during the basket slot
+        c1_cores = [s for s in result.sessions if s.cohortId == "cohort-1" and s.studentGroupId is None and s.courseOfferingId not in ("off-eb-c1", "off-eb-c2")]
+        c2_cores = [s for s in result.sessions if s.cohortId == "cohort-2" and s.studentGroupId is None and s.courseOfferingId not in ("off-eb-c1", "off-eb-c2")]
+
+        for core in c1_cores:
+            if core.dayOfWeek == eb_c1.dayOfWeek:
+                self.assertNotEqual(core.startSlotIndex, eb_c1.startSlotIndex)
+
+        for core in c2_cores:
+            if core.dayOfWeek == eb_c2.dayOfWeek:
+                self.assertNotEqual(
+                    core.startSlotIndex,
+                    eb_c2.startSlotIndex,
+                    f"Cohort 2 core lecture clashes with multi-cohort elective basket on day {core.dayOfWeek} slot {core.startSlotIndex}!",
+                )
+
+        # Subgroup lab in Cohort 1 cannot overlap the elective basket
+        c1_labs = [s for s in result.sessions if s.cohortId == "cohort-1" and s.studentGroupId == "group-1"]
+        for lab in c1_labs:
+            if lab.dayOfWeek == eb_c1.dayOfWeek:
+                lab_slots = range(lab.startSlotIndex, lab.startSlotIndex + lab.durationSlots)
+                self.assertNotIn(
+                    eb_c1.startSlotIndex,
+                    lab_slots,
+                    "Subgroup lab session overlaps elective basket timeslot!",
+                )
+
+    # -------------------------------------------------------------
+    # 8. FastAPI POST /solve Endpoint Integration
     # -------------------------------------------------------------
     def test_fastapi_post_solve_endpoint(self):
         """FastAPI POST /solve endpoint receives payload and returns full SolveResult."""
@@ -381,3 +527,4 @@ class TestSolverInvariants(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

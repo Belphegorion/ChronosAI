@@ -345,6 +345,8 @@ describe('Timetable Solver Integration & Engine Tests (/api/timetables/*)', () =
     expect(payload.venues.length).toBe(2);
     expect(payload.courses.length).toBe(2);
     expect(payload.offerings.length).toBe(2);
+    expect(payload.offerings[0].courseCode).toBe('CS301');
+    expect(payload.offerings[0].courseName).toBe('Design & Analysis of Algorithms');
     expect(payload.solveOptions.timeLimitSeconds).toBe(25);
   });
 
@@ -473,6 +475,28 @@ describe('Timetable Solver Integration & Engine Tests (/api/timetables/*)', () =
     // Zero timetables should have been persisted
     const count = await Timetable.countDocuments({}, { skipTenantScoping: true });
     expect(count).toBe(0);
+  });
+
+  it('POST /api/timetables/solve returns RFC 7807 504 when solver microservice times out', async () => {
+    vi.spyOn(global, 'fetch').mockImplementationOnce(async () => {
+      const err = new Error('The operation was aborted due to timeout');
+      err.name = 'AbortError';
+      throw err;
+    });
+
+    const res = await request(app)
+      .post('/api/timetables/solve')
+      .set('Cookie', [`accessToken=${tokenAdminA}`])
+      .send({
+        academicYear: '2026-2027',
+        term: 'ODD',
+        timeLimitSeconds: 1,
+      });
+
+    expect(res.status).toBe(504);
+    expect(res.body.type).toBe('https://chronosai.internal/errors/solver-timeout');
+    expect(res.body.title).toBe('Solver Gateway Timeout');
+    expect(res.body.detail).toContain('timeout threshold');
   });
 
   // -------------------------------------------------------------------------
@@ -607,6 +631,43 @@ describe('Timetable Solver Integration & Engine Tests (/api/timetables/*)', () =
     const updated = await Timetable.findById(timetable._id, null, { skipTenantScoping: true });
     expect(updated?.status).toBe('PUBLISHED');
     expect(updated?.publishedBy?.toString()).toBe(adminA._id.toString());
+  });
+
+  it('PATCH /api/timetables/:id/publish transitions previously published timetables for same academic year & term to ARCHIVED', async () => {
+    // Timetable 1 already published
+    const oldPublished = await Timetable.create({
+      institutionId: institutionA._id,
+      academicYear: '2026-2027',
+      term: 'ODD',
+      status: 'PUBLISHED',
+      version: 1,
+      sessions: [],
+      metrics: { solverStatus: 'OPTIMAL', solveTimeMs: 100 },
+    });
+
+    // Timetable 2 is draft for same academic year & term
+    const newDraft = await Timetable.create({
+      institutionId: institutionA._id,
+      academicYear: '2026-2027',
+      term: 'ODD',
+      status: 'DRAFT',
+      version: 2,
+      sessions: [],
+      metrics: { solverStatus: 'OPTIMAL', solveTimeMs: 110 },
+    });
+
+    const res = await request(app)
+      .patch(`/api/timetables/${newDraft._id}/publish`)
+      .set('Cookie', [`accessToken=${tokenAdminA}`]);
+
+    expect(res.status).toBe(200);
+    expect(res.body.timetable.status).toBe('PUBLISHED');
+
+    const oldCheck = await Timetable.findById(oldPublished._id, null, { skipTenantScoping: true });
+    expect(oldCheck?.status).toBe('ARCHIVED');
+
+    const newCheck = await Timetable.findById(newDraft._id, null, { skipTenantScoping: true });
+    expect(newCheck?.status).toBe('PUBLISHED');
   });
 
   // -------------------------------------------------------------------------

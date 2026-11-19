@@ -29,6 +29,17 @@ export class SolverConnectionError extends Error {
   }
 }
 
+export class SolverTimeoutError extends Error {
+  public readonly status = 504;
+  public readonly type = 'https://chronosai.internal/errors/solver-timeout';
+  public readonly title = 'Solver Gateway Timeout';
+
+  constructor(message = 'Solver execution exceeded configured time threshold') {
+    super(message);
+    this.name = 'SolverTimeoutError';
+  }
+}
+
 /**
  * Dispatches a validated solve payload to the Python CP-SAT solver microservice
  * with timeout handling and retry resilience.
@@ -63,7 +74,14 @@ export async function dispatchSolveRequest(
 
       if (!response.ok) {
         const errorBody = await response.text();
-        throw new Error(`Solver service responded with HTTP ${response.status}: ${errorBody}`);
+        const err: any = new Error(`Solver service responded with HTTP ${response.status}: ${errorBody}`);
+        err.status = response.status;
+        // Do not retry 4xx client errors
+        if (response.status >= 400 && response.status < 500) {
+          throw err;
+        }
+        lastError = err;
+        continue;
       }
 
       const result = (await response.json()) as SolveResult;
@@ -71,7 +89,10 @@ export async function dispatchSolveRequest(
     } catch (err: any) {
       lastError = err;
       if (err.name === 'AbortError') {
-        throw new Error(`Solver execution exceeded timeout threshold (${timeoutMs}ms)`);
+        throw new SolverTimeoutError(`Solver execution exceeded timeout threshold (${timeoutMs}ms)`);
+      }
+      if (err.status && err.status >= 400 && err.status < 500) {
+        throw err;
       }
       // On connection errors (e.g. ECONNREFUSED), wait briefly before retry
       if (attempt < maxRetries) {
@@ -105,13 +126,9 @@ export async function solveAndPersistTimetable(
   }
 
   if (result.status === 'TIMEOUT') {
-    const error: any = new Error(
+    throw new SolverTimeoutError(
       result.musExplanation || 'Solver reached the configured time limit without finding a feasible timetable.'
     );
-    error.status = 504;
-    error.type = 'https://chronosai.internal/errors/solver-timeout';
-    error.title = 'Solver Gateway Timeout';
-    throw error;
   }
 
   // Create offering lookup to ensure courseId is mapped if needed

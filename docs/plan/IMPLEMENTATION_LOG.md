@@ -237,38 +237,53 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
   - **Express Server Integration (`apps/server`)**:
     - `Timetable.ts` in `apps/server/src/models/Timetable.ts`: tenant-scoped Mongoose model with subdocuments for assigned sessions (`day`, `slot`, `duration`, `cohortId`, `courseId`, `educatorId`, `venueId`, `sessionType`), solver metrics, tenant-first compound indexes `{ institutionId: 1, status: 1 }`, `{ institutionId: 1, academicYear: 1, term: 1 }`.
     - `SolveRequestBuilder` in `apps/server/src/solver/solveRequestBuilder.ts`: assembles tenant's active configuration, cohorts, student groups, educators, venues, courses, offerings, elective baskets, and active HOD rules into a schema-validated `SolveRequestPayload` executed within `TenantContext`.
-    - `timetableSolverAdapter.ts` in `apps/server/src/solver/timetableSolverAdapter.ts`: dispatches payloads to Python solver over HTTP with timeout and exponential retry handling; persists draft `Timetable` on success; throws `SolverInfeasibleError` on infeasibility with RFC 7807 422 mapping.
+    - `timetableSolverAdapter.ts` in `apps/server/src/solver/timetableSolverAdapter.ts`: dispatches payloads to Python solver over HTTP with timeout and exponential retry handling; persists draft `Timetable` on success; throws `SolverInfeasibleError` on infeasibility with RFC 7807 422 mapping; throws `SolverTimeoutError` on timeout with RFC 7807 504 mapping.
     - Timetable Controller & Routes in `apps/server/src/controllers/timetableController.ts` & `apps/server/src/routes/timetableRoutes.ts`:
       - `POST /api/timetables/solve`: triggers compilation and optimization (`ADMIN` or `COORDINATOR`).
       - `GET /api/timetables`: lists timetables for active tenant with optional filtering by `academicYear`, `term`, `status`.
       - `GET /api/timetables/:id`: retrieves timetable with populated session metadata (courseCode, educatorName, venueCode, cohortCode).
-      - `PATCH /api/timetables/:id/publish`: promotes draft to `PUBLISHED` (requires `ADMIN` role and `emailVerified === true`).
+      - `PATCH /api/timetables/:id/publish`: promotes draft to `PUBLISHED` (requires `ADMIN` role and `emailVerified === true`) and transitions previously published timetables for the same academic year and term to `ARCHIVED`.
       - Mounted at `/api/timetables` in `apps/server/src/app.ts`.
+  - **Hardening & Skeptical Review Improvements**:
+    - **`CONTIGUOUS_BLOCK` Implementation**: Replaced unfulfilled stub (`pass`) with full discrete implication model ($X_{0, v, (d, p)} \implies X_{1, v, (d, p + \text{dur})}$) across candidate venues and valid periods, and exempted contiguous block offerings from default daily dispersion limits.
+    - **Soft vs Hard HOD Policy Realignment**: Fixed soft HOD rules (`isHard: false`) to contribute weighted penalties to `objective_terms` rather than being treated as unconditional hard constraints.
+    - **Multi-Cohort & Subgroup Elective Exclusion**: Expanded elective basket timeslot collision prevention across all participating cohorts (`basket_cohort_ids`) and subgroup lab batches (`units_by_subgroup_slot`), eliminating multi-cohort core lecture and lab clashes.
+    - **Educator Idle Gap Minimization**: Implemented `minimizeEducatorGaps` soft optimization objective using bounded first-to-last period span calculations to pull teaching periods together.
+    - **Precision MUS Extraction**: Cleared model objective proto on `INFEASIBLE` before assumption core extraction, eliminating objective pollution and isolating the true minimal conflicting rule pairs without duplicate rule IDs.
+    - **Human-Readable Error Metadata**: Populated `courseCode` and `courseName` in `solveRequestBuilder.ts` and `SolveRequestPayloadSchema`, allowing diagnostic reports to display human-readable labels like `Offering 'CS301'` instead of hexadecimal ObjectIds.
+    - **Timeout Gateway Resilience (RFC 7807 504)**: Added `SolverTimeoutError` returning HTTP 504 on solver time limits and connection aborts, and blocked retry attempts on 4xx client errors.
+    - **Single Published Timetable Invariant**: Transitioned previously published timetables for the same academic year and term to `ARCHIVED` status upon publishing.
   - **Verification Suites**:
-    - `apps/solver/tests/test_solver_invariants.py` (10 tests in unittest):
+    - `apps/solver/tests/test_solver_invariants.py` (13 tests in unittest):
       - 3 distinct time grids: 5-day 8-slot 1-break, 6-day 7-slot 1-break, 5-day 6-slot 2-breaks.
       - Multi-slot break straddling prohibition (no 2-hour lab crosses lunch).
       - Elective basket synchronization across distinct venues and educators.
       - Student group exclusivity (subgroup lab vs whole-cohort core lecture).
-      - MUS extractor on infeasible configuration (< 300ms execution with clear conflict diagnostic).
+      - Multi-cohort elective basket core and subgroup exclusivity.
+      - CONTIGUOUS_BLOCK rule verification (consecutive periods in identical room).
+      - Soft HOD rule feasibility under conflict.
+      - Isolated MUS extractor (< 300ms execution with exact minimal conflict pair).
       - FastAPI `POST /solve` endpoint integration.
-    - `apps/server/tests/solver-integration.test.ts` (8 tests in vitest):
-      - `SolveRequestBuilder` schema validation.
+    - `apps/server/tests/solver-integration.test.ts` (10 tests in vitest):
+      - `SolveRequestBuilder` schema validation with populated `courseCode` and `courseName`.
       - `POST /api/timetables/solve` success persistence (status `DRAFT`, version 1).
       - `POST /api/timetables/solve` RFC 7807 422 infeasibility handling with `musExplanation`.
+      - `POST /api/timetables/solve` RFC 7807 504 timeout handling.
       - `GET /api/timetables` list and filter.
       - `GET /api/timetables/:id` metadata population.
       - `PATCH /api/timetables/:id/publish` email verification requirement (blocks unverified with 403 Forbidden).
       - `PATCH /api/timetables/:id/publish` promotion with timestamp and publisher ID.
+      - `PATCH /api/timetables/:id/publish` archiving of previous published timetables.
       - Cross-tenant isolation on timetable access and mutation.
 - **Verification Gates**:
   - `npm run typecheck`: Green (0 errors across `packages/shared-types`, `apps/server`, `apps/client`).
   - `npm run lint`: Green (0 errors, 0 warnings across monorepo).
-  - `npm test`: Green (174/174 tests passing: 23 in shared-types, 42 in client, 99 in server, 10 in solver).
+  - `npm test`: Green (179/179 tests passing: 23 in shared-types, 42 in client, 101 in server, 13 in solver).
   - `npm run build`: Green (all packages compiled cleanly).
   - `npm run ci`: 100% green pass end-to-end.
 - **Deviations from Plan**: None.
 - **Next Milestone**: Milestone 5 — Onboarding Wizard & CSV Ingestion (`apps/client`).
+
 
 
 

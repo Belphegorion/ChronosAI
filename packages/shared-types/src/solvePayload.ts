@@ -49,6 +49,8 @@ export const SolveRequestPayloadSchema = z.object({
   offerings: z.array(z.object({
     id: z.string().min(1),
     courseId: z.string().min(1),
+    courseCode: z.string().optional(),
+    courseName: z.string().optional(),
     cohortId: z.string().min(1),
     educatorId: z.string().min(1),
     studentGroupId: z.string().optional(),
@@ -76,6 +78,12 @@ export const SolveRequestPayloadSchema = z.object({
     isHard: z.boolean().default(true),
     weight: z.number().positive().default(100),
   })).default([]),
+  softWeights: z.object({
+    minimizeEducatorGaps: z.number().optional(),
+    balanceDailyLoad: z.number().optional(),
+    honorPreferences: z.number().optional(),
+  }).optional(),
+  softConstraintWeights: z.record(z.any()).optional(),
   solveOptions: z.object({
     timeLimitSeconds: z.number().int().positive().default(30),
     searchWorkers: z.number().int().positive().optional(),

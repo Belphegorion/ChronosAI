@@ -8,6 +8,7 @@ import {
   solveAndPersistTimetable,
   SolverInfeasibleError,
   SolverConnectionError,
+  SolverTimeoutError,
 } from '../solver/timetableSolverAdapter.js';
 
 export function createTimetableController(config: EnvConfig) {
@@ -75,6 +76,16 @@ export function createTimetableController(config: EnvConfig) {
             type: err.type,
             title: err.title,
             status: 503,
+            detail: err.message,
+            instance: req.originalUrl,
+          });
+        }
+
+        if (err instanceof SolverTimeoutError || err.status === 504) {
+          return res.status(504).json({
+            type: err.type || 'https://chronosai.internal/errors/solver-timeout',
+            title: err.title || 'Solver Gateway Timeout',
+            status: 504,
             detail: err.message,
             instance: req.originalUrl,
           });
@@ -212,6 +223,19 @@ export function createTimetableController(config: EnvConfig) {
           instance: req.originalUrl,
         });
       }
+
+      // Archive previously published timetables for this academic year & term
+      await Timetable.updateMany(
+        {
+          _id: { $ne: timetable._id },
+          academicYear: timetable.academicYear,
+          term: timetable.term,
+          status: 'PUBLISHED',
+        },
+        {
+          $set: { status: 'ARCHIVED' },
+        }
+      );
 
       timetable.status = 'PUBLISHED';
       timetable.publishedAt = new Date();

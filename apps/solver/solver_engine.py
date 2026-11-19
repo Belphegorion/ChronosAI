@@ -194,11 +194,15 @@ class SolverEngine:
         for basket in (self.payload.electiveBaskets or []):
             b_offs = []
             for off in self.payload.offerings:
-                if (
-                    off.electiveBasketId == basket.id
-                    or (basket.offeringIds and off.id in basket.offeringIds)
-                    or (basket.courseIds and off.courseId in basket.courseIds)
-                ):
+                in_basket = False
+                if off.electiveBasketId == basket.id:
+                    in_basket = True
+                elif basket.offeringIds and off.id in basket.offeringIds:
+                    in_basket = True
+                elif not basket.offeringIds and not off.electiveBasketId and basket.courseIds and off.courseId in basket.courseIds:
+                    in_basket = True
+
+                if in_basket:
                     b_offs.append(off)
                     offering_to_basket[off.id] = basket.id
             basket_to_offerings[basket.id] = b_offs
@@ -293,8 +297,14 @@ class SolverEngine:
                 else:
                     model.Add(0 == 1).OnlyEnforceIf(a_off)
 
-            # Daily dispersion for same offering: at most 1 session per day if sessionsPerWeek <= days count
-            if offering.sessionsPerWeek <= len(self.days):
+            # Daily dispersion for same offering: at most 1 session per day if sessionsPerWeek <= days count,
+            # unless a CONTIGUOUS_BLOCK rule is explicitly configured for this offering.
+            contiguous_rule_targets = {
+                r.offeringId or r.courseOfferingId
+                for r in (self.payload.hodRules or self.payload.dynamicRules or [])
+                if r.ruleType == "CONTIGUOUS_BLOCK" and r.active is not False
+            }
+            if offering.sessionsPerWeek <= len(self.days) and offering.id not in contiguous_rule_targets:
                 for day in self.days:
                     day_starts = units_by_offering_day.get((offering.id, day), [])
                     if day_starts:
@@ -357,8 +367,13 @@ class SolverEngine:
                                 other_expr = sum(other_starts) if other_starts else 0
                                 model.Add(base_expr == other_expr).OnlyEnforceIf(a_eb)
 
-                    # Electives in the basket cannot overlap whole-cohort core lectures for the same cohort
-                    # For the base offering in the basket, ensure its active slots do not collide with core lectures
+                    # Electives in the basket cannot overlap whole-cohort core lectures OR subgroup sessions for any cohort in the basket
+                    basket_cohort_ids = set()
+                    for b_off in b_offs:
+                        basket_cohort_ids.add(b_off.cohortId)
+                    if basket.cohortIds:
+                        basket_cohort_ids.update(basket.cohortIds)
+
                     for day in self.days:
                         for slot in range(self.slots_per_day):
                             # Any start of base_off that covers slot:
@@ -370,9 +385,18 @@ class SolverEngine:
                                     basket_active.extend(starts_by_offering_slot.get((base_off.id, day, p), []))
 
                             if basket_active:
-                                core_list = units_by_cohort_core_slot.get((base_off.cohortId, day, slot), [])
-                                if core_list:
-                                    model.Add(sum(core_list) + sum(basket_active) <= 1)
+                                for c_id in basket_cohort_ids:
+                                    # 1. Whole-cohort core lectures of this cohort cannot overlap elective basket
+                                    core_list = units_by_cohort_core_slot.get((c_id, day, slot), [])
+                                    if core_list:
+                                        model.Add(sum(core_list) + sum(basket_active) <= 1)
+
+                                    # 2. Subgroup practicals of this cohort cannot overlap elective basket
+                                    for group in self.payload.studentGroups:
+                                        if group.cohortId == c_id:
+                                            sub_list = units_by_subgroup_slot.get((group.id, day, slot), [])
+                                            if sub_list:
+                                                model.Add(sum(sub_list) + sum(basket_active) <= 1)
 
         # Educator Workload Caps (Weekly & Daily)
         for educator in self.payload.educators:
@@ -427,6 +451,9 @@ class SolverEngine:
                     }
                     model.Add(sum(educator_daily_terms) <= educator.maxHoursPerDay).OnlyEnforceIf(a_ed)
 
+        # Objective terms collector for soft rules and optimization terms
+        objective_terms = []
+
         # Dynamic HOD Rules
         hod_rules = self.payload.hodRules or self.payload.dynamicRules or []
         for rule in hod_rules:
@@ -443,6 +470,8 @@ class SolverEngine:
                 "label": f"HOD Rule '{rule.ruleType}' (ID: {rule.id})",
                 "ruleId": rule.id,
             }
+
+            penalty = int(rule.weight) if rule.weight else 100
 
             if rule.ruleType == "TEMPORAL_BLACKOUT":
                 target_day = rule.targetDay
@@ -465,7 +494,7 @@ class SolverEngine:
                     if rule.isHard:
                         model.Add(sum(blackout_vars) == 0).OnlyEnforceIf(a_rule)
                     else:
-                        model.Add(sum(blackout_vars) == 0)
+                        objective_terms.append(penalty * sum(blackout_vars))
 
             elif rule.ruleType == "DAILY_DISPERSION":
                 max_per_day = rule.quotaCount or rule.targetDuration or 1
@@ -477,7 +506,9 @@ class SolverEngine:
                             if rule.isHard:
                                 model.Add(sum(day_starts) <= max_per_day).OnlyEnforceIf(a_rule)
                             else:
-                                model.Add(sum(day_starts) <= max_per_day)
+                                excess = model.NewIntVar(0, self.slots_per_day, f"excess_disp_{rule.id}_{day}")
+                                model.Add(excess >= sum(day_starts) - max_per_day)
+                                objective_terms.append(penalty * excess)
 
             elif rule.ruleType == "WEEKLY_QUOTA":
                 target_offering = rule.offeringId or rule.courseOfferingId
@@ -493,17 +524,48 @@ class SolverEngine:
                         if rule.isHard:
                             model.Add(sum(off_vars) == quota).OnlyEnforceIf(a_rule)
                         else:
-                            model.Add(sum(off_vars) == quota)
+                            dev = model.NewIntVar(0, self.slots_per_day * len(self.days), f"dev_quota_{rule.id}")
+                            model.Add(dev >= sum(off_vars) - quota)
+                            model.Add(dev >= quota - sum(off_vars))
+                            objective_terms.append(penalty * dev)
 
             elif rule.ruleType == "CONTIGUOUS_BLOCK":
-                pass
+                target_offering = rule.offeringId or rule.courseOfferingId
+                if target_offering and target_offering in self.offering_map:
+                    off = self.offering_map[target_offering]
+                    dur = off.sessionDurationSlots
+                    candidates = self._get_candidate_venues(off)
+
+                    # For offerings with multiple sessions per week, enforce consecutive periods on the identical day
+                    # in the identical room: X[k, v, (d, p)] == 1 => X[k+1, v, (d, p+dur)] == 1
+                    if off.sessionsPerWeek >= 2:
+                        for k in range(0, off.sessionsPerWeek - 1, 2):
+                            for venue in candidates:
+                                for day, slot in self._get_valid_starts(dur):
+                                    var_0 = x_vars.get((off.id, k, venue.id, day, slot))
+                                    next_slot = slot + dur
+                                    var_1 = x_vars.get((off.id, k + 1, venue.id, day, next_slot))
+
+                                    if var_0 is not None:
+                                        if var_1 is not None and self._is_valid_start_slot(dur, next_slot):
+                                            if rule.isHard:
+                                                model.Add(var_0 <= var_1).OnlyEnforceIf(a_rule)
+                                            else:
+                                                viol = model.NewIntVar(0, 1, f"viol_contig_{rule.id}_{k}_{venue.id[:4]}_{day}_{slot}")
+                                                model.Add(viol >= var_0 - var_1)
+                                                objective_terms.append(penalty * viol)
+                                        else:
+                                            # next slot is invalid for duration, so var_0 cannot be scheduled here
+                                            if rule.isHard:
+                                                model.Add(var_0 == 0).OnlyEnforceIf(a_rule)
+                                            else:
+                                                objective_terms.append(penalty * var_0)
 
         # Soft Optimization Objectives
         soft_weights = self.payload.softWeights
         w_load = int(soft_weights.balanceDailyLoad) if soft_weights else 60
         w_pref = int(soft_weights.honorPreferences) if soft_weights else 40
-
-        objective_terms = []
+        w_gaps = int(soft_weights.minimizeEducatorGaps) if soft_weights else 80
 
         # 1. Honor Educator Preferred Slots (Reward preference matches)
         if w_pref > 0 and educator_prefs:
@@ -542,6 +604,38 @@ class SolverEngine:
                     for d_load in daily_loads:
                         model.Add(max_cohort_load >= d_load)
                     objective_terms.append(w_load * max_cohort_load)
+
+        # 3. Minimize Educator Idle Gaps (Pull teaching periods together)
+        if w_gaps > 0:
+            for educator in self.payload.educators:
+                for day in self.days:
+                    day_period_vars = []
+                    for slot in range(self.slots_per_day):
+                        period_vars = units_by_educator_slot.get((educator.id, day, slot), [])
+                        if period_vars:
+                            day_period_vars.append((slot, period_vars))
+
+                    if len(day_period_vars) >= 2:
+                        all_x_for_day = [v for _, p_vars in day_period_vars for v in p_vars]
+                        teaches_day = model.NewBoolVar(f"teaches_{educator.id[:6]}_{day}")
+                        model.Add(sum(all_x_for_day) >= 1).OnlyEnforceIf(teaches_day)
+                        model.Add(sum(all_x_for_day) == 0).OnlyEnforceIf(teaches_day.Not())
+
+                        first_slot = model.NewIntVar(0, self.slots_per_day - 1, f"first_{educator.id[:6]}_{day}")
+                        last_slot = model.NewIntVar(0, self.slots_per_day - 1, f"last_{educator.id[:6]}_{day}")
+
+                        for slot, p_vars in day_period_vars:
+                            for var in p_vars:
+                                model.Add(first_slot <= slot).OnlyEnforceIf(var)
+                                model.Add(last_slot >= slot).OnlyEnforceIf(var)
+
+                        span = model.NewIntVar(0, self.slots_per_day, f"span_{educator.id[:6]}_{day}")
+                        model.Add(span >= last_slot - first_slot + 1).OnlyEnforceIf(teaches_day)
+                        model.Add(span == 0).OnlyEnforceIf(teaches_day.Not())
+
+                        gap = model.NewIntVar(0, self.slots_per_day, f"gap_{educator.id[:6]}_{day}")
+                        model.Add(gap >= span - sum(all_x_for_day))
+                        objective_terms.append(w_gaps * gap)
 
         if objective_terms:
             model.Minimize(sum(objective_terms))
@@ -617,7 +711,10 @@ class SolverEngine:
             )
 
         elif status == cp_model.INFEASIBLE:
-            # Extract Minimal Unsatisfiable Subset (MUS)
+            # If model had an objective, clear objective and solve pure feasibility to extract minimal assumption core
+            if objective_terms:
+                model.Proto().clear_objective()
+                solver.Solve(model)
             core = solver.SufficientAssumptionsForInfeasibility()
             conflicting_rule_ids = []
             core_explanations = []
@@ -634,6 +731,10 @@ class SolverEngine:
                 conflicting_rule_ids.append(rule_id)
                 label = meta.get("label") or var_name
                 core_explanations.append(label)
+
+            # Deduplicate preserving insertion order
+            conflicting_rule_ids = list(dict.fromkeys(conflicting_rule_ids))
+            core_explanations = list(dict.fromkeys(core_explanations))
 
             # If core was empty or incomplete, synthesize root-cause explanation
             if not conflicting_rule_ids:
