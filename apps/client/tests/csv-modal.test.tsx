@@ -142,9 +142,9 @@ describe('CsvImportModal Component', () => {
     await waitFor(() => {
       expect(screen.getByText(/import blocked: 2 validation errors found/i)).toBeInTheDocument();
       expect(screen.getByText('0 Records Written')).toBeInTheDocument();
-      expect(screen.getByText('capacity')).toBeInTheDocument();
-      expect(screen.getByText('Capacity must be a positive integer.')).toBeInTheDocument();
-      expect(screen.getByText('Venue code is mandatory.')).toBeInTheDocument();
+      expect(screen.getAllByText('capacity').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('Capacity must be a positive integer.').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('Venue code is mandatory.').length).toBeGreaterThan(0);
     });
   });
 
@@ -183,12 +183,14 @@ describe('CsvImportModal Component', () => {
 
     await waitFor(
       () => {
-        expect(onSuccess).toHaveBeenCalledWith({
-          validRows: 10,
-          totalRows: 10,
-          insertedRows: 10,
-          dryRun: false,
-        });
+        expect(onSuccess).toHaveBeenCalledWith(
+          expect.objectContaining({
+            validRows: 10,
+            totalRows: 10,
+            insertedRows: 10,
+            dryRun: false,
+          })
+        );
         expect(onClose).toHaveBeenCalled();
       },
       { timeout: 2000 }

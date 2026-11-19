@@ -159,4 +159,34 @@ describe('Route Guards Matrix', () => {
     renderWithAuth('/some/unknown/route');
     expect(screen.getByRole('heading', { name: /page not found/i })).toBeInTheDocument();
   });
+
+  it('redirects invalid step URL /onboarding/step-xyz to active step', () => {
+    renderWithAuth('/onboarding/step-xyz', {
+      user: mockUserAdmin,
+      institution: mockInstitutionIncomplete,
+      isAuthenticated: true,
+    });
+    expect(screen.getByRole('heading', { name: /academic onboarding wizard/i })).toBeInTheDocument();
+    expect(screen.getByText(/step 2 of 8:/i)).toBeInTheDocument();
+  });
+
+  it('redirects negative step URL /onboarding/step--1 to active step', () => {
+    renderWithAuth('/onboarding/step--1', {
+      user: mockUserAdmin,
+      institution: mockInstitutionIncomplete,
+      isAuthenticated: true,
+    });
+    expect(screen.getByRole('heading', { name: /academic onboarding wizard/i })).toBeInTheDocument();
+    expect(screen.getByText(/step 2 of 8:/i)).toBeInTheDocument();
+  });
+
+  it('redirects out-of-range step URL /onboarding/step-9 to active step', () => {
+    renderWithAuth('/onboarding/step-9', {
+      user: mockUserAdmin,
+      institution: mockInstitutionIncomplete,
+      isAuthenticated: true,
+    });
+    expect(screen.getByRole('heading', { name: /academic onboarding wizard/i })).toBeInTheDocument();
+    expect(screen.getByText(/step 2 of 8:/i)).toBeInTheDocument();
+  });
 });

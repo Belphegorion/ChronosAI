@@ -11,6 +11,7 @@ import {
   fetchEducators,
   fetchVenueTypes,
   fetchDepartments,
+  fetchStudentGroups,
 } from '../../../lib/api';
 import { useWizardAutosave } from '../../../hooks/useWizardAutosave';
 import { FeasibilityMeter } from '../FeasibilityMeter';
@@ -31,6 +32,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
   const [educators, setEducators] = useState<any[]>([]);
   const [venueTypes, setVenueTypes] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
+  const [studentGroups, setStudentGroups] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   // Feasibility state
@@ -69,6 +71,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
   const [newOffering, setNewOffering] = useState<{
     courseId: string;
     cohortId: string;
+    studentGroupId: string;
     educatorId: string;
     requiredVenueTypeId: string;
     sessionsPerWeek: number;
@@ -77,6 +80,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
   }>({
     courseId: '',
     cohortId: '',
+    studentGroupId: '',
     educatorId: '',
     requiredVenueTypeId: '',
     sessionsPerWeek: 4,
@@ -92,13 +96,14 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
   const loadAll = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [crs, offs, cohs, edus, vts, depts] = await Promise.all([
+      const [crs, offs, cohs, edus, vts, depts, groups] = await Promise.all([
         fetchCourses().catch(() => []),
         fetchOfferings().catch(() => []),
         fetchCohorts().catch(() => []),
         fetchEducators().catch(() => []),
         fetchVenueTypes().catch(() => []),
         fetchDepartments().catch(() => []),
+        fetchStudentGroups().catch(() => []),
       ]);
       setCourses(crs);
       setOfferings(offs);
@@ -106,6 +111,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
       setEducators(edus);
       setVenueTypes(vts);
       setDepartments(depts);
+      setStudentGroups(groups);
 
       if (depts.length > 0 && !newCourse.departmentId) {
         setNewCourse((p) => ({ ...p, departmentId: depts[0]._id || depts[0].id }));
@@ -202,6 +208,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
       await createOfferingApi({
         courseId: newOffering.courseId,
         cohortId: newOffering.cohortId,
+        studentGroupId: newOffering.studentGroupId || undefined,
         educatorId: newOffering.educatorId,
         requiredVenueTypeId: newOffering.requiredVenueTypeId,
         sessionsPerWeek: newOffering.sessionsPerWeek,
@@ -410,47 +417,81 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                 Zero courses defined. Add courses or upload a CSV.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-hairline font-mono text-[11px] text-muted">
-                      <th className="py-2 px-3">Code</th>
-                      <th className="py-2 px-3">Title</th>
-                      <th className="py-2 px-3">Type</th>
-                      <th className="py-2 px-3">L-T-P</th>
-                      <th className="py-2 px-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline">
-                    {courses.map((c) => (
-                      <tr key={c._id || c.id} className="hover:bg-elevated/20">
-                        <td className="py-2.5 px-3 font-mono font-bold text-primary">{c.code}</td>
-                        <td className="py-2.5 px-3 font-medium text-secondary">{c.name}</td>
-                        <td className="py-2.5 px-3 font-mono text-xs">
-                          <span className="px-1.5 py-0.5 rounded bg-elevated text-secondary border border-hairline">
-                            {c.type}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 font-mono text-muted">
-                          {c.lectureHours || 0}-{c.tutorialHours || 0}-{c.practicalHours || 0}
-                        </td>
-                        <td className="py-2.5 px-3 text-right">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await deleteCourseApi(c._id || c.id);
-                              loadAll();
-                            }}
-                            aria-label={`Delete course ${c.code}`}
-                            className="p-1 rounded text-muted hover:text-red-600 hover:bg-red-500/10"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </td>
+              <div>
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-hairline font-mono text-[11px] text-muted">
+                        <th className="py-2 px-3">Code</th>
+                        <th className="py-2 px-3">Title</th>
+                        <th className="py-2 px-3">Type</th>
+                        <th className="py-2 px-3">L-T-P</th>
+                        <th className="py-2 px-3 text-right">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {courses.map((c) => (
+                        <tr key={c._id || c.id} className="hover:bg-elevated/20">
+                          <td className="py-2.5 px-3 font-mono font-bold text-primary">{c.code}</td>
+                          <td className="py-2.5 px-3 font-medium text-secondary">{c.name}</td>
+                          <td className="py-2.5 px-3 font-mono text-xs">
+                            <span className="px-1.5 py-0.5 rounded bg-elevated text-secondary border border-hairline">
+                              {c.type}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-muted">
+                            {c.lectureHours || 0}-{c.tutorialHours || 0}-{c.practicalHours || 0}
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await deleteCourseApi(c._id || c.id);
+                                loadAll();
+                              }}
+                              aria-label={`Delete course ${c.code}`}
+                              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="md:hidden space-y-2.5">
+                  {courses.map((c) => (
+                    <div
+                      key={c._id || c.id}
+                      className="p-3 rounded-lg border border-hairline bg-surface flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-primary bg-elevated px-1.5 py-0.5 rounded border border-hairline">
+                            {c.code}
+                          </span>
+                          <span className="font-medium text-secondary truncate">{c.name}</span>
+                        </div>
+                        <p className="text-[11px] text-muted font-mono">
+                          {c.type} • {c.lectureHours || 0}-{c.tutorialHours || 0}-{c.practicalHours || 0} (L-T-P)
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await deleteCourseApi(c._id || c.id);
+                          loadAll();
+                        }}
+                        aria-label={`Delete course ${c.code}`}
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors shrink-0"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -478,7 +519,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
             {/* Add Offering Form */}
             {showAddOffering && (
               <form onSubmit={handleAddOffering} className="p-4 rounded-xl border border-hairline bg-elevated/30 space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                   <div>
                     <label htmlFor="offering-course-select" className="text-[11px] text-muted block mb-1">Course *</label>
                     <select
@@ -508,7 +549,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                     <select
                       id="offering-cohort-select"
                       value={newOffering.cohortId}
-                      onChange={(e) => setNewOffering((p) => ({ ...p, cohortId: e.target.value }))}
+                      onChange={(e) => setNewOffering((p) => ({ ...p, cohortId: e.target.value, studentGroupId: '' }))}
                       className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                     >
                       {cohorts.map((coh) => (
@@ -516,6 +557,28 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                           {coh.code} ({coh.headcount} students)
                         </option>
                       ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="offering-group-select" className="text-[11px] text-muted block mb-1">Practical Group (Optional)</label>
+                    <select
+                      id="offering-group-select"
+                      value={newOffering.studentGroupId}
+                      onChange={(e) => setNewOffering((p) => ({ ...p, studentGroupId: e.target.value }))}
+                      className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                    >
+                      <option value="">Entire Cohort</option>
+                      {studentGroups
+                        .filter((g) => {
+                          const cId = g.cohortId?._id || g.cohortId;
+                          return !newOffering.cohortId || cId === newOffering.cohortId;
+                        })
+                        .map((g) => (
+                          <option key={g._id || g.id} value={g._id || g.id}>
+                            {g.name} ({g.code})
+                          </option>
+                        ))}
                     </select>
                   </div>
 
@@ -612,62 +675,115 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                 Zero course delivery allocations created. Add allocations or upload a CSV to proceed.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-hairline font-mono text-[11px] text-muted">
-                      <th className="py-2 px-3">Course</th>
-                      <th className="py-2 px-3">Cohort</th>
-                      <th className="py-2 px-3">Educator</th>
-                      <th className="py-2 px-3">Sessions / Wk</th>
-                      <th className="py-2 px-3">Duration</th>
-                      <th className="py-2 px-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline">
-                    {offerings.map((off) => {
-                      const c = courses.find((crs) => (crs._id || crs.id) === (off.courseId?._id || off.courseId));
-                      const coh = cohorts.find((ch) => (ch._id || ch.id) === (off.cohortId?._id || off.cohortId));
-                      const edu = educators.find((ed) => (ed._id || ed.id) === (off.educatorId?._id || off.educatorId));
+              <div>
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-hairline font-mono text-[11px] text-muted">
+                        <th className="py-2 px-3">Course</th>
+                        <th className="py-2 px-3">Cohort / Group</th>
+                        <th className="py-2 px-3">Educator</th>
+                        <th className="py-2 px-3">Sessions / Wk</th>
+                        <th className="py-2 px-3">Duration</th>
+                        <th className="py-2 px-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {offerings.map((off) => {
+                        const c = courses.find((crs) => (crs._id || crs.id) === (off.courseId?._id || off.courseId));
+                        const coh = cohorts.find((ch) => (ch._id || ch.id) === (off.cohortId?._id || off.cohortId));
+                        const edu = educators.find((ed) => (ed._id || ed.id) === (off.educatorId?._id || off.educatorId));
+                        const grp = studentGroups.find((g) => (g._id || g.id) === (off.studentGroupId?._id || off.studentGroupId));
 
-                      return (
-                        <tr key={off._id || off.id} className="hover:bg-elevated/20">
-                          <td className="py-2.5 px-3 font-mono font-bold text-primary">
-                            {c ? c.code : off.courseCode || 'Course'}
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-secondary">
-                            {coh ? coh.code : off.cohortCode || 'Cohort'}
-                          </td>
-                          <td className="py-2.5 px-3 text-secondary">
-                            {edu ? edu.name : off.educatorName || 'Educator'}
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-primary font-semibold">
-                            {off.sessionsPerWeek} sessions
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-muted">
-                            {off.sessionDurationSlots === 1
-                              ? '1 Slot (Standard)'
-                              : `${off.sessionDurationSlots} Slots (Block)`}
-                          </td>
-                          <td className="py-2.5 px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await deleteOfferingApi(off._id || off.id);
-                                await loadAll();
-                                setRefreshTrigger((n) => n + 1);
-                              }}
-                              aria-label="Delete course offering"
-                              className="p-1 rounded text-muted hover:text-red-600 hover:bg-red-500/10"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                        return (
+                          <tr key={off._id || off.id} className="hover:bg-elevated/20">
+                            <td className="py-2.5 px-3 font-mono font-bold text-primary">
+                              {c ? c.code : off.courseCode || 'Course'}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-secondary">
+                              <div>{coh ? coh.code : off.cohortCode || 'Cohort'}</div>
+                              {grp && (
+                                <span className="text-[10px] text-muted font-mono block">
+                                  Group: {grp.code} ({grp.headcount}s)
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-secondary">
+                              {edu ? edu.name : off.educatorName || 'Educator'}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-primary font-semibold">
+                              {off.sessionsPerWeek} sessions
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-muted">
+                              {off.sessionDurationSlots === 1
+                                ? '1 Slot (Standard)'
+                                : `${off.sessionDurationSlots} Slots (Block)`}
+                            </td>
+                            <td className="py-2.5 px-3 text-right">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await deleteOfferingApi(off._id || off.id);
+                                  await loadAll();
+                                  setRefreshTrigger((n) => n + 1);
+                                }}
+                                aria-label="Delete course offering"
+                                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors"
+                              >
+                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="md:hidden space-y-2.5">
+                  {offerings.map((off) => {
+                    const c = courses.find((crs) => (crs._id || crs.id) === (off.courseId?._id || off.courseId));
+                    const coh = cohorts.find((ch) => (ch._id || ch.id) === (off.cohortId?._id || off.cohortId));
+                    const edu = educators.find((ed) => (ed._id || ed.id) === (off.educatorId?._id || off.educatorId));
+                    const grp = studentGroups.find((g) => (g._id || g.id) === (off.studentGroupId?._id || off.studentGroupId));
+
+                    return (
+                      <div
+                        key={off._id || off.id}
+                        className="p-3 rounded-lg border border-hairline bg-surface flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-primary bg-elevated px-1.5 py-0.5 rounded border border-hairline">
+                              {c ? c.code : off.courseCode || 'Course'}
+                            </span>
+                            <span className="font-medium text-secondary truncate">
+                              {coh ? coh.code : off.cohortCode || 'Cohort'}
+                              {grp && ` (${grp.code})`}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-muted font-mono truncate">
+                            {edu ? edu.name : off.educatorName || 'Educator'} • {off.sessionsPerWeek} sess/wk (
+                            {off.sessionDurationSlots === 1 ? '1 slot' : `${off.sessionDurationSlots} slots`}
+                            )
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await deleteOfferingApi(off._id || off.id);
+                            await loadAll();
+                            setRefreshTrigger((n) => n + 1);
+                          }}
+                          aria-label="Delete course offering"
+                          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors shrink-0"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>

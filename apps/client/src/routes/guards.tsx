@@ -73,20 +73,15 @@ export const OnboardingGuard: React.FC<GuardProps> = ({ children }) => {
   const currentStepNum = Math.min(8, Math.max(1, parseInt(statusStr.replace('step_', ''), 10) || 1));
 
   const pathname = location.pathname.replace(/\/+$/, '');
-  if (pathname === '/onboarding') {
+  const stepMatch = pathname.match(/^\/onboarding\/step-([1-8])$/);
+  if (!stepMatch) {
     return <Navigate to={`/onboarding/step-${currentStepNum}`} replace />;
   }
 
-  const stepMatch = pathname.match(/^\/onboarding\/step-(\d+)$/);
-  if (stepMatch) {
-    const requestedStep = parseInt(stepMatch[1], 10);
-    if (isNaN(requestedStep) || requestedStep < 1 || requestedStep > 8) {
-      return <Navigate to={`/onboarding/step-${currentStepNum}`} replace />;
-    }
-    // Prevent skipping ahead past uncompleted steps
-    if (requestedStep > currentStepNum) {
-      return <Navigate to={`/onboarding/step-${currentStepNum}`} replace />;
-    }
+  const requestedStep = parseInt(stepMatch[1], 10);
+  // Prevent skipping ahead past uncompleted steps
+  if (requestedStep > currentStepNum) {
+    return <Navigate to={`/onboarding/step-${currentStepNum}`} replace />;
   }
 
   return <>{children}</>;

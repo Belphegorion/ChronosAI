@@ -77,8 +77,25 @@ export const MiniTimeGridPreview: React.FC<MiniTimeGridPreviewProps> = ({
     const items: TimelineItem[] = [];
     let currentMins = parseTimeToMinutes(dayStart);
 
-    const safeSlots = Math.max(1, Math.min(12, slotsPerDay || 7));
-    const safeSlotMins = Math.max(15, Math.min(120, slotMinutes || 60));
+    const safeBreaks = Array.isArray(breaks) ? breaks : [];
+    const safeSlots = Number(slotsPerDay) > 0 ? Number(slotsPerDay) : 7;
+    const safeSlotMins = Number(slotMinutes) > 0 ? Number(slotMinutes) : 60;
+
+    // Optional morning assembly or pre-slot 1 break (afterSlot === 0)
+    const morningBreaks = safeBreaks.filter((b) => Number(b.afterSlot) === 0 && Number(b.minutes) > 0);
+    for (const b of morningBreaks) {
+      const bStart = formatMinutesToTime(currentMins);
+      currentMins += Number(b.minutes);
+      const bEnd = formatMinutesToTime(currentMins);
+      items.push({
+        type: 'BREAK',
+        afterSlot: 0,
+        minutes: Number(b.minutes),
+        label: b.label || 'Morning Assembly',
+        startTime: bStart,
+        endTime: bEnd,
+      });
+    }
 
     for (let slot = 1; slot <= safeSlots; slot++) {
       const start = formatMinutesToTime(currentMins);
@@ -93,17 +110,17 @@ export const MiniTimeGridPreview: React.FC<MiniTimeGridPreviewProps> = ({
         endTime: end,
       });
 
-      // Check if any break occurs after this slot
-      const matchedBreak = breaks.find((b) => b.afterSlot === slot);
-      if (matchedBreak && matchedBreak.minutes > 0) {
+      // Check if any break occurs after this slot (supporting multiple breaks & string coercion)
+      const matchedBreaks = safeBreaks.filter((b) => Number(b.afterSlot) === slot && Number(b.minutes) > 0);
+      for (const matchedBreak of matchedBreaks) {
         const breakStart = formatMinutesToTime(currentMins);
-        currentMins += matchedBreak.minutes;
+        currentMins += Number(matchedBreak.minutes);
         const breakEnd = formatMinutesToTime(currentMins);
 
         items.push({
           type: 'BREAK',
           afterSlot: slot,
-          minutes: matchedBreak.minutes,
+          minutes: Number(matchedBreak.minutes),
           label: matchedBreak.label || 'Recess / Break',
           startTime: breakStart,
           endTime: breakEnd,

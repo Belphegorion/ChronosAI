@@ -369,53 +369,94 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
               Zero educators defined. Add faculty members or upload a CSV to proceed.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-hairline font-mono text-[11px] text-muted">
-                    <th className="py-2 px-3">Emp Code</th>
-                    <th className="py-2 px-3">Name</th>
-                    <th className="py-2 px-3">Email</th>
-                    <th className="py-2 px-3">Max Load</th>
-                    <th className="py-2 px-3">Off-Periods</th>
-                    <th className="py-2 px-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline">
-                  {educators.map((edu) => (
-                    <tr key={edu._id || edu.id} className="hover:bg-elevated/20">
-                      <td className="py-2.5 px-3 font-mono font-bold text-primary">{edu.employeeCode}</td>
-                      <td className="py-2.5 px-3 font-medium text-secondary">{edu.name}</td>
-                      <td className="py-2.5 px-3 text-muted">{edu.email || '—'}</td>
-                      <td className="py-2.5 px-3 font-mono text-primary">
-                        {edu.maxHoursPerDay}h/d • {edu.maxHoursPerWeek}h/wk
-                      </td>
-                      <td className="py-2.5 px-3 font-mono text-xs">
-                        {edu.unavailableSlots && edu.unavailableSlots.length > 0 ? (
-                          <span className="text-red-600 dark:text-red-400">
-                            {edu.unavailableSlots.length} blocked
-                          </span>
-                        ) : (
-                          <span className="text-muted">None</span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3 text-right">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await deleteEducatorApi(edu._id || edu.id);
-                            loadAll();
-                          }}
-                          aria-label={`Delete educator ${edu.employeeCode}`}
-                          className="p-1 rounded text-muted hover:text-red-600 hover:bg-red-500/10"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </td>
+            <div>
+              {/* Desktop Table View */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-hairline font-mono text-[11px] text-muted">
+                      <th className="py-2 px-3">Emp Code</th>
+                      <th className="py-2 px-3">Name</th>
+                      <th className="py-2 px-3">Email</th>
+                      <th className="py-2 px-3">Max Load</th>
+                      <th className="py-2 px-3">Off-Periods</th>
+                      <th className="py-2 px-3 text-right">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {educators.map((edu) => (
+                      <tr key={edu._id || edu.id} className="hover:bg-elevated/20">
+                        <td className="py-2.5 px-3 font-mono font-bold text-primary">{edu.employeeCode}</td>
+                        <td className="py-2.5 px-3 font-medium text-secondary">{edu.name}</td>
+                        <td className="py-2.5 px-3 text-muted">{edu.email || '—'}</td>
+                        <td className="py-2.5 px-3 font-mono text-primary">
+                          {edu.maxHoursPerDay}h/d • {edu.maxHoursPerWeek}h/wk
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-xs">
+                          {edu.unavailableSlots && edu.unavailableSlots.length > 0 ? (
+                            <span className="text-red-600 dark:text-red-400">
+                              {edu.unavailableSlots.length} blocked
+                            </span>
+                          ) : (
+                            <span className="text-muted">None</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await deleteEducatorApi(edu._id || edu.id);
+                              loadAll();
+                            }}
+                            aria-label={`Delete educator ${edu.employeeCode}`}
+                            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Card Layout Fallback (<768px) */}
+              <div className="md:hidden space-y-2.5">
+                {educators.map((edu) => (
+                  <div
+                    key={edu._id || edu.id}
+                    className="p-3 rounded-lg border border-hairline bg-surface flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-primary bg-elevated px-1.5 py-0.5 rounded border border-hairline">
+                          {edu.employeeCode}
+                        </span>
+                        <span className="font-medium text-secondary truncate">{edu.name}</span>
+                      </div>
+                      <p className="text-[11px] text-muted font-mono truncate">
+                        {edu.email || 'No email'} • {edu.maxHoursPerDay}h/d ({edu.maxHoursPerWeek}h/wk max)
+                        {edu.unavailableSlots && edu.unavailableSlots.length > 0 && (
+                          <span className="text-red-600 dark:text-red-400 ml-2">
+                            ({edu.unavailableSlots.length} off-periods)
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await deleteEducatorApi(edu._id || edu.id);
+                        loadAll();
+                      }}
+                      aria-label={`Delete educator ${edu.employeeCode}`}
+                      className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors shrink-0"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>

@@ -247,9 +247,10 @@ export const WizardLayout: React.FC<WizardLayoutProps> = ({
               <button
                 type="button"
                 onClick={onSaveAndExit}
-                className="sm:hidden min-h-[44px] px-3 py-2 rounded-lg border border-hairline text-xs font-medium text-secondary"
+                className="min-h-[44px] px-3.5 py-2 rounded-lg border border-hairline bg-surface hover:bg-elevated text-xs font-medium text-secondary hover:text-primary transition-colors flex items-center gap-1.5"
               >
-                Save & Exit
+                <Save className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                <span>Save & Exit</span>
               </button>
             </div>
 

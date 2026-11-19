@@ -329,7 +329,7 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
                     type="button"
                     onClick={() => removeBreak(idx)}
                     aria-label={`Remove break ${idx + 1}`}
-                    className="w-9 h-9 rounded-md flex items-center justify-center text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors"
+                    className="min-h-[44px] min-w-[44px] rounded-md flex items-center justify-center text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>

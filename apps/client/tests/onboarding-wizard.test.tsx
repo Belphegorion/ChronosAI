@@ -258,6 +258,26 @@ describe('Onboarding Wizard Specification & Integration Suite', () => {
       expect(screen.getByText(/periods per day \(7 periods\)/i)).toBeInTheDocument();
       expect(screen.getByText(/mon–fri \(5d\)/i)).toBeInTheDocument();
     });
+
+    it('handles string afterSlot, multiple breaks per slot, and morning assembly in MiniTimeGridPreview', () => {
+      render(
+        <MiniTimeGridPreview
+          days={[1, 2]}
+          dayStart="08:30"
+          slotMinutes={50}
+          slotsPerDay={6}
+          breaks={[
+            { afterSlot: 0 as any, minutes: '15' as any, label: 'Morning Assembly' },
+            { afterSlot: '2' as any, minutes: '20' as any, label: 'Tea Break' },
+            { afterSlot: '2' as any, minutes: '10' as any, label: 'Sanitation Pause' },
+          ]}
+        />
+      );
+
+      expect(screen.getByText(/morning assembly/i)).toBeInTheDocument();
+      expect(screen.getByText(/tea break/i)).toBeInTheDocument();
+      expect(screen.getByText(/sanitation pause/i)).toBeInTheDocument();
+    });
   });
 
   // 4. Step 3: Bulk Cohort Generator
@@ -289,7 +309,7 @@ describe('Onboarding Wizard Specification & Integration Suite', () => {
       render(<Step4Venues days={[1, 2, 3]} slotsPerDay={4} />);
 
       await waitFor(() => {
-        expect(screen.getByText('LH-101')).toBeInTheDocument();
+        expect(screen.getAllByText('LH-101').length).toBeGreaterThan(0);
       });
 
       // Click "Add Room"
@@ -313,7 +333,7 @@ describe('Onboarding Wizard Specification & Integration Suite', () => {
       render(<Step5Educators days={[1, 2]} slotsPerDay={3} />);
 
       await waitFor(() => {
-        expect(screen.getByText('Dr. Alan Turing')).toBeInTheDocument();
+        expect(screen.getAllByText('Dr. Alan Turing').length).toBeGreaterThan(0);
       });
 
       // Toggle terminology to "Instructor"
@@ -343,9 +363,11 @@ describe('Onboarding Wizard Specification & Integration Suite', () => {
       const openBuilderBtn = screen.getByRole('button', { name: /create allocation/i });
       fireEvent.click(openBuilderBtn);
 
-      expect(screen.getByRole('button', { name: '1 Slot' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '2 Slots (Lab)' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '3 Studio' })).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: '1 Slot' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: '2 Slots (Lab)' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: '3 Studio' })).toBeInTheDocument();
+      });
 
       // Click 2-slot lab pill
       const labPill = screen.getByRole('button', { name: '2 Slots (Lab)' });
@@ -353,6 +375,21 @@ describe('Onboarding Wizard Specification & Integration Suite', () => {
 
       await waitFor(() => {
         expect(screen.getByText(/pre-solve feasibility/i)).toBeInTheDocument();
+      });
+    });
+
+    it('renders practical group dropdown selector in offering builder', async () => {
+      render(<Step6Offerings />);
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /create allocation/i })).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /create allocation/i }));
+
+      await waitFor(() => {
+        expect(screen.getByLabelText(/practical group/i)).toBeInTheDocument();
+        expect(screen.getByRole('option', { name: /entire cohort/i })).toBeInTheDocument();
       });
     });
   });

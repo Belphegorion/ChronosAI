@@ -323,14 +323,20 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
   - **Client API & Auth Extension (`apps/client/src/lib/api.ts`, `apps/client/src/context/AuthContext.tsx`)**:
     - Comprehensive typed API client for onboarding autosaves, academic CRUD, CSV import/templates, feasibility analysis, and timetable generation.
     - Enhanced `AuthContext` with `updateInstitution` to keep local tenant onboarding state in sync.
+  - **Hardening & Quality Assurance Review**:
+    - **Fatal ReferenceError & Type Coercion (`MiniTimeGridPreview.tsx`)**: Resolved uninitialized `safeSlots` and `safeSlotMins` runtime failure. Added `Number()` coercion on `afterSlot` and `minutes` to safely process string payloads, added support for morning assembly (`afterSlot === 0`), and supported multiple breaks after the same slot.
+    - **Route Guard Boundary Enforcement (`guards.tsx`)**: Hardened `OnboardingGuard` with strict anchored regex `/^\/onboarding\/step-([1-8])$/`, completely blocking malformed paths (`/step-xyz`), negative steps (`/step--1`), and out-of-bounds steps (`/step-9`), redirecting to the active uncompleted step.
+    - **Responsive Mobile Card Layout Fallback & Touch Target Standard**: Implemented responsive dual-view rendering across all academic data tables (Departments, Programs, Cohorts, Student Groups, Venues, Educators, Courses, Offerings, CSV Error Manifest) featuring desktop tables (`hidden md:block`) alongside mobile cards (`md:hidden`) for viewports < 768px. Upgraded all action/delete/icon buttons to accessible &ge; 44px touch targets (`min-h-[44px] min-w-[44px]`).
+    - **Curricular Offering Practical Sub-Batch Allocation (`Step6Offerings.tsx`)**: Added Student Group selector to the offering builder, passed `studentGroupId` to `createOfferingApi`, displayed assigned practical group badges in both desktop and mobile card offering views, and eliminated unused TypeScript imports.
   - **Verification Suites (`apps/client/tests/`)**:
-    - `tests/onboarding-wizard.test.tsx` (15 tests): Stepper shell navigation, route guard redirection and skipping-ahead prevention, signatories validation, dynamic time grid & mini preview, bulk cohort generator modal, room maintenance calendar, faculty roster & availability grid, course offerings duration stepper, HOD rule cards & soft sliders, solver execution modal & MUS diagnostic deep links.
+    - `tests/onboarding-wizard.test.tsx` (17 tests): Stepper navigation, route protection, signatories validation, dynamic time grid & mini preview (including string coercion, multiple breaks, morning assembly), bulk cohort generator modal, room maintenance calendar, faculty roster & availability grid, course offerings duration stepper & practical group selector, HOD rule cards & soft sliders, solver execution modal & MUS diagnostic deep links.
+    - `tests/routes.test.tsx` (15 tests): Public vs authenticated routing, login/signup gating, incomplete onboarding redirection from `/app` and `/login`, complete onboarding pass-through, ADMIN settings restrictions, 404 handler, and invalid step URL redirection (`step-xyz`, `step--1`, `step-9`).
     - `tests/use-wizard-autosave.test.tsx` (6 tests): Initial state, draft caching in localStorage, debounced save at 800ms, localStorage pruning on 200 OK, network error status, and synchronous `saveNow()`.
     - `tests/csv-modal.test.tsx` (7 tests): Modal open/close, dry-run toggle, drag-and-drop, valid CSV validation, row-by-row error manifest table on 400 Bad Request, committed import on unchecked dry-run, and template download.
     - `tests/feasibility-meter.test.tsx` (4 tests): Loading state, balanced capacity green badge, deficit warning cards with exact numerical shortfall badges, and error fallback.
 - **Verification Gates**:
   - `npm run typecheck`: Green (0 errors across `packages/shared-types`, `apps/server`, `apps/client`).
-  - `npm test`: Green (211/211 tests passing: 23 in shared-types, 74 in client, 101 in server, 13 in solver).
-  - `npm run build`: Green (all packages compiled cleanly).
+  - `npm test`: Green (216/216 tests passing: 23 in shared-types, 79 in client, 101 in server, 13 in solver).
+  - `npm run build`: Green (all packages compiled cleanly: shared-types, server, and client Vite bundle).
 - **Deviations from Plan**: None.
 - **Next Milestone**: Milestone 6 — Timetable Workspace & Interactive Schedule Matrix (`apps/client`).

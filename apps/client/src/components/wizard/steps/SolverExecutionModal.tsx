@@ -200,7 +200,7 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close dialog"
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-muted hover:text-primary hover:bg-elevated transition-colors"
+              className="min-h-[44px] min-w-[44px] rounded-lg flex items-center justify-center text-muted hover:text-primary hover:bg-elevated transition-colors"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -326,7 +326,7 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
                       onClose();
                       onDeepLinkStep(link.step);
                     }}
-                    className="w-full p-2.5 rounded-lg border border-hairline bg-surface hover:bg-elevated text-xs font-semibold text-primary transition-colors flex items-center justify-between group"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-hairline bg-surface hover:bg-elevated text-xs font-semibold text-primary transition-colors flex items-center justify-between group"
                   >
                     <span>{link.label}</span>
                     <ExternalLink className="h-3.5 w-3.5 text-muted group-hover:text-primary transition-colors" aria-hidden="true" />

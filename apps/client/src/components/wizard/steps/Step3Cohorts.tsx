@@ -345,39 +345,75 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                 Zero departments created. Add at least one department to proceed.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-hairline font-mono text-[11px] text-muted">
-                      <th className="py-2 px-3">Code</th>
-                      <th className="py-2 px-3">Department Name</th>
-                      <th className="py-2 px-3">Head of Department</th>
-                      <th className="py-2 px-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline">
-                    {departments.map((dept) => (
-                      <tr key={dept._id || dept.id} className="hover:bg-elevated/20">
-                        <td className="py-2.5 px-3 font-mono font-bold text-primary">{dept.code}</td>
-                        <td className="py-2.5 px-3 font-medium text-secondary">{dept.name}</td>
-                        <td className="py-2.5 px-3 text-muted">{dept.hodName || '—'}</td>
-                        <td className="py-2.5 px-3 text-right">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await deleteDepartmentApi(dept._id || dept.id);
-                              loadAll();
-                            }}
-                            aria-label={`Delete department ${dept.code}`}
-                            className="p-1 rounded text-muted hover:text-red-600 hover:bg-red-500/10"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </td>
+              <div>
+                {/* Desktop Table View */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-hairline font-mono text-[11px] text-muted">
+                        <th className="py-2 px-3">Code</th>
+                        <th className="py-2 px-3">Department Name</th>
+                        <th className="py-2 px-3">Head of Department</th>
+                        <th className="py-2 px-3 text-right">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {departments.map((dept) => (
+                        <tr key={dept._id || dept.id} className="hover:bg-elevated/20">
+                          <td className="py-2.5 px-3 font-mono font-bold text-primary">{dept.code}</td>
+                          <td className="py-2.5 px-3 font-medium text-secondary">{dept.name}</td>
+                          <td className="py-2.5 px-3 text-muted">{dept.hodName || '—'}</td>
+                          <td className="py-2.5 px-3 text-right">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await deleteDepartmentApi(dept._id || dept.id);
+                                loadAll();
+                              }}
+                              aria-label={`Delete department ${dept.code}`}
+                              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile Card Layout Fallback (<768px) */}
+                <div className="md:hidden space-y-2.5">
+                  {departments.map((dept) => (
+                    <div
+                      key={dept._id || dept.id}
+                      className="p-3 rounded-lg border border-hairline bg-surface flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-primary bg-elevated px-1.5 py-0.5 rounded border border-hairline">
+                            {dept.code}
+                          </span>
+                          <span className="font-medium text-secondary truncate">{dept.name}</span>
+                        </div>
+                        <p className="text-[11px] text-muted font-mono">
+                          HOD: {dept.hodName || '—'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await deleteDepartmentApi(dept._id || dept.id);
+                          loadAll();
+                        }}
+                        aria-label={`Delete department ${dept.code}`}
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors shrink-0"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -459,39 +495,75 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                 Zero degree programs defined. Add at least one program.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-hairline font-mono text-[11px] text-muted">
-                      <th className="py-2 px-3">Code</th>
-                      <th className="py-2 px-3">Program Name</th>
-                      <th className="py-2 px-3">Duration</th>
-                      <th className="py-2 px-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline">
-                    {programs.map((prog) => (
-                      <tr key={prog._id || prog.id} className="hover:bg-elevated/20">
-                        <td className="py-2.5 px-3 font-mono font-bold text-primary">{prog.code}</td>
-                        <td className="py-2.5 px-3 font-medium text-secondary">{prog.name}</td>
-                        <td className="py-2.5 px-3 font-mono text-muted">{prog.durationYears || 4} Years</td>
-                        <td className="py-2.5 px-3 text-right">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await deleteProgramApi(prog._id || prog.id);
-                              loadAll();
-                            }}
-                            aria-label={`Delete program ${prog.code}`}
-                            className="p-1 rounded text-muted hover:text-red-600 hover:bg-red-500/10"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </td>
+              <div>
+                {/* Desktop Table View */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-hairline font-mono text-[11px] text-muted">
+                        <th className="py-2 px-3">Code</th>
+                        <th className="py-2 px-3">Program Name</th>
+                        <th className="py-2 px-3">Duration</th>
+                        <th className="py-2 px-3 text-right">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {programs.map((prog) => (
+                        <tr key={prog._id || prog.id} className="hover:bg-elevated/20">
+                          <td className="py-2.5 px-3 font-mono font-bold text-primary">{prog.code}</td>
+                          <td className="py-2.5 px-3 font-medium text-secondary">{prog.name}</td>
+                          <td className="py-2.5 px-3 font-mono text-muted">{prog.durationYears || 4} Years</td>
+                          <td className="py-2.5 px-3 text-right">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await deleteProgramApi(prog._id || prog.id);
+                                loadAll();
+                              }}
+                              aria-label={`Delete program ${prog.code}`}
+                              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile Card Layout Fallback (<768px) */}
+                <div className="md:hidden space-y-2.5">
+                  {programs.map((prog) => (
+                    <div
+                      key={prog._id || prog.id}
+                      className="p-3 rounded-lg border border-hairline bg-surface flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-primary bg-elevated px-1.5 py-0.5 rounded border border-hairline">
+                            {prog.code}
+                          </span>
+                          <span className="font-medium text-secondary truncate">{prog.name}</span>
+                        </div>
+                        <p className="text-[11px] text-muted font-mono">
+                          Duration: {prog.durationYears || 4} Years
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await deleteProgramApi(prog._id || prog.id);
+                          loadAll();
+                        }}
+                        aria-label={`Delete program ${prog.code}`}
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors shrink-0"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -580,43 +652,79 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                 Zero cohorts configured. Use &ldquo;Bulk Cohort Generator&rdquo; or upload a CSV to populate.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-hairline font-mono text-[11px] text-muted">
-                      <th className="py-2 px-3">Cohort Code</th>
-                      <th className="py-2 px-3">Cohort Name</th>
-                      <th className="py-2 px-3">Academic Year / Sem</th>
-                      <th className="py-2 px-3">Headcount</th>
-                      <th className="py-2 px-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline">
-                    {cohorts.map((cohort) => (
-                      <tr key={cohort._id || cohort.id} className="hover:bg-elevated/20">
-                        <td className="py-2.5 px-3 font-mono font-bold text-primary">{cohort.code}</td>
-                        <td className="py-2.5 px-3 font-medium text-secondary">{cohort.name}</td>
-                        <td className="py-2.5 px-3 font-mono text-muted">
-                          Year {cohort.academicYear} • Sem {cohort.semester}
-                        </td>
-                        <td className="py-2.5 px-3 font-mono text-primary">{cohort.headcount} Students</td>
-                        <td className="py-2.5 px-3 text-right">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await deleteCohortApi(cohort._id || cohort.id);
-                              loadAll();
-                            }}
-                            aria-label={`Delete cohort ${cohort.code}`}
-                            className="p-1 rounded text-muted hover:text-red-600 hover:bg-red-500/10"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </td>
+              <div>
+                {/* Desktop Table View */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-hairline font-mono text-[11px] text-muted">
+                        <th className="py-2 px-3">Cohort Code</th>
+                        <th className="py-2 px-3">Cohort Name</th>
+                        <th className="py-2 px-3">Academic Year / Sem</th>
+                        <th className="py-2 px-3">Headcount</th>
+                        <th className="py-2 px-3 text-right">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {cohorts.map((cohort) => (
+                        <tr key={cohort._id || cohort.id} className="hover:bg-elevated/20">
+                          <td className="py-2.5 px-3 font-mono font-bold text-primary">{cohort.code}</td>
+                          <td className="py-2.5 px-3 font-medium text-secondary">{cohort.name}</td>
+                          <td className="py-2.5 px-3 font-mono text-muted">
+                            Year {cohort.academicYear} • Sem {cohort.semester}
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-primary">{cohort.headcount} Students</td>
+                          <td className="py-2.5 px-3 text-right">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await deleteCohortApi(cohort._id || cohort.id);
+                                loadAll();
+                              }}
+                              aria-label={`Delete cohort ${cohort.code}`}
+                              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile Card Layout Fallback (<768px) */}
+                <div className="md:hidden space-y-2.5">
+                  {cohorts.map((cohort) => (
+                    <div
+                      key={cohort._id || cohort.id}
+                      className="p-3 rounded-lg border border-hairline bg-surface flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-primary bg-elevated px-1.5 py-0.5 rounded border border-hairline">
+                            {cohort.code}
+                          </span>
+                          <span className="font-medium text-secondary truncate">{cohort.name}</span>
+                        </div>
+                        <p className="text-[11px] text-muted font-mono">
+                          Year {cohort.academicYear} • Sem {cohort.semester} • {cohort.headcount} Students
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await deleteCohortApi(cohort._id || cohort.id);
+                          loadAll();
+                        }}
+                        aria-label={`Delete cohort ${cohort.code}`}
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors shrink-0"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -698,42 +806,83 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                 Zero practical sub-batches configured. Sub-batches allow dividing a cohort for laboratory sessions.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-hairline font-mono text-[11px] text-muted">
-                      <th className="py-2 px-3">Batch Code</th>
-                      <th className="py-2 px-3">Parent Cohort</th>
-                      <th className="py-2 px-3">Headcount</th>
-                      <th className="py-2 px-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline">
-                    {studentGroups.map((g) => {
-                      const coh = cohorts.find((c) => (c._id || c.id) === (g.cohortId?._id || g.cohortId));
-                      return (
-                        <tr key={g._id || g.id} className="hover:bg-elevated/20">
-                          <td className="py-2.5 px-3 font-mono font-bold text-primary">{g.code}</td>
-                          <td className="py-2.5 px-3 font-mono text-secondary">{coh ? coh.code : 'Cohort'}</td>
-                          <td className="py-2.5 px-3 font-mono text-muted">{g.headcount} Students</td>
-                          <td className="py-2.5 px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await deleteStudentGroupApi(g._id || g.id);
-                                loadAll();
-                              }}
-                              aria-label={`Delete student group ${g.code}`}
-                              className="p-1 rounded text-muted hover:text-red-600 hover:bg-red-500/10"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              <div>
+                {/* Desktop Table View */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-hairline font-mono text-[11px] text-muted">
+                        <th className="py-2 px-3">Batch Code</th>
+                        <th className="py-2 px-3">Parent Cohort</th>
+                        <th className="py-2 px-3">Headcount</th>
+                        <th className="py-2 px-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {studentGroups.map((g) => {
+                        const coh = cohorts.find((c) => (c._id || c.id) === (g.cohortId?._id || g.cohortId));
+                        return (
+                          <tr key={g._id || g.id} className="hover:bg-elevated/20">
+                            <td className="py-2.5 px-3 font-mono font-bold text-primary">{g.code}</td>
+                            <td className="py-2.5 px-3 font-mono text-secondary">{coh ? coh.code : 'Cohort'}</td>
+                            <td className="py-2.5 px-3 font-mono text-muted">{g.headcount} Students</td>
+                            <td className="py-2.5 px-3 text-right">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await deleteStudentGroupApi(g._id || g.id);
+                                  loadAll();
+                                }}
+                                aria-label={`Delete student group ${g.code}`}
+                                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors"
+                              >
+                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile Card Layout Fallback (<768px) */}
+                <div className="md:hidden space-y-2.5">
+                  {studentGroups.map((g) => {
+                    const coh = cohorts.find((c) => (c._id || c.id) === (g.cohortId?._id || g.cohortId));
+                    return (
+                      <div
+                        key={g._id || g.id}
+                        className="p-3 rounded-lg border border-hairline bg-surface flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-primary bg-elevated px-1.5 py-0.5 rounded border border-hairline">
+                              {g.code}
+                            </span>
+                            <span className="text-secondary font-mono">
+                              Cohort: {coh ? coh.code : 'Cohort'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-muted font-mono">
+                            Headcount: {g.headcount} Students
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await deleteStudentGroupApi(g._id || g.id);
+                            loadAll();
+                          }}
+                          aria-label={`Delete student group ${g.code}`}
+                          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors shrink-0"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
