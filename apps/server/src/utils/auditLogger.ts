@@ -19,9 +19,12 @@ export interface RecordAuditLogParams {
  * Persists an immutable audit log entry scoped to the target institution.
  * Safely handles missing tenant contexts and suppresses non-critical persistence failures.
  */
+import { logger } from './logger.js';
+
 export async function recordAuditLog(
   params: RecordAuditLogParams
 ): Promise<IAuditLogDocument | null> {
+  let institutionIdStr: string | undefined;
   try {
     const institutionId =
       params.institutionId ||
@@ -34,7 +37,8 @@ export async function recordAuditLog(
       return null;
     }
 
-    const institutionIdStr = institutionId.toString();
+    const targetTenantId = institutionId.toString();
+    institutionIdStr = targetTenantId;
 
     let ipAddress = params.ipAddress;
     let userAgent = params.userAgent;
@@ -49,9 +53,9 @@ export async function recordAuditLog(
     }
 
     // Run within TenantContext so tenantScopingPlugin properly sets & validates institutionId
-    return await TenantContext.run(institutionIdStr, async () => {
+    return await TenantContext.run(targetTenantId, async () => {
       const log = new AuditLog({
-        institutionId: institutionIdStr,
+        institutionId: targetTenantId,
         userId,
         action: params.action,
         resourceType: params.resourceType,
@@ -65,8 +69,12 @@ export async function recordAuditLog(
       return await log.save();
     });
   } catch (err) {
-    // Non-blocking fail-safe: log warning without interrupting primary request flow
-    console.warn('[AuditLogger] Failed to write audit log:', err);
+    // Non-blocking fail-safe: log structured warning without interrupting primary request flow
+    logger.warn(`Failed to write audit log for action ${params.action}`, {
+      requestId: params.req?.requestId,
+      institutionId: institutionIdStr,
+      data: { error: (err as any)?.message || err },
+    });
     return null;
   }
 }

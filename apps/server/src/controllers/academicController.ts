@@ -1791,16 +1791,41 @@ export const updateInstitution = async (req: Request, res: Response) => {
 };
 
 export const getAuditLogs = async (req: Request, res: Response) => {
-  const limit = Math.min(Number(req.query.limit) || 50, 200);
-  const action = req.query.action as string;
+  const limit = Math.min(Math.max(1, parseInt(String(req.query.limit || '50'), 10) || 50), 200);
+  const page = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);
+  const skip =
+    req.query.skip !== undefined
+      ? Math.max(0, parseInt(String(req.query.skip), 10) || 0)
+      : (page - 1) * limit;
 
   const filter: any = {};
-  if (action) {
-    filter.action = action;
+
+  // Prevent NoSQL injection: ensure action is strictly a string primitive
+  if (typeof req.query.action === 'string' && req.query.action.trim().length > 0) {
+    filter.action = req.query.action.trim();
+  }
+
+  // Date range boundary filtering
+  const fromParam = req.query.from || req.query.startDate;
+  const toParam = req.query.to || req.query.endDate;
+
+  if (typeof fromParam === 'string') {
+    const fromDate = new Date(fromParam);
+    if (!isNaN(fromDate.getTime())) {
+      filter.timestamp = { ...(filter.timestamp || {}), $gte: fromDate };
+    }
+  }
+
+  if (typeof toParam === 'string') {
+    const toDate = new Date(toParam);
+    if (!isNaN(toDate.getTime())) {
+      filter.timestamp = { ...(filter.timestamp || {}), $lte: toDate };
+    }
   }
 
   const logs = await AuditLog.find(filter)
     .sort({ timestamp: -1 })
+    .skip(skip)
     .limit(limit)
     .populate('userId', 'name email role')
     .lean();

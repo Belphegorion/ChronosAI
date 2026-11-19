@@ -76,7 +76,7 @@ COLLECTIONS=(
   "auditlogs"
 )
 
-# Export root institution record
+# Export root institution record (Extended JSON format {"$oid": "..."} or legacy '{"_id": ObjectId("...")}')
 mongodump \
   --uri="${MONGODB_URI}" \
   --collection="institutions" \
@@ -97,6 +97,8 @@ tar -czvf "tenant_${TENANT_ID}_export.tar.gz" -C "${OUTPUT_DIR}" .
 rm -rf "${OUTPUT_DIR}"
 echo "Tenant export completed: tenant_${TENANT_ID}_export.tar.gz"
 ```
+
+> **Query Syntax Note**: MongoDB CLI `mongodump` accepts canonical Extended JSON v2 format (`{"institutionId": {"$oid": "<tenant_id>"}}`) as well as shell-compatible format (`{"institutionId": ObjectId("<tenant_id>")}`). Both ensure strict single-tenant data isolation.
 
 ---
 

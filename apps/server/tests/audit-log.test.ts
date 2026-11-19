@@ -19,6 +19,8 @@ import {
 } from '../src/models/index.js';
 import { hashPassword, signAccessToken } from '../src/utils/crypto.js';
 import { TenantContext } from '../src/tenancy/tenantContext.js';
+import { parseCSV } from '../src/utils/csvParser.js';
+import { sanitizeLogData } from '../src/utils/logger.js';
 
 describe('Audit Logging & Structured Logging Suite (TASK-801)', () => {
   const testConfig: EnvConfig = {
@@ -571,6 +573,175 @@ LH-202,Claude Shannon Hall,Block B,2,65,LECTURE_HALL,SMART_BOARD`;
     it('rejects unauthenticated requests with 401', async () => {
       const res = await request(app).get('/api/audit-logs');
       expect(res.status).toBe(401);
+    });
+
+    it('supports pagination via limit, skip, and page parameters', async () => {
+      // Seed 5 audit logs for Tenant A with distinct timestamps
+      await TenantContext.run(institutionA._id.toString(), async () => {
+        for (let i = 1; i <= 5; i++) {
+          await AuditLog.create({
+            institutionId: institutionA._id,
+            userId: adminA._id,
+            action: 'RULE_CREATED',
+            resourceType: 'DynamicHODRule',
+            resourceId: `rule-${i}`,
+            timestamp: new Date(Date.now() - (10 - i) * 1000),
+          });
+        }
+      });
+
+      // Page 1 with limit 2
+      const resPage1 = await request(app)
+        .get('/api/audit-logs?limit=2&page=1')
+        .set('Authorization', `Bearer ${tokenAdminA}`);
+
+      expect(resPage1.status).toBe(200);
+      expect(resPage1.body).toHaveLength(2);
+
+      // Page 2 with limit 2
+      const resPage2 = await request(app)
+        .get('/api/audit-logs?limit=2&page=2')
+        .set('Authorization', `Bearer ${tokenAdminA}`);
+
+      expect(resPage2.status).toBe(200);
+      expect(resPage2.body).toHaveLength(2);
+      expect(resPage2.body[0]._id).not.toBe(resPage1.body[0]._id);
+
+      // Explicit skip parameter
+      const resSkip = await request(app)
+        .get('/api/audit-logs?limit=2&skip=4')
+        .set('Authorization', `Bearer ${tokenAdminA}`);
+
+      expect(resSkip.status).toBe(200);
+      expect(resSkip.body.length).toBeGreaterThanOrEqual(1);
+    });
+
+    it('filters audit logs by date-range boundaries (from & to)', async () => {
+      const baseTime = Date.now();
+      const pastDate = new Date(baseTime - 1000 * 60 * 60 * 24); // 24 hours ago
+      const recentDate = new Date(baseTime - 1000 * 60 * 10);     // 10 mins ago
+
+      await TenantContext.run(institutionA._id.toString(), async () => {
+        await AuditLog.create({
+          institutionId: institutionA._id,
+          userId: adminA._id,
+          action: 'RULE_CREATED',
+          resourceType: 'DynamicHODRule',
+          resourceId: 'rule-past',
+          timestamp: pastDate,
+        });
+
+        await AuditLog.create({
+          institutionId: institutionA._id,
+          userId: adminA._id,
+          action: 'RULE_CREATED',
+          resourceType: 'DynamicHODRule',
+          resourceId: 'rule-recent',
+          timestamp: recentDate,
+        });
+      });
+
+      // Filter for only records from 30 minutes ago onwards
+      const fromThreshold = new Date(baseTime - 1000 * 60 * 30).toISOString();
+      const resFiltered = await request(app)
+        .get(`/api/audit-logs?from=${encodeURIComponent(fromThreshold)}`)
+        .set('Authorization', `Bearer ${tokenAdminA}`);
+
+      expect(resFiltered.status).toBe(200);
+      const resourceIds = resFiltered.body.map((l: any) => l.resourceId);
+      expect(resourceIds).toContain('rule-recent');
+      expect(resourceIds).not.toContain('rule-past');
+    });
+
+    it('safely handles non-string action parameters without NoSQL injection', async () => {
+      const res = await request(app)
+        .get('/api/audit-logs?action[$ne]=INVALID_ACTION')
+        .set('Authorization', `Bearer ${tokenAdminA}`);
+
+      expect(res.status).toBe(200);
+      expect(Array.isArray(res.body)).toBe(true);
+    });
+  });
+
+  describe('Security Hardening Pass: CSV & Payload Upload Protections', () => {
+    it('rejects file upload exceeding 5MB memory limit with RFC 7807 413 Payload Too Large', async () => {
+      // Create a 5.5MB mock buffer
+      const oversizedBuffer = Buffer.alloc(5.5 * 1024 * 1024, 'a');
+
+      const res = await request(app)
+        .post('/api/import/csv/venues')
+        .set('Authorization', `Bearer ${tokenAdminA}`)
+        .attach('file', oversizedBuffer, 'oversized_venues.csv');
+
+      expect(res.status).toBe(413);
+      expect(res.body.type).toBe('https://chronosai.internal/errors/payload-too-large');
+      expect(res.body.title).toBe('Payload Too Large');
+      expect(res.body.detail).toContain('File upload exceeds maximum allowed size of 5MB');
+    });
+
+    it('parseCSV strips mixed-case prototype pollution keys and instantiates null-prototype objects', () => {
+      const maliciousCSV = `Code,Name,Capacity,__Proto__,Constructor,PROTOTYPE\nLH-101,Main Hall,120,polluted,evil,malicious`;
+      const result = parseCSV(maliciousCSV);
+
+      expect(result.rows).toHaveLength(1);
+      const rowData = result.rows[0].data;
+
+      // Ensure prototype keys are excluded
+      expect(rowData['__Proto__']).toBeUndefined();
+      expect(rowData['Constructor']).toBeUndefined();
+      expect(rowData['PROTOTYPE']).toBeUndefined();
+      expect(rowData['__proto__']).toBeUndefined();
+
+      // Ensure valid keys exist
+      expect(rowData['Code']).toBe('LH-101');
+      expect(rowData['Name']).toBe('Main Hall');
+      expect(rowData['Capacity']).toBe('120');
+
+      // Ensure null-prototype prevents prototype pollution attacks
+      expect(Object.getPrototypeOf(rowData)).toBeNull();
+    });
+
+    it('parseCSV strips both UTF-8 and UTF-16 Byte Order Marks gracefully', () => {
+      const utf8BOM = '\ufeffCode,Name\nLH-201,Lab 1';
+      const parsedUtf8 = parseCSV(utf8BOM);
+      expect(parsedUtf8.headers[0]).toBe('Code');
+
+      const utf16BOM = '\ufffeCode,Name\nLH-202,Lab 2';
+      const parsedUtf16 = parseCSV(utf16BOM);
+      expect(parsedUtf16.headers[0]).toBe('Code');
+    });
+  });
+
+  describe('Structured Logging & Sensitive Credential Sanitization', () => {
+    it('sanitizeLogData recursively redacts passwords, refresh tokens, access tokens, API keys and secrets', () => {
+      const sensitivePayload = {
+        email: 'dean@ait.edu',
+        password: 'PlainTextPassword123!',
+        passwordHash: '$argon2id$v=19$m=65536...',
+        rawRefreshToken: 'rt_random_entropy_secret_64_bytes',
+        tokenHash: 'sha256_hash_here',
+        tempPassword: 'InitialTempPassword!',
+        inviteToken: 'invite_secret_token_123',
+        apiKey: 'gemini_api_key_secret',
+        nested: {
+          clientSecret: 'secret_456',
+          publicInfo: 'visible',
+          authHeader: 'Bearer eyJhbGciOiJIUzI1Ni...',
+        },
+      };
+
+      const sanitized = sanitizeLogData(sensitivePayload);
+
+      expect(sanitized.email).toBe('dean@ait.edu');
+      expect(sanitized.password).toBe('[REDACTED]');
+      expect(sanitized.passwordHash).toBe('[REDACTED]');
+      expect(sanitized.rawRefreshToken).toBe('[REDACTED]');
+      expect(sanitized.tokenHash).toBe('[REDACTED]');
+      expect(sanitized.tempPassword).toBe('[REDACTED]');
+      expect(sanitized.inviteToken).toBe('[REDACTED]');
+      expect(sanitized.apiKey).toBe('[REDACTED]');
+      expect(sanitized.nested.clientSecret).toBe('[REDACTED]');
+      expect(sanitized.nested.publicInfo).toBe('visible');
     });
   });
 });

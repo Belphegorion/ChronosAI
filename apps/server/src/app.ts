@@ -14,6 +14,7 @@ import type { RateLimiterOptions } from './middleware/rateLimiters.js';
 
 import { randomUUID } from 'node:crypto';
 import { TenantContext } from './tenancy/tenantContext.js';
+import { logger } from './utils/logger.js';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -48,8 +49,12 @@ export function createApp(
       const tenantId =
         TenantContext.getTenantId() || req.user?.institutionId || 'ANONYMOUS';
       if (config.NODE_ENV !== 'test') {
-        console.log(
-          `[${requestId}] [${tenantId}] ${req.method} ${req.originalUrl} - ${res.statusCode} (${duration}ms)`
+        logger.info(
+          `${req.method} ${req.originalUrl} - ${res.statusCode} (${duration}ms)`,
+          {
+            requestId,
+            institutionId: String(tenantId),
+          }
         );
       }
     });
@@ -130,7 +135,20 @@ export function createApp(
     let type = err.type || 'https://chronosai.internal/errors/server-error';
     let detail = err.message || 'Unknown error';
 
-    if (err.name === 'CastError') {
+    if (err.name === 'MulterError' || err.code === 'LIMIT_FILE_SIZE') {
+      status = 413;
+      title = 'Payload Too Large';
+      type = 'https://chronosai.internal/errors/payload-too-large';
+      detail =
+        err.code === 'LIMIT_FILE_SIZE'
+          ? 'File upload exceeds maximum allowed size of 5MB.'
+          : err.message || 'File upload limit exceeded';
+    } else if (err.type === 'entity.parse.failed' || (err instanceof SyntaxError && 'body' in err)) {
+      status = 400;
+      title = 'Invalid JSON Body';
+      type = 'https://chronosai.internal/errors/bad-request';
+      detail = 'Malformed JSON payload in request body';
+    } else if (err.name === 'CastError') {
       status = 400;
       title = 'Invalid Resource ID Format';
       type = 'https://chronosai.internal/errors/bad-request';
@@ -147,6 +165,17 @@ export function createApp(
       detail = 'A resource with this unique key already exists.';
     } else if (config.NODE_ENV === 'production' && status === 500) {
       detail = 'An unexpected internal error occurred.';
+    }
+
+    if (status >= 500 && config.NODE_ENV !== 'test') {
+      logger.error(
+        `Internal error processing ${req.method} ${req.originalUrl}: ${err.message}`,
+        {
+          requestId: req.requestId,
+          institutionId: req.user?.institutionId || TenantContext.getTenantId(),
+          error: err,
+        }
+      );
     }
 
     res.status(status).json({

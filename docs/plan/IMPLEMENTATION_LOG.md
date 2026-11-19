@@ -459,10 +459,11 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
         - `academicController.ts`: `RULE_CREATED` on dynamic HOD rule creation.
     - **Request Context & Structured Logging (`apps/server/src/utils/logger.ts`, `apps/server/src/app.ts`)**:
       - Request middleware attaches a unique `requestId` (`crypto.randomUUID()`) to every incoming request and echoes it in `X-Request-Id` response header.
-      - Outputs structured logs formatted as `[requestId] [institutionId] METHOD URL - STATUS (DURATIONms)`.
-      - `sanitizeLogData` recursively strips passwords, password hashes, refresh tokens, JWTs, and authorization headers from logging metadata.
+      - Outputs structured logs via `logger.info` formatted as `[requestId] [institutionId] METHOD URL - STATUS (DURATIONms)`.
+      - `sanitizeLogData` recursively strips passwords, password hashes, refresh tokens, JWTs, temporary passwords, API keys, and authorization headers from logging metadata using heuristic substring matching.
+      - Global RFC 7807 error handler logs `status >= 500` server errors with `logger.error` including request ID, tenant context, and sanitized error objects.
     - **Administrative Audit Query API (`GET /api/audit-logs`)**:
-      - ADMIN-restricted endpoint with tenant-scoped query filtering by `action` and pagination limits.
+      - ADMIN-restricted endpoint with tenant-scoped query filtering by `action` (strictly sanitized against NoSQL injection objects), pagination via `limit`, `skip`, and `page`, and date-range boundary filtering (`from`/`to`).
   - **Section 4 Security Checklist & OWASP Verification**:
     - **Fail-Closed Tenant Scoping**: All models implement `tenantScopingPlugin`. Queries outside tenant context throw explicit exceptions (`tests/tenancy.test.ts`, `tests/audit-log.test.ts`).
     - **Route Authorization (AuthZ)**: 100% of non-public API endpoints require JWT authentication and RBAC (`ADMIN`, `COORDINATOR`, `HOD`, `VIEWER`), with HOD actions scoped to their assigned department (`tests/rbac.test.ts`, `tests/idor.test.ts`).
@@ -470,13 +471,13 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
     - **Zero LocalStorage Tokens**: Access and refresh tokens are stored exclusively in `httpOnly`, `SameSite=Strict` cookies. `localStorage` is used solely for non-sensitive UI preferences (`chronos-theme`, transient form autosave).
     - **Helmet & Strict CORS**: `helmet()` headers and origin-whitelisted CORS configured in `createApp()`.
     - **Rate Limiting**: IP- and tenant-based rate limiting on `/login` (10/15 min), `/signup` (5/15 min), `/invite` (20/15 min), and `/import/csv/*` (30/15 min) (`tests/rateLimit.test.ts`).
-    - **Sandboxed 5MB Upload Limits**: Ingestion enforced by `multer.memoryStorage()` with `fileSize: 5 * 1024 * 1024` (5MB) and prototype pollution protection (`__proto__`, `constructor`) in `parseCSV`.
+    - **Sandboxed 5MB Upload Limits**: Ingestion enforced by `multer.memoryStorage()` with `fileSize: 5 * 1024 * 1024` (5MB), rejecting oversized files with RFC 7807 413 Payload Too Large. CSV parsing uses `Object.create(null)` row objects and filters case-insensitive prototype pollution keys (`__proto__`, `constructor`, `prototype`), supporting UTF-8 and UTF-16 Byte Order Marks.
     - **Generic Auth Errors**: Login and password endpoints return generic `401 Unauthorized` without leaking whether an email exists (`tests/auth.test.ts`).
   - **Production Containerization (`docker-compose.prod.yml`)**:
-    - **`apps/server/Dockerfile`**: Multi-stage build (`node:22-alpine` builder $\to$ production runner) copying monorepo dependencies, compiling TypeScript, running as non-root user `chronos` (UID 1001), with curl healthchecks.
-    - **`apps/client/Dockerfile` & `apps/client/nginx.conf`**: Multi-stage build (`node:22-alpine` builder $\to$ `nginx:alpine` runner) with SPA routing fallback (`try_files $uri $uri/ /index.html;`), gzip compression, security headers, and static caching.
+    - **`apps/server/Dockerfile`**: Multi-stage build (`node:22-alpine` builder $\to$ production runner) copying monorepo workspace dependencies, compiling TypeScript, running as non-root user `chronos` (UID 1001), with curl healthchecks.
+    - **`apps/client/Dockerfile` & `apps/client/nginx.conf`**: Multi-stage build (`node:22-alpine` builder $\to$ `nginx:alpine` runner) with SPA routing fallback (`try_files $uri $uri/ /index.html;`), `/health` reverse proxy to `chronosai-server`, gzip compression, security headers, and static caching.
     - **`docker-compose.prod.yml`**: Production orchestrator managing `chronosai-mongo` (`mongo:7.0`), `chronosai-redis` (`redis:7.4-alpine`), `chronosai-solver` (`apps/solver`), `chronosai-server` (`apps/server`), and `chronosai-client` (`apps/client`) with restart policies (`unless-stopped`) and inter-service health checks.
-    - **Database Backup & Disaster Recovery Guide (`docs/operations/backup-restore.md`)**: Complete operational procedures for automated `mongodump` / `mongorestore`, point-in-time recovery, and tenant-isolated exports (`mongodump --query '{"institutionId": ...}'`).
+    - **Database Backup & Disaster Recovery Guide (`docs/operations/backup-restore.md`)**: Complete operational procedures for automated `mongodump` / `mongorestore`, point-in-time recovery, and tenant-isolated exports (`mongodump --query '{"institutionId": ...}'` in both Extended JSON v2 and shell ObjectId formats).
   - **Documentation Alignment**:
     - **`build.md`**: Removed all stale references to PostgreSQL, Celery, and Next.js. Aligned 100% with MERN stack + Python OR-Tools solver. Replaced plaintext secrets with `.env.example` placeholder standards.
     - **`build_pdf/generate_specification_pdf.py` & `specification.html`**: Updated implementation roadmap to MERN stack. Recompiled vector PDF (`ChronosAI_College_Timetable_Architecture_and_Engineering_Specification.pdf`) via headless Chrome.
@@ -495,7 +496,7 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
 - **Verification Gates**:
   - `npm run typecheck`: Green (0 errors across `packages/shared-types`, `apps/server`, `apps/client`).
   - `npm run lint`: Green (0 errors, 0 warnings across monorepo).
-  - `npm test`: Green (246/246 tests passing across monorepo: 95 in client, 138 in server, 13 in solver).
+  - `npm test`: Green (253/253 tests passing across monorepo: 95 in client, 145 in server, 13 in solver).
   - `npm run build`: Green (all packages compiled cleanly: shared-types, server, client Vite bundle).
   - `docker compose -f docker-compose.prod.yml config`: Green (valid configuration).
 - **Deviations from Plan**: None.

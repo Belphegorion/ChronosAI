@@ -95,8 +95,8 @@ ChronosAI v1 originated as a static, single-institution proof-of-concept demonst
 ## 4. Verification Evidence & Test Summary
 
 - **Total Test Suites**: 30 suites across monorepo packages.
-- **Total Automated Tests**: 269 automated tests (100% green pass):
-  - `apps/server`: 138 tests (Auth, Tenancy, IDOR, RBAC, Rate Limits, CSV Import, Academic CRUD, Feasibility, Solver Integration, Disruption, Demo Seed, Export, Audit Log, Health)
+- **Total Automated Tests**: 276 automated tests (100% green pass):
+  - `apps/server`: 145 tests (Auth, Tenancy, IDOR, RBAC, Rate Limits, CSV Import, Academic CRUD, Feasibility, Solver Integration, Disruption, Demo Seed, Export, Audit Log, Health)
   - `apps/client`: 95 tests (Workspace Rewire, Demo Sandbox, Onboarding Wizard, Autosave, UI Components, Accessibility)
   - `apps/solver`: 13 tests (CP-SAT invariants, break handling, multi-hour bounds, health)
   - `packages/shared-types`: 23 schema tests

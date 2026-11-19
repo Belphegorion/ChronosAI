@@ -2,9 +2,9 @@
  * Robust CSV parser supporting quotes, commas within quotes, CRLF/LF, and empty lines.
  */
 export function parseCSV(content: string): { headers: string[]; rows: { line: number; data: Record<string, string> }[] } {
-  // Strip UTF-8 Byte Order Mark (BOM) if present
+  // Strip UTF-8 or UTF-16 Byte Order Mark (BOM) if present
   let cleanContent = content;
-  if (cleanContent.charCodeAt(0) === 0xfeff) {
+  if (cleanContent.charCodeAt(0) === 0xfeff || cleanContent.charCodeAt(0) === 0xfffe) {
     cleanContent = cleanContent.slice(1);
   }
 
@@ -60,10 +60,11 @@ export function parseCSV(content: string): { headers: string[]; rows: { line: nu
   for (let i = 1; i < nonEmptyLines.length; i++) {
     const { lineNum, text } = nonEmptyLines[i];
     const values = splitCSVLine(text);
-    const rowObj: Record<string, string> = {};
+    const rowObj: Record<string, string> = Object.create(null);
 
     headers.forEach((h, idx) => {
-      if (h === '__proto__' || h === 'constructor' || h === 'prototype') return;
+      const lower = h.toLowerCase();
+      if (lower === '__proto__' || lower === 'constructor' || lower === 'prototype') return;
       rowObj[h] = (values[idx] ?? '').trim();
     });
 

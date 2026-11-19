@@ -7,6 +7,7 @@ WORKDIR /app
 COPY package*.json tsconfig.base.json ./
 COPY packages/shared-types/package*.json ./packages/shared-types/
 COPY apps/client/package*.json ./apps/client/
+COPY apps/server/package*.json ./apps/server/
 
 # Install dependencies
 RUN npm ci

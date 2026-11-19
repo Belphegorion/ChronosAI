@@ -250,7 +250,7 @@ npm run ci
 ```
 
 ### Verification Matrix Summary:
-- **Server Test Suite**: 138 tests across 14 suites (`auth`, `tenancy`, `idor`, `rbac`, `rateLimit`, `csv-import`, `academic-crud`, `feasibility`, `solver-integration`, `disruption`, `demo-seed`, `export`, `audit-log`, `health`).
+- **Server Test Suite**: 145 tests across 14 suites (`auth`, `tenancy`, `idor`, `rbac`, `rateLimit`, `csv-import`, `academic-crud`, `feasibility`, `solver-integration`, `disruption`, `demo-seed`, `export`, `audit-log`, `health`).
 - **Client Test Suite**: 95 tests across 12 suites (`workspace-rewire`, `demo-sandbox`, `onboarding-wizard`, `use-wizard-autosave`, `ui-primitives`, `accessibility`).
 - **Solver Suite**: 13 tests verifying Google OR-Tools CP-SAT invariant satisfaction, non-overlap, multi-hour blocks, and break bounds.
 - **Shared Types**: 23 schema tests validating DTO boundaries and input invariants.

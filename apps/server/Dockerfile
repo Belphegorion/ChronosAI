@@ -10,6 +10,7 @@ RUN apk add --no-cache python3 make g++
 COPY package*.json tsconfig.base.json ./
 COPY packages/shared-types/package*.json ./packages/shared-types/
 COPY apps/server/package*.json ./apps/server/
+COPY apps/client/package*.json ./apps/client/
 
 # Install full dependencies across workspaces
 RUN npm ci
@@ -39,12 +40,14 @@ RUN addgroup -S -g 1001 chronos && adduser -S -u 1001 -G chronos chronos
 COPY package*.json ./
 COPY packages/shared-types/package*.json ./packages/shared-types/
 COPY apps/server/package*.json ./apps/server/
+COPY apps/client/package*.json ./apps/client/
 
 # Install only production dependencies
 RUN apk add --no-cache python3 make g++ && \
     npm ci --omit=dev && \
     apk del python3 make g++ && \
-    npm cache clean --force
+    npm cache clean --force && \
+    rm -rf apps/client
 
 # Copy compiled code from builder
 COPY --from=builder --chown=chronos:chronos /app/packages/shared-types/dist ./packages/shared-types/dist

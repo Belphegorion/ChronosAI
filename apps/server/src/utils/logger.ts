@@ -1,19 +1,35 @@
 import { TenantContext } from '../tenancy/tenantContext.js';
 
-const SENSITIVE_KEYS = new Set([
+const SENSITIVE_EXACT_KEYS = new Set([
   'password',
   'passwordhash',
   'refreshtoken',
+  'rawrefreshtoken',
   'token',
+  'tokenhash',
   'accesstoken',
   'jwt',
   'authorization',
   'cookie',
+  'cookies',
   'jwt_secret',
   'jwt_access_secret',
   'jwt_refresh_secret',
   'secret',
+  'temppassword',
+  'temppasswordhash',
+  'invitetoken',
+  'invitetokenhash',
+  'apikey',
 ]);
+
+export function isSensitiveKey(key: string): boolean {
+  const lower = key.toLowerCase();
+  if (SENSITIVE_EXACT_KEYS.has(lower)) return true;
+  if (lower.includes('password') || lower.includes('secret')) return true;
+  if (lower.endsWith('token') || lower.endsWith('tokenhash')) return true;
+  return false;
+}
 
 /**
  * Recursively redacts sensitive keys from log metadata to prevent secret leakage.
@@ -27,7 +43,7 @@ export function sanitizeLogData(data: any): any {
 
   const sanitized: Record<string, any> = {};
   for (const [key, value] of Object.entries(data)) {
-    if (SENSITIVE_KEYS.has(key.toLowerCase())) {
+    if (isSensitiveKey(key)) {
       sanitized[key] = '[REDACTED]';
     } else if (typeof value === 'object') {
       sanitized[key] = sanitizeLogData(value);
