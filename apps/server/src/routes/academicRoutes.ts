@@ -94,5 +94,8 @@ export function createAcademicRouter(config: EnvConfig): Router {
   router.put('/rules/:id', auth, writeAccess, deptScope, asyncHandler(academicCtrl.updateRule));
   router.delete('/rules/:id', auth, writeAccess, deptScope, asyncHandler(academicCtrl.deleteRule));
 
+  // Audit Logs
+  router.get('/audit-logs', auth, requireRole('ADMIN'), asyncHandler(academicCtrl.getAuditLogs));
+
   return router;
 }

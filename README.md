@@ -1,4 +1,4 @@
-# ChronosAI — Autonomous AI College Timetable & Disruption Management System
+# ChronosAI — Multi-Tenant Autonomous Academic Timetable & Disruption Management SaaS
 
 [![Node.js 22](https://img.shields.io/badge/Node.js-22.0+-green.svg?logo=nodedotjs)](https://nodejs.org)
 [![React 19](https://img.shields.io/badge/React-19.0-blue.svg?logo=react)](https://react.dev)
@@ -7,66 +7,49 @@
 [![MongoDB 7](https://img.shields.io/badge/MongoDB-7.0-47A248.svg?logo=mongodb)](https://www.mongodb.com)
 [![Google OR-Tools](https://img.shields.io/badge/Google%20OR--Tools-CP--SAT-EA4335.svg?logo=google)](https://developers.google.com/optimization)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind-v4-06B6D4.svg?logo=tailwindcss)](https://tailwindcss.com)
+[![Docker Ready](https://img.shields.io/badge/Docker-Ready-2496ED.svg?logo=docker)](https://www.docker.com)
 
-> **College Academic Minor Project**  
-> An enterprise-grade, conflict-free, neuro-symbolic academic timetable scheduling and disruption management platform. Powered by **Google OR-Tools CP-SAT**, **MERN (MongoDB, Express, React, Node)**, **Vite**, **TypeScript**, and **Gemini NLP Agents**.
-
----
-
-## 1. Executive Summary & Problem Space
-
-In higher education, generating the master semester timetable is an **NP-hard** combinatorial nightmare. Manual spreadsheets and naive heuristic algorithms regularly cause critical operational failures:
-* **The Primary Educator Clash**: An instructor mistakenly assigned to teach two distinct cohorts in two different classrooms at the same time (*"classes in different classes"*).
-* **Venue Double-Booking**: Two lectures or laboratory sections arriving at the same auditorium or computing facility simultaneously.
-* **Student Cohort Collisions**: Compulsory subjects for degree-track cohorts overlapping, blocking student academic progression.
-* **Faculty Ergonomic Burnout**: Instructors assigned 5 consecutive lecture hours or saddled with 6-hour idle gaps between classes.
-* **The Disruption Paralysis**: When a faculty member takes emergency medical leave, administrators are forced to rewrite schedules manually, creating cascading secondary clashes.
-
-### The ChronosAI Solution
-ChronosAI solves this with a **Hybrid Neuro-Symbolic Architecture**:
-1. **Mathematical Backbone (Symbolic)**: Google OR-Tools CP-SAT (Constraint Programming over SAT) mathematically guarantees **100% clash-free schedules** in under 5 seconds.
-2. **Conversational AI Layer (Neural)**: Gemini LLM agent translates natural language HOD instructions into formal solver constraints, explains trade-offs, and autonomously resolves disruptions with minimal timetable perturbation.
+> **Enterprise Academic Operating System**  
+> An autonomous, mathematically proven, multi-tenant university course timetable scheduling and disruption management platform. Powered by **Google OR-Tools CP-SAT (Constraint Programming over SAT)**, **MERN Stack (MongoDB 7, Express 5, React 19, Node.js 22)**, **TypeScript**, and **Gemini NLP Agents**.
 
 ---
 
-## 2. Dynamic HOD Administrative Constraints
+## 1. Executive Summary & Multi-Tenant Architecture
 
-Heads of Department (HODs) can inject dynamic constraints at runtime without altering core system code:
-* **Contiguous Lecture Blocks (2-Hour Double Lectures)**: Merges two 1-hour sessions into an unbroken back-to-back block on the same day in the same room.
-* **Temporal Day Blackouts ("No Lecture Today")**: Prohibits a specific subject or faculty member from being scheduled on a designated day (e.g., *"No Operating Systems on Wednesday"*).
-* **Weekly Session Frequency Quotas**: Enforces exact weekly lecture counts (e.g., *"Exactly 5 lectures of Mathematics per week"*).
-* **Daily Dispersion Bounds**: Distributes sessions evenly across the week (e.g., max 1 or 2 lectures per day).
-* **Dual Ingestion**: Accessible through both visual dropdown rule cards and conversational plain-text prompts (e.g., *"Schedule AI Lab for 2 hours on Thursday and give Prof. Sharma Friday off"*).
+University timetable scheduling is an **NP-hard** combinatorial challenge. Traditional static schedules regularly fail due to faculty double-booking, room collisions, cohort overlaps, and sudden faculty leave.
 
----
-
-## 3. System Architecture & Tech Stack
+ChronosAI v2 transforms the platform into an **Enterprise Multi-Tenant University SaaS**:
+- **Strict Tenant Data Isolation**: Every institutional tenant operates in logical isolation. Express attaches an `AsyncLocalStorage` tenant context, while `tenantScopingPlugin` automatically injects `institutionId` into every Mongoose query, mutation, and aggregation pipeline.
+- **Configurable Academic Time Structures**: Supports arbitrary operating days (Mon–Fri, Mon–Sat), custom period durations (45–90 min), flexible daily period counts (4–12 periods), and arbitrary break boundaries (recess, lunch, tea).
+- **Mathematical Zero-Clash Guarantee**: Google OR-Tools CP-SAT solver guarantees 100% clash-free schedules across educators, venues, and student cohorts with minimal satisfiability cores (MUS) explaining infeasible constraints.
+- **Autonomous Disruption Recovery**: Instant faculty leave substitution and room maintenance relocation preserving $\ge 97\%$ of unaffected sessions without human intervention.
+- **Multi-Class Administrative Wall Charts**: Publication-grade A4 landscape vector PDF wall charts with official institutional letterheads and Dean signatories, consolidated UTF-8 BOM CSV spreadsheets, and machine-readable JSON feeds.
 
 ```
                       ┌──────────────────────────────────────────────┐
-                      │           ChronosAI Web Client               │
-                      │   React 19 + Vite + TypeScript + Tailwind    │
-                      │  Interactive Matrix Grid & Drag-Drop HUD     │
+                      │          ChronosAI Web Client (SPA)          │
+                      │   React 19 + Vite 6 + TypeScript + Tailwind   │
+                      │   Interactive Matrix Grid, HUD & Onboarding  │
                       └──────────────────────┬───────────────────────┘
                                              │ HTTP REST / WebSocket
                                              ▼
                       ┌──────────────────────────────────────────────┐
                       │          ChronosAI API Gateway               │
                       │       Node.js 22 + Express 5 + TypeScript     │
-                      │   Gemini NLP Agent + Mongoose 8 Repository   │
+                      │  AsyncLocalStorage Tenant Context + Mongoose  │
                       └──────────────┬──────────────────┬────────────┘
                                      │                  │
-               BullMQ Task Queue     │                  │ Mongoose Queries
+                Task Dispatch / HTTP │                  │ Scoped Queries
                                      ▼                  ▼
       ┌────────────────────────────────────┐      ┌─────────────────────────┐
       │        Redis 7.4 Message Bus       │      │     MongoDB 7.0 Cluster │
-      │   Task Queue & PubSub Events       │      │   Indexed Session Store │
+      │   Task Queue & PubSub Telemetry    │      │  Tenant Compound Stores │
       └──────────────────┬─────────────────┘      └─────────────────────────┘
                          │
       Worker Task Pickup │ (JSON Schema)
                          ▼
       ┌────────────────────────────────────┐
-      │       Python Solver Worker         │
+      │       Python Solver Microservice   │
       │   Python 3.12 + FastAPI + CP-SAT   │
       │   Google OR-Tools SAT Optimization │
       └────────────────────────────────────┘
@@ -74,97 +57,213 @@ Heads of Department (HODs) can inject dynamic constraints at runtime without alt
 
 ---
 
-## 4. Deep Module Seams (`/codebase-design`)
+## 2. Quickstart Guide
 
-* **`TimetableSolverAdapter`**: Exposes `solve()`, `cancel()`, `getStatus()`. Hides BullMQ queueing, Redis worker communication, and CP-SAT Boolean satisfiability solving.
-* **`ConstraintCompiler`**: Exposes `compile()` and `validateFeasibilityBounds()`. Parses HOD rules into SAT clauses while preventing RCE script vulnerabilities.
-* **`ConflictAuditor`**: Exposes `auditMove()`. Performs sub-5ms client-side bitmask validation during drag-and-drop actions.
-* **`DisruptionEngine`**: Exposes `resolveAbsence()`. Evaluates substitute faculty rosters and minimal-perturbation swaps during unexpected leave.
-* **`TimetableExporterAdapter`**: Exposes `exportBatch(request: BatchExportRequest): Promise<ExportResult>`. Serializes multi-class schedules into paginated A4 landscape vector PDF wall charts, consolidated UTF-8 BOM CSV spreadsheets, and structured JSON feeds.
+### 2.1 Prerequisites
+- **Node.js**: v22.0.0 or higher
+- **Python**: v3.12.0 or higher
+- **Docker & Docker Compose**: For MongoDB and Redis containers
+- **Package Manager**: `npm`
 
-### 4.1 Multi-Class Batch Timetable Download Engine
-ChronosAI includes a native multi-class export engine designed for collegiate administrative distribution:
-1. **Multi-Page Vector PDF Wall Charts**: Generates a paginated, print-ready vector PDF containing one landscape page per academic cohort (e.g. `CSE-3A`, `CSE-3B`, `ECE-2A`, `AIML-3A`), complete with college crest, timeslots, room numbers, faculty codes, and official Dean signature blocks.
-2. **Consolidated Master CSV / Excel**: A multi-class spreadsheet export formatted with UTF-8 BOM encoding for seamless Microsoft Excel imports.
-3. **Single Cohort Export**: One-click download for targeted class distribution.
-4. **Interactive Web Client**: Live responsive grid with Emil Kowalski spring micro-interactions, Lenis smooth scrolling, GSAP staggered reveal animations, and instant batch download triggers.
+### 2.2 Clone & Install
+```bash
+git clone <repository_url>
+cd "minor project"
+
+# Install monorepo dependencies across root, packages, and apps
+npm install
+```
+
+### 2.3 Environment Setup
+Copy the sample environment file and configure cryptographic secrets:
+```bash
+cp .env.example .env
+```
+*(In production, ensure `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` are generated with `openssl rand -hex 32`)*.
+
+### 2.4 Start Supporting Services (MongoDB & Redis)
+```bash
+docker compose up -d
+```
+
+### 2.5 Start Python Solver Microservice
+```bash
+cd apps/solver
+python -m venv venv
+
+# Windows
+.\venv\Scripts\activate
+# Linux/macOS
+# source venv/bin/activate
+
+pip install -r requirements.txt
+uvicorn main:app --port 8000 --reload
+```
+
+### 2.6 Run Full-Stack Development
+From the monorepo root:
+```bash
+# Starts Express API Gateway (:5000) and Vite React Client (:5173) concurrently
+npm run dev:all
+```
+Visit **`http://localhost:5173`** to access the web application.
 
 ---
 
-## 5. Repository Structure
+## 3. Production Containerization (`docker-compose.prod.yml`)
+
+The production deployment packages all services into optimized, multi-stage container images:
+
+```bash
+# 1. Validate Docker Compose configuration
+docker compose -f docker-compose.prod.yml config
+
+# 2. Build and launch all production services in detached mode
+docker compose -f docker-compose.prod.yml up --build -d
+
+# 3. View service status & healthchecks
+docker compose -f docker-compose.prod.yml ps
+```
+
+| Service | Container Name | Image / Base | Internal Port | Host Port | Health Check |
+|---|---|---|:---:|:---:|---|
+| **Database** | `chronosai-mongo` | `mongo:7.0` | `27017` | `27017` | `mongosh --eval "db.adminCommand('ping')"` |
+| **Cache & Bus** | `chronosai-redis` | `redis:7.4-alpine` | `6379` | `6379` | `redis-cli ping` |
+| **Solver** | `chronosai-solver` | `python:3.12-slim` | `8000` | `8000` | `curl -f http://localhost:8000/health` |
+| **API Gateway** | `chronosai-server` | `node:22-alpine` (non-root) | `5000` | `5000` | `curl -f http://localhost:5000/health` |
+| **Web Client** | `chronosai-client` | `nginx:alpine` | `80` | `80` | `wget -q -O /dev/null http://localhost/` |
+
+---
+
+## 4. API Contract Highlights
+
+All API endpoints follow RFC 7807 Problem Details for standardized error diagnostics.
+
+| Domain | Route | Access | Description |
+|---|---|:---:|---|
+| **Auth** | `POST /api/auth/signup` | Public | Registers institution and initial root ADMIN account |
+| **Auth** | `POST /api/auth/login` | Public | Authenticates credentials, issues `httpOnly` JWT cookies |
+| **Auth** | `POST /api/auth/refresh` | Public | Atomic refresh token rotation with breach detection tripwire |
+| **Auth** | `POST /api/auth/invite` | ADMIN | Dispatches 7-day cryptographically hashed user invitations |
+| **Auth** | `GET /api/auth/me` | Authenticated | Inspects active user profile and tenant institution status |
+| **Onboarding** | `GET /api/onboarding/state` | ADMIN/COORD | Fetches 8-step wizard progress and persistent draft state |
+| **Onboarding** | `POST /api/onboarding/feasibility-check` | ADMIN/COORD | Pre-solve mathematical feasibility meter (bounds checking) |
+| **Academic** | `GET /api/institution` | Authenticated | Reads institution profile, terminology, and time configuration |
+| **Academic** | `GET/POST /api/departments` | ADMIN/COORD | Manages academic departments |
+| **Academic** | `GET/POST /api/cohorts` | ADMIN/COORD/HOD | Cohort management & bulk section generator (`bulk-generate`) |
+| **Academic** | `GET/POST /api/venues` | ADMIN/COORD | Physical classrooms and specialized computing laboratories |
+| **Academic** | `GET/POST /api/educators` | ADMIN/COORD/HOD | Faculty roster, maximum hours, and qualified course competencies |
+| **Academic** | `GET/POST /api/offerings` | ADMIN/COORD/HOD | Curricular allocation (Cohort $\times$ Course $\times$ Educator $\times$ Venue Type) |
+| **Academic** | `GET/POST /api/rules` | ADMIN/COORD/HOD | Dynamic HOD rules (contiguous blocks, blackouts, quotas) |
+| **Import** | `POST /api/import/csv/:entityType` | ADMIN/COORD | Atomic CSV batch ingestion with row-level error reporting |
+| **Timetables** | `POST /api/timetables/solve` | ADMIN/COORD | Dispatches compilation payload to OR-Tools solver microservice |
+| **Timetables** | `GET /api/timetables/active` | Authenticated | Retrieves current official institutional published timetable |
+| **Timetables** | `PATCH /api/timetables/:id/publish` | ADMIN | Promotes draft to official published timetable (email verified) |
+| **Timetables** | `POST /api/timetables/:id/disrupt` | ADMIN/COORD | Autonomous faculty absence & venue maintenance recovery engine |
+| **Exports** | `GET /api/exports/pdf/wall-charts` | Authenticated | Streams publication-ready A4 landscape vector PDF wall charts |
+| **Exports** | `GET /api/exports/csv/master` | Authenticated | Streams consolidated UTF-8 BOM CSV multi-class spreadsheet |
+| **Demo** | `POST /api/demo/seed` | Public | Seeds instant ephemeral demo sandbox with 2-hour TTL auto-expiry |
+| **Audit** | `GET /api/audit-logs` | ADMIN | Query compliance audit logs scoped to active tenant |
+
+---
+
+## 5. Security & OWASP Hardening Pass
+
+ChronosAI is hardened against the OWASP Top 10 security vectors:
+
+1. **Fail-Closed Tenant Scoping (IDOR Prevention)**:
+   - All Mongoose queries, updates, and aggregations execute through `tenantScopingPlugin`, automatically binding `institutionId` from `AsyncLocalStorage`. Queries without active tenant context fail closed with an explicit exception.
+2. **Zero Client-Side Token Storage**:
+   - Access and refresh tokens are stored exclusively in `httpOnly`, `SameSite=Strict` secure cookies. Client-side JavaScript (`localStorage`) never has access to authentication credentials.
+3. **Atomic Breached Token Reuse Tripwire**:
+   - Every refresh operation revokes the presented refresh token and issues a new pair atomically. Replaying a previously revoked token flags an active compromise and immediately revokes all active sessions for that user account.
+4. **Rate Limiting & Gateway Hardening**:
+   - IP- and tenant-based rate limiters protect `/api/auth/login` (10 req/15 min), `/api/auth/signup` (5 req/15 min), `/api/auth/invite` (20 req/15 min), and `/api/import/csv/*` (30 req/15 min).
+   - `helmet` security headers enforce strict MIME sniff prevention, clickjacking defense (`X-Frame-Options: SAMEORIGIN`), and Referrer policies.
+5. **Sandboxed CSV File Uploads**:
+   - Ingestion enforces a strict **5MB in-memory buffer limit** (`multer.memoryStorage()`), atomic multi-document validation before writing, and prototype pollution defenses against malicious keys (`__proto__`, `constructor`).
+6. **Generic Auth Errors**:
+   - Authentication endpoints return generic `401 Unauthorized` problem details on bad credentials, preventing username enumeration.
+7. **Structured Audit Logging (`TASK-801`)**:
+   - Immutable audit logs record `USER_LOGIN`, `USER_INVITED`, `CSV_IMPORT`, `RULE_CREATED`, `SOLVE_TRIGGERED`, `TIMETABLE_PUBLISHED`, and `SESSION_OVERRIDE` with IP, user-agent, diff, and compound indexing `{ institutionId: 1, action: 1, timestamp: -1 }`.
+   - Request context tags every HTTP request with a unique `X-Request-Id`, and structured logs redact passwords, tokens, and authorization headers.
+
+---
+
+## 6. Monorepo Structure
 
 ```
 minor project/
 ├── apps/
-│   └── client/                      # React 19 + Vite 6 + TypeScript + Tailwind v4 Frontend
-│       ├── src/
-│       │   ├── components/          # Navbar, TelemetryHUD, PerspectiveTabs, MultiClassExportBar, TimetableGrid
-│       │   ├── lib/                 # ConflictAuditor, ExportEngine, LenisScroll
-│       │   ├── types/               # TypeScript domain interfaces
-│       │   └── data/                # Multi-cohort baseline academic dataset
-│       ├── package.json
-│       └── vite.config.ts
-├── exports/                         # Generated batch export artifacts
-│   ├── ChronosAI_MultiClass_Timetable_WallCharts.pdf # Multi-page vector PDF (1 page per class)
-│   ├── master_all_classes_timetable.csv             # Unified spreadsheet for all classes
-│   ├── wall_charts_all_classes.html                 # Standalone printable wall charts
-│   └── timetable_data.json                          # Machine-readable archive
-├── generate_and_export_timetables.py # Standalone Python multi-class generator & batch export CLI
-├── build.md                         # Detailed MERN + Vite + TypeScript build guide
-├── GLOSSARY.md                      # Canonical domain language & ubiquitous glossary
-├── README.md                        # This project documentation
-├── ChronosAI_College_Timetable_Architecture_and_Engineering_Specification.pdf # Publication-grade vector PDF (359 KB)
+│   ├── client/                      # React 19 + Vite 6 + Tailwind v4 Web Client
+│   │   ├── src/                     # Pages, Components, Hooks, Contexts
+│   │   ├── nginx.conf               # Production Nginx SPA configuration
+│   │   └── Dockerfile               # Multi-stage client Dockerfile
+│   ├── server/                      # Node.js 22 + Express 5 API Gateway
+│   │   ├── src/                     # Controllers, Models, Routes, Tenancy, Utils
+│   │   ├── tests/                   # 14 test suites (138 automated unit & integration tests)
+│   │   └── Dockerfile               # Multi-stage production server Dockerfile
+│   └── solver/                      # Python 3.12 + FastAPI + Google OR-Tools CP-SAT
+│       ├── engine/                  # Model builder, HOD encoders, MUS extractor
+│       ├── tests/                   # Invariant test suite
+│       └── Dockerfile               # Production solver microservice Dockerfile
+├── packages/
+│   └── shared-types/                # Shared TypeScript types, enums & Zod validation schemas
+│       ├── src/                     # TimeConfig, Institution, User, Timetable, AuditLog, etc.
+│       └── package.json
 ├── docs/
-│   └── adr/
-│       ├── 0001-hybrid-cp-sat-neurosymbolic-engine.md
-│       ├── 0002-discrete-timeslot-matrix-representation.md
-│       ├── 0003-dynamic-constraint-policy-engine.md
-│       └── 0004-multi-class-timetable-batch-export-engine.md
-└── build_pdf/
-    ├── generate_specification_pdf.py # Standalone PDF compiler using headless Chrome
-    └── specification.html            # Print-styled HTML specification
+│   ├── operations/
+│   │   └── backup-restore.md        # Database backup, restore & tenant export guide
+│   └── plan/                        # Engineering blueprints, ADRs, and implementation logs
+│       ├── 04-api-contract.md       # API endpoints and payload specifications
+│       ├── 08-risk-register.md      # Security & operational mitigation protocols
+│       ├── 09-task-breakdown.md     # Acceptance criteria matrix
+│       └── RELEASE_NOTES_v2.md      # ChronosAI v2 Release Notes
+├── docker-compose.yml               # Local development infrastructure (MongoDB, Redis, Solver)
+├── docker-compose.prod.yml          # Production multi-container orchestration
+├── build.md                         # MERN architecture and build guide
+├── GLOSSARY.md                      # Canonical domain vocabulary
+└── package.json                     # Monorepo root workspace scripts
 ```
 
 ---
 
-## 6. Running the Multi-Class Generator & Frontend
+## 7. Verification & Automated Test Suites
 
-### Option A: Standalone Python Batch Export (Instant CLI)
-Generate conflict-free schedules across all cohorts and export PDFs, CSVs, and JSON with one command:
+ChronosAI includes comprehensive verification gates across all packages:
+
 ```bash
-python generate_and_export_timetables.py
+# 1. Typecheck all workspaces (0 errors required)
+npm run typecheck
+
+# 2. Lint entire monorepo (0 errors, 0 warnings required)
+npm run lint
+
+# 3. Execute all unit, integration, and solver invariant tests
+npm test
+
+# 4. Compile all production builds
+npm run build
+
+# 5. Continuous Integration (all gates end-to-end)
+npm run ci
 ```
 
-### Option B: Interactive Web Application (Vite + React 19)
-Launch the interactive web client with live conflict HUD, perspective switcher, and batch export center:
-```bash
-cd apps/client
-npm install
-npm run dev
-```
+### Verification Matrix Summary:
+- **Server Test Suite**: 138 tests across 14 suites (`auth`, `tenancy`, `idor`, `rbac`, `rateLimit`, `csv-import`, `academic-crud`, `feasibility`, `solver-integration`, `disruption`, `demo-seed`, `export`, `audit-log`, `health`).
+- **Client Test Suite**: 95 tests across 12 suites (`workspace-rewire`, `demo-sandbox`, `onboarding-wizard`, `use-wizard-autosave`, `ui-primitives`, `accessibility`).
+- **Solver Suite**: 13 tests verifying Google OR-Tools CP-SAT invariant satisfaction, non-overlap, multi-hour blocks, and break bounds.
+- **Shared Types**: 23 schema tests validating DTO boundaries and input invariants.
 
 ---
 
-## 6. Project Specification PDF
+## 8. Database Operations & Backups
 
-A complete, 11-section publication-ready architectural specification PDF has been compiled for minor project submission and evaluation:
-
-📄 **[ChronosAI_College_Timetable_Architecture_and_Engineering_Specification.pdf](./ChronosAI_College_Timetable_Architecture_and_Engineering_Specification.pdf)** *(359.2 KB)*
-
-**Contents Include**:
-1. Executive Summary & Problem Space
-2. Ubiquitous Language & Domain Model
-3. Algorithmic Architecture & Benchmark (CP-SAT vs Genetic Algorithms vs Tabu Search)
-4. Exhaustive Mathematical Formulation (Decision Variables, Hard Invariants, Soft Objective Penalties)
-5. Full-Stack MERN + Vite + TypeScript System Architecture
-6. The Neuro-Symbolic AI Layer & Minimal-Perturbation Disruption Management
-7. MongoDB Schema Architecture (Mongoose 8 + TypeScript with Compound Non-Overlap Indexes)
-8. User Experience & Real-Time Conflict HUD Prototype
-9. Verification Strategy, Benchmarks & Implementation Roadmap
+Refer to **[`docs/operations/backup-restore.md`](./docs/operations/backup-restore.md)** for detailed automated snapshot procedures, point-in-time recovery commands, and tenant-isolated data export scripts.
 
 ---
 
-## 7. License & Credits
+## 9. License & Credits
 
-Academic Minor Project — Designed and engineered for institutional academic operations excellence.
+Academic Minor Project — Designed and engineered for institutional academic operations excellence.  
 All rights reserved © 2026 ChronosAI Team.

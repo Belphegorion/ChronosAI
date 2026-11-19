@@ -10,7 +10,7 @@ import os
 import subprocess
 import sys
 
-HTML_CONTENT = """<!DOCTYPE html>
+HTML_CONTENT = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -1065,17 +1065,17 @@ PHASE 1: Core Solver & Mathematical Engine (Weeks 1-3)
   - Soft objective penalty weighting & benchmark validation against ITC-2007 datasets
 
 PHASE 2: Persistence & Monorepo Foundation (Weeks 4-5)
-  - Turborepo structure setup; PostgreSQL schema & Prisma ORM migrations
-  - Node.js Fastify API gateway & BullMQ background worker queue integration
-  - CSV / Excel institutional data ingestion pipeline
+  - npm workspaces monorepo setup; MongoDB 7.0 schema & Mongoose 8 repository
+  - Node.js 22 Express 5 API gateway & BullMQ background worker queue integration
+  - CSV / Excel institutional data ingestion pipeline with atomic validation
 
 PHASE 3: Neuro-Symbolic Agent & Disruption Manager (Weeks 6-7)
   - Gemini LLM agent for natural language rule parsing & MUS conflict explanations
   - Minimal-perturbation substitution graph algorithm for emergency faculty leave
-  - Automated SMS/WhatsApp and calendar (.ics) syndication engine
+  - Automated timetable syndication & multi-format export engine
 
 PHASE 4: Interactive Web Frontend (Weeks 8-10)
-  - Next.js 15 App Router matrix views (Cohort, Educator, Venue, Master)
+  - React 19 + Vite 6 dynamic matrix views (Cohort, Educator, Venue, Master)
   - Real-time drag-and-drop collision HUD with Emil Kowalski spring physics
   - High-resolution vector PDF export engine for bulletin board wall charts
 

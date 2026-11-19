@@ -5,7 +5,27 @@ export interface RateLimiterOptions {
   loginMax?: number;
   signupMax?: number;
   inviteMax?: number;
+  importMax?: number;
   enableInTest?: boolean;
+}
+
+export function createImportRateLimiter(config: EnvConfig, options?: RateLimiterOptions) {
+  const isTest = config.NODE_ENV === 'test';
+  const shouldSkip = isTest && !options?.enableInTest;
+
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: options?.importMax ?? (isTest ? 10000 : 30),
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      type: 'https://chronosai.internal/errors/too-many-requests',
+      title: 'Too Many Requests',
+      status: 429,
+      detail: 'Too many CSV import requests. Please try again later.',
+    },
+    skip: () => shouldSkip,
+  });
 }
 
 export function createAuthRateLimiters(config: EnvConfig, options?: RateLimiterOptions) {

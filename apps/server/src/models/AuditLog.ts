@@ -1,0 +1,84 @@
+import { Schema, model, type Document, type Model, type Types } from 'mongoose';
+import type { AuditAction } from '@chronosai/shared-types';
+import { tenantScopingPlugin } from '../plugins/tenantScopingPlugin.js';
+
+export interface IAuditLogDocument extends Document {
+  institutionId: Types.ObjectId;
+  userId: Types.ObjectId;
+  action: AuditAction;
+  resourceType: string;
+  resourceId?: string;
+  diff?: Record<string, any>;
+  ipAddress?: string;
+  userAgent?: string;
+  timestamp: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export const AuditLogSchema = new Schema<IAuditLogDocument>(
+  {
+    institutionId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Institution',
+      required: true,
+      index: true,
+    },
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true,
+    },
+    action: {
+      type: String,
+      enum: [
+        'SOLVE_TRIGGERED',
+        'TIMETABLE_PUBLISHED',
+        'RULE_CREATED',
+        'SESSION_OVERRIDE',
+        'CSV_IMPORT',
+        'USER_LOGIN',
+        'USER_INVITED',
+      ],
+      required: true,
+    },
+    resourceType: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    resourceId: {
+      type: String,
+      trim: true,
+    },
+    diff: {
+      type: Schema.Types.Mixed,
+    },
+    ipAddress: {
+      type: String,
+      trim: true,
+    },
+    userAgent: {
+      type: String,
+      trim: true,
+    },
+    timestamp: {
+      type: Date,
+      default: Date.now,
+      index: true,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+AuditLogSchema.plugin(tenantScopingPlugin);
+AuditLogSchema.index({ institutionId: 1, action: 1, timestamp: -1 });
+AuditLogSchema.index({ institutionId: 1, timestamp: -1 });
+
+export const AuditLog: Model<IAuditLogDocument> = model<IAuditLogDocument>(
+  'AuditLog',
+  AuditLogSchema
+);

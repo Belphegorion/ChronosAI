@@ -13,6 +13,7 @@ import {
   CourseOffering,
   Institution,
 } from '../models/index.js';
+import { recordAuditLog } from '../utils/auditLogger.js';
 
 export interface RowError {
   row: number;
@@ -173,6 +174,15 @@ export async function importCSV(req: Request, res: Response): Promise<void> {
       }
       throw insertError;
     }
+
+    await recordAuditLog({
+      institutionId: req.user?.institutionId,
+      userId: req.user?.userId,
+      action: 'CSV_IMPORT',
+      resourceType: normalizedType,
+      diff: { entityType: normalizedType, rowCount: docsToInsert.length },
+      req,
+    });
   }
 
   res.status(200).json({

@@ -6,6 +6,8 @@ export const AuditActionSchema = z.enum([
   'RULE_CREATED',
   'SESSION_OVERRIDE',
   'CSV_IMPORT',
+  'USER_LOGIN',
+  'USER_INVITED',
 ]);
 
 export type AuditAction = z.infer<typeof AuditActionSchema>;

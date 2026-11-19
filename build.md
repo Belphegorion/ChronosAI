@@ -55,7 +55,7 @@ ChronosAI strictly adheres to the **deep module principle**: *a lot of behavior 
     getStatus(jobId: string): Promise<JobStatus>;
   }
   ```
-* **Depth**: Behind this 3-method interface sits Redis task queueing, Celery worker orchestration, OR-Tools CP-SAT compilation, CDCL Boolean satisfiability pruning, and timeout circuit-breakers. Callers know nothing of Python, SAT clauses, or Redis.
+* **Depth**: Behind this 3-method interface sits FastAPI HTTP communication, Redis task coordination, OR-Tools CP-SAT compilation, CDCL Boolean satisfiability pruning, and timeout circuit-breakers. Callers know nothing of Python, SAT clauses, or HTTP transport.
 
 ### Seam 2: `ConstraintCompiler`
 * **Interface**:
@@ -323,24 +323,24 @@ npm install
 ### Step 2: Environment Configuration
 Create `.env` in the root directory:
 ```env
-# MongoDB Connection
-MONGODB_URI=mongodb://localhost:27017/chronosai_db
-
-# Redis Task Queue
-REDIS_HOST=localhost
-REDIS_PORT=6379
-
-# Express Server Port
+# Server Network & Runtime
 PORT=5000
+NODE_ENV=development
 
-# Client URL (for CORS)
+# Database & Cache Infrastructure
+MONGODB_URI=mongodb://localhost:27017/chronosai_db
+REDIS_URL=redis://localhost:6379
+
+# Authentication & Cryptographic Session Secrets (Must be at least 32 characters)
+JWT_ACCESS_SECRET=<generate-with-openssl-rand-hex-32>
+JWT_REFRESH_SECRET=<generate-with-openssl-rand-hex-32>
+
+# Service Communication URLs
 CLIENT_URL=http://localhost:5173
+SOLVER_URL=http://localhost:8000
 
-# Gemini API Key (for Conversational NLP Agent)
-GEMINI_API_KEY=your_gemini_api_key_here
-
-# JWT Auth Secret
-JWT_SECRET=super_secret_chronos_key_2026
+# Optional: Gemini API Key (for Conversational NLP Agent)
+GEMINI_API_KEY=
 ```
 
 ### Step 3: Launch Supporting Infrastructure (Docker Compose)
@@ -415,7 +415,14 @@ npm test
 
 ## 8. Production Deployment Guide
 
-* **Containerization**: Multi-stage Docker builds for the Express server and Vite static assets.
-* **Frontend**: Deploy Vite build (`dist/`) to Vercel, Cloudflare Pages, or AWS S3 + CloudFront.
-* **Backend API**: Deploy Node.js Express server to Railway, Render, or AWS ECS.
-* **Python Solver Worker**: Deploy as an autonomous background container worker subscribed to Redis on AWS ECS or Railway.
+* **Containerization**: Multi-stage Docker builds for the Express server (`apps/server/Dockerfile`), Vite static assets via Nginx (`apps/client/Dockerfile`), and Google OR-Tools solver (`apps/solver/Dockerfile`).
+* **Production Orchestration**: Complete multi-container deployment via `docker-compose.prod.yml`:
+  ```bash
+  # Validate compose configuration
+  docker compose -f docker-compose.prod.yml config
+
+  # Build and start all production services in detached mode
+  docker compose -f docker-compose.prod.yml up --build -d
+  ```
+* **Database Backup & Disaster Recovery**: Documented automated `mongodump` / `mongorestore` and tenant-isolated export procedures in `docs/operations/backup-restore.md`.
+

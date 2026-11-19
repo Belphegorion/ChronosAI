@@ -12,12 +12,50 @@ import { createExportRouter } from './routes/exportRoutes.js';
 import { createDemoRouter } from './routes/demoRoutes.js';
 import type { RateLimiterOptions } from './middleware/rateLimiters.js';
 
+import { randomUUID } from 'node:crypto';
+import { TenantContext } from './tenancy/tenantContext.js';
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      requestId?: string;
+    }
+  }
+}
+
 export function createApp(
   config: EnvConfig,
   mountExtraRoutes?: (app: express.Express) => void,
   rateLimitOptions?: RateLimiterOptions
 ) {
   const app = express();
+
+  // Request ID & Structured Logging Middleware
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const incomingId = req.headers['x-request-id'];
+    const requestId =
+      typeof incomingId === 'string' && incomingId.trim().length > 0
+        ? incomingId.trim()
+        : randomUUID();
+
+    req.requestId = requestId;
+    res.setHeader('X-Request-Id', requestId);
+
+    const start = Date.now();
+    res.on('finish', () => {
+      const duration = Date.now() - start;
+      const tenantId =
+        TenantContext.getTenantId() || req.user?.institutionId || 'ANONYMOUS';
+      if (config.NODE_ENV !== 'test') {
+        console.log(
+          `[${requestId}] [${tenantId}] ${req.method} ${req.originalUrl} - ${res.statusCode} (${duration}ms)`
+        );
+      }
+    });
+
+    next();
+  });
 
   // Security Middleware
   app.use(helmet());
@@ -26,7 +64,7 @@ export function createApp(
       origin: config.CLIENT_URL,
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Request-Id'],
     })
   );
 
@@ -54,7 +92,7 @@ export function createApp(
   // API Routes
   app.use('/api/auth', createAuthRouter(config, rateLimitOptions));
   app.use('/api/onboarding', createOnboardingRouter(config));
-  app.use('/api/import', createImportRouter(config));
+  app.use('/api/import', createImportRouter(config, rateLimitOptions));
   app.use('/api/timetables', createTimetableRouter(config));
   app.use('/api/exports', createExportRouter(config));
   app.use('/api/demo', createDemoRouter(config));

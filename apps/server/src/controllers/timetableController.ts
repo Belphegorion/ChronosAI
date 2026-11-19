@@ -10,6 +10,7 @@ import {
   SolverConnectionError,
   SolverTimeoutError,
 } from '../solver/timetableSolverAdapter.js';
+import { recordAuditLog } from '../utils/auditLogger.js';
 
 export async function populateTimetableDoc(timetable: any) {
   const courseIds = timetable.sessions.map((s: any) => s.courseId);
@@ -94,6 +95,16 @@ export function createTimetableController(config: EnvConfig) {
         });
 
         const { timetable, result } = await solveAndPersistTimetable(payload, config.SOLVER_URL);
+
+        await recordAuditLog({
+          institutionId,
+          userId: req.user?.userId,
+          action: 'SOLVE_TRIGGERED',
+          resourceType: 'Timetable',
+          resourceId: timetable._id?.toString(),
+          diff: { academicYear, term, status: timetable.status },
+          req,
+        });
 
         return res.status(201).json({
           message: 'Timetable solved and draft saved successfully',
@@ -278,6 +289,16 @@ export function createTimetableController(config: EnvConfig) {
       }
 
       await timetable.save();
+
+      await recordAuditLog({
+        institutionId: timetable.institutionId,
+        userId: req.user?.userId,
+        action: 'TIMETABLE_PUBLISHED',
+        resourceType: 'Timetable',
+        resourceId: timetable._id.toString(),
+        diff: { version: timetable.version, status: 'PUBLISHED' },
+        req,
+      });
 
       return res.status(200).json({
         message: 'Timetable successfully published',
@@ -657,6 +678,21 @@ export function createTimetableController(config: EnvConfig) {
       timetable.markModified('sessions');
       timetable.version = (timetable.version || 1) + 1;
       await timetable.save();
+
+      await recordAuditLog({
+        institutionId: timetable.institutionId,
+        userId: req.user?.userId,
+        action: 'SESSION_OVERRIDE',
+        resourceType: 'Timetable',
+        resourceId: timetable._id.toString(),
+        diff: {
+          scenarioType: scenario,
+          affectedCount: affectedSessions.length,
+          reassignedCount: reassignments.length,
+          version: timetable.version,
+        },
+        req,
+      });
 
       const populated = await populateTimetableDoc(timetable);
       const totalSessions = timetable.sessions.length;

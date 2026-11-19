@@ -63,6 +63,7 @@ export function parseCSV(content: string): { headers: string[]; rows: { line: nu
     const rowObj: Record<string, string> = {};
 
     headers.forEach((h, idx) => {
+      if (h === '__proto__' || h === 'constructor' || h === 'prototype') return;
       rowObj[h] = (values[idx] ?? '').trim();
     });
 

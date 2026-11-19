@@ -12,12 +12,14 @@ import {
   CourseOffering,
   DynamicHODRule,
   Institution,
+  AuditLog,
 } from '../models/index.js';
 import {
   canFitOfferingDuration,
   checkIntervalBreakStraddle,
   validateSlotIndices,
 } from '../utils/timeConfigValidator.js';
+import { recordAuditLog } from '../utils/auditLogger.js';
 import {
   DepartmentSchema,
   ProgramSchema,
@@ -1618,6 +1620,17 @@ export const createRule = async (req: Request, res: Response) => {
   }
 
   const item = await DynamicHODRule.create(parseResult.data);
+
+  await recordAuditLog({
+    institutionId: req.user?.institutionId,
+    userId: req.user?.userId,
+    action: 'RULE_CREATED',
+    resourceType: 'DynamicHODRule',
+    resourceId: item._id.toString(),
+    diff: { ruleType: item.ruleType, name: item.name, isHard: item.isHard },
+    req,
+  });
+
   res.status(201).json(item);
 };
 
@@ -1776,3 +1789,22 @@ export const updateInstitution = async (req: Request, res: Response) => {
   await institution.save();
   res.status(200).json(institution);
 };
+
+export const getAuditLogs = async (req: Request, res: Response) => {
+  const limit = Math.min(Number(req.query.limit) || 50, 200);
+  const action = req.query.action as string;
+
+  const filter: any = {};
+  if (action) {
+    filter.action = action;
+  }
+
+  const logs = await AuditLog.find(filter)
+    .sort({ timestamp: -1 })
+    .limit(limit)
+    .populate('userId', 'name email role')
+    .lean();
+
+  res.status(200).json(logs);
+};
+

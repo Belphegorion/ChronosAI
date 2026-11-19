@@ -487,7 +487,7 @@
 
   <h2>3.1 The Computational Complexity of University Timetabling</h2>
   <p>
-    The University Course Timetabling Problem (UCTP), formalized in international benchmark competitions (ITC 2007 Curriculum-Based Course Timetabling and ITC 2019 Complex Student Sectioning), is proven to be <strong>NP-hard</strong>. Given \( S \) sessions, \( E \) educators, \( V \) venues, and \( T \) timeslots, the naive search space is bounded by \( O((V 	imes T)^S) \). For a typical college with 400 weekly sessions, 40 rooms, and 40 timeslots, the search space equals \( 1600^{400} pprox 10^{1281} \)—vastly exceeding the number of atoms in the observable universe (\( 10^{80} \)).
+    The University Course Timetabling Problem (UCTP), formalized in international benchmark competitions (ITC 2007 Curriculum-Based Course Timetabling and ITC 2019 Complex Student Sectioning), is proven to be <strong>NP-hard</strong>. Given \( S \) sessions, \( E \) educators, \( V \) venues, and \( T \) timeslots, the naive search space is bounded by \( O((V \times T)^S) \). For a typical college with 400 weekly sessions, 40 rooms, and 40 timeslots, the search space equals \( 1600^{400} \approx 10^{1281} \)—vastly exceeding the number of atoms in the observable universe (\( 10^{80} \)).
   </p>
 
   <h2>3.2 Comparative Evaluation of Algorithmic Paradigms</h2>
@@ -571,10 +571,10 @@
     <li>\( c \in C \): Set of all student cohorts (classes/sections).</li>
     <li>\( t \in T \): Set of all discrete weekly timeslots (e.g., \( t \in \{0, 1, \dots, 39\} \) for 5 days &times; 8 slots).</li>
     <li>\( D(t) \in \{1, 2, 3, 4, 5\} \): Day corresponding to timeslot \( t \).</li>
-    <li>\( 	ext{dur}(s) \): Duration of session \( s \) in timeslots (e.g., 1 for lecture, 2 or 3 for practical lab).</li>
-    <li>\( 	ext{enrolled}(s) \): Total student headcount attending session \( s \).</li>
-    <li>\( 	ext{cap}(v) \): Maximum student seating capacity of venue \( v \).</li>
-    <li>\( 	ext{req\_type}(s) \in \{ 	ext{LECTURE}, 	ext{COMPUTER\_LAB}, 	ext{WET\_LAB}, 	ext{WORKSHOP} \} \).</li>
+    <li>\( \text{dur}(s) \): Duration of session \( s \) in timeslots (e.g., 1 for lecture, 2 or 3 for practical lab).</li>
+    <li>\( \text{enrolled}(s) \): Total student headcount attending session \( s \).</li>
+    <li>\( \text{cap}(v) \): Maximum student seating capacity of venue \( v \).</li>
+    <li>\( \text{req\_type}(s) \in \{ \text{LECTURE}, \text{COMPUTER\_LAB}, \text{WET\_LAB}, \text{WORKSHOP} \} \).</li>
   </ul>
 
   <h2>4.2 Decision Variables</h2>
@@ -591,7 +591,7 @@
 
   <h3>2. Absolute Educator Collision Freedom (Core Prompt Requirement)</h3>
   <p>
-    No educator can be scheduled in multiple sessions simultaneously. For any educator \( e \) and any timeslot \( 	au \), the sum of active overlapping sessions must not exceed 1:
+    No educator can be scheduled in multiple sessions simultaneously. For any educator \( e \) and any timeslot \( \tau \), the sum of active overlapping sessions must not exceed 1:
   </p>
   <pre>∑_{s ∈ S(e)} ∑_{v ∈ V} ∑_{t = max(0, τ - dur(s) + 1)}^{τ} X[s, v, t] &le; 1,   ∀ e ∈ E, ∀ τ ∈ T</pre>
 
@@ -608,7 +608,7 @@
   <pre>X[s, v, t] == 0,   if cap(v) &lt; enrolled(s)  OR  venue_type(v) ≠ req_type(s)</pre>
 
   <h3>6. Contiguous Laboratory Placement</h3>
-  <p>Multi-hour sessions (\( 	ext{dur}(s) \ge 2 \)) must begin at timeslots where the entire block completes within the same calendar day before institutional closing or lunch:</p>
+  <p>Multi-hour sessions (\( \text{dur}(s) \ge 2 \)) must begin at timeslots where the entire block completes within the same calendar day before institutional closing or lunch:</p>
   <pre>X[s, v, t] == 0,   if D(t) ≠ D(t + dur(s) - 1)</pre>
 
   <h3>7. Educator Hard Availability Blocks</h3>
@@ -1013,13 +1013,13 @@ export const DynamicHODRule = model<IDynamicHODRule>('DynamicHODRule', DynamicHO
     <tbody>
       <tr>
         <td><strong>Tier 1: Hard Clash Invariance</strong></td>
-        <td>Assert &forall; educator \( e \), &forall; timeslot \( t \): \(\sum 	ext{Sessions}(e, t) \le 1\). Zero double-booking allowed.</td>
+        <td>Assert &forall; educator \( e \), &forall; timeslot \( t \): \(\sum \text{Sessions}(e, t) \le 1\). Zero double-booking allowed.</td>
         <td>100% Pass (0 violations across 10,000 synthetic runs)</td>
         <td>&lt; 50ms</td>
       </tr>
       <tr>
         <td><strong>Tier 2: Room Capacity Bounds</strong></td>
-        <td>Assert &forall; session \( s \): \(	ext{capacity}(	ext{venue}(s)) \ge 	ext{enrolled}(s)\).</td>
+        <td>Assert &forall; session \( s \): \(\text{capacity}(\text{venue}(s)) \ge \text{enrolled}(s)\).</td>
         <td>100% Pass (No student overflow)</td>
         <td>&lt; 20ms</td>
       </tr>
@@ -1053,17 +1053,17 @@ PHASE 1: Core Solver & Mathematical Engine (Weeks 1-3)
   - Soft objective penalty weighting & benchmark validation against ITC-2007 datasets
 
 PHASE 2: Persistence & Monorepo Foundation (Weeks 4-5)
-  - Turborepo structure setup; PostgreSQL schema & Prisma ORM migrations
-  - Node.js Fastify API gateway & BullMQ background worker queue integration
-  - CSV / Excel institutional data ingestion pipeline
+  - npm workspaces monorepo setup; MongoDB 7.0 schema & Mongoose 8 repository
+  - Node.js 22 Express 5 API gateway & BullMQ background worker queue integration
+  - CSV / Excel institutional data ingestion pipeline with atomic validation
 
 PHASE 3: Neuro-Symbolic Agent & Disruption Manager (Weeks 6-7)
   - Gemini LLM agent for natural language rule parsing & MUS conflict explanations
   - Minimal-perturbation substitution graph algorithm for emergency faculty leave
-  - Automated SMS/WhatsApp and calendar (.ics) syndication engine
+  - Automated timetable syndication & multi-format export engine
 
 PHASE 4: Interactive Web Frontend (Weeks 8-10)
-  - Next.js 15 App Router matrix views (Cohort, Educator, Venue, Master)
+  - React 19 + Vite 6 dynamic matrix views (Cohort, Educator, Venue, Master)
   - Real-time drag-and-drop collision HUD with Emil Kowalski spring physics
   - High-resolution vector PDF export engine for bulletin board wall charts
 

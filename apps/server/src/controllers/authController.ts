@@ -18,6 +18,7 @@ import {
   setAuthCookies,
   clearAuthCookies,
 } from '../utils/crypto.js';
+import { recordAuditLog } from '../utils/auditLogger.js';
 
 export function generateSlug(name: string, code: string): string {
   const base = name
@@ -296,6 +297,16 @@ export function createAuthController(config: EnvConfig) {
         });
 
         setAuthCookies(res, accessToken, rawRefreshToken, isProduction);
+
+        await recordAuditLog({
+          institutionId: user.institutionId,
+          userId: user._id,
+          action: 'USER_LOGIN',
+          resourceType: 'User',
+          resourceId: user._id.toString(),
+          diff: { email: user.email, role: user.role },
+          req,
+        });
 
         res.status(200).json({
           user: {
@@ -656,6 +667,16 @@ export function createAuthController(config: EnvConfig) {
           emailVerified: false,
           passwordResetToken: inviteTokenHash,
           passwordResetExpires: expiresAt,
+        });
+
+        await recordAuditLog({
+          institutionId: req.user.institutionId,
+          userId: req.user.userId,
+          action: 'USER_INVITED',
+          resourceType: 'User',
+          resourceId: newUser._id.toString(),
+          diff: { email, role, departmentId },
+          req,
         });
 
         res.status(201).json({
