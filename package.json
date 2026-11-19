@@ -8,13 +8,15 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace=@chronosai/client",
+    "dev": "npm run dev:all",
+    "dev:client": "npm run dev --workspace=@chronosai/client",
     "dev:server": "npm run dev --workspace=@chronosai/server",
-    "dev:all": "concurrently \"npm run dev --workspace=@chronosai/server\" \"npm run dev --workspace=@chronosai/client\"",
+    "dev:all": "concurrently -n \"server,client\" -c \"blue,green\" \"npm run dev --workspace=@chronosai/server\" \"npm run dev --workspace=@chronosai/client\"",
     "build": "npm run build --workspace=@chronosai/shared-types && npm run build --workspace=@chronosai/server && npm run build --workspace=@chronosai/client",
     "typecheck": "npm run typecheck --workspace=@chronosai/shared-types && npm run typecheck --workspace=@chronosai/server && npm run typecheck --workspace=@chronosai/client",
     "lint": "eslint .",
-    "test": "npm run test --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present && npm run test:solver",
+    "test:solver": "python -m unittest discover -s apps/solver/tests",
     "ci": "npm run typecheck && npm run lint && npm run test && npm run build"
   },
   "devDependencies": {
