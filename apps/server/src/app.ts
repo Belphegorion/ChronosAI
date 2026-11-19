@@ -1,0 +1,81 @@
+import express, { type Request, type Response, type NextFunction } from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import type { EnvConfig } from '@chronosai/shared-types';
+
+export function createApp(config: EnvConfig) {
+  const app = express();
+
+  // Security Middleware
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: config.CLIENT_URL,
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+    })
+  );
+
+  // Parsing Middleware
+  app.use(express.json({ limit: '10mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+  app.use(cookieParser());
+
+  const startTime = Date.now();
+
+  // Health Endpoint
+  app.get('/health', (_req: Request, res: Response) => {
+    res.status(200).json({
+      status: 'healthy',
+      uptimeSeconds: Math.floor((Date.now() - startTime) / 1000),
+      timestamp: new Date().toISOString(),
+      version: '2.0.0',
+      environment: config.NODE_ENV,
+      services: {
+        server: 'healthy',
+      },
+    });
+  });
+
+  // Root Endpoint
+  app.get('/', (_req: Request, res: Response) => {
+    res.status(200).json({
+      name: 'ChronosAI API Gateway',
+      version: '2.0.0',
+      docs: '/api/docs',
+      health: '/health',
+    });
+  });
+
+  // 404 Handler
+  app.use((req: Request, res: Response) => {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Resource Not Found',
+      status: 404,
+      detail: `Cannot ${req.method} ${req.originalUrl}`,
+      instance: req.originalUrl,
+    });
+  });
+
+  // RFC 7807 Error Handler
+  app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
+    const status = typeof err.status === 'number' ? err.status : 500;
+    const title = err.title || (status === 500 ? 'Internal Server Error' : 'Request Error');
+    const detail = config.NODE_ENV === 'production' && status === 500
+      ? 'An unexpected internal error occurred.'
+      : err.message || 'Unknown error';
+
+    res.status(status).json({
+      type: err.type || 'https://chronosai.internal/errors/server-error',
+      title,
+      status,
+      detail,
+      instance: req.originalUrl,
+    });
+  });
+
+  return app;
+}

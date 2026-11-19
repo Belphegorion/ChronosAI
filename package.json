@@ -1,0 +1,27 @@
+{
+  "name": "chronosai-monorepo",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@chronosai/client",
+    "dev:server": "npm run dev --workspace=@chronosai/server",
+    "dev:all": "concurrently \"npm run dev --workspace=@chronosai/server\" \"npm run dev --workspace=@chronosai/client\"",
+    "build": "npm run build --workspace=@chronosai/shared-types && npm run build --workspace=@chronosai/server && npm run build --workspace=@chronosai/client",
+    "typecheck": "npm run typecheck --workspace=@chronosai/shared-types && npm run typecheck --workspace=@chronosai/server && npm run typecheck --workspace=@chronosai/client",
+    "lint": "eslint .",
+    "test": "npm run test --workspaces --if-present",
+    "ci": "npm run typecheck && npm run lint && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.20.0",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.20.1",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.24.1"
+  }
+}
