@@ -13,6 +13,7 @@ import {
   Venue,
   Educator,
   Course,
+  ElectiveBasket,
   CourseOffering,
   DynamicHODRule,
   Timetable,
@@ -42,6 +43,7 @@ export async function purgeDemoTenant(institutionId: Types.ObjectId | string): P
     Venue.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
     Educator.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
     Course.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+    ElectiveBasket.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
     CourseOffering.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
     DynamicHODRule.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
     Timetable.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
@@ -49,16 +51,33 @@ export async function purgeDemoTenant(institutionId: Types.ObjectId | string): P
 }
 
 export async function purgeExpiredDemoTenants(): Promise<number> {
+  // 1. Purge all expired demo institutions still recorded in MongoDB
   const expiredDemos = await Institution.find({
     isDemo: true,
     expiresAt: { $lte: new Date() },
   });
 
+  let count = 0;
   for (const demo of expiredDemos) {
     await purgeDemoTenant(demo._id as Types.ObjectId);
+    count++;
   }
 
-  return expiredDemos.length;
+  // 2. Cascade purge orphaned demo tenants whose Institution was already purged by MongoDB TTL
+  const demoUsers = await User.find({ email: /^demo-admin-[a-z0-9]+@chronosai\.org$/ }).setOptions({
+    skipTenantScoping: true,
+  });
+  for (const demoUser of demoUsers) {
+    if (demoUser.institutionId) {
+      const instExists = await Institution.exists({ _id: demoUser.institutionId });
+      if (!instExists) {
+        await purgeDemoTenant(demoUser.institutionId as Types.ObjectId);
+        count++;
+      }
+    }
+  }
+
+  return count;
 }
 
 export function createDemoController(config: EnvConfig) {
@@ -495,7 +514,8 @@ export function createDemoController(config: EnvConfig) {
         qualifiedCourseIds: [crsEC202._id, crsEC291._id],
       });
 
-      // 11. Course Offerings
+      // 11. Course Offerings across all 4 cohorts (Total 21 offerings)
+      // CSE-3A Offerings (8)
       const offCS301_3A = await CourseOffering.create({
         institutionId,
         courseId: crsCS301._id,
@@ -516,6 +536,36 @@ export function createDemoController(config: EnvConfig) {
         requiredVenueTypeId: vtLecture._id,
         pinnedVenueId: vLH101._id,
       });
+      const offCS303_3A = await CourseOffering.create({
+        institutionId,
+        courseId: crsCS303._id,
+        cohortId: cCSE3A._id,
+        educatorId: emp103._id,
+        sessionsPerWeek: 3,
+        sessionDurationSlots: 1,
+        requiredVenueTypeId: vtLecture._id,
+        pinnedVenueId: vLH101._id,
+      });
+      const offCS304_3A = await CourseOffering.create({
+        institutionId,
+        courseId: crsCS304._id,
+        cohortId: cCSE3A._id,
+        educatorId: emp104._id,
+        sessionsPerWeek: 2,
+        sessionDurationSlots: 1,
+        requiredVenueTypeId: vtLecture._id,
+        pinnedVenueId: vLH101._id,
+      });
+      const offCS305_3A = await CourseOffering.create({
+        institutionId,
+        courseId: crsCS305._id,
+        cohortId: cCSE3A._id,
+        educatorId: emp105._id,
+        sessionsPerWeek: 3,
+        sessionDurationSlots: 1,
+        requiredVenueTypeId: vtLecture._id,
+        pinnedVenueId: vLH101._id,
+      });
       const offCS391_3A = await CourseOffering.create({
         institutionId,
         courseId: crsCS391._id,
@@ -526,6 +576,16 @@ export function createDemoController(config: EnvConfig) {
         requiredVenueTypeId: vtLab._id,
         pinnedVenueId: vLabAI._id,
       });
+      const offCS392_3A = await CourseOffering.create({
+        institutionId,
+        courseId: crsCS392._id,
+        cohortId: cCSE3A._id,
+        educatorId: emp102._id,
+        sessionsPerWeek: 1,
+        sessionDurationSlots: 2,
+        requiredVenueTypeId: vtLab._id,
+        pinnedVenueId: vLabSft._id,
+      });
       const offCS393_3A = await CourseOffering.create({
         institutionId,
         courseId: crsCS393._id,
@@ -535,6 +595,142 @@ export function createDemoController(config: EnvConfig) {
         sessionDurationSlots: 2,
         requiredVenueTypeId: vtLab._id,
         pinnedVenueId: vLabSys._id,
+      });
+
+      // CSE-3B Offerings (7)
+      const offCS301_3B = await CourseOffering.create({
+        institutionId,
+        courseId: crsCS301._id,
+        cohortId: cCSE3B._id,
+        educatorId: emp101._id,
+        sessionsPerWeek: 2,
+        sessionDurationSlots: 1,
+        requiredVenueTypeId: vtLecture._id,
+        pinnedVenueId: vLH102._id,
+      });
+      const offCS302_3B = await CourseOffering.create({
+        institutionId,
+        courseId: crsCS302._id,
+        cohortId: cCSE3B._id,
+        educatorId: emp102._id,
+        sessionsPerWeek: 3,
+        sessionDurationSlots: 1,
+        requiredVenueTypeId: vtLecture._id,
+        pinnedVenueId: vLH102._id,
+      });
+      const offCS303_3B = await CourseOffering.create({
+        institutionId,
+        courseId: crsCS303._id,
+        cohortId: cCSE3B._id,
+        educatorId: emp103._id,
+        sessionsPerWeek: 3,
+        sessionDurationSlots: 1,
+        requiredVenueTypeId: vtLecture._id,
+        pinnedVenueId: vLH102._id,
+      });
+      const offCS304_3B = await CourseOffering.create({
+        institutionId,
+        courseId: crsCS304._id,
+        cohortId: cCSE3B._id,
+        educatorId: emp104._id,
+        sessionsPerWeek: 1,
+        sessionDurationSlots: 1,
+        requiredVenueTypeId: vtLecture._id,
+        pinnedVenueId: vLH102._id,
+      });
+      const offCS305_3B = await CourseOffering.create({
+        institutionId,
+        courseId: crsCS305._id,
+        cohortId: cCSE3B._id,
+        educatorId: emp105._id,
+        sessionsPerWeek: 1,
+        sessionDurationSlots: 1,
+        requiredVenueTypeId: vtLecture._id,
+        pinnedVenueId: vLH102._id,
+      });
+      const offCS392_3B = await CourseOffering.create({
+        institutionId,
+        courseId: crsCS392._id,
+        cohortId: cCSE3B._id,
+        educatorId: emp102._id,
+        sessionsPerWeek: 1,
+        sessionDurationSlots: 2,
+        requiredVenueTypeId: vtLab._id,
+        pinnedVenueId: vLabSft._id,
+      });
+      const offCS393_3B = await CourseOffering.create({
+        institutionId,
+        courseId: crsCS393._id,
+        cohortId: cCSE3B._id,
+        educatorId: emp103._id,
+        sessionsPerWeek: 1,
+        sessionDurationSlots: 2,
+        requiredVenueTypeId: vtLab._id,
+        pinnedVenueId: vLabSys._id,
+      });
+
+      // ECE-2A Offerings (3)
+      const offEC201_2A = await CourseOffering.create({
+        institutionId,
+        courseId: crsEC201._id,
+        cohortId: cECE2A._id,
+        educatorId: emp106._id,
+        sessionsPerWeek: 2,
+        sessionDurationSlots: 1,
+        requiredVenueTypeId: vtLecture._id,
+        pinnedVenueId: vLH201._id,
+      });
+      const offEC202_2A = await CourseOffering.create({
+        institutionId,
+        courseId: crsEC202._id,
+        cohortId: cECE2A._id,
+        educatorId: emp107._id,
+        sessionsPerWeek: 2,
+        sessionDurationSlots: 1,
+        requiredVenueTypeId: vtLecture._id,
+        pinnedVenueId: vLH201._id,
+      });
+      const offEC291_2A = await CourseOffering.create({
+        institutionId,
+        courseId: crsEC291._id,
+        cohortId: cECE2A._id,
+        educatorId: emp107._id,
+        sessionsPerWeek: 1,
+        sessionDurationSlots: 2,
+        requiredVenueTypeId: vtLecture._id,
+        pinnedVenueId: vLH201._id,
+      });
+
+      // AIML-3A Offerings (3)
+      const offCS301_AI = await CourseOffering.create({
+        institutionId,
+        courseId: crsCS301._id,
+        cohortId: cAIML3A._id,
+        educatorId: emp101._id,
+        sessionsPerWeek: 1,
+        sessionDurationSlots: 1,
+        requiredVenueTypeId: vtLab._id,
+        pinnedVenueId: vLabAI._id,
+      });
+      const offCS304_AI = await CourseOffering.create({
+        institutionId,
+        courseId: crsCS304._id,
+        cohortId: cAIML3A._id,
+        educatorId: emp104._id,
+        sessionsPerWeek: 2,
+        sessionDurationSlots: 1,
+        requiredVenueTypeId: vtLab._id,
+        pinnedVenueId: vLabAI._id,
+      });
+      const offCS391_AI = await CourseOffering.create({
+        institutionId,
+        courseId: crsCS391._id,
+        cohortId: cAIML3A._id,
+        educatorId: emp104._id,
+        sessionsPerWeek: 1,
+        sessionDurationSlots: 2,
+        requiredVenueTypeId: vtLab._id,
+        pinnedVenueId: vLabAI._id,
       });
 
       // 12. Dynamic HOD Rules
@@ -586,49 +782,49 @@ export function createDemoController(config: EnvConfig) {
       // 13. Pre-seeded PUBLISHED Timetable with all 37 verified sessions
       const sessions = [
         // CSE-3A (18 sessions)
-        { courseId: crsCS301._id, cohortId: cCSE3A._id, educatorId: emp101._id, venueId: vLH101._id, day: 1, slot: 0, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS302._id, cohortId: cCSE3A._id, educatorId: emp102._id, venueId: vLH101._id, day: 1, slot: 1, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS303._id, cohortId: cCSE3A._id, educatorId: emp103._id, venueId: vLH101._id, day: 1, slot: 2, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS391._id, cohortId: cCSE3A._id, educatorId: emp104._id, venueId: vLabAI._id, day: 1, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
-        { courseId: crsCS304._id, cohortId: cCSE3A._id, educatorId: emp104._id, venueId: vLH101._id, day: 2, slot: 0, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS301._id, cohortId: cCSE3A._id, educatorId: emp101._id, venueId: vLH101._id, day: 2, slot: 1, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS392._id, cohortId: cCSE3A._id, educatorId: emp102._id, venueId: vLabSft._id, day: 2, slot: 2, duration: 2, sessionType: 'PRACTICAL' },
-        { courseId: crsCS305._id, cohortId: cCSE3A._id, educatorId: emp105._id, venueId: vLH101._id, day: 2, slot: 5, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS303._id, cohortId: cCSE3A._id, educatorId: emp103._id, venueId: vLH101._id, day: 3, slot: 0, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS302._id, cohortId: cCSE3A._id, educatorId: emp102._id, venueId: vLH101._id, day: 3, slot: 1, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS301._id, cohortId: cCSE3A._id, educatorId: emp101._id, venueId: vLH101._id, day: 3, slot: 2, duration: 1, sessionType: 'TUTORIAL' },
-        { courseId: crsCS305._id, cohortId: cCSE3A._id, educatorId: emp105._id, venueId: vLH101._id, day: 3, slot: 4, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS304._id, cohortId: cCSE3A._id, educatorId: emp104._id, venueId: vLH101._id, day: 4, slot: 0, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS305._id, cohortId: cCSE3A._id, educatorId: emp105._id, venueId: vLH101._id, day: 4, slot: 1, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS393._id, cohortId: cCSE3A._id, educatorId: emp103._id, venueId: vLabSys._id, day: 4, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
-        { courseId: crsCS301._id, cohortId: cCSE3A._id, educatorId: emp101._id, venueId: vLH101._id, day: 5, slot: 0, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS302._id, cohortId: cCSE3A._id, educatorId: emp102._id, venueId: vLH101._id, day: 5, slot: 1, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS303._id, cohortId: cCSE3A._id, educatorId: emp103._id, venueId: vLH101._id, day: 5, slot: 2, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS301_3A._id, courseId: crsCS301._id, cohortId: cCSE3A._id, educatorId: emp101._id, venueId: vLH101._id, day: 1, slot: 0, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS302_3A._id, courseId: crsCS302._id, cohortId: cCSE3A._id, educatorId: emp102._id, venueId: vLH101._id, day: 1, slot: 1, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS303_3A._id, courseId: crsCS303._id, cohortId: cCSE3A._id, educatorId: emp103._id, venueId: vLH101._id, day: 1, slot: 2, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS391_3A._id, courseId: crsCS391._id, cohortId: cCSE3A._id, educatorId: emp104._id, venueId: vLabAI._id, day: 1, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
+        { courseOfferingId: offCS304_3A._id, courseId: crsCS304._id, cohortId: cCSE3A._id, educatorId: emp104._id, venueId: vLH101._id, day: 2, slot: 0, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS301_3A._id, courseId: crsCS301._id, cohortId: cCSE3A._id, educatorId: emp101._id, venueId: vLH101._id, day: 2, slot: 1, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS392_3A._id, courseId: crsCS392._id, cohortId: cCSE3A._id, educatorId: emp102._id, venueId: vLabSft._id, day: 2, slot: 2, duration: 2, sessionType: 'PRACTICAL' },
+        { courseOfferingId: offCS305_3A._id, courseId: crsCS305._id, cohortId: cCSE3A._id, educatorId: emp105._id, venueId: vLH101._id, day: 2, slot: 5, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS303_3A._id, courseId: crsCS303._id, cohortId: cCSE3A._id, educatorId: emp103._id, venueId: vLH101._id, day: 3, slot: 0, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS302_3A._id, courseId: crsCS302._id, cohortId: cCSE3A._id, educatorId: emp102._id, venueId: vLH101._id, day: 3, slot: 1, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS301_3A._id, courseId: crsCS301._id, cohortId: cCSE3A._id, educatorId: emp101._id, venueId: vLH101._id, day: 3, slot: 2, duration: 1, sessionType: 'TUTORIAL' },
+        { courseOfferingId: offCS305_3A._id, courseId: crsCS305._id, cohortId: cCSE3A._id, educatorId: emp105._id, venueId: vLH101._id, day: 3, slot: 4, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS304_3A._id, courseId: crsCS304._id, cohortId: cCSE3A._id, educatorId: emp104._id, venueId: vLH101._id, day: 4, slot: 0, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS305_3A._id, courseId: crsCS305._id, cohortId: cCSE3A._id, educatorId: emp105._id, venueId: vLH101._id, day: 4, slot: 1, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS393_3A._id, courseId: crsCS393._id, cohortId: cCSE3A._id, educatorId: emp103._id, venueId: vLabSys._id, day: 4, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
+        { courseOfferingId: offCS301_3A._id, courseId: crsCS301._id, cohortId: cCSE3A._id, educatorId: emp101._id, venueId: vLH101._id, day: 5, slot: 0, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS302_3A._id, courseId: crsCS302._id, cohortId: cCSE3A._id, educatorId: emp102._id, venueId: vLH101._id, day: 5, slot: 1, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS303_3A._id, courseId: crsCS303._id, cohortId: cCSE3A._id, educatorId: emp103._id, venueId: vLH101._id, day: 5, slot: 2, duration: 1, sessionType: 'LECTURE' },
 
         // CSE-3B (10 sessions)
-        { courseId: crsCS302._id, cohortId: cCSE3B._id, educatorId: emp102._id, venueId: vLH102._id, day: 1, slot: 0, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS301._id, cohortId: cCSE3B._id, educatorId: emp101._id, venueId: vLH102._id, day: 1, slot: 1, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS392._id, cohortId: cCSE3B._id, educatorId: emp102._id, venueId: vLabSft._id, day: 1, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
-        { courseId: crsCS303._id, cohortId: cCSE3B._id, educatorId: emp103._id, venueId: vLH102._id, day: 2, slot: 1, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS304._id, cohortId: cCSE3B._id, educatorId: emp104._id, venueId: vLH102._id, day: 2, slot: 2, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS393._id, cohortId: cCSE3B._id, educatorId: emp103._id, venueId: vLabSys._id, day: 2, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
-        { courseId: crsCS301._id, cohortId: cCSE3B._id, educatorId: emp101._id, venueId: vLH102._id, day: 3, slot: 0, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS305._id, cohortId: cCSE3B._id, educatorId: emp105._id, venueId: vLH102._id, day: 3, slot: 1, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS302._id, cohortId: cCSE3B._id, educatorId: emp102._id, venueId: vLH102._id, day: 4, slot: 0, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS303._id, cohortId: cCSE3B._id, educatorId: emp103._id, venueId: vLH102._id, day: 4, slot: 1, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS302_3B._id, courseId: crsCS302._id, cohortId: cCSE3B._id, educatorId: emp102._id, venueId: vLH102._id, day: 1, slot: 0, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS301_3B._id, courseId: crsCS301._id, cohortId: cCSE3B._id, educatorId: emp101._id, venueId: vLH102._id, day: 1, slot: 1, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS392_3B._id, courseId: crsCS392._id, cohortId: cCSE3B._id, educatorId: emp102._id, venueId: vLabSft._id, day: 1, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
+        { courseOfferingId: offCS303_3B._id, courseId: crsCS303._id, cohortId: cCSE3B._id, educatorId: emp103._id, venueId: vLH102._id, day: 2, slot: 1, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS304_3B._id, courseId: crsCS304._id, cohortId: cCSE3B._id, educatorId: emp104._id, venueId: vLH102._id, day: 2, slot: 2, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS393_3B._id, courseId: crsCS393._id, cohortId: cCSE3B._id, educatorId: emp103._id, venueId: vLabSys._id, day: 2, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
+        { courseOfferingId: offCS301_3B._id, courseId: crsCS301._id, cohortId: cCSE3B._id, educatorId: emp101._id, venueId: vLH102._id, day: 3, slot: 0, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS305_3B._id, courseId: crsCS305._id, cohortId: cCSE3B._id, educatorId: emp105._id, venueId: vLH102._id, day: 3, slot: 1, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS302_3B._id, courseId: crsCS302._id, cohortId: cCSE3B._id, educatorId: emp102._id, venueId: vLH102._id, day: 4, slot: 0, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS303_3B._id, courseId: crsCS303._id, cohortId: cCSE3B._id, educatorId: emp103._id, venueId: vLH102._id, day: 4, slot: 1, duration: 1, sessionType: 'LECTURE' },
 
         // ECE-2A (5 sessions)
-        { courseId: crsEC201._id, cohortId: cECE2A._id, educatorId: emp106._id, venueId: vLH201._id, day: 1, slot: 0, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsEC202._id, cohortId: cECE2A._id, educatorId: emp107._id, venueId: vLH201._id, day: 1, slot: 1, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsEC291._id, cohortId: cECE2A._id, educatorId: emp107._id, venueId: vLH201._id, day: 1, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
-        { courseId: crsEC201._id, cohortId: cECE2A._id, educatorId: emp106._id, venueId: vLH201._id, day: 2, slot: 0, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsEC202._id, cohortId: cECE2A._id, educatorId: emp105._id, venueId: vLH201._id, day: 2, slot: 1, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offEC201_2A._id, courseId: crsEC201._id, cohortId: cECE2A._id, educatorId: emp106._id, venueId: vLH201._id, day: 1, slot: 0, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offEC202_2A._id, courseId: crsEC202._id, cohortId: cECE2A._id, educatorId: emp107._id, venueId: vLH201._id, day: 1, slot: 1, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offEC291_2A._id, courseId: crsEC291._id, cohortId: cECE2A._id, educatorId: emp107._id, venueId: vLH201._id, day: 1, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
+        { courseOfferingId: offEC201_2A._id, courseId: crsEC201._id, cohortId: cECE2A._id, educatorId: emp106._id, venueId: vLH201._id, day: 2, slot: 0, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offEC202_2A._id, courseId: crsEC202._id, cohortId: cECE2A._id, educatorId: emp105._id, venueId: vLH201._id, day: 2, slot: 1, duration: 1, sessionType: 'LECTURE' },
 
         // AIML-3A (4 sessions)
-        { courseId: crsCS304._id, cohortId: cAIML3A._id, educatorId: emp104._id, venueId: vLabAI._id, day: 1, slot: 1, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS301._id, cohortId: cAIML3A._id, educatorId: emp101._id, venueId: vLabAI._id, day: 1, slot: 2, duration: 1, sessionType: 'LECTURE' },
-        { courseId: crsCS391._id, cohortId: cAIML3A._id, educatorId: emp104._id, venueId: vLabAI._id, day: 3, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
-        { courseId: crsCS304._id, cohortId: cAIML3A._id, educatorId: emp104._id, venueId: vLabAI._id, day: 4, slot: 2, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS304_AI._id, courseId: crsCS304._id, cohortId: cAIML3A._id, educatorId: emp104._id, venueId: vLabAI._id, day: 1, slot: 1, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS301_AI._id, courseId: crsCS301._id, cohortId: cAIML3A._id, educatorId: emp101._id, venueId: vLabAI._id, day: 1, slot: 2, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS391_AI._id, courseId: crsCS391._id, cohortId: cAIML3A._id, educatorId: emp104._id, venueId: vLabAI._id, day: 3, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
+        { courseOfferingId: offCS304_AI._id, courseId: crsCS304._id, cohortId: cAIML3A._id, educatorId: emp104._id, venueId: vLabAI._id, day: 4, slot: 2, duration: 1, sessionType: 'LECTURE' },
       ].map((s) => ({
         ...s,
         dayOfWeek: s.day,

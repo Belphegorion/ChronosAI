@@ -12,6 +12,7 @@ import {
   Monitor,
   ChevronDown,
   Loader2,
+  Sparkles,
 } from 'lucide-react';
 
 export const LandingPage: React.FC = () => {
@@ -95,6 +96,20 @@ export const LandingPage: React.FC = () => {
             {theme === 'light' && <Sun className="h-4 w-4" aria-hidden="true" />}
             {theme === 'dark' && <Moon className="h-4 w-4" aria-hidden="true" />}
             {theme === 'system' && <Monitor className="h-4 w-4" aria-hidden="true" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDemoClick}
+            disabled={isDemoLoading}
+            className="hidden sm:inline-flex items-center justify-center h-11 px-3.5 text-xs font-medium rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 transition-colors tactile-button disabled:opacity-60"
+          >
+            {isDemoLoading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" aria-hidden="true" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5 mr-1.5 text-amber-500" aria-hidden="true" />
+            )}
+            <span>Live Demo</span>
           </button>
 
           <Link

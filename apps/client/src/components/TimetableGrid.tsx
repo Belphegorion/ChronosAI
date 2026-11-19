@@ -720,16 +720,33 @@ const GridCell: React.FC<GridCellProps> = ({
     );
 
     if (parentSession) {
+      const isParentHighlighted = highlightedSessionIds?.includes(parentSession.id);
       return (
         <td className="p-2 border-r border-hairline last:border-r-0 bg-elevated/20 align-top">
           <div
             onClick={() => onSelectSession(parentSession)}
-            className="flex flex-col items-center justify-center h-full min-h-[68px] rounded border border-dashed border-hairline bg-elevated/40 p-2 text-center cursor-pointer hover:bg-elevated transition-colors"
+            className={`flex flex-col items-center justify-center h-full min-h-[68px] rounded border border-dashed p-2 text-center cursor-pointer transition-colors ${
+              isParentHighlighted
+                ? 'border-amber-500 bg-amber-500/10 hover:bg-amber-500/20 ring-1 ring-amber-500/50'
+                : 'border-hairline bg-elevated/40 hover:bg-elevated'
+            }`}
           >
-            <span className="font-mono text-[10px] text-primary font-bold uppercase tracking-wider">
+            <span
+              className={`font-mono text-[10px] font-bold uppercase tracking-wider ${
+                isParentHighlighted ? 'text-amber-600 dark:text-amber-400' : 'text-primary'
+              }`}
+            >
               &uarr; {parentSession.courseCode} (Contiguous)
             </span>
-            <span className="text-[10px] text-muted">Hour 2 of 2-Hr Lab</span>
+            <span
+              className={`text-[10px] ${
+                isParentHighlighted
+                  ? 'text-amber-700/80 dark:text-amber-300/80 font-medium'
+                  : 'text-muted'
+              }`}
+            >
+              {isParentHighlighted ? 'Disrupted 2-Hr Lab Block' : 'Hour 2 of 2-Hr Lab'}
+            </span>
           </div>
         </td>
       );

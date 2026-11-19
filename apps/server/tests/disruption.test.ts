@@ -114,6 +114,10 @@ describe('Autonomous Faculty/Venue Disruption Recovery Engine (/api/timetables/:
       expect(r.originalEducatorId).toBe(drKapoor!._id.toString());
       expect(r.replacementEducatorId).not.toBe(drKapoor!._id.toString());
       expect(r.replacementEducatorName).toBeDefined();
+      expect(r.courseCode).toBeDefined();
+      expect(r.cohortName).toBeDefined();
+      expect(r.dayOfWeek).toBe(2);
+      expect(r.slotIndex).toBeDefined();
     }
 
     // 4. Verify timetable in DB has been updated
@@ -361,5 +365,179 @@ describe('Autonomous Faculty/Venue Disruption Recovery Engine (/api/timetables/:
       .set('Cookie', cookies)
       .send({ scenario: 'FACULTY_ABSENCE', educatorId: 'EMP-99999', day: 1 });
     expect(notFoundEdu.status).toBe(404);
+  });
+
+  it('rejects with 422 when multiple sessions conflict at the exact same timeslot and substitute capacity is exhausted', async () => {
+    const inst = await Institution.create({
+      name: 'Constraint Bottleneck Academy',
+      code: 'CBA',
+      slug: 'cba',
+    });
+    const user = await User.create({
+      institutionId: inst._id,
+      name: 'Admin',
+      email: 'admin@cba.edu',
+      passwordHash: 'dummy',
+      role: 'ADMIN',
+      emailVerified: true,
+    });
+    const dept = await Department.create({
+      institutionId: inst._id,
+      name: 'Engineering',
+      code: 'ENG',
+    });
+    const prog = await Program.create({
+      institutionId: inst._id,
+      departmentId: dept._id,
+      name: 'B.Tech',
+      code: 'BT',
+      durationYears: 4,
+    });
+    const vt = await VenueType.create({
+      institutionId: inst._id,
+      name: 'Hall',
+      code: 'HALL',
+      isSpecialized: false,
+    });
+    const venue1 = await Venue.create({
+      institutionId: inst._id,
+      code: 'H-1',
+      name: 'Hall 1',
+      building: 'B',
+      floor: 1,
+      capacity: 50,
+      venueTypeId: vt._id,
+    });
+    const venue2 = await Venue.create({
+      institutionId: inst._id,
+      code: 'H-2',
+      name: 'Hall 2',
+      building: 'B',
+      floor: 1,
+      capacity: 50,
+      venueTypeId: vt._id,
+    });
+    const cohort1 = await Cohort.create({
+      institutionId: inst._id,
+      departmentId: dept._id,
+      programId: prog._id,
+      code: 'C-1',
+      name: 'Cohort 1',
+      academicYear: 1,
+      semester: 1,
+      section: 'A',
+      headcount: 30,
+      baseVenueId: venue1._id,
+    });
+    const cohort2 = await Cohort.create({
+      institutionId: inst._id,
+      departmentId: dept._id,
+      programId: prog._id,
+      code: 'C-2',
+      name: 'Cohort 2',
+      academicYear: 1,
+      semester: 1,
+      section: 'B',
+      headcount: 30,
+      baseVenueId: venue2._id,
+    });
+    const course = await Course.create({
+      institutionId: inst._id,
+      departmentId: dept._id,
+      code: 'CS101',
+      name: 'Intro to CS',
+      type: 'THEORY',
+      lectureHours: 3,
+      tutorialHours: 0,
+      practicalHours: 0,
+      requiredVenueTypeId: vt._id,
+    });
+    // Target educator who is scheduled for 2 sessions on day 2 slot 1
+    const targetFaculty = await Educator.create({
+      institutionId: inst._id,
+      employeeCode: 'EMP-TGT',
+      name: 'Dr. Target',
+      email: 'target@cba.edu',
+      departmentId: dept._id,
+      maxHoursPerDay: 4,
+      maxHoursPerWeek: 18,
+      qualifiedCourseIds: [course._id],
+    });
+    // ONLY ONE qualified substitute exists
+    await Educator.create({
+      institutionId: inst._id,
+      employeeCode: 'EMP-SUB',
+      name: 'Dr. Substitute',
+      email: 'sub@cba.edu',
+      departmentId: dept._id,
+      maxHoursPerDay: 4,
+      maxHoursPerWeek: 18,
+      qualifiedCourseIds: [course._id],
+    });
+
+    const timetable = await Timetable.create({
+      institutionId: inst._id,
+      academicYear: '2026-2027',
+      term: 'ODD',
+      status: 'PUBLISHED',
+      version: 1,
+      sessions: [
+        {
+          courseId: course._id,
+          cohortId: cohort1._id,
+          educatorId: targetFaculty._id,
+          venueId: venue1._id,
+          day: 2,
+          slot: 1,
+          duration: 1,
+          dayOfWeek: 2,
+          startSlotIndex: 1,
+          durationSlots: 1,
+          sessionType: 'LECTURE',
+        },
+        {
+          courseId: course._id,
+          cohortId: cohort2._id,
+          educatorId: targetFaculty._id,
+          venueId: venue2._id,
+          day: 2,
+          slot: 1,
+          duration: 1,
+          dayOfWeek: 2,
+          startSlotIndex: 1,
+          durationSlots: 1,
+          sessionType: 'LECTURE',
+        },
+      ],
+    });
+
+    const token = signAccessToken(
+      {
+        userId: user._id.toString(),
+        institutionId: inst._id.toString(),
+        role: 'ADMIN',
+      },
+      testConfig.JWT_ACCESS_SECRET
+    );
+
+    const res = await request(app)
+      .post(`/api/timetables/${timetable._id}/disrupt`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        scenario: 'FACULTY_ABSENCE',
+        educatorId: targetFaculty._id.toString(),
+        day: 2,
+      });
+
+    expect(res.status).toBe(422);
+    expect(res.body.title).toBe('Disruption Recovery Infeasible');
+    expect(res.body.affectedCount).toBe(2);
+    expect(res.body.reassignedCount).toBe(0);
+    expect(res.body.unresolvedSessions.length).toBe(1);
+
+    // Verify timetable was NOT mutated in database
+    const unmodifiedTimetable = await Timetable.findById(timetable._id).setOptions({ skipTenantScoping: true });
+    expect(unmodifiedTimetable!.version).toBe(1);
+    expect(unmodifiedTimetable!.sessions.every((s: any) => s.educatorId.toString() === targetFaculty._id.toString())).toBe(true);
   });
 });

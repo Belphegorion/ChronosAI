@@ -155,6 +155,13 @@ describe('Ephemeral Demo Sandbox Seeder & Lifecycle Suite (/api/demo/*)', () => 
     expect(timetable).not.toBeNull();
     expect(timetable?.sessions.length).toBe(37);
     expect(timetable?.status).toBe('PUBLISHED');
+
+    // Verify 21 Course Offerings seeded across all cohorts
+    const offerings = await CourseOffering.find({ institutionId: demoInstId }).setOptions({ skipTenantScoping: true });
+    expect(offerings.length).toBe(21);
+
+    // Verify all 37 sessions have courseOfferingId linked
+    expect(timetable?.sessions.every((s) => s.courseOfferingId)).toBe(true);
   });
 
   it('Test session cookies are issued and /api/auth/me verifies demo session', async () => {
@@ -329,4 +336,56 @@ describe('Ephemeral Demo Sandbox Seeder & Lifecycle Suite (/api/demo/*)', () => 
     expect(await Cohort.countDocuments({ institutionId: expiredDemo._id }).setOptions({ skipTenantScoping: true })).toBe(0);
     expect(await Institution.findById(activeDemo._id)).not.toBeNull();
   });
+
+  it('cascading TTL expiration cleanup purges orphaned demo tenant records whose Institution was dropped by MongoDB TTL index', async () => {
+    // Simulate MongoDB TTL index having already dropped the Institution document,
+    // leaving orphaned User, Cohort, Venue, and Timetable documents in the database.
+    const orphanedInstId = new Types.ObjectId();
+
+    await User.create({
+      institutionId: orphanedInstId,
+      email: 'demo-admin-orphaned99@chronosai.org',
+      passwordHash: 'dummy',
+      name: 'Orphaned Demo Admin',
+      role: 'ADMIN',
+      emailVerified: true,
+    });
+
+    await Cohort.create({
+      institutionId: orphanedInstId,
+      departmentId: new Types.ObjectId(),
+      programId: new Types.ObjectId(),
+      code: 'ORPHAN-1A',
+      name: 'Orphaned Section',
+      academicYear: 1,
+      semester: 1,
+      section: 'A',
+      headcount: 20,
+    });
+
+    await Venue.create({
+      institutionId: orphanedInstId,
+      name: 'Orphaned Room',
+      code: 'ORPHAN-LH',
+      building: 'Academic Block A',
+      capacity: 50,
+      venueTypeId: new Types.ObjectId(),
+    });
+
+    // Ensure the Institution document definitely does NOT exist
+    expect(await Institution.findById(orphanedInstId)).toBeNull();
+    expect(await User.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(1);
+    expect(await Cohort.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(1);
+    expect(await Venue.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(1);
+
+    // Run purgeExpiredDemoTenants
+    const purgedCount = await purgeExpiredDemoTenants();
+    expect(purgedCount).toBe(1);
+
+    // Verify all orphaned child collections were completely cleaned up
+    expect(await User.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(0);
+    expect(await Cohort.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(0);
+    expect(await Venue.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(0);
+  });
 });
+

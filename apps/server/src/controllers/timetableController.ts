@@ -36,7 +36,7 @@ export async function populateTimetableDoc(timetable: any) {
     const co = cohortMap.get(s.cohortId.toString());
 
     return {
-      ...s.toObject(),
+      ...(typeof s.toObject === 'function' ? s.toObject() : s),
       id: s._id?.toString() || s.id,
       courseCode: c?.code,
       courseName: c?.name,
@@ -498,7 +498,9 @@ export function createTimetableController(config: EnvConfig) {
             reassignments.push({
               sessionId: s._id?.toString() || s.id,
               day: targetDay,
+              dayOfWeek: targetDay,
               slot: sessionSlot,
+              slotIndex: sessionSlot,
               duration: sessionDur,
               courseId: s.courseId.toString(),
               type: 'FACULTY_SUBSTITUTION',
@@ -512,7 +514,9 @@ export function createTimetableController(config: EnvConfig) {
             unresolved.push({
               sessionId: s._id?.toString() || s.id,
               day: targetDay,
+              dayOfWeek: targetDay,
               slot: sessionSlot,
+              slotIndex: sessionSlot,
               courseId: s.courseId.toString(),
               reason: 'No qualified replacement educator available within hour caps and schedule bounds',
             });
@@ -571,7 +575,9 @@ export function createTimetableController(config: EnvConfig) {
             reassignments.push({
               sessionId: s._id?.toString() || s.id,
               day: targetDay,
+              dayOfWeek: targetDay,
               slot: sessionSlot,
+              slotIndex: sessionSlot,
               duration: sessionDur,
               courseId: s.courseId.toString(),
               type: 'VENUE_RELOCATION',
@@ -586,20 +592,61 @@ export function createTimetableController(config: EnvConfig) {
             unresolved.push({
               sessionId: s._id?.toString() || s.id,
               day: targetDay,
+              dayOfWeek: targetDay,
               slot: sessionSlot,
+              slotIndex: sessionSlot,
               reason: 'No available alternative venue matching venue type and capacity',
             });
           }
         }
       }
 
-      // If any could not be resolved and none were reassigned, reject with 422
-      if (unresolved.length > 0 && reassignments.length === 0) {
+      // Populate course and cohort metadata on reassignments & unresolved
+      const relCourseIds = [...new Set([...reassignments, ...unresolved].map((r) => r.courseId).filter(Boolean))];
+      const relCourses = await Course.find({ _id: { $in: relCourseIds } });
+      const relCourseMap = new Map(relCourses.map((c) => [c._id.toString(), c]));
+
+      const sessionCohortMap = new Map(
+        timetable.sessions.map((sess: any) => [
+          sess._id?.toString() || sess.id,
+          (sess.cohortId?._id ?? sess.cohortId)?.toString(),
+        ])
+      );
+      const relCohortIds = [
+        ...new Set([...reassignments, ...unresolved].map((r) => sessionCohortMap.get(r.sessionId)).filter(Boolean)),
+      ];
+      const relCohorts = await Cohort.find({ _id: { $in: relCohortIds } });
+      const relCohortMap = new Map(relCohorts.map((co) => [co._id.toString(), co]));
+
+      for (const r of reassignments) {
+        const c = relCourseMap.get(r.courseId);
+        const coId = sessionCohortMap.get(r.sessionId);
+        const co = coId ? relCohortMap.get(coId) : null;
+        r.courseCode = c?.code || 'CRS';
+        r.courseName = c?.name || 'Course';
+        r.cohortId = coId || '';
+        r.cohortCode = co?.code || 'COHORT';
+        r.cohortName = co?.name || co?.code || 'Cohort';
+      }
+
+      for (const u of unresolved) {
+        const c = relCourseMap.get(u.courseId);
+        const coId = sessionCohortMap.get(u.sessionId);
+        const co = coId ? relCohortMap.get(coId) : null;
+        u.courseCode = c?.code || 'CRS';
+        u.courseName = c?.name || 'Course';
+        u.cohortId = coId || '';
+        u.cohortCode = co?.code || 'COHORT';
+        u.cohortName = co?.name || co?.code || 'Cohort';
+      }
+
+      // If ANY affected session could not be resolved, reject with RFC 7807 422
+      if (unresolved.length > 0) {
         return res.status(422).json({
           type: 'https://chronosai.internal/errors/disruption-infeasible',
           title: 'Disruption Recovery Infeasible',
           status: 422,
-          detail: `No qualified replacement found for disrupted sessions.`,
+          detail: `No qualified replacement found for ${unresolved.length} disrupted session(s).`,
           affectedCount: affectedSessions.length,
           reassignedCount: 0,
           unresolvedSessions: unresolved,

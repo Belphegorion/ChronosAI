@@ -53,14 +53,23 @@ interface DisruptionProposal {
   retainedPercentage: number;
   reassignments: Array<{
     sessionId: string;
-    cohortName: string;
-    courseCode: string;
-    dayOfWeek: number;
-    slotIndex: number;
+    cohortName?: string;
+    cohortCode?: string;
+    courseCode?: string;
+    courseName?: string;
+    dayOfWeek?: number;
+    slotIndex?: number;
     originalEducatorId?: string;
+    originalEducatorName?: string;
     replacementEducatorId?: string;
+    replacementEducatorName?: string;
+    replacementEducatorCode?: string;
     originalVenueId?: string;
+    originalVenueCode?: string;
+    originalVenueName?: string;
     replacementVenueId?: string;
+    replacementVenueCode?: string;
+    replacementVenueName?: string;
     reason?: string;
   }>;
   newSessions: Session[];
@@ -621,7 +630,7 @@ export const WorkspacePage: React.FC = () => {
                 type="button"
                 onClick={handleClearSandbox}
                 disabled={isClearingSandbox}
-                className="tactile-button inline-flex min-h-[36px] items-center space-x-1.5 rounded-md border border-amber-600/30 bg-amber-600 text-white dark:bg-amber-500 dark:text-zinc-950 px-3.5 py-1 text-xs font-semibold hover:bg-amber-700 dark:hover:bg-amber-400 transition-colors disabled:opacity-60 shadow-xs"
+                className="tactile-button inline-flex min-h-[44px] items-center space-x-1.5 rounded-md border border-amber-600/30 bg-amber-600 text-white dark:bg-amber-500 dark:text-zinc-950 px-3.5 py-1 text-xs font-semibold hover:bg-amber-700 dark:hover:bg-amber-400 transition-colors disabled:opacity-60 shadow-xs"
               >
                 {isClearingSandbox ? (
                   <>
@@ -876,23 +885,34 @@ export const WorkspacePage: React.FC = () => {
                         Autonomous Substitutions Proposed:
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                        {disruptionProposal.reassignments.map((r, i) => (
-                          <div
-                            key={i}
-                            className="flex items-center justify-between rounded border border-hairline bg-surface p-2 text-[11px]"
-                          >
-                            <span className="font-mono font-bold text-primary">
-                              {r.courseCode} ({r.cohortName})
-                            </span>
-                            <span className="text-secondary font-mono">
-                              {r.replacementEducatorId
-                                ? `→ ${r.replacementEducatorId}`
-                                : r.replacementVenueId
-                                ? `→ ${r.replacementVenueId}`
-                                : 'Reallocated'}
-                            </span>
-                          </div>
-                        ))}
+                        {disruptionProposal.reassignments.map((r, i) => {
+                          const replFaculty =
+                            r.replacementEducatorName ||
+                            r.replacementEducatorCode ||
+                            r.replacementEducatorId;
+                          const replVenue =
+                            r.replacementVenueCode ||
+                            r.replacementVenueName ||
+                            r.replacementVenueId;
+
+                          return (
+                            <div
+                              key={i}
+                              className="flex items-center justify-between rounded border border-hairline bg-surface p-2 text-[11px]"
+                            >
+                              <span className="font-mono font-bold text-primary">
+                                {r.courseCode || 'Course'} ({r.cohortName || r.cohortCode || 'Cohort'})
+                              </span>
+                              <span className="text-secondary font-mono">
+                                {replFaculty
+                                  ? `→ ${replFaculty}`
+                                  : replVenue
+                                  ? `→ ${replVenue}`
+                                  : 'Reallocated'}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   )}

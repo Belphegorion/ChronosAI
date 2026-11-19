@@ -419,12 +419,19 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
     - Built Disruption Recovery Proposal Preview with impact & reassignment telemetry ($\ge 97\%$ preservation), substitution details, "Apply Recovery Plan" and "Reset Simulation" buttons.
     - Enhanced `TimetableGrid.tsx` with `highlightedSessionIds` prop to render amber border, focus ring, and `DISRUPTED` badge on disrupted sessions.
   - **Verification Suites (`apps/server/tests/demo-seed.test.ts`, `apps/server/tests/disruption.test.ts`, `apps/client/tests/demo-sandbox.test.tsx`)**:
-    - Server demo seed tests (5 tests): Isolated tenant creation, 4 cohorts, 7 educators, 6 venues, 37 published sessions, cookie issuance, atomic purge of all records, cross-tenant isolation.
-    - Server disruption tests (4 tests): Faculty absence substitution ($\ge 97\%$ retention invariant), venue relocation with capacity validation, RFC 7807 422 validation, IDOR protection.
-    - Client demo sandbox tests (5 tests): Landing page and login page demo triggers, 2-hour auto-expiration banner and clear sandbox purge action, faculty medical leave simulation proposal & apply, room maintenance simulation & reset.
+    - Server demo seed tests (6 tests): Isolated tenant creation, 4 cohorts, 7 educators, 6 venues, 21 course offerings, 37 published sessions with linked courseOfferingId, cookie issuance, atomic purge of all records, cross-tenant isolation, expired demo tenant purge, and cascading TTL orphan record purge.
+    - Server disruption tests (5 tests): Faculty absence substitution (>= 97% retention invariant), venue relocation with capacity validation, strict RFC 7807 422 rejection when substitute capacity is exhausted with zero partial mutation, invalid request validation, IDOR protection.
+    - Client demo sandbox tests (5 tests): Landing page (header navigation & hero CTA) and login page demo triggers, 2-hour auto-expiration banner and clear sandbox purge action (WCAG >= 44px touch target), faculty medical leave simulation proposal & apply, room maintenance simulation & reset, multi-hour practical cell disruption highlights.
+  - **Quality Assurance & Hardening Review**:
+    - **Seeded Complete Course Offerings**: Extended demo seeder to generate all 21 `CourseOffering` records across all 4 cohorts (`CSE-3A`, `CSE-3B`, `ECE-2A`, `AIML-3A`) and linked valid `courseOfferingId`s to all 37 timetable sessions, ensuring the CP-SAT solver can re-solve without missing curricular dependencies.
+    - **MongoDB TTL Orphan Leak Protection**: Hardened `purgeExpiredDemoTenants()` to cascade purge orphaned child documents across all collections when MongoDB TTL index removes the root `Institution` document.
+    - **Complete Disruption Telemetry Payload**: Injected `courseCode`, `courseName`, `cohortId`, `cohortCode`, `cohortName`, `dayOfWeek`, and `slotIndex` into reassignments and unresolved session payloads, eliminating raw ObjectId dumps in frontend disruption preview cards.
+    - **Strict All-or-Nothing Disruption Feasibility Invariant**: Enforced RFC 7807 422 rejection whenever any disrupted session cannot be resolved (`unresolved.length > 0`), preventing partial corrupt timetable mutations.
+    - **WCAG Touch Target & Contiguous Practical Cell Visuals**: Elevated "Clear Sandbox" button touch target to `min-h-[44px]` and updated `TimetableGrid.tsx` so multi-hour contiguous lab blocks accurately reflect disruption amber highlights.
   - **Verification Gates**:
     - `npm run typecheck`: Green (0 errors across `packages/shared-types`, `apps/server`, `apps/client`).
     - `npm run lint`: Green (0 errors, 0 warnings across monorepo).
-    - `npm test`: Green (231/231 tests passing across monorepo: 95 in client, 123 in server, 13 in solver).
+    - `npm test`: Green (233/233 tests passing across monorepo: 95 in client, 125 in server, 13 in solver).
     - `npm run build`: Green (all packages compiled cleanly: shared-types, server, client Vite bundle).
 - **Deviations from Plan**: None.
+
