@@ -11,7 +11,6 @@ import {
   ReactIcon,
   TailwindCSSIcon,
 } from "@/components/ui/hero-01-utils/hero-01-icons";
-import { HeroSolverSimulation } from "@/components/HeroSolverSimulation";
 
 export interface Hero01Props {
   onExploreDemo?: () => void;
@@ -206,18 +205,15 @@ export function Hero01({ onExploreDemo, isDemoLoading }: Hero01Props = {}) {
             />
           </svg>
 
-          {/* Unified Responsive Content Grid (Single DOM Instance) */}
-          <div className="relative grid grid-cols-1 md:grid-cols-[1.35fr_1fr] items-center gap-6 p-4 sm:p-6 lg:p-8 min-h-[540px]">
+          {/* Responsive Golden Ratio Content Grid */}
+          <div className="relative grid grid-cols-1 md:grid-cols-[1.618fr_minmax(0,1fr)] items-center p-4 sm:p-6 lg:p-10 min-h-[460px] sm:min-h-[520px]">
             <MainContent
               onPronounce={handlePronounce}
               onExploreDemo={onExploreDemo}
               isDemoLoading={isDemoLoading}
-              className="z-10"
+              className="z-10 max-w-2xl"
             />
-
-            <div className="z-10 flex flex-col items-center justify-center overflow-hidden p-2 sm:p-4">
-              <HeroSolverSimulation />
-            </div>
+            <div className="hidden md:block" />
           </div>
         </div>
       </div>

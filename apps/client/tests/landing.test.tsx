@@ -81,15 +81,16 @@ describe('Landing Page Specification & Motion Suite', () => {
     expect(screen.getByText(/How does ChronosAI guarantee zero (teacher clashes|educator conflicts)\?/i)).toBeInTheDocument();
   });
 
-  it('renders the Real DOM hero mini-grid solver simulation', () => {
+  it('renders the architectural golden ratio hero with pronunciation control', () => {
     renderLanding();
-    expect(screen.getByTestId('hero-solver-simulation')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /pronunciation/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/OR-Tools/i).length).toBeGreaterThanOrEqual(1);
   });
 
-  it('honours prefers-reduced-motion: reduce by immediately showing optimal conflict-free state', () => {
+  it('honours prefers-reduced-motion: reduce cleanly without layout degradation', () => {
     setMediaQueryMatch('(prefers-reduced-motion: reduce)', true);
     renderLanding();
-    expect(screen.getByText(/100% (CLASH-FREE|CONFLICT-FREE) PROVEN/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
     resetMediaQueryStore();
   });
 
