@@ -4,6 +4,7 @@ import { GraduationCap, MapPin, Users, BookOpen, FileSpreadsheet, Eye } from 'lu
 import { downloadSingleCohortCsv } from '../lib/exportEngine';
 import { downloadExportBlob } from '../lib/api';
 import { SpotlightCard } from './ui/SpotlightCard';
+import { Button } from '@/components/ui/button';
 
 interface ClassSummaryCardsProps {
   cohorts: Cohort[];
@@ -107,27 +108,27 @@ export const ClassSummaryCards: React.FC<ClassSummaryCardsProps> = ({
 
               {/* Action Buttons with minimum 44px touch targets on mobile */}
               <div className="mt-4 flex items-center space-x-2 pt-3 border-t border-hairline">
-                <button
+                <Button
+                  variant={isSelected ? "default" : "outline"}
+                  size="sm"
                   onClick={() => onSelectCohort(cohort.id)}
                   aria-label={`View schedule for ${cohort.code}`}
-                  className={`tactile-button flex-1 min-h-[44px] sm:min-h-[36px] rounded-md px-3 py-1.5 text-xs font-semibold flex items-center justify-center space-x-1.5 transition-colors ${
-                    isSelected
-                      ? 'bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 shadow-xs font-bold'
-                      : 'border border-hairline bg-elevated text-secondary hover:bg-subtle hover:text-primary'
-                  }`}
+                  className="flex-1 min-h-[44px] sm:min-h-[36px] text-xs"
                 >
-                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{isSelected ? 'Active Grid' : 'View Schedule'}</span>
-                </button>
+                </Button>
 
-                <button
+                <Button
+                  variant="outline"
+                  size="icon"
                   onClick={() => handleDownloadCohortCsv(cohort)}
                   aria-label={`Download CSV spreadsheet for ${cohort.code}`}
                   title="Download Class CSV"
-                  className="tactile-button min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-md border border-hairline bg-elevated p-2 text-secondary hover:text-primary hover:bg-subtle flex items-center justify-center"
+                  className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px]"
                 >
                   <FileSpreadsheet className="h-4 w-4 text-muted" aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             </SpotlightCard>
           );

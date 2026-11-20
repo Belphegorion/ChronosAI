@@ -18,6 +18,7 @@ import {
   Building,
   Check,
 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 interface MultiClassExportBarProps {
   cohorts: Cohort[];
@@ -147,32 +148,38 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
 
           {/* Quick Action Buttons (Minimum 44px touch targets on mobile) */}
           <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full lg:w-auto">
-            <button
+            <Button
+              variant="default"
+              size="sm"
               onClick={handleDownloadAllPdf}
               aria-label="Download All Classes Vector PDF Wall Charts"
-              className="tactile-button tactile-hover inline-flex min-h-[44px] sm:min-h-[36px] items-center justify-center space-x-1.5 rounded-md bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 px-3.5 py-2 text-xs font-bold shadow-xs hover:opacity-90"
+              className="min-h-[44px] sm:min-h-[36px] px-3.5 py-2 text-xs font-bold"
             >
               <Printer className="h-4 w-4" aria-hidden="true" />
               <span>Download All (PDF)</span>
-            </button>
+            </Button>
 
-            <button
+            <Button
+              variant="outline"
+              size="sm"
               onClick={handleDownloadMasterCsv}
               aria-label="Download Master Excel CSV for all classes"
-              className="tactile-button tactile-hover inline-flex min-h-[44px] sm:min-h-[36px] items-center justify-center space-x-1.5 rounded-md border border-hairline bg-elevated px-3.5 py-2 text-xs font-semibold text-primary hover:bg-subtle hover:border-strong"
+              className="min-h-[44px] sm:min-h-[36px] px-3.5 py-2 text-xs font-semibold"
             >
               <FileSpreadsheet className="h-4 w-4 text-secondary" aria-hidden="true" />
               <span>Master Excel (CSV)</span>
-            </button>
+            </Button>
 
-            <button
+            <Button
+              variant="outline"
+              size="sm"
               onClick={handleDownloadCurrentCsv}
               aria-label={`Download CSV for active cohort ${activeCohort.code}`}
-              className="tactile-button tactile-hover inline-flex min-h-[44px] sm:min-h-[36px] items-center justify-center space-x-1.5 rounded-md border border-hairline bg-elevated px-3 py-2 text-xs font-medium text-secondary hover:bg-subtle hover:text-primary"
+              className="min-h-[44px] sm:min-h-[36px] px-3 py-2 text-xs font-medium text-secondary"
             >
               <FileText className="h-4 w-4 text-muted" aria-hidden="true" />
               <span>{activeCohort.code} Only</span>
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -228,13 +235,15 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
                 </div>
               </div>
 
-              <button
+              <Button
+                variant="ghost"
+                size="icon"
                 onClick={onCloseModal}
                 aria-label="Close Export Center"
-                className="tactile-button rounded-md p-2 text-muted hover:text-primary hover:bg-elevated"
+                className="text-muted hover:text-primary"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
-              </button>
+              </Button>
             </div>
 
             {/* Class Summary Pills */}
@@ -405,12 +414,14 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
             </div>
 
             <div className="mt-5 flex justify-end">
-              <button
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={onCloseModal}
-                className="tactile-button w-full sm:w-auto min-h-[42px] sm:min-h-[36px] rounded-md border border-hairline bg-elevated px-4 py-2 text-xs font-semibold text-primary hover:bg-subtle"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-[36px] text-xs font-semibold"
               >
                 Close Center
-              </button>
+              </Button>
             </div>
           </div>
         </div>

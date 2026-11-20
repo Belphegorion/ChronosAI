@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { ThemeMode } from '../App';
 import { useAuth } from '../context/AuthContext';
+import { Button } from '@/components/ui/button';
 
 interface NavbarProps {
   onReSolve: () => void;
@@ -67,13 +68,13 @@ export const Navbar: React.FC<NavbarProps> = ({
     <header className="no-print sticky top-0 z-40 w-full border-b border-hairline bg-surface/95 backdrop-blur-md transition-colors duration-150">
       <div className="mx-auto flex min-h-[56px] sm:min-h-[64px] max-w-7xl items-center justify-between px-3 sm:px-6 lg:px-8 py-2 w-full min-w-0">
         {/* Brand and Mission Control Identity */}
-        <div className="flex items-center space-x-2 sm:space-x-3 min-w-0 pr-2">
+        <div className="flex items-center space-x-2 sm:space-x-3 shrink-0 pr-2">
           <Link to="/app" className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg border border-hairline bg-elevated text-primary shadow-sm hover:border-strong transition-colors">
             <Calendar className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
           </Link>
           <div className="min-w-0">
-            <div className="flex items-center space-x-1.5">
-              <span className="text-sm sm:text-base font-black tracking-tight text-primary font-sans truncate">
+            <div className="flex items-center space-x-1.5 min-w-0">
+              <span className="text-sm sm:text-base font-black tracking-tight text-primary font-sans truncate max-w-[160px] sm:max-w-[240px]">
                 {institution?.name || 'ChronosAI'}
               </span>
               <span className="rounded border border-hairline bg-elevated px-1.5 py-0.5 text-[9px] sm:text-[10px] font-mono font-semibold tracking-wider text-muted uppercase shrink-0">
@@ -87,7 +88,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Primary Navigation Links (Desktop) */}
-        <nav aria-label="Main Navigation" className="hidden md:flex items-center space-x-1 border border-hairline bg-elevated/60 rounded-lg p-1">
+        <nav aria-label="Main Navigation" className="hidden xl:flex items-center space-x-1 border border-hairline bg-elevated/60 rounded-lg p-1 shrink-0">
           <Link
             to="/app"
             className="px-2.5 py-1 text-xs font-semibold rounded text-primary hover:bg-canvas transition-colors shadow-xs"
@@ -112,7 +113,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </nav>
 
         {/* Solver Feasibility & Telemetry Status (Desktop & Tablet) */}
-        <div className="hidden lg:flex items-center space-x-3 shrink-0">
+        <div className="hidden 2xl:flex items-center space-x-3 shrink-0">
           <div
             className={`flex items-center space-x-2 rounded-full border px-3 py-1 text-xs font-mono transition-colors ${
               hasClash
@@ -158,7 +159,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {/* Consolidated Architectural Theme Switcher (Light / Dark / System) */}
-          <button
+          <Button
+            variant="outline"
+            size="icon"
             onClick={() => {
               if (theme === 'light') onToggleTheme('dark');
               else if (theme === 'dark') onToggleTheme('system');
@@ -166,37 +169,41 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
             aria-label={`Toggle theme: currently ${theme}. Click to switch.`}
             title={`Current theme: ${theme}. Click to switch.`}
-            className="tactile-button min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-md border border-hairline bg-elevated hover:bg-subtle text-primary flex items-center justify-center p-2 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-zinc-400 shrink-0"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px]"
           >
             {theme === 'light' && <Sun className="h-4 w-4 text-amber-500" aria-hidden="true" />}
             {theme === 'dark' && <Moon className="h-4 w-4 text-zinc-300" aria-hidden="true" />}
             {theme === 'system' && <Monitor className="h-4 w-4 text-secondary" aria-hidden="true" />}
-          </button>
+          </Button>
 
           {/* Re-Solve Button */}
-          <button
+          <Button
+            variant="outline"
+            size="sm"
             onClick={onReSolve}
             disabled={isSolving}
             aria-label="Re-solve schedule using Google OR-Tools CP-SAT"
-            className="tactile-button tactile-hover inline-flex min-h-[44px] sm:min-h-[36px] items-center space-x-1.5 rounded-md border border-hairline bg-elevated px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-primary hover:bg-subtle focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 disabled:opacity-50 shrink-0"
+            className="min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-3 text-xs"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 text-secondary ${isSolving ? 'animate-spin' : ''}`}
               aria-hidden="true"
             />
             <span className="hidden sm:inline">{isSolving ? 'Solving...' : 'Re-Solve'}</span>
-          </button>
+          </Button>
 
           {/* Export Timetables Primary CTA */}
-          <button
+          <Button
+            variant="default"
+            size="sm"
             onClick={onOpenExportModal}
             aria-label="Open Multi-Class Timetable Export Center"
-            className="tactile-button tactile-hover inline-flex min-h-[44px] sm:min-h-[36px] items-center space-x-1.5 rounded-md bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900 px-3 sm:px-4 py-1.5 text-xs font-semibold hover:opacity-90 focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 shadow-xs shrink-0"
+            className="min-h-[44px] sm:min-h-[36px] px-3 sm:px-4 text-xs font-semibold"
           >
             <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="font-semibold whitespace-nowrap">Export</span>
             <span className="hidden sm:inline font-semibold">Timetables</span>
-          </button>
+          </Button>
 
           {/* User Profile & Menu Badge */}
           {user && (

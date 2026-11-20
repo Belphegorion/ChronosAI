@@ -9,6 +9,7 @@ import { OnboardingPage } from '../pages/OnboardingPage';
 import { WorkspacePage } from '../pages/WorkspacePage';
 import { SettingsPage } from '../pages/SettingsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
+import Demo from '../components/ui/demo';
 import {
   PublicOnlyRoute,
   OnboardingGuard,
@@ -99,6 +100,9 @@ export const AppRoutes: React.FC = () => {
           </WorkspaceGuard>
         }
       />
+
+      {/* Component UI Demo Route */}
+      <Route path="/demo" element={<Demo />} />
 
       {/* Fallback 404 Route */}
       <Route path="*" element={<NotFoundPage />} />
