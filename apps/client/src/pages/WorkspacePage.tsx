@@ -99,6 +99,8 @@ export const WorkspacePage: React.FC = () => {
   const [isDisrupting, setIsDisrupting] = useState(false);
   const [disruptionProposal, setDisruptionProposal] = useState<DisruptionProposal | null>(null);
 
+  const hasSchedule = timetables.length > 0 || sessions.length > 0;
+
   const mainContainerRef = useRef<HTMLDivElement>(null);
   const isAdmin = user?.role === 'ADMIN';
 
@@ -589,10 +591,10 @@ export const WorkspacePage: React.FC = () => {
     const count = disruptionProposal.reassignedCount;
     const scenarioName =
       disruptionProposal.scenario === 'FACULTY_ABSENCE'
-        ? 'Faculty Medical Leave'
-        : 'Room Maintenance';
+        ? 'Educator Absence'
+        : 'Venue Maintenance';
     setNotification(
-      `Recovery plan applied: ${count} sessions successfully reassigned for ${scenarioName}. Schedule 100% clash-free.`
+      `Recovery plan applied: ${count} sessions successfully reassigned for ${scenarioName}. Schedule 100% zero-conflict.`
     );
     setDisruptionProposal(null);
   };
@@ -610,15 +612,16 @@ export const WorkspacePage: React.FC = () => {
         <aside
           role="region"
           aria-label="Demo Sandbox Status"
-          className="no-print w-full border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 sm:px-6 lg:px-8 text-xs text-amber-900 dark:text-amber-200 transition-colors"
+          className="no-print w-full border-b border-hairline bg-surface/80 backdrop-blur-sm px-4 py-2 sm:px-6 lg:px-8 text-xs text-secondary transition-colors"
         >
           <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2.5">
             <div className="flex items-center space-x-2.5">
-              <span className="flex h-2.5 w-2.5 rounded-full bg-amber-500 animate-pulse" aria-hidden="true" />
-              <div className="flex flex-wrap items-center gap-2 font-medium">
-                <span className="font-bold tracking-tight">Demo Campus Sandbox (Auto-expires in 2 hours)</span>
+              <span className="flex h-2 w-2 rounded-full bg-amber-500 animate-pulse" aria-hidden="true" />
+              <div className="flex flex-wrap items-center gap-2 font-mono text-2xs">
+                <span className="font-semibold text-primary uppercase tracking-wider">Demo Campus Sandbox</span>
+                <span className="text-muted">(Auto-expires in 2h)</span>
                 {institution?.code && (
-                  <span className="rounded bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider">
+                  <span className="rounded border border-hairline bg-elevated px-2 py-0.5 font-bold uppercase tracking-wider text-primary">
                     {institution.code}
                   </span>
                 )}
@@ -630,7 +633,7 @@ export const WorkspacePage: React.FC = () => {
                 type="button"
                 onClick={handleClearSandbox}
                 disabled={isClearingSandbox}
-                className="tactile-button inline-flex min-h-[44px] items-center space-x-1.5 rounded-md border border-amber-600/30 bg-amber-600 text-white dark:bg-amber-500 dark:text-zinc-950 px-3.5 py-1 text-xs font-semibold hover:bg-amber-700 dark:hover:bg-amber-400 transition-colors disabled:opacity-60 shadow-xs"
+                className="tactile-button inline-flex min-h-[44px] items-center space-x-1.5 rounded-md border border-hairline bg-elevated text-primary px-3.5 py-1 text-2xs font-mono uppercase tracking-wider hover:bg-surface hover:border-strong transition-colors disabled:opacity-60 shadow-xs"
               >
                 {isClearingSandbox ? (
                   <>
@@ -639,7 +642,7 @@ export const WorkspacePage: React.FC = () => {
                   </>
                 ) : (
                   <>
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Trash2 className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
                     <span>Clear Sandbox &amp; Sign Up</span>
                   </>
                 )}
@@ -662,7 +665,8 @@ export const WorkspacePage: React.FC = () => {
       />
 
       {/* Main Interactive Workspace */}
-      <main ref={mainContainerRef} className="flex-1 pb-16">
+      <main id="main-content" tabIndex={-1} ref={mainContainerRef} className="flex-1 pb-16 w-full max-w-full overflow-x-hidden">
+        <h1 className="sr-only">ChronosAI Collegiate Timetable &amp; Disruption Operating System</h1>
         {/* Dynamic Notification Banner */}
         {notification && (
           <div className="no-print mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-3">
@@ -695,8 +699,8 @@ export const WorkspacePage: React.FC = () => {
           />
         )}
 
-        {/* Architectural Empty State when no timetables exist */}
-        {!isLoading && timetables.length === 0 && (
+        {/* Architectural Empty State when no timetables or sessions exist */}
+        {!isLoading && !hasSchedule && (
           <div className="mx-auto max-w-3xl px-4 py-12 sm:py-16 text-center">
             <div className="rounded-2xl border border-hairline bg-surface p-8 sm:p-12 shadow-sm">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-hairline bg-elevated text-primary shadow-xs mb-6">
@@ -708,20 +712,20 @@ export const WorkspacePage: React.FC = () => {
               <p className="mt-3 text-xs sm:text-sm text-secondary max-w-lg mx-auto leading-relaxed">
                 Your academic configuration is ready, but no timetable drafts or published versions exist yet for{' '}
                 <span className="font-semibold text-primary">{institution?.name || 'this institution'}</span>.
-                Trigger the Google OR-Tools CP-SAT solver to compute an optimal, clash-free schedule.
+                Trigger the Google OR-Tools CP-SAT solver to compute an optimal, conflict-free schedule.
               </p>
               <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
                 <button
                   onClick={handleReSolve}
                   disabled={isSolving}
-                  className="tactile-button w-full sm:w-auto inline-flex items-center justify-center space-x-2 rounded-lg bg-primary px-5 py-2.5 text-xs font-bold text-canvas hover:opacity-90 transition-opacity shadow-sm disabled:opacity-50"
+                  className="tactile-button w-full sm:w-auto inline-flex items-center justify-center space-x-2 rounded-md bg-primary px-5 py-2.5 text-xs font-bold text-canvas hover:opacity-90 transition-opacity shadow-sm disabled:opacity-50 min-h-[44px]"
                 >
                   <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{isSolving ? 'Solving Constraints...' : 'Generate Clash-Free Timetable'}</span>
+                  <span>{isSolving ? 'Solving Constraints...' : 'Generate Conflict-Free Timetable'}</span>
                 </button>
                 <Link
                   to="/onboarding"
-                  className="tactile-button w-full sm:w-auto inline-flex items-center justify-center space-x-2 rounded-lg border border-hairline bg-elevated px-4 py-2.5 text-xs font-semibold text-secondary hover:text-primary hover:border-strong transition-colors"
+                  className="tactile-button w-full sm:w-auto inline-flex items-center justify-center space-x-2 rounded-md border border-hairline bg-elevated px-4 py-2.5 text-xs font-semibold text-secondary hover:text-primary hover:border-strong transition-colors min-h-[44px]"
                 >
                   <Sliders className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
                   <span>Edit Setup</span>
@@ -734,7 +738,7 @@ export const WorkspacePage: React.FC = () => {
         {/* Timetable Version Switcher Bar & Publish Controls (When timetables exist) */}
         {!isLoading && timetables.length > 0 && (
           <div className="no-print mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-hairline bg-surface p-3 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-md border border-hairline bg-surface p-3 shadow-xs">
               <div className="flex flex-wrap items-center gap-2.5">
                 <label
                   htmlFor="timetable-version-select"
@@ -747,7 +751,7 @@ export const WorkspacePage: React.FC = () => {
                   id="timetable-version-select"
                   value={selectedTimetableId || ''}
                   onChange={(e) => handleSelectVersion(e.target.value)}
-                  className="min-h-[34px] rounded-md border border-hairline bg-elevated px-2.5 py-1 text-xs font-semibold text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                  className="min-h-[36px] rounded-md border border-hairline bg-elevated px-2.5 py-1 text-xs font-semibold text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
                 >
                   {timetables.map((t) => {
                     const tid = t._id?.toString() || t.id;
@@ -762,12 +766,12 @@ export const WorkspacePage: React.FC = () => {
                 </select>
 
                 {selectedTimetable?.status === 'PUBLISHED' ? (
-                  <span className="inline-flex items-center space-x-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  <span className="inline-flex items-center space-x-1 rounded border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-2xs font-semibold text-emerald-600 dark:text-emerald-400">
                     <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>Published (Official)</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center space-x-1 rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                  <span className="inline-flex items-center space-x-1 rounded border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-2xs font-semibold text-amber-600 dark:text-amber-400">
                     <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
                     <span>Draft Working Version</span>
                   </span>
@@ -779,7 +783,7 @@ export const WorkspacePage: React.FC = () => {
                 <button
                   onClick={handlePublishTimetable}
                   disabled={isPublishing}
-                  className="tactile-button inline-flex items-center justify-center space-x-1.5 rounded-md bg-emerald-600 dark:bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 dark:hover:bg-emerald-600 transition-colors shadow-xs disabled:opacity-50"
+                  className="tactile-button inline-flex items-center justify-center space-x-1.5 rounded-md bg-emerald-600 dark:bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 dark:hover:bg-emerald-600 transition-colors shadow-xs disabled:opacity-50 min-h-[44px]"
                 >
                   <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{isPublishing ? 'Publishing...' : 'Publish Timetable'}</span>
@@ -789,25 +793,25 @@ export const WorkspacePage: React.FC = () => {
           </div>
         )}
 
-        {/* Autonomous Disruption Simulation Engine Bar (When timetables exist) */}
-        {!isLoading && timetables.length > 0 && (
+        {/* Autonomous Disruption Simulation Engine Bar (When schedule exists) */}
+        {!isLoading && hasSchedule && (
           <section
             aria-label="Autonomous Disruption Simulation Engine"
             className="no-print mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-3"
           >
-            <div className="rounded-lg border border-hairline bg-surface p-3.5 sm:p-4 shadow-xs space-y-3">
+            <div className="rounded-md border border-hairline bg-surface p-3.5 sm:p-4 shadow-xs space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-hairline pb-2.5">
                 <div className="flex items-center space-x-2">
                   <Zap className="h-4 w-4 text-amber-500 shrink-0" aria-hidden="true" />
                   <h3 className="text-xs font-bold uppercase tracking-wider text-primary font-mono">
                     Disruption Simulation Engine
                   </h3>
-                  <span className="rounded bg-elevated border border-hairline px-2 py-0.5 font-mono text-[10px] text-muted font-bold">
+                  <span className="rounded bg-elevated border border-hairline px-2 py-0.5 font-mono text-3xs text-muted font-bold">
                     Invariant ≥ 97% Retained
                   </span>
                 </div>
-                <p className="text-[11px] text-muted">
-                  Simulate emergency faculty absences or venue maintenance to trigger autonomous recovery.
+                <p className="text-2xs text-muted">
+                  Simulate emergency educator absences or venue maintenance to trigger autonomous recovery.
                 </p>
               </div>
 
@@ -816,29 +820,29 @@ export const WorkspacePage: React.FC = () => {
                   type="button"
                   onClick={() => handleSimulateDisruption('FACULTY_ABSENCE')}
                   disabled={isDisrupting}
-                  className="tactile-button inline-flex min-h-[40px] items-center space-x-2 rounded-lg border border-hairline bg-elevated px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-surface hover:border-strong transition-colors disabled:opacity-50"
+                  className="tactile-button inline-flex min-h-[44px] items-center space-x-2 rounded-md border border-hairline bg-elevated px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-surface hover:border-strong transition-colors disabled:opacity-50"
                 >
                   <UserX className="h-3.5 w-3.5 text-amber-500 shrink-0" aria-hidden="true" />
-                  <span>Simulate Medical Leave</span>
-                  <span className="font-mono text-[10px] text-muted">(Dr. Vikram Kapoor, Tue)</span>
+                  <span>Simulate Educator Absence</span>
+                  <span className="font-mono text-3xs text-muted">(Dr. Vikram Kapoor, Tue)</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleSimulateDisruption('VENUE_UNAVAILABLE')}
                   disabled={isDisrupting}
-                  className="tactile-button inline-flex min-h-[40px] items-center space-x-2 rounded-lg border border-hairline bg-elevated px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-surface hover:border-strong transition-colors disabled:opacity-50"
+                  className="tactile-button inline-flex min-h-[44px] items-center space-x-2 rounded-md border border-hairline bg-elevated px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-surface hover:border-strong transition-colors disabled:opacity-50"
                 >
                   <Wrench className="h-3.5 w-3.5 text-amber-500 shrink-0" aria-hidden="true" />
-                  <span>Simulate Room Maintenance</span>
-                  <span className="font-mono text-[10px] text-muted">(LAB-AI, Mon)</span>
+                  <span>Simulate Venue Maintenance</span>
+                  <span className="font-mono text-3xs text-muted">(LAB-AI, Mon)</span>
                 </button>
 
                 {disruptionProposal && (
                   <button
                     type="button"
                     onClick={handleResetDisruption}
-                    className="tactile-button inline-flex min-h-[40px] items-center space-x-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-semibold text-secondary hover:text-primary transition-colors"
+                    className="tactile-button inline-flex min-h-[44px] items-center space-x-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-semibold text-secondary hover:text-primary transition-colors"
                   >
                     <RotateCcw className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
                     <span>Reset Simulation</span>
@@ -922,8 +926,8 @@ export const WorkspacePage: React.FC = () => {
           </section>
         )}
 
-        {/* Active Schedule Components (When timetables exist) */}
-        {!isLoading && timetables.length > 0 && (
+        {/* Active Schedule Components (When schedule exists) */}
+        {!isLoading && hasSchedule && (
           <>
             {/* Multi-Class Timetable Download & Export Strip (Core Feature) */}
             <MultiClassExportBar
@@ -986,9 +990,9 @@ export const WorkspacePage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 text-secondary">
             <span className="font-bold text-primary">ChronosAI Academic OS</span>
             <span>&bull;</span>
-            <span>Zero-Clash Workspace</span>
+            <span>Zero-Conflict Workspace</span>
           </div>
-          <div className="font-mono text-[10px] sm:text-[11px] text-muted text-center sm:text-right">
+          <div className="font-mono text-3xs sm:text-2xs text-muted text-center sm:text-right">
             React 19 &bull; TypeScript &bull; OR-Tools CP-SAT
           </div>
         </div>

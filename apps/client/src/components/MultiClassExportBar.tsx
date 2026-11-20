@@ -62,7 +62,7 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
       } else {
         downloadAllClassesPrintable(cohorts, sessions);
       }
-      showNotice(`Generated printable vector wall charts for all ${cohorts.length} classes!`);
+      showNotice(`Generated printable vector wall charts for all ${cohorts.length} cohorts!`);
     } catch (err: any) {
       showNotice(`Export failed: ${err.message || 'Error generating PDF'}`);
     }
@@ -78,7 +78,7 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
       } else {
         downloadMasterCsv(cohorts, sessions);
       }
-      showNotice(`Downloaded master spreadsheet for all ${cohorts.length} classes (.CSV)!`);
+      showNotice(`Downloaded master spreadsheet for all ${cohorts.length} cohorts (.CSV)!`);
     } catch (err: any) {
       showNotice(`Export failed: ${err.message || 'Error generating CSV'}`);
     }
@@ -133,7 +133,7 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-primary font-mono">
-                  Multi-Class Batch Export
+                  Multi-Cohort Batch Export
                 </span>
                 <span className="rounded bg-elevated border border-hairline px-2 py-0.5 font-mono text-[9px] sm:text-[10px] font-semibold text-muted">
                   {cohorts.length} Cohorts Loaded

@@ -168,7 +168,7 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
             Dynamic HOD Rules & Optimization Preferences
           </h2>
           <p className="text-xs text-secondary mt-1">
-            Specify department-level scheduling invariants and calibrate soft ergonomics (faculty idle gaps, student study pacing).
+            Specify department-level scheduling invariants and calibrate soft ergonomics (educator idle gaps, student study pacing).
           </p>
         </div>
 
@@ -205,7 +205,7 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
                 <span>Contiguous Multi-Hour Blocks</span>
               </div>
               <p className="text-[11px] text-secondary mt-1 leading-relaxed">
-                Enforces unbroken consecutive periods for laboratories and workshops in the same room.
+                Enforces unbroken consecutive sessions for laboratories and workshops in the same venue.
               </p>
             </div>
             <button
@@ -360,7 +360,7 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
                   onChange={(e) => setNewRule((p) => ({ ...p, educatorId: e.target.value }))}
                   className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
                 >
-                  <option value="">All Faculty</option>
+                  <option value="">All Educators</option>
                   {educators.map((ed) => (
                     <option key={ed._id || ed.id} value={ed._id || ed.id}>
                       {ed.name} ({ed.employeeCode})
@@ -397,7 +397,7 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
 
         {rules.length === 0 ? (
           <p className="text-xs text-muted font-mono p-3 rounded bg-elevated/20 text-center">
-            Zero active HOD policies. The solver will use standard clash-free constraints.
+            Zero active HOD policies. The solver will use standard zero-conflict constraints.
           </p>
         ) : (
           <div className="divide-y divide-hairline">
@@ -459,7 +459,7 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
               className="w-full accent-primary cursor-pointer"
             />
             <p className="text-[11px] text-muted">
-              Pulls teaching periods together to eliminate awkward 3-hour dead waiting periods between lectures.
+              Pulls teaching sessions together to eliminate awkward 3-hour dead waiting periods between lectures.
             </p>
           </div>
 
@@ -483,15 +483,15 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
               className="w-full accent-primary cursor-pointer"
             />
             <p className="text-[11px] text-muted">
-              Distributes periods evenly across the week rather than stacking 6 hard lectures on a single day.
+              Distributes sessions evenly across the week rather than stacking 6 hard lectures on a single day.
             </p>
           </div>
 
-          {/* Slider 3: Faculty Preferred Timeslots */}
+          {/* Slider 3: Educator Preferred Timeslots */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs">
               <label htmlFor="honor-pref-slider" className="font-semibold text-primary">
-                Faculty Preferred Timeslots
+                Educator Preferred Timeslots
               </label>
               <span className="font-mono font-bold text-primary">{softWeights.honorPreferences} / 100</span>
             </div>
@@ -507,7 +507,7 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
               className="w-full accent-primary cursor-pointer"
             />
             <p className="text-[11px] text-muted">
-              Accommodates morning/afternoon teacher preferences where feasible without compromising hard invariants.
+              Accommodates morning/afternoon educator preferences where feasible without compromising hard invariants.
             </p>
           </div>
         </div>

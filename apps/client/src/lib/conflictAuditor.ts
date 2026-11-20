@@ -94,7 +94,7 @@ export function auditSchedule(sessions: Session[], timeConfig?: any): ConflictAu
           id: `e-clash-${session.id}-${existingE[0]}`,
           type: 'EDUCATOR_CLASH',
           severity: 'HARD',
-          message: `CRITICAL: ${session.educatorName} is double-booked on ${dayName} at [${timeLabel}] across multiple classes!`,
+          message: `CRITICAL: ${session.educatorName} has a collision on ${dayName} at [${timeLabel}] across multiple classes!`,
           involvedSessionIds: [...existingE, session.id],
         });
       }
@@ -109,7 +109,7 @@ export function auditSchedule(sessions: Session[], timeConfig?: any): ConflictAu
           id: `v-clash-${session.id}-${existingV[0]}`,
           type: 'VENUE_CLASH',
           severity: 'HARD',
-          message: `VENUE COLLISION: ${session.venueName} double-booked on ${dayName} at [${timeLabel}].`,
+          message: `VENUE COLLISION: ${session.venueName} has a collision on ${dayName} at [${timeLabel}].`,
           involvedSessionIds: [...existingV, session.id],
         });
       }

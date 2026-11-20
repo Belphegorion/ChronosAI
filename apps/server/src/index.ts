@@ -5,12 +5,10 @@ import { validateEnv } from '@chronosai/shared-types';
 import mongoose from 'mongoose';
 import { createApp } from './app.js';
 
-// Load environment variables from .env (cwd or monorepo root)
+// Load .env from the working directory, then fill missing values from the monorepo root.
 dotenv.config();
-if (!process.env.MONGODB_URI) {
-  const rootEnv = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../.env');
-  dotenv.config({ path: rootEnv });
-}
+const rootEnv = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../.env');
+dotenv.config({ path: rootEnv });
 
 // Fail fast if required environment variables are missing or invalid
 const config = validateEnv(process.env);

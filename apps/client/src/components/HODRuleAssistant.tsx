@@ -10,8 +10,8 @@ interface HODRuleAssistantProps {
 
 const QUICK_PROMPTS = [
   'Contiguous 2-Hr AI Lab on Thursday',
-  'Prof. Sharma Friday Research Day Off',
-  'Morning 09:00 Core CS Lecture Only',
+  'Dr. Vikram Kapoor Friday Research Day Off',
+  'Morning 09:00 Core CS Session Only',
 ];
 
 export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
@@ -27,7 +27,7 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
     if (!promptInput.trim()) return;
 
     onAddRulePrompt(promptInput);
-    setFeedback(`Gemini AI Parsed & Injected: "${promptInput}". Verified with CP-SAT solver!`);
+    setFeedback(`AI Assistant Parsed & Injected: "${promptInput}". Verified with CP-SAT solver!`);
     setPromptInput('');
 
     setTimeout(() => setFeedback(null), 5000);
@@ -50,11 +50,11 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
               <h3 className="text-sm font-bold text-primary flex flex-wrap items-center gap-1.5">
                 <span>Dynamic HOD Constraints</span>
                 <span className="rounded bg-elevated border border-hairline px-1.5 py-0.5 font-mono text-[9px] font-semibold text-muted uppercase">
-                  Neuro-Symbolic
+                  Optimization Rules
                 </span>
               </h3>
               <p className="text-xs text-muted">
-                Inject contiguous 2-hr double lectures, temporal day blackouts, or quotas conversationally.
+                Inject contiguous 2-hr practical labs, educator day off requests, or room constraints conversationally.
               </p>
             </div>
           </div>
@@ -83,7 +83,7 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
             <button
               type="submit"
               aria-label="Inject rule into CP-SAT solver"
-              className="tactile-button tactile-hover absolute right-1.5 min-h-[36px] rounded-md bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 px-3.5 py-1.5 text-xs font-bold hover:opacity-90 flex items-center space-x-1"
+              className="tactile-button tactile-hover absolute right-1.5 min-h-[44px] sm:min-h-[36px] rounded-md bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 px-3.5 py-1.5 text-xs font-bold hover:opacity-90 flex items-center space-x-1"
             >
               <span>Inject</span>
               <Send className="h-3 w-3" aria-hidden="true" />
@@ -98,7 +98,7 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
                 key={qp}
                 type="button"
                 onClick={() => handleApplyQuickPrompt(qp)}
-                className="tactile-button rounded border border-hairline bg-elevated px-2 py-1 text-[11px] text-secondary hover:border-strong hover:text-primary transition-colors"
+                className="tactile-button min-h-[44px] sm:min-h-[30px] rounded border border-hairline bg-elevated px-2.5 py-1 text-xs sm:text-[11px] text-secondary hover:border-strong hover:text-primary transition-colors inline-flex items-center"
               >
                 + {qp}
               </button>

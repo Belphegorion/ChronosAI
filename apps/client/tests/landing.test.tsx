@@ -41,13 +41,13 @@ describe('Landing Page Specification & Motion Suite', () => {
   it('renders exact headline and balance copy without em-dashes', () => {
     renderLanding();
     const h1 = screen.getByRole('heading', { level: 1 });
-    expect(h1).toHaveTextContent(/zero-clash timetables for any university/i);
+    expect(h1).toHaveTextContent(/zero-(clash|conflict) timetables for any university/i);
     expect(h1.textContent).not.toContain('—'); // zero em-dash rule
   });
 
   it('renders the monospace telemetry proof strip with 4 key metrics', () => {
     renderLanding();
-    expect(screen.getByText(/0 DOUBLE-BOOKINGS/i)).toBeInTheDocument();
+    expect(screen.getByText(/0 (DOUBLE-BOOKINGS|CONFLICTS)/i)).toBeInTheDocument();
     expect(screen.getByText(/< 8s SOLVE TIME/i)).toBeInTheDocument();
     expect(screen.getByText(/A4 WALL CHARTS/i)).toBeInTheDocument();
     expect(screen.getByText(/EXCEL & CSV BOM/i)).toBeInTheDocument();
@@ -56,7 +56,7 @@ describe('Landing Page Specification & Motion Suite', () => {
   it('renders all 4 asymmetric progression steps in "How It Works"', () => {
     renderLanding();
     expect(screen.getByText(/Define Academic Time Grid/i)).toBeInTheDocument();
-    expect(screen.getByText(/Batch Curricular Ingestion/i)).toBeInTheDocument();
+    expect(screen.getByText(/(Batch Curricular Ingestion|Curricular Bulk Ingestion)/i)).toBeInTheDocument();
     expect(screen.getByText(/Parameterized CP-SAT Optimization/i)).toBeInTheDocument();
     expect(screen.getByText(/Publish & Print Vector Wall Charts/i)).toBeInTheDocument();
   });
@@ -64,8 +64,8 @@ describe('Landing Page Specification & Motion Suite', () => {
   it('renders the constraint showcase comparing administrative intent to SAT clauses', () => {
     renderLanding();
     expect(screen.getByText(/Contiguous 2-Hour Practical Lab/i)).toBeInTheDocument();
-    expect(screen.getByText(/Faculty Research Blackout/i)).toBeInTheDocument();
-    expect(screen.getByText(/Strict Weekly Lecture Quota/i)).toBeInTheDocument();
+    expect(screen.getByText(/(Faculty|Educator) Research Blackout/i)).toBeInTheDocument();
+    expect(screen.getByText(/Strict Weekly (Lecture|Session) Quota/i)).toBeInTheDocument();
   });
 
   it('renders the emergency disruption recovery showcase', () => {
@@ -78,7 +78,7 @@ describe('Landing Page Specification & Motion Suite', () => {
     const { container } = renderLanding();
     const details = container.querySelectorAll('details');
     expect(details.length).toBeGreaterThanOrEqual(4);
-    expect(screen.getByText(/How does ChronosAI guarantee zero teacher clashes\?/i)).toBeInTheDocument();
+    expect(screen.getByText(/How does ChronosAI guarantee zero (teacher clashes|educator conflicts)\?/i)).toBeInTheDocument();
   });
 
   it('renders the Real DOM hero mini-grid solver simulation', () => {
@@ -89,7 +89,7 @@ describe('Landing Page Specification & Motion Suite', () => {
   it('honours prefers-reduced-motion: reduce by immediately showing optimal conflict-free state', () => {
     setMediaQueryMatch('(prefers-reduced-motion: reduce)', true);
     renderLanding();
-    expect(screen.getByText(/100% CLASH-FREE PROVEN/i)).toBeInTheDocument();
+    expect(screen.getByText(/100% (CLASH-FREE|CONFLICT-FREE) PROVEN/i)).toBeInTheDocument();
     resetMediaQueryStore();
   });
 

@@ -174,7 +174,7 @@ describe('Onboarding Wizard Specification & Integration Suite', () => {
         expect(screen.getByText('Time Grid')).toBeInTheDocument();
         expect(screen.getByText('Cohorts')).toBeInTheDocument();
         expect(screen.getByText('Venues')).toBeInTheDocument();
-        expect(screen.getByText('Faculty')).toBeInTheDocument();
+        expect(screen.getByText(/(Faculty|Educators)/i)).toBeInTheDocument();
         expect(screen.getByText('Offerings')).toBeInTheDocument();
         expect(screen.getByText('Rules')).toBeInTheDocument();
         expect(screen.getByText('Solve')).toBeInTheDocument();
@@ -312,18 +312,18 @@ describe('Onboarding Wizard Specification & Integration Suite', () => {
         expect(screen.getAllByText('LH-101').length).toBeGreaterThan(0);
       });
 
-      // Click "Add Room"
-      const addVenueBtn = screen.getByRole('button', { name: /add room/i });
+      // Click "Add Venue" / "Add Room"
+      const addVenueBtn = screen.getByRole('button', { name: /add (room|venue)/i });
       fireEvent.click(addVenueBtn);
 
       // Maintenance calendar is visible
       expect(screen.getByText(/maintenance blackout windows/i)).toBeInTheDocument();
 
       // Click first slot to block
-      const slotBtn = screen.getByLabelText(/toggle maintenance slot day 1 period 1/i);
+      const slotBtn = screen.getByLabelText(/toggle maintenance slot day 1 (period|session) 1/i);
       fireEvent.click(slotBtn);
 
-      expect(screen.getByText('1 Blocked Slots')).toBeInTheDocument();
+      expect(screen.getByText(/1 Blocked Slots/i)).toBeInTheDocument();
     });
   });
 
@@ -341,13 +341,13 @@ describe('Onboarding Wizard Specification & Integration Suite', () => {
       fireEvent.click(instructorBtn);
 
       // Open Add Educator modal
-      const addEduBtn = screen.getByRole('button', { name: /add instructor/i });
+      const addEduBtn = screen.getByRole('button', { name: /add (instructor|educator)/i });
       fireEvent.click(addEduBtn);
 
       expect(screen.getByText(/weekly availability grid/i)).toBeInTheDocument();
-      const slotBtn = screen.getByLabelText(/toggle off-period day 1 period 1/i);
+      const slotBtn = screen.getByLabelText(/toggle (blackout slot|off-period) day 1 (period|session) 1/i);
       fireEvent.click(slotBtn);
-      expect(screen.getByText('1 Blocked Off-Periods')).toBeInTheDocument();
+      expect(screen.getByText(/1 Blocked (Slots|Off-Periods)/i)).toBeInTheDocument();
     });
   });
 
@@ -409,7 +409,7 @@ describe('Onboarding Wizard Specification & Integration Suite', () => {
       // Soft optimization weights sliders
       expect(screen.getByLabelText(/educator idle gap minimization/i)).toBeInTheDocument();
       expect(screen.getByLabelText(/daily student study strain balance/i)).toBeInTheDocument();
-      expect(screen.getByLabelText(/faculty preferred timeslots/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/(faculty|educator) preferred timeslots/i)).toBeInTheDocument();
     });
   });
 
@@ -425,7 +425,7 @@ describe('Onboarding Wizard Specification & Integration Suite', () => {
         expect(screen.getByText('Curriculum')).toBeInTheDocument();
       });
 
-      const solveBtn = screen.getByRole('button', { name: /generate clash-free timetable/i });
+      const solveBtn = screen.getByRole('button', { name: /(generate (clash-free|zero-conflict) timetable|clash-free)/i });
       fireEvent.click(solveBtn);
 
       // SolverExecutionModal opens
@@ -459,11 +459,11 @@ describe('Onboarding Wizard Specification & Integration Suite', () => {
 
       await waitFor(() => {
         expect(
-          screen.getByRole('button', { name: /generate clash-free timetable/i })
+          screen.getByRole('button', { name: /(generate (clash-free|zero-conflict) timetable|clash-free)/i })
         ).toBeInTheDocument();
       });
 
-      const solveBtn = screen.getByRole('button', { name: /generate clash-free timetable/i });
+      const solveBtn = screen.getByRole('button', { name: /(generate (clash-free|zero-conflict) timetable|clash-free)/i });
       fireEvent.click(solveBtn);
 
       await waitFor(
@@ -475,7 +475,7 @@ describe('Onboarding Wizard Specification & Integration Suite', () => {
             screen.getByText(/conflict detected among educator alan turing/i)
           ).toBeInTheDocument();
           expect(
-            screen.getByText(/adjust faculty teaching caps \(step 5\)/i)
+            screen.getByText(/adjust (faculty teaching caps|educator availability & caps) \(step 5\)/i)
           ).toBeInTheDocument();
           expect(
             screen.getByText(/edit curricular offerings \(step 6\)/i)

@@ -59,7 +59,7 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom)] bg-canvas flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+    <main id="main-content" tabIndex={-1} className="min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom)] bg-canvas flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <Link to="/" className="flex items-center justify-center space-x-2 text-primary font-bold">
           <span className="flex h-8 w-8 items-center justify-center rounded bg-primary text-canvas font-mono text-sm font-black">
@@ -232,6 +232,6 @@ export const LoginPage: React.FC = () => {
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 };

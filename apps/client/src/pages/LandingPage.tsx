@@ -10,10 +10,14 @@ import {
   Sun,
   Moon,
   Monitor,
-  ChevronDown,
   Loader2,
   Sparkles,
+  Cpu,
+  ShieldCheck,
+  Layers,
+  Zap,
 } from 'lucide-react';
+import { SpotlightCard, AccordionItem } from '../components/ui';
 
 export const LandingPage: React.FC = () => {
   const { demoLogin } = useAuth();
@@ -129,34 +133,34 @@ export const LandingPage: React.FC = () => {
       </nav>
 
       {/* Main Content Surfaces */}
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1">
         {/* 2.1 Hero Section */}
         <section aria-labelledby="hero-title" className="py-12 sm:py-20 lg:py-24 border-b border-hairline">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
               {/* Left Column: 7 cols */}
               <div className="lg:col-span-7 flex flex-col items-start space-y-6">
-                <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded-full border border-hairline bg-surface text-xs font-mono text-secondary">
+                <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded border border-hairline bg-surface text-xs font-mono text-secondary">
                   <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
-                  <span>OR-TOOLS CP-SAT • ZERO-CLASH GUARANTEED</span>
+                  <span>OR-TOOLS CP-SAT • ZERO-CONFLICT GUARANTEED</span>
                 </div>
 
                 <h1
                   id="hero-title"
                   className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-primary leading-[1.1] text-balance"
                 >
-                  Zero-clash timetables for any university.
+                  Zero-conflict timetables for any university.
                 </h1>
 
                 <p className="text-base sm:text-lg text-secondary leading-relaxed max-w-2xl text-pretty">
-                  Configure your term, input faculty and courses, and solve complex multi-department schedules in
+                  Configure your term, input educators and courses, and solve complex multi-department schedules in
                   seconds. Mathematically guaranteed conflict-free.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 pt-2">
                   <Link
                     to="/signup"
-                    className="inline-flex items-center justify-center h-12 px-6 text-sm font-semibold rounded-lg bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors tactile-button shadow-sm group"
+                    className="inline-flex items-center justify-center h-12 px-6 text-sm font-semibold rounded-md bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors tactile-button shadow-sm group"
                   >
                     <span>Start free setup</span>
                     <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
@@ -166,7 +170,7 @@ export const LandingPage: React.FC = () => {
                     type="button"
                     onClick={handleDemoClick}
                     disabled={isDemoLoading}
-                    className="inline-flex items-center justify-center h-12 px-6 text-sm font-semibold rounded-lg border border-hairline bg-surface text-primary hover:bg-elevated transition-colors tactile-button disabled:opacity-60"
+                    className="inline-flex items-center justify-center h-12 px-6 text-sm font-semibold rounded-md border border-hairline bg-surface text-primary hover:bg-elevated transition-colors tactile-button disabled:opacity-60"
                   >
                     {isDemoLoading ? (
                       <>
@@ -200,25 +204,37 @@ export const LandingPage: React.FC = () => {
         </section>
 
         {/* 2.2 Proof Strip */}
-        <section aria-label="Institutional Proof Telemetry" className="border-b border-hairline bg-surface/50 py-4">
+        <section aria-label="Institutional Proof Telemetry" className="border-b border-hairline bg-surface/50 py-6">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center font-mono text-xs sm:text-sm">
-              <div className="p-2 border border-hairline/60 rounded bg-canvas/40">
-                <span className="font-bold text-primary">[ 0 DOUBLE-BOOKINGS ]</span>
-                <p className="text-[10px] text-muted font-sans mt-0.5">Faculty & room invariants guaranteed</p>
-              </div>
-              <div className="p-2 border border-hairline/60 rounded bg-canvas/40">
-                <span className="font-bold text-primary">[ &lt; 8s SOLVE TIME ]</span>
-                <p className="text-[10px] text-muted font-sans mt-0.5">CP-SAT branch-and-bound pruning</p>
-              </div>
-              <div className="p-2 border border-hairline/60 rounded bg-canvas/40">
-                <span className="font-bold text-primary">[ A4 WALL CHARTS ]</span>
-                <p className="text-[10px] text-muted font-sans mt-0.5">Dean signatories & official seal</p>
-              </div>
-              <div className="p-2 border border-hairline/60 rounded bg-canvas/40">
-                <span className="font-bold text-primary">[ EXCEL &amp; CSV BOM ]</span>
-                <p className="text-[10px] text-muted font-sans mt-0.5">Instant SIS &amp; ERP syndication</p>
-              </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 font-mono text-xs sm:text-sm">
+              <SpotlightCard className="p-3.5 text-left border-hairline/80 bg-canvas/40">
+                <div className="flex items-center space-x-2 text-primary">
+                  <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" aria-hidden="true" />
+                  <span className="font-bold text-xs">[ 0 CONFLICTS PROVEN ]</span>
+                </div>
+                <p className="text-3xs text-muted font-sans mt-1">Educator & venue invariants guaranteed</p>
+              </SpotlightCard>
+              <SpotlightCard className="p-3.5 text-left border-hairline/80 bg-canvas/40">
+                <div className="flex items-center space-x-2 text-primary">
+                  <Zap className="h-4 w-4 text-accent shrink-0" aria-hidden="true" />
+                  <span className="font-bold text-xs">[ &lt; 8s SOLVE TIME ]</span>
+                </div>
+                <p className="text-3xs text-muted font-sans mt-1">CP-SAT branch-and-bound pruning</p>
+              </SpotlightCard>
+              <SpotlightCard className="p-3.5 text-left border-hairline/80 bg-canvas/40">
+                <div className="flex items-center space-x-2 text-primary">
+                  <Layers className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+                  <span className="font-bold text-xs">[ A4 WALL CHARTS ]</span>
+                </div>
+                <p className="text-3xs text-muted font-sans mt-1">Dean signatories & official seal</p>
+              </SpotlightCard>
+              <SpotlightCard className="p-3.5 text-left border-hairline/80 bg-canvas/40">
+                <div className="flex items-center space-x-2 text-primary">
+                  <Cpu className="h-4 w-4 text-secondary shrink-0" aria-hidden="true" />
+                  <span className="font-bold text-xs">[ EXCEL &amp; CSV BOM ]</span>
+                </div>
+                <p className="text-3xs text-muted font-sans mt-1">Instant SIS &amp; ERP syndication</p>
+              </SpotlightCard>
             </div>
           </div>
         </section>
@@ -237,7 +253,7 @@ export const LandingPage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              <div className="border border-hairline bg-surface p-6 rounded-xl flex flex-col justify-between">
+              <div className="border border-hairline bg-surface p-6 rounded-md flex flex-col justify-between">
                 <div>
                   <div className="font-mono text-xs font-bold text-muted mb-4">STEP 01</div>
                   <h3 className="text-base font-bold text-primary mb-2">Define Academic Time Grid</h3>
@@ -245,25 +261,25 @@ export const LandingPage: React.FC = () => {
                     Set teaching days, slot duration (30/45/50/60 min), and break boundaries for lunch and recess.
                   </p>
                 </div>
-                <div className="mt-6 pt-4 border-t border-hairline font-mono text-[10px] text-muted">
+                <div className="mt-6 pt-4 border-t border-hairline font-mono text-3xs text-muted">
                   Dynamic Days &bull; Custom Breaks
                 </div>
               </div>
 
-              <div className="border border-hairline bg-surface p-6 rounded-xl flex flex-col justify-between">
+              <div className="border border-hairline bg-surface p-6 rounded-md flex flex-col justify-between">
                 <div>
                   <div className="font-mono text-xs font-bold text-muted mb-4">STEP 02</div>
-                  <h3 className="text-base font-bold text-primary mb-2">Batch Curricular Ingestion</h3>
+                  <h3 className="text-base font-bold text-primary mb-2">Curricular Bulk Ingestion</h3>
                   <p className="text-xs text-secondary leading-relaxed">
-                    Upload departments, faculty workloads, venue capacities, and course offerings via CSV or table editor.
+                    Upload departments, educator workloads, venue capacities, and course offerings via CSV or table editor.
                   </p>
                 </div>
-                <div className="mt-6 pt-4 border-t border-hairline font-mono text-[10px] text-muted">
+                <div className="mt-6 pt-4 border-t border-hairline font-mono text-3xs text-muted">
                   Atomic Rollback &bull; Row Validation
                 </div>
               </div>
 
-              <div className="border border-hairline bg-surface p-6 rounded-xl flex flex-col justify-between">
+              <div className="border border-hairline bg-surface p-6 rounded-md flex flex-col justify-between">
                 <div>
                   <div className="font-mono text-xs font-bold text-muted mb-4">STEP 03</div>
                   <h3 className="text-base font-bold text-primary mb-2">Parameterized CP-SAT Optimization</h3>
@@ -271,12 +287,12 @@ export const LandingPage: React.FC = () => {
                     Google OR-Tools compiles all hard rules into Boolean variables, delivering provably optimal schedules.
                   </p>
                 </div>
-                <div className="mt-6 pt-4 border-t border-hairline font-mono text-[10px] text-muted">
+                <div className="mt-6 pt-4 border-t border-hairline font-mono text-3xs text-muted">
                   0.0% Optimality Gap &bull; Fast MUS
                 </div>
               </div>
 
-              <div className="border border-hairline bg-surface p-6 rounded-xl flex flex-col justify-between">
+              <div className="border border-hairline bg-surface p-6 rounded-md flex flex-col justify-between">
                 <div>
                   <div className="font-mono text-xs font-bold text-muted mb-4">STEP 04</div>
                   <h3 className="text-base font-bold text-primary mb-2">Publish &amp; Print Vector Wall Charts</h3>
@@ -284,7 +300,7 @@ export const LandingPage: React.FC = () => {
                     Distribute verified schedules across campus portals or generate multi-class A4 landscape vector PDFs.
                   </p>
                 </div>
-                <div className="mt-6 pt-4 border-t border-hairline font-mono text-[10px] text-muted">
+                <div className="mt-6 pt-4 border-t border-hairline font-mono text-3xs text-muted">
                   Print Ready &bull; UTF-8 CSV
                 </div>
               </div>
@@ -307,54 +323,54 @@ export const LandingPage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="border border-hairline bg-surface p-5 rounded-xl shadow-sm">
+              <div className="border border-hairline bg-surface p-5 rounded-md shadow-sm">
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-elevated text-secondary font-medium">
+                  <span className="text-3xs font-mono px-2 py-0.5 rounded bg-elevated text-secondary font-medium">
                     CONTIGUOUS_BLOCK
                   </span>
-                  <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold">HARD INVARIANT</span>
+                  <span className="text-3xs font-mono text-emerald-600 dark:text-emerald-400 font-semibold">HARD INVARIANT</span>
                 </div>
                 <h3 className="text-sm font-bold text-primary mb-1">Contiguous 2-Hour Practical Lab</h3>
                 <p className="text-xs text-secondary italic mb-4">
-                  "Merge Thursday AI Lab into an unbroken 2-hour double period."
+                  "Merge Thursday AI Lab into an unbroken 2-hour continuous session."
                 </p>
-                <div className="rounded bg-canvas p-3 border border-hairline font-mono text-[11px] text-primary">
+                <div className="rounded bg-canvas p-3 border border-hairline font-mono text-2xs text-primary">
                   X[s, v, t] == 1 &rArr; X[s&apos;, v, t+1] == 1
-                  <div className="text-[9px] text-muted mt-1">(t+1 &notin; Break_Slots)</div>
+                  <div className="text-3xs text-muted mt-1">(t+1 &notin; Break_Slots)</div>
                 </div>
               </div>
 
-              <div className="border border-hairline bg-surface p-5 rounded-xl shadow-sm">
+              <div className="border border-hairline bg-surface p-5 rounded-md shadow-sm">
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-elevated text-secondary font-medium">
-                    FACULTY_BLACKOUT
+                  <span className="text-3xs font-mono px-2 py-0.5 rounded bg-elevated text-secondary font-medium">
+                    EDUCATOR_BLACKOUT
                   </span>
-                  <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold">HARD INVARIANT</span>
+                  <span className="text-3xs font-mono text-emerald-600 dark:text-emerald-400 font-semibold">HARD INVARIANT</span>
                 </div>
-                <h3 className="text-sm font-bold text-primary mb-1">Faculty Research Blackout</h3>
+                <h3 className="text-sm font-bold text-primary mb-1">Educator Research Blackout</h3>
                 <p className="text-xs text-secondary italic mb-4">
                   "Prof. Sharma has zero classes on Wednesday for departmental research."
                 </p>
-                <div className="rounded bg-canvas p-3 border border-hairline font-mono text-[11px] text-primary">
+                <div className="rounded bg-canvas p-3 border border-hairline font-mono text-2xs text-primary">
                   &sum; X[Sharma, v, t &isin; Wed] == 0
-                  <div className="text-[9px] text-muted mt-1">&forall; v &isin; Venues, &forall; t &isin; Wednesday</div>
+                  <div className="text-3xs text-muted mt-1">&forall; v &isin; Venues, &forall; t &isin; Wednesday</div>
                 </div>
               </div>
 
-              <div className="border border-hairline bg-surface p-5 rounded-xl shadow-sm">
+              <div className="border border-hairline bg-surface p-5 rounded-md shadow-sm">
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-elevated text-secondary font-medium">
+                  <span className="text-3xs font-mono px-2 py-0.5 rounded bg-elevated text-secondary font-medium">
                     WEEKLY_QUOTA
                   </span>
-                  <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold">HARD INVARIANT</span>
+                  <span className="text-3xs font-mono text-emerald-600 dark:text-emerald-400 font-semibold">HARD INVARIANT</span>
                 </div>
-                <h3 className="text-sm font-bold text-primary mb-1">Strict Weekly Lecture Quota</h3>
+                <h3 className="text-sm font-bold text-primary mb-1">Strict Weekly Session Quota</h3>
                 <p className="text-xs text-secondary italic mb-4">
-                  "Exactly 5 lectures of Mathematics per week distributed across days."
+                  "Exactly 5 sessions of Mathematics per week distributed across days."
                 </p>
-                <div className="rounded bg-canvas p-3 border border-hairline font-mono text-[11px] text-primary">
+                <div className="rounded bg-canvas p-3 border border-hairline font-mono text-2xs text-primary">
                   &sum; X[Math, d, t] == 5 &and; &forall;d: &sum; X &le; 2
-                  <div className="text-[9px] text-muted mt-1">Balanced daily spread guaranteed</div>
+                  <div className="text-3xs text-muted mt-1">Balanced daily spread guaranteed</div>
                 </div>
               </div>
             </div>
@@ -367,20 +383,20 @@ export const LandingPage: React.FC = () => {
             <div className="max-w-2xl mb-12">
               <span className="font-mono text-xs uppercase text-muted tracking-wider">Fault Tolerance &bull; Disruption Recovery</span>
               <h2 id="disruptions-title" className="text-2xl sm:text-4xl font-bold tracking-tight text-primary mt-1 text-balance">
-                Zero-perturbation emergency faculty substitution
+                Zero-perturbation emergency educator substitution
               </h2>
               <p className="text-secondary text-sm sm:text-base mt-2 text-pretty">
-                When faculty call in sick, ChronosAI reassigns certified substitutes with minimal schedule disruption.
+                When educators call in sick, ChronosAI reassigns certified substitutes with minimal schedule disruption.
               </p>
             </div>
 
-            <div className="border border-hairline bg-surface rounded-xl p-6">
+            <div className="border border-hairline bg-surface rounded-md p-6">
               {/* Segmented Controller */}
               <div className="flex items-center space-x-2 border-b border-hairline pb-4 mb-6">
                 <button
                   type="button"
                   onClick={() => setActiveTab('before')}
-                  className={`min-h-[44px] px-4 py-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                  className={`min-h-[44px] px-4 py-2.5 rounded-md text-xs font-semibold transition-colors ${
                     activeTab === 'before'
                       ? 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/30'
                       : 'text-secondary hover:text-primary'
@@ -391,7 +407,7 @@ export const LandingPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setActiveTab('after')}
-                  className={`min-h-[44px] px-4 py-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                  className={`min-h-[44px] px-4 py-2.5 rounded-md text-xs font-semibold transition-colors ${
                     activeTab === 'after'
                       ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                       : 'text-secondary hover:text-primary'
@@ -403,7 +419,7 @@ export const LandingPage: React.FC = () => {
 
               {activeTab === 'before' ? (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-lg border border-red-500/30 bg-red-500/5 text-xs">
+                  <div className="p-4 rounded-md border border-red-500/30 bg-red-500/5 text-xs">
                     <span className="font-bold text-red-600 dark:text-red-400">DISRUPTION DETECTED: </span>
                     Emergency medical leave filed for <span className="font-semibold text-primary">Dr. Vikram Kapoor</span>.
                     Two core laboratory sessions in CSE-3A are unstaffed.
@@ -411,34 +427,34 @@ export const LandingPage: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-mono">
                     <div className="p-3 border border-red-500/30 bg-canvas rounded">
                       <div className="font-bold text-red-500">CS304: Database Systems Lab</div>
-                      <div className="text-muted text-[11px] mt-1">Thursday 14:00 - 16:00 &bull; LAB-2</div>
+                      <div className="text-muted text-2xs mt-1">Thursday 14:00 - 16:00 &bull; LAB-2</div>
                       <div className="text-red-600 font-semibold mt-2">Status: UNSTAFFED</div>
                     </div>
                     <div className="p-3 border border-red-500/30 bg-canvas rounded">
                       <div className="font-bold text-red-500">CS304: DBMS Section B</div>
-                      <div className="text-muted text-[11px] mt-1">Friday 10:00 - 12:00 &bull; LAB-1</div>
+                      <div className="text-muted text-2xs mt-1">Friday 10:00 - 12:00 &bull; LAB-1</div>
                       <div className="text-red-600 font-semibold mt-2">Status: UNSTAFFED</div>
                     </div>
                   </div>
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-lg border border-emerald-500/30 bg-emerald-500/5 text-xs">
+                  <div className="p-4 rounded-md border border-emerald-500/30 bg-emerald-500/5 text-xs">
                     <span className="font-bold text-emerald-600 dark:text-emerald-400">GRAPH RESOLUTION COMPLETE: </span>
                     Reassigned to certified substitute <span className="font-semibold text-primary">Prof. Neha Sharma</span>.
-                    Zero displaced sessions. Faculty workload limits respected.
+                    Zero displaced sessions. Educator workload limits respected.
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-mono">
                     <div className="p-3 border border-emerald-500/30 bg-canvas rounded">
                       <div className="font-bold text-primary">CS304: Database Systems Lab</div>
-                      <div className="text-muted text-[11px] mt-1">Thursday 14:00 - 16:00 &bull; LAB-2</div>
+                      <div className="text-muted text-2xs mt-1">Thursday 14:00 - 16:00 &bull; LAB-2</div>
                       <div className="text-emerald-600 dark:text-emerald-400 font-semibold mt-2">
                         Substitute: Prof. Neha Sharma (Certified)
                       </div>
                     </div>
                     <div className="p-3 border border-emerald-500/30 bg-canvas rounded">
                       <div className="font-bold text-primary">CS304: DBMS Section B</div>
-                      <div className="text-muted text-[11px] mt-1">Friday 10:00 - 12:00 &bull; LAB-1</div>
+                      <div className="text-muted text-2xs mt-1">Friday 10:00 - 12:00 &bull; LAB-1</div>
                       <div className="text-emerald-600 dark:text-emerald-400 font-semibold mt-2">
                         Substitute: Prof. Neha Sharma (Certified)
                       </div>
@@ -459,21 +475,21 @@ export const LandingPage: React.FC = () => {
                 Publication-ready A4 vector wall charts
               </h2>
               <p className="text-secondary text-sm sm:text-base mt-2 text-pretty">
-                Official institutional letterhead, Dean signatories, and room-level clarity ready for noticeboards.
+                Official institutional letterhead, Dean signatories, and venue-level clarity ready for noticeboards.
               </p>
             </div>
 
-            <div className="border border-hairline bg-surface p-6 rounded-xl shadow-sm">
-              <div className="border border-hairline rounded-lg p-5 bg-canvas font-mono text-xs">
+            <div className="border border-hairline bg-surface p-6 rounded-md shadow-sm">
+              <div className="border border-hairline rounded-md p-5 bg-canvas font-mono text-xs">
                 {/* Header Letterhead */}
                 <div className="text-center border-b border-hairline pb-4 mb-4">
                   <div className="font-bold text-sm tracking-wide text-primary">APEX INSTITUTE OF TECHNOLOGY</div>
-                  <div className="text-[10px] text-muted">Department of Computer Science &bull; Academic Year 2026-2027 (Odd Semester)</div>
+                  <div className="text-3xs text-muted">Department of Computer Science &bull; Academic Year 2026-2027 (Odd Semester)</div>
                   <div className="text-xs font-semibold text-secondary mt-1">CLASS TIMETABLE: B.Tech CSE &bull; SECTION 3A</div>
                 </div>
 
                 {/* Sample Grid Preview */}
-                <div className="grid grid-cols-5 gap-2 text-center text-[10px] mb-4">
+                <div className="grid grid-cols-5 gap-2 text-center text-3xs mb-4">
                   <div className="p-2 border border-hairline bg-surface rounded">
                     <span className="font-bold block">MON 09:00</span>
                     <span className="text-muted">CS301 &bull; LH-101</span>
@@ -497,7 +513,7 @@ export const LandingPage: React.FC = () => {
                 </div>
 
                 {/* Attestation Block */}
-                <div className="flex justify-between items-end pt-4 border-t border-hairline text-[9px] text-muted">
+                <div className="flex justify-between items-end pt-4 border-t border-hairline text-3xs text-muted">
                   <div>Generated via ChronosAI CP-SAT &bull; Provably Conflict-Free</div>
                   <div className="text-right">
                     <div className="font-semibold text-primary">Dean (Academic Affairs)</div>
@@ -519,54 +535,43 @@ export const LandingPage: React.FC = () => {
               </h2>
             </div>
 
-            <div className="space-y-4 max-w-3xl">
-              <details className="group border border-hairline bg-surface p-4 rounded-xl cursor-pointer">
-                <summary className="font-semibold text-sm text-primary flex items-center justify-between list-none min-h-[44px] py-1">
-                  <span>How does ChronosAI guarantee zero teacher clashes?</span>
-                  <ChevronDown className="h-4 w-4 text-muted group-open:rotate-180 transition-transform" aria-hidden="true" />
-                </summary>
-                <p className="text-xs text-secondary leading-relaxed mt-3 pt-3 border-t border-hairline">
-                  ChronosAI formulates scheduling as an exact Boolean Satisfiability (SAT) constraint program solved by
-                  Google OR-Tools CP-SAT. Teacher double-booking is modeled as a strict hard invariant: the sum of active
-                  sessions for any teacher in any timeslot must never exceed 1.
-                </p>
-              </details>
+            <div className="space-y-3 max-w-3xl">
+              <AccordionItem
+                id="faq-1"
+                title="How does ChronosAI guarantee zero educator conflicts?"
+                defaultOpen={true}
+              >
+                ChronosAI formulates scheduling as an exact Boolean Satisfiability (SAT) constraint program solved by
+                Google OR-Tools CP-SAT. Educator collision is modeled as a strict hard invariant: the sum of active
+                sessions for any educator in any timeslot must never exceed 1.
+              </AccordionItem>
 
-              <details className="group border border-hairline bg-surface p-4 rounded-xl cursor-pointer">
-                <summary className="font-semibold text-sm text-primary flex items-center justify-between list-none min-h-[44px] py-1">
-                  <span>Can our university configure custom slot lengths and break times?</span>
-                  <ChevronDown className="h-4 w-4 text-muted group-open:rotate-180 transition-transform" aria-hidden="true" />
-                </summary>
-                <p className="text-xs text-secondary leading-relaxed mt-3 pt-3 border-t border-hairline">
-                  Yes. In the academic setup wizard, you configure teaching days (e.g. 5 or 6 days), day start times,
-                  slot minutes (30, 45, 50, or 60 minutes), and lunch or tea break intervals. The solver automatically
-                  adapts to forbidden break boundaries.
-                </p>
-              </details>
+              <AccordionItem
+                id="faq-2"
+                title="Can our university configure custom slot lengths and break times?"
+              >
+                Yes. In the academic setup wizard, you configure teaching days (e.g. 5 or 6 days), day start times,
+                slot minutes (30, 45, 50, or 60 minutes), and lunch or tea break intervals. The solver automatically
+                adapts to forbidden break boundaries.
+              </AccordionItem>
 
-              <details className="group border border-hairline bg-surface p-4 rounded-xl cursor-pointer">
-                <summary className="font-semibold text-sm text-primary flex items-center justify-between list-none min-h-[44px] py-1">
-                  <span>How does the CSV import handle formatting errors?</span>
-                  <ChevronDown className="h-4 w-4 text-muted group-open:rotate-180 transition-transform" aria-hidden="true" />
-                </summary>
-                <p className="text-xs text-secondary leading-relaxed mt-3 pt-3 border-t border-hairline">
-                  The batch ingestion engine validates all rows in memory before persisting any record. If an error is
-                  found, the entire transaction is rolled back and row-level diagnostics (line number, column, and exact
-                  violation) are returned with downloadable error reports.
-                </p>
-              </details>
+              <AccordionItem
+                id="faq-3"
+                title="How does the CSV import handle formatting errors?"
+              >
+                The bulk ingestion engine validates all rows in memory before persisting any record. If an error is
+                found, the entire transaction is rolled back and row-level diagnostics (line number, column, and exact
+                violation) are returned with downloadable error reports.
+              </AccordionItem>
 
-              <details className="group border border-hairline bg-surface p-4 rounded-xl cursor-pointer">
-                <summary className="font-semibold text-sm text-primary flex items-center justify-between list-none min-h-[44px] py-1">
-                  <span>Can department heads adjust rules without writing code?</span>
-                  <ChevronDown className="h-4 w-4 text-muted group-open:rotate-180 transition-transform" aria-hidden="true" />
-                </summary>
-                <p className="text-xs text-secondary leading-relaxed mt-3 pt-3 border-t border-hairline">
-                  Yes. Department heads (HODs) can toggle pre-built policies or type natural-language instructions (such
-                  as "No lectures on Wednesday afternoon for Prof. Rao") which compile into solver constraints via our
-                  neuro-symbolic pipeline.
-                </p>
-              </details>
+              <AccordionItem
+                id="faq-4"
+                title="Can department heads adjust rules without writing code?"
+              >
+                Yes. Department heads (HODs) can toggle pre-built policies or type natural-language instructions (such
+                as "No sessions on Wednesday afternoon for Prof. Rao") which compile into solver constraints via our
+                neuro-symbolic pipeline.
+              </AccordionItem>
             </div>
           </div>
         </section>
@@ -575,7 +580,7 @@ export const LandingPage: React.FC = () => {
         <section aria-labelledby="cta-title" className="py-16 sm:py-20 bg-surface text-center">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col items-center">
             <h2 id="cta-title" className="text-2xl sm:text-3xl font-bold tracking-tight text-primary text-balance">
-              Ready to eliminate timetable clashes forever?
+              Ready to eliminate timetable conflicts forever?
             </h2>
             <p className="text-secondary text-xs sm:text-sm mt-2 max-w-xl text-pretty">
               Get your institution setup in under 10 minutes with guaranteed mathematical conflict-free results.
@@ -583,14 +588,14 @@ export const LandingPage: React.FC = () => {
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <Link
                 to="/signup"
-                className="inline-flex items-center justify-center h-11 px-6 text-xs font-semibold rounded-lg bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors tactile-button shadow-sm"
+                className="inline-flex items-center justify-center h-11 px-6 text-xs font-semibold rounded-md bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors tactile-button shadow-sm"
               >
                 Start free setup
               </Link>
               <button
                 type="button"
                 onClick={handleDemoClick}
-                className="inline-flex items-center justify-center h-11 px-6 text-xs font-semibold rounded-lg border border-hairline bg-surface text-primary hover:bg-elevated transition-colors tactile-button"
+                className="inline-flex items-center justify-center h-11 px-6 text-xs font-semibold rounded-md border border-hairline bg-surface text-primary hover:bg-elevated transition-colors tactile-button"
               >
                 Explore demo
               </button>
@@ -605,9 +610,9 @@ export const LandingPage: React.FC = () => {
           <div className="flex items-center space-x-2">
             <span className="font-bold text-primary">ChronosAI Academic OS</span>
             <span>&bull;</span>
-            <span>Zero-Clash Solver</span>
+            <span>Zero-Conflict Solver</span>
           </div>
-          <div className="flex items-center space-x-6 text-[11px]">
+          <div className="flex items-center space-x-6 text-2xs">
             <a href="#how-it-works" className="hover:text-primary transition-colors">Documentation</a>
             <a href="https://github.com" target="_blank" rel="noreferrer" className="hover:text-primary transition-colors">GitHub</a>
             <span>&copy; {new Date().getFullYear()} ChronosAI Inc.</span>

@@ -128,10 +128,10 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
     const links: Array<{ label: string; step: number }> = [];
 
     if (text.includes('educator') || text.includes('faculty') || text.includes('hour') || text.includes('teacher')) {
-      links.push({ label: 'Adjust Faculty Teaching Caps (Step 5)', step: 5 });
+      links.push({ label: 'Adjust Educator Availability & Caps (Step 5)', step: 5 });
     }
     if (text.includes('venue') || text.includes('room') || text.includes('lab') || text.includes('facility')) {
-      links.push({ label: 'Inspect Facility Availability (Step 4)', step: 4 });
+      links.push({ label: 'Inspect Venue Availability (Step 4)', step: 4 });
     }
     if (text.includes('cohort') || text.includes('offering') || text.includes('session') || text.includes('course')) {
       links.push({ label: 'Edit Curricular Offerings (Step 6)', step: 6 });
@@ -156,9 +156,9 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="solver-modal-title"
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
     >
-      <div className="relative w-full max-w-xl bg-surface border border-hairline rounded-2xl shadow-2xl p-6 sm:p-7 flex flex-col space-y-6">
+      <div className="relative w-full max-w-xl bg-surface border border-hairline rounded-t-2xl sm:rounded-2xl shadow-2xl p-5 sm:p-7 flex flex-col space-y-6 animate-in fade-in slide-in-from-bottom-4 sm:slide-in-from-bottom-2 duration-200">
         {/* Header */}
         <div className="flex items-start justify-between border-b border-hairline pb-4">
           <div className="flex items-center space-x-3">
@@ -182,7 +182,7 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
             <div>
               <h2 id="solver-modal-title" className="text-base sm:text-lg font-bold text-primary">
                 {stage === 'OPTIMAL_PROVEN'
-                  ? '100% Clash-Free Timetable Generated'
+                  ? '100% Zero-Conflict Timetable Generated'
                   : stage === 'INFEASIBLE'
                   ? 'Infeasible Under Active Constraints'
                   : stage === 'ERROR'
@@ -263,7 +263,7 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
           <div className="py-8 flex flex-col items-center justify-center space-y-3 text-center">
             <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
             <p className="text-xs font-medium text-secondary">
-              Evaluating SAT assumptions, room capacities, and teacher gap objectives...
+              Evaluating SAT assumptions, venue capacities, and educator gap objectives...
             </p>
           </div>
         )}
@@ -274,7 +274,7 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
             <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 text-xs space-y-1">
               <span className="font-bold block">Mathematical Proof: Zero Conflict Schedule</span>
               <p className="text-emerald-700 dark:text-emerald-400">
-                All hard invariants (zero double-booking, room capacity limits, break boundary protection) are strictly verified with 0.0% optimality gap.
+                All hard invariants (zero collision, venue capacity limits, break boundary protection) are strictly verified with 0.0% optimality gap.
               </p>
             </div>
 

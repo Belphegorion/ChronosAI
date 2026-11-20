@@ -11,6 +11,12 @@ export const App: React.FC = () => {
     <ThemeProvider>
       <AuthProvider>
         <BrowserRouter>
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:bg-primary focus:text-canvas focus:rounded-md focus:shadow-lg focus:font-semibold focus:text-xs"
+          >
+            Skip to main content
+          </a>
           <AppRoutes />
         </BrowserRouter>
       </AuthProvider>

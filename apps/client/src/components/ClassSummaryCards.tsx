@@ -3,6 +3,7 @@ import { Cohort, Session } from '../types/timetable';
 import { GraduationCap, MapPin, Users, BookOpen, FileSpreadsheet, Eye } from 'lucide-react';
 import { downloadSingleCohortCsv } from '../lib/exportEngine';
 import { downloadExportBlob } from '../lib/api';
+import { SpotlightCard } from './ui/SpotlightCard';
 
 interface ClassSummaryCardsProps {
   cohorts: Cohort[];
@@ -63,9 +64,9 @@ export const ClassSummaryCards: React.FC<ClassSummaryCardsProps> = ({
           const isSelected = cohort.id === activeCohortId;
 
           return (
-            <div
+            <SpotlightCard
               key={cohort.id}
-              className={`rounded-lg border p-4 transition-all shadow-xs ${
+              className={`p-4 shadow-xs transition-colors ${
                 isSelected
                   ? 'border-zinc-900 bg-elevated dark:border-zinc-100 shadow-sm'
                   : 'border-hairline bg-surface hover:border-strong'
@@ -128,7 +129,7 @@ export const ClassSummaryCards: React.FC<ClassSummaryCardsProps> = ({
                   <FileSpreadsheet className="h-4 w-4 text-muted" aria-hidden="true" />
                 </button>
               </div>
-            </div>
+            </SpotlightCard>
           );
         })}
       </div>

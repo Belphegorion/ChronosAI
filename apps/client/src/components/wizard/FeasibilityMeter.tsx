@@ -143,7 +143,7 @@ export const FeasibilityMeter: React.FC<FeasibilityMeterProps> = ({
                 : isFeasible === false
                 ? 'Structural capacity deficit detected. Timetable cannot be solved until bounds are balanced.'
                 : isFeasible === true
-                ? 'All mathematical bounds satisfied. Slot capacity, faculty hours, and venue supply are balanced.'
+                ? 'All mathematical bounds satisfied. Slot capacity, educator hours, and venue supply are balanced.'
                 : 'Waiting for preliminary curricular allocations.'}
             </p>
           </div>

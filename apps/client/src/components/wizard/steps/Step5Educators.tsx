@@ -24,7 +24,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
 }) => {
   const [educators, setEducators] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
-  const [terminology, setTerminology] = useState<'Faculty' | 'Teacher' | 'Educator' | 'Instructor'>('Faculty');
+  const [terminology, setTerminology] = useState<'Faculty' | 'Teacher' | 'Educator' | 'Instructor'>('Educator');
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   // Modal & form
@@ -132,10 +132,10 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
       <div className="border-b border-hairline pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-lg sm:text-xl font-bold text-primary tracking-tight">
-            Educators & Faculty Teaching Workload
+            Educators & Availability
           </h2>
           <p className="text-xs text-secondary mt-1">
-            Configure instructional roster, teaching ceilings (up to 18 hrs/week), and weekly availability off-periods.
+            Configure instructional roster, teaching ceilings (up to 18 hrs/week), and weekly blackout slots.
           </p>
         </div>
 
@@ -291,14 +291,14 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="text-xs font-semibold text-primary block">
-                      Weekly Availability Grid (Click cell to block off-periods)
+                      Weekly Availability Grid (Click cell to block slots)
                     </span>
                     <span className="text-[11px] text-muted">
                       Mark research hours or departmental commitments as unavailable.
                     </span>
                   </div>
                   <span className="text-[11px] font-mono text-red-600 dark:text-red-400 font-semibold">
-                    {newEdu.unavailableSlots.length} Blocked Off-Periods
+                    {newEdu.unavailableSlots.length} Blocked Slots
                   </span>
                 </div>
 
@@ -328,7 +328,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                               key={`cell-${d}-${slotIdx}`}
                               type="button"
                               onClick={() => toggleUnavailableSlot(d, slotIdx)}
-                              aria-label={`Toggle off-period Day ${d} Period ${slotIdx + 1}`}
+                              aria-label={`Toggle blackout slot Day ${d} Session ${slotIdx + 1}`}
                               className={`h-8 rounded text-[10px] font-mono font-semibold transition-colors flex items-center justify-center ${
                                 isBlocked
                                   ? 'bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/30'
@@ -366,7 +366,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
           {/* Educators Table */}
           {educators.length === 0 ? (
             <p className="text-xs text-muted font-mono p-3 rounded bg-elevated/20 text-center">
-              Zero educators defined. Add faculty members or upload a CSV to proceed.
+              Zero educators defined. Add educators or upload a CSV to proceed.
             </p>
           ) : (
             <div>
@@ -379,7 +379,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                       <th className="py-2 px-3">Name</th>
                       <th className="py-2 px-3">Email</th>
                       <th className="py-2 px-3">Max Load</th>
-                      <th className="py-2 px-3">Off-Periods</th>
+                      <th className="py-2 px-3">Blackout Slots</th>
                       <th className="py-2 px-3 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -438,7 +438,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                         {edu.email || 'No email'} • {edu.maxHoursPerDay}h/d ({edu.maxHoursPerWeek}h/wk max)
                         {edu.unavailableSlots && edu.unavailableSlots.length > 0 && (
                           <span className="text-red-600 dark:text-red-400 ml-2">
-                            ({edu.unavailableSlots.length} off-periods)
+                            ({edu.unavailableSlots.length} blackout slots)
                           </span>
                         )}
                       </p>

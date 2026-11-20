@@ -130,7 +130,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }`}
             />
             <span className="font-semibold tracking-wide">
-              {hasClash ? 'CONFLICT DETECTED' : '100% CLASH-FREE PROVEN'}
+              {hasClash ? 'CONFLICT DETECTED' : '100% CONFLICT-FREE PROVEN'}
             </span>
             {hasClash ? (
               <AlertTriangle className="h-3.5 w-3.5 text-red-500 shrink-0" aria-hidden="true" />
@@ -148,65 +148,37 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Header Actions & Theme Toggle */}
         <div className="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
           {/* Mobile Status Beacon */}
-          <div className="lg:hidden flex items-center pr-0.5" title={hasClash ? 'Conflict Detected' : '100% Clash-Free'}>
+          <div className="lg:hidden flex items-center pr-0.5" title={hasClash ? 'Conflict Detected' : '100% Conflict-Free'}>
             <span
               className={`h-2.5 w-2.5 rounded-full ${
                 hasClash ? 'bg-red-500 animate-pulse' : 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]'
               }`}
-              aria-label={hasClash ? 'Schedule has conflict' : 'Schedule is 100% clash free'}
+              aria-label={hasClash ? 'Schedule has conflict' : 'Schedule is 100% conflict free'}
             />
           </div>
 
-          {/* 3-State Architectural Theme Switcher (Light / Dark / System) */}
-          <div
-            role="group"
-            aria-label="Color scheme preference"
-            className="flex items-center rounded-lg border border-hairline bg-elevated p-0.5"
+          {/* Consolidated Architectural Theme Switcher (Light / Dark / System) */}
+          <button
+            onClick={() => {
+              if (theme === 'light') onToggleTheme('dark');
+              else if (theme === 'dark') onToggleTheme('system');
+              else onToggleTheme('light');
+            }}
+            aria-label={`Toggle theme: currently ${theme}. Click to switch.`}
+            title={`Current theme: ${theme}. Click to switch.`}
+            className="tactile-button min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-md border border-hairline bg-elevated hover:bg-subtle text-primary flex items-center justify-center p-2 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-zinc-400 shrink-0"
           >
-            <button
-              onClick={() => onToggleTheme('light')}
-              aria-label="Switch to light theme"
-              title="Light theme"
-              className={`tactile-button min-h-[32px] min-w-[32px] sm:min-h-[28px] sm:min-w-[28px] rounded flex items-center justify-center p-1 text-xs transition-colors ${
-                theme === 'light'
-                  ? 'bg-canvas text-primary shadow-xs font-bold'
-                  : 'text-muted hover:text-primary'
-              }`}
-            >
-              <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            <button
-              onClick={() => onToggleTheme('dark')}
-              aria-label="Switch to dark theme"
-              title="Dark theme"
-              className={`tactile-button min-h-[32px] min-w-[32px] sm:min-h-[28px] sm:min-w-[28px] rounded flex items-center justify-center p-1 text-xs transition-colors ${
-                theme === 'dark'
-                  ? 'bg-canvas text-primary shadow-xs font-bold'
-                  : 'text-muted hover:text-primary'
-              }`}
-            >
-              <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            <button
-              onClick={() => onToggleTheme('system')}
-              aria-label="Follow system theme"
-              title="System theme"
-              className={`tactile-button min-h-[32px] min-w-[32px] sm:min-h-[28px] sm:min-w-[28px] rounded flex items-center justify-center p-1 text-xs transition-colors ${
-                theme === 'system'
-                  ? 'bg-canvas text-primary shadow-xs font-bold'
-                  : 'text-muted hover:text-primary'
-              }`}
-            >
-              <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
+            {theme === 'light' && <Sun className="h-4 w-4 text-amber-500" aria-hidden="true" />}
+            {theme === 'dark' && <Moon className="h-4 w-4 text-zinc-300" aria-hidden="true" />}
+            {theme === 'system' && <Monitor className="h-4 w-4 text-secondary" aria-hidden="true" />}
+          </button>
 
           {/* Re-Solve Button */}
           <button
             onClick={onReSolve}
             disabled={isSolving}
             aria-label="Re-solve schedule using Google OR-Tools CP-SAT"
-            className="tactile-button tactile-hover inline-flex min-h-[36px] items-center space-x-1.5 rounded-md border border-hairline bg-elevated px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-primary hover:bg-subtle focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 disabled:opacity-50"
+            className="tactile-button tactile-hover inline-flex min-h-[44px] sm:min-h-[36px] items-center space-x-1.5 rounded-md border border-hairline bg-elevated px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-primary hover:bg-subtle focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 disabled:opacity-50 shrink-0"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 text-secondary ${isSolving ? 'animate-spin' : ''}`}
@@ -219,7 +191,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={onOpenExportModal}
             aria-label="Open Multi-Class Timetable Export Center"
-            className="tactile-button tactile-hover inline-flex min-h-[36px] items-center space-x-1.5 rounded-md bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900 px-3 sm:px-4 py-1.5 text-xs font-semibold hover:opacity-90 focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 shadow-xs"
+            className="tactile-button tactile-hover inline-flex min-h-[44px] sm:min-h-[36px] items-center space-x-1.5 rounded-md bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900 px-3 sm:px-4 py-1.5 text-xs font-semibold hover:opacity-90 focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 shadow-xs shrink-0"
           >
             <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="font-semibold whitespace-nowrap">Export</span>
@@ -233,7 +205,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                 aria-label="Open user profile menu"
                 aria-expanded={isUserMenuOpen}
-                className="tactile-button tactile-hover inline-flex min-h-[36px] items-center space-x-1.5 rounded-md border border-hairline bg-elevated px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-subtle"
+                className="tactile-button tactile-hover inline-flex min-h-[44px] sm:min-h-[36px] items-center space-x-1.5 rounded-md border border-hairline bg-elevated px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-subtle shrink-0"
               >
                 <div className="h-5 w-5 rounded-full bg-zinc-800 text-zinc-100 dark:bg-zinc-200 dark:text-zinc-900 flex items-center justify-center font-bold text-[10px] shrink-0">
                   {user.name ? user.name.slice(0, 1).toUpperCase() : 'U'}

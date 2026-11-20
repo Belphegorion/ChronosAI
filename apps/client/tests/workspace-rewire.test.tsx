@@ -170,7 +170,7 @@ describe('Workspace Rewire & Dynamic Dimension Grid Suite', () => {
           auditReport={auditReport}
         />
       );
-      expect(screen.getByLabelText(/Select Faculty/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Select (Educator|Faculty)/i)).toBeInTheDocument();
 
       // Rerender as VENUE
       rerender(
@@ -206,7 +206,7 @@ describe('Workspace Rewire & Dynamic Dimension Grid Suite', () => {
         expect(screen.getByText(/No Timetable Generated Yet/i)).toBeInTheDocument();
       });
 
-      expect(screen.getByRole('button', { name: /Generate Clash-Free Timetable/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Generate (Conflict-Free|Clash-Free) Timetable/i })).toBeInTheDocument();
       const editLinks = screen.getAllByRole('link', { name: /Edit Setup/i });
       expect(editLinks.length).toBeGreaterThanOrEqual(1);
     });

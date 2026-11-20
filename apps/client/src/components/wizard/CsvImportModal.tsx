@@ -34,7 +34,7 @@ interface RowError {
 
 const ENTITY_TITLES: Record<SupportedEntityType, string> = {
   venues: 'Venues & Laboratories',
-  educators: 'Faculty & Educator Roster',
+  educators: 'Educator Roster',
   courses: 'Course Catalog',
   offerings: 'Course Offerings',
   cohorts: 'Student Cohorts',
@@ -151,9 +151,9 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="csv-modal-title"
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
     >
-      <div className="relative w-full max-w-2xl bg-surface border border-hairline rounded-xl shadow-2xl p-6 sm:p-7 max-h-[90vh] flex flex-col">
+      <div className="relative w-full max-w-2xl bg-surface border border-hairline rounded-t-2xl sm:rounded-xl shadow-2xl p-5 sm:p-7 max-h-[85vh] sm:max-h-[90vh] flex flex-col animate-in fade-in slide-in-from-bottom-4 sm:slide-in-from-bottom-2 duration-200">
         {/* Modal Header */}
         <div className="flex items-start justify-between border-b border-hairline pb-4 mb-4">
           <div>

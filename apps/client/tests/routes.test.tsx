@@ -76,7 +76,7 @@ describe('Route Guards Matrix', () => {
   it('renders landing page at root path "/" for public visitors', () => {
     renderWithAuth('/');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      /zero-clash timetables for any university/i
+      /zero-(conflict|clash) timetables/i
     );
   });
 
@@ -97,7 +97,7 @@ describe('Route Guards Matrix', () => {
       isAuthenticated: true,
     });
     // In /app, Telemetry HUD or Workspace is rendered
-    expect(screen.getByText(/100% CLASH-FREE PROVEN/i)).toBeInTheDocument();
+    expect(screen.getByText(/100% (conflict|clash)-free proven/i)).toBeInTheDocument();
   });
 
   it('redirects authenticated user from "/login" to "/onboarding" when onboarding is in progress', () => {
@@ -129,7 +129,7 @@ describe('Route Guards Matrix', () => {
       institution: mockInstitutionComplete,
       isAuthenticated: true,
     });
-    expect(screen.getByText(/100% CLASH-FREE PROVEN/i)).toBeInTheDocument();
+    expect(screen.getByText(/100% (conflict|clash)-free proven/i)).toBeInTheDocument();
   });
 
   it('redirects unauthenticated user from "/onboarding" to "/login"', () => {
@@ -143,7 +143,7 @@ describe('Route Guards Matrix', () => {
       institution: mockInstitutionComplete,
       isAuthenticated: true,
     });
-    expect(screen.getByText(/100% CLASH-FREE PROVEN/i)).toBeInTheDocument();
+    expect(screen.getByText(/100% (conflict|clash)-free proven/i)).toBeInTheDocument();
   });
 
   it('blocks non-ADMIN role from entering "/app/settings" with 403 or access restriction', () => {

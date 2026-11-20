@@ -25,13 +25,13 @@ export const TelemetryHUD: React.FC<TelemetryHUDProps> = ({
         <div className="flex flex-col justify-between rounded-lg border border-hairline bg-surface p-3 shadow-xs hover:border-strong transition-colors">
           <div className="flex items-center justify-between text-muted">
             <span className="font-mono text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-secondary">
-              Classes
+              Cohorts
             </span>
             <Users className="h-4 w-4 text-muted" aria-hidden="true" />
           </div>
           <div className="mt-2 flex items-baseline space-x-1.5">
-            <span className="telemetry-metric text-2xl font-black text-primary font-mono">{cohortCount}</span>
-            <span className="font-mono text-[11px] text-muted">Cohorts</span>
+            <span className="telemetry-metric text-2xl font-black text-primary font-mono tabular-nums">{cohortCount}</span>
+            <span className="font-mono text-[11px] text-muted">Sections</span>
           </div>
           <div className="mt-1 font-mono text-[10px] text-muted truncate">
             [CSE, ECE, AI/ML]
@@ -47,15 +47,15 @@ export const TelemetryHUD: React.FC<TelemetryHUDProps> = ({
             <Layers className="h-4 w-4 text-muted" aria-hidden="true" />
           </div>
           <div className="mt-2 flex items-baseline space-x-1.5">
-            <span className="telemetry-metric text-2xl font-black text-primary font-mono">{sessionCount}</span>
-            <span className="font-mono text-[11px] text-muted">Periods</span>
+            <span className="telemetry-metric text-2xl font-black text-primary font-mono tabular-nums">{sessionCount}</span>
+            <span className="font-mono text-[11px] text-muted">Sessions</span>
           </div>
           <div className="mt-1 font-mono text-[10px] text-muted">
             100% Quota Filled
           </div>
         </div>
 
-        {/* Metric 3: Teacher Clashes (Semantic Alert Gated) */}
+        {/* Metric 3: Educator Conflicts (Semantic Alert Gated) */}
         <div
           className={`flex flex-col justify-between rounded-lg border p-3 shadow-xs transition-colors ${
             teacherClashes > 0
@@ -69,7 +69,7 @@ export const TelemetryHUD: React.FC<TelemetryHUDProps> = ({
                 teacherClashes > 0 ? 'text-red-500 dark:text-red-400 font-bold' : 'text-secondary'
               }`}
             >
-              Faculty Clashes
+              Educator Conflicts
             </span>
             {teacherClashes > 0 ? (
               <AlertTriangle className="h-4 w-4 text-red-500 animate-pulse" aria-hidden="true" />
@@ -79,14 +79,14 @@ export const TelemetryHUD: React.FC<TelemetryHUDProps> = ({
           </div>
           <div className="mt-2 flex items-baseline space-x-1.5">
             <span
-              className={`telemetry-metric text-2xl font-black font-mono ${
+              className={`telemetry-metric text-2xl font-black font-mono tabular-nums ${
                 teacherClashes > 0 ? 'text-red-500 dark:text-red-400' : 'text-primary'
               }`}
             >
               {teacherClashes}
             </span>
             <span className={`font-mono text-[11px] ${teacherClashes > 0 ? 'text-red-400/80' : 'text-muted'}`}>
-              Double-Books
+              Collisions
             </span>
           </div>
           <div
@@ -98,7 +98,7 @@ export const TelemetryHUD: React.FC<TelemetryHUDProps> = ({
           </div>
         </div>
 
-        {/* Metric 4: Room Clashes (Semantic Alert Gated) */}
+        {/* Metric 4: Venue Conflicts (Semantic Alert Gated) */}
         <div
           className={`flex flex-col justify-between rounded-lg border p-3 shadow-xs transition-colors ${
             roomClashes > 0
@@ -112,7 +112,7 @@ export const TelemetryHUD: React.FC<TelemetryHUDProps> = ({
                 roomClashes > 0 ? 'text-red-500 dark:text-red-400 font-bold' : 'text-secondary'
               }`}
             >
-              Room Clashes
+              Venue Conflicts
             </span>
             {roomClashes > 0 ? (
               <AlertTriangle className="h-4 w-4 text-red-500 animate-pulse" aria-hidden="true" />
@@ -122,14 +122,14 @@ export const TelemetryHUD: React.FC<TelemetryHUDProps> = ({
           </div>
           <div className="mt-2 flex items-baseline space-x-1.5">
             <span
-              className={`telemetry-metric text-2xl font-black font-mono ${
+              className={`telemetry-metric text-2xl font-black font-mono tabular-nums ${
                 roomClashes > 0 ? 'text-red-500 dark:text-red-400' : 'text-primary'
               }`}
             >
               {roomClashes}
             </span>
             <span className={`font-mono text-[11px] ${roomClashes > 0 ? 'text-red-400/80' : 'text-muted'}`}>
-              Overlaps
+              Collisions
             </span>
           </div>
           <div
@@ -137,7 +137,7 @@ export const TelemetryHUD: React.FC<TelemetryHUDProps> = ({
               roomClashes > 0 ? 'text-red-500 dark:text-red-400 font-bold' : 'text-muted'
             }`}
           >
-            {roomClashes > 0 ? 'Room Double-Booked' : 'Invariant Satisfied'}
+            {roomClashes > 0 ? 'Venue Collision Detected' : 'Invariant Satisfied'}
           </div>
         </div>
 
@@ -150,7 +150,7 @@ export const TelemetryHUD: React.FC<TelemetryHUDProps> = ({
             <Sliders className="h-4 w-4 text-muted" aria-hidden="true" />
           </div>
           <div className="mt-2 flex items-baseline space-x-1.5">
-            <span className="telemetry-metric text-2xl font-black text-primary font-mono">{activeRulesCount}</span>
+            <span className="telemetry-metric text-2xl font-black text-primary font-mono tabular-nums">{activeRulesCount}</span>
             <span className="font-mono text-[11px] text-muted">Active</span>
           </div>
           <div className="mt-1 font-mono text-[10px] text-muted">

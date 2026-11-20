@@ -10,8 +10,25 @@ import { DAYS_OF_WEEK, STANDARD_TIMESLOTS } from '../data/initialTimetableData';
  *   downloadJsonArchive(cohorts: Cohort[], sessions: Session[], rules: DynamicHODRule[]): void
  *
  * Depth: Generates printable wall charts, multi-sheet spreadsheets, and structured feeds
- * formatted for college deans, HODs, faculty notice boards, and student distribution.
+ * formatted for college deans, HODs, educator notice boards, and student distribution.
  */
+
+export const PDF_PALETTE = {
+  inkPrimary: '#09090B',
+  inkSecondary: '#27272A',
+  inkMuted: '#71717A',
+  inkFaint: '#52525B',
+  border: '#E4E4E7',
+  borderDark: '#D4D4D8',
+  bgSurface: '#FFFFFF',
+  bgSubtle: '#FAFAFA',
+  bgElevated: '#F4F4F5',
+  accentPrimary: '#2563EB',
+  accentPrimarySubtle: '#EFF6FF',
+  accentWarning: '#D97706',
+  accentWarningSubtle: '#FEF3C7',
+  badgeBg: '#E5E7EB',
+} as const;
 
 // 1. Export Master CSV for All Classes
 export function downloadMasterCsv(cohorts: Cohort[], sessions: Session[]): void {
@@ -106,7 +123,7 @@ export function downloadJsonArchive(
   rules: DynamicHODRule[]
 ): void {
   const payload = {
-    institution: 'Faculty of Engineering & Technology',
+    institution: 'College of Engineering & Technology',
     system: 'ChronosAI Academic Timetable & Disruption Management',
     generatedAt: new Date().toISOString(),
     totalCohorts: cohorts.length,
@@ -240,7 +257,7 @@ export function downloadAllClassesPrintable(cohorts: Cohort[], sessions: Session
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .session-faculty {
+    .session-educator {
       font-size: 6.8pt;
       font-weight: 600;
       color: #4B5563;
@@ -367,7 +384,7 @@ export function downloadAllClassesPrintable(cohorts: Cohort[], sessions: Session
         <div class="session-card ${isLab ? 'session-practical' : ''}">
           <div class="session-code">${session.courseCode} ${session.duration > 1 ? '<span style="color:#D97706;">(2-Hr)</span>' : ''}</div>
           <div class="session-name">${session.courseName}</div>
-          <div class="session-faculty">${session.educatorName}</div>
+          <div class="session-educator">${session.educatorName}</div>
           <div class="session-venue">${session.venueId}</div>
         </div>
       </td>`;

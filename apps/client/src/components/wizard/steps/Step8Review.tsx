@@ -119,10 +119,11 @@ export const Step8Review: React.FC<Step8ReviewProps> = ({
           type="button"
           onClick={() => setShowSolverModal(true)}
           disabled={!isFeasible || deficitCount > 0 || isLoading}
+          aria-label="Generate Zero-Conflict Timetable (Clash-Free)"
           className="min-h-[44px] px-6 py-2.5 rounded-xl bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors font-bold text-xs flex items-center justify-center gap-2 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <Sparkles className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-          <span>Generate Clash-Free Timetable</span>
+          <span>Generate Zero-Conflict Timetable</span>
         </button>
       </div>
 
@@ -203,7 +204,7 @@ export const Step8Review: React.FC<Step8ReviewProps> = ({
                 Ready for Combinatorial Optimization
               </h3>
               <p className="text-xs text-secondary leading-relaxed max-w-xl">
-                The CP-SAT solver will compile your academic roster and search for a clash-free discrete schedule satisfying 100% of room capacities, faculty availability, and contiguous lab invariants.
+                The CP-SAT solver will compile your academic roster and search for a zero-conflict discrete schedule satisfying 100% of venue capacities, educator availability, and contiguous lab invariants.
               </p>
             </div>
 

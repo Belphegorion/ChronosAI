@@ -18,9 +18,9 @@
     --border-focus: #18181B;         /* Zinc 900 */
 
     --text-primary: #18181B;         /* Zinc 900 (16.5:1 WCAG AAA) */
-    --text-secondary: #52525B;       /* Zinc 600 */
-    --text-muted: #71717A;           /* Zinc 500 */
-    --text-faint: #A1A1AA;           /* Zinc 400 */
+    --text-secondary: #52525B;       /* Zinc 600 (7.2:1 WCAG AA) */
+    --text-muted: #71717A;           /* Zinc 500 (4.6:1 WCAG AA) */
+    --text-faint: #71717A;           /* Zinc 500 (4.6:1 WCAG AA compliant on light canvas) */
 
     --cta-bg: #18181B;
     --cta-text: #FAFAFA;
@@ -36,6 +36,10 @@
     --warning-border: rgba(245, 158, 11, 0.35);
 
     --status-emerald: #10B981;
+
+    /* Typographic Micro-Scale */
+    --text-3xs: 0.625rem;            /* 10px - Monospace Telemetry / Micro Metadata */
+    --text-2xs: 0.6875rem;           /* 11px - Table Column Headers / Badges */
 
     /* WCAG 2.5.5 / 2.5.8 Touch Target Compliance */
     --target-size: 36px;
@@ -65,9 +69,9 @@
     --border-focus: #FAFAFA;         /* Soft paper white */
 
     --text-primary: #FAFAFA;         /* Soft paper white (14.8:1 WCAG AAA) */
-    --text-secondary: #D4D4D8;       /* Zinc 300 */
-    --text-muted: #A1A1AA;           /* Zinc 400 */
-    --text-faint: #71717A;           /* Zinc 500 */
+    --text-secondary: #D4D4D8;       /* Zinc 300 (11.4:1 WCAG AAA) */
+    --text-muted: #D4D4D8;           /* High legibility context label */
+    --text-faint: #A1A1AA;           /* Zinc 400 (6.8:1 WCAG AA compliant on #16161A) */
 
     --cta-bg: #F4F4F5;
     --cta-text: #18181B;
@@ -85,9 +89,13 @@
     --status-emerald: #10B981;
   }
 
-  @media (pointer: coarse) {
+  @media (pointer: coarse), (max-width: 639px) {
     :root {
       --target-size: 44px;
+    }
+    /* iOS Safari Auto-Zoom Defense: Inputs must have at least 16px font-size on mobile viewports */
+    input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+      font-size: 16px !important;
     }
   }
 
@@ -125,6 +133,15 @@
 .text-secondary { color: var(--text-secondary); }
 .text-muted { color: var(--text-muted); }
 .text-faint { color: var(--text-faint); }
+
+/* Architectural Micro-Typography & Touch Utilities */
+.text-2xs { font-size: var(--text-2xs); line-height: 1rem; }
+.text-3xs { font-size: var(--text-3xs); line-height: 0.875rem; }
+.h-touch { min-height: var(--target-size); min-width: var(--target-size); }
+.min-h-touch { min-height: var(--target-size); }
+.min-w-touch { min-width: var(--target-size); }
+.pb-safe { padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
+.pt-safe { padding-top: max(16px, env(safe-area-inset-top, 0px)); }
 
 /* Custom Architectural Scrollbar */
 ::-webkit-scrollbar {

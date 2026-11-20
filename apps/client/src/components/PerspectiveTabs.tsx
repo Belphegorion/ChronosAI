@@ -30,63 +30,63 @@ export const PerspectiveTabs: React.FC<PerspectiveTabsProps> = ({
             onClick={() => onSelectPerspective('COHORT')}
             aria-selected={perspective === 'COHORT'}
             role="tab"
-            className={`tactile-button min-h-[38px] sm:min-h-[32px] inline-flex items-center space-x-2 rounded-md px-3 sm:px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
+            className={`tactile-button min-h-[44px] sm:min-h-[34px] inline-flex items-center space-x-2 rounded-md px-3 sm:px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
               perspective === 'COHORT'
                 ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
                 : 'text-muted hover:text-primary font-medium'
             }`}
           >
             <GraduationCap className="h-3.5 w-3.5 shrink-0 text-secondary" aria-hidden="true" />
-            <span>Class (Cohort)</span>
+            <span>Cohort</span>
           </button>
 
           <button
             onClick={() => onSelectPerspective('MASTER')}
             aria-selected={perspective === 'MASTER'}
             role="tab"
-            className={`tactile-button min-h-[38px] sm:min-h-[32px] inline-flex items-center space-x-2 rounded-md px-3 sm:px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
+            className={`tactile-button min-h-[44px] sm:min-h-[34px] inline-flex items-center space-x-2 rounded-md px-3 sm:px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
               perspective === 'MASTER'
                 ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
                 : 'text-muted hover:text-primary font-medium'
             }`}
           >
             <LayoutGrid className="h-3.5 w-3.5 shrink-0 text-secondary" aria-hidden="true" />
-            <span>All Classes (Master)</span>
+            <span>Master Matrix</span>
           </button>
 
           <button
             onClick={() => onSelectPerspective('EDUCATOR')}
             aria-selected={perspective === 'EDUCATOR'}
             role="tab"
-            className={`tactile-button min-h-[38px] sm:min-h-[32px] inline-flex items-center space-x-2 rounded-md px-3 sm:px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
+            className={`tactile-button min-h-[44px] sm:min-h-[34px] inline-flex items-center space-x-2 rounded-md px-3 sm:px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
               perspective === 'EDUCATOR'
                 ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
                 : 'text-muted hover:text-primary font-medium'
             }`}
           >
             <Users className="h-3.5 w-3.5 shrink-0 text-secondary" aria-hidden="true" />
-            <span>Faculty View</span>
+            <span>Educator View</span>
           </button>
 
           <button
             onClick={() => onSelectPerspective('VENUE')}
             aria-selected={perspective === 'VENUE'}
             role="tab"
-            className={`tactile-button min-h-[38px] sm:min-h-[32px] inline-flex items-center space-x-2 rounded-md px-3 sm:px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
+            className={`tactile-button min-h-[44px] sm:min-h-[34px] inline-flex items-center space-x-2 rounded-md px-3 sm:px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
               perspective === 'VENUE'
                 ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
                 : 'text-muted hover:text-primary font-medium'
             }`}
           >
             <Building2 className="h-3.5 w-3.5 shrink-0 text-secondary" aria-hidden="true" />
-            <span>Room Heatmap</span>
+            <span>Venue Heatmap</span>
           </button>
         </div>
 
         {/* Cohort Selector Pills (When in Cohort mode) */}
         {perspective === 'COHORT' && (
           <div className="no-scrollbar flex items-center overflow-x-auto gap-1.5 py-0.5 w-full sm:w-auto min-w-0">
-            <span className="font-mono text-xs text-muted mr-1 hidden lg:inline shrink-0">Active Class:</span>
+            <span className="font-mono text-xs text-muted mr-1 hidden lg:inline shrink-0">Active Cohort:</span>
             {cohorts.map((cohort) => {
               const isSelected = cohort.id === activeCohortId;
               return (
@@ -94,7 +94,7 @@ export const PerspectiveTabs: React.FC<PerspectiveTabsProps> = ({
                   key={cohort.id}
                   onClick={() => onSelectCohort(cohort.id)}
                   aria-pressed={isSelected}
-                  className={`tactile-button min-h-[36px] sm:min-h-[30px] rounded-md border px-3 py-1 text-xs whitespace-nowrap transition-all ${
+                  className={`tactile-button min-h-[44px] sm:min-h-[32px] rounded-md border px-3 py-1 text-xs whitespace-nowrap transition-colors ${
                     isSelected
                       ? 'border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-200 dark:bg-zinc-100 dark:text-zinc-950 font-bold shadow-xs'
                       : 'border-hairline bg-elevated text-muted hover:border-strong hover:text-primary font-medium'

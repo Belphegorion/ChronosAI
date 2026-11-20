@@ -31,7 +31,7 @@ export const WIZARD_STEPS: WizardStepMeta[] = [
   { index: 2, label: 'Time Structure', shortLabel: 'Time Grid', icon: Calendar },
   { index: 3, label: 'Units & Cohorts', shortLabel: 'Cohorts', icon: Layers },
   { index: 4, label: 'Venues & Facilities', shortLabel: 'Venues', icon: DoorOpen },
-  { index: 5, label: 'Faculty Roster', shortLabel: 'Faculty', icon: Users },
+  { index: 5, label: 'Educators & Availability', shortLabel: 'Educators', icon: Users },
   { index: 6, label: 'Course Offerings', shortLabel: 'Offerings', icon: BookOpen },
   { index: 7, label: 'Rules & Policies', shortLabel: 'Rules', icon: Sliders },
   { index: 8, label: 'Review & Solve', shortLabel: 'Solve', icon: Sparkles },
@@ -225,7 +225,7 @@ export const WizardLayout: React.FC<WizardLayoutProps> = ({
       </header>
 
       {/* Main Step Canvas */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {children}
       </main>
 

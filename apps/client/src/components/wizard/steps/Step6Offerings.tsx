@@ -232,7 +232,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
             Courses, Offerings & Curricular Allocation
           </h2>
           <p className="text-xs text-secondary mt-1">
-            Map Course Catalog $\times$ Cohorts $\times$ Instructors $\times$ Facility types with multi-slot continuous blocks.
+            Map Course Catalog × Cohorts × Educators × Venues with multi-slot continuous blocks.
           </p>
         </div>
 
@@ -583,7 +583,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                   </div>
 
                   <div>
-                    <label htmlFor="offering-edu-select" className="text-[11px] text-muted block mb-1">Educator / Faculty *</label>
+                    <label htmlFor="offering-edu-select" className="text-[11px] text-muted block mb-1">Educator *</label>
                     <select
                       id="offering-edu-select"
                       value={newOffering.educatorId}

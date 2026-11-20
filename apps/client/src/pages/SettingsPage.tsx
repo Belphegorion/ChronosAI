@@ -338,7 +338,7 @@ export const SettingsPage: React.FC = () => {
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <div>
           <h1 className="text-xl sm:text-2xl font-black tracking-tight text-primary">
             Settings &amp; Institutional Governance
@@ -546,7 +546,7 @@ export const SettingsPage: React.FC = () => {
                     <div>
                       <h2 className="text-base font-bold text-primary">Time Grid &amp; Recesses</h2>
                       <p className="text-xs text-secondary mt-0.5">
-                        Define teaching days, period slot duration, start hour, and mandatory campus breaks.
+                        Define teaching days, session slot duration, start hour, and mandatory campus breaks.
                       </p>
                     </div>
                     <button
@@ -577,7 +577,7 @@ export const SettingsPage: React.FC = () => {
 
                     <div>
                       <label htmlFor="slot-minutes" className="block text-xs font-semibold text-secondary mb-1">
-                        Period Slot Duration (Minutes)
+                        Session Slot Duration (Minutes)
                       </label>
                       <input
                         id="slot-minutes"
@@ -593,7 +593,7 @@ export const SettingsPage: React.FC = () => {
 
                     <div>
                       <label htmlFor="slots-per-day" className="block text-xs font-semibold text-secondary mb-1">
-                        Daily Teaching Periods
+                        Daily Teaching Sessions
                       </label>
                       <input
                         id="slots-per-day"
@@ -671,10 +671,10 @@ export const SettingsPage: React.FC = () => {
                               onChange={(e) => handleUpdateBreak(idx, { afterSlot: Number(e.target.value) })}
                               className="w-full min-h-[32px] rounded border border-hairline bg-canvas px-2 py-1 text-xs text-primary focus:outline-none"
                             >
-                              <option value={0}>Before Period 1</option>
+                              <option value={0}>Before Session 1</option>
                               {Array.from({ length: slotsPerDay }).map((_, s) => (
                                 <option key={s + 1} value={s + 1}>
-                                  After Period {s + 1}
+                                  After Session {s + 1}
                                 </option>
                               ))}
                             </select>
@@ -713,7 +713,7 @@ export const SettingsPage: React.FC = () => {
                       <span>Live Time Structure Preview</span>
                     </h3>
                     <span className="text-[11px] font-mono text-muted">
-                      {operatingDays.length} Teaching Days &bull; {slotsPerDay} Periods/Day
+                      {operatingDays.length} Teaching Days &bull; {slotsPerDay} Sessions/Day
                     </span>
                   </div>
                   <MiniTimeGridPreview
@@ -808,12 +808,12 @@ export const SettingsPage: React.FC = () => {
                   <div className="rounded-xl border border-hairline bg-surface p-4 shadow-sm">
                     <div className="text-xs font-semibold text-muted uppercase tracking-wider">Total Venues</div>
                     <div className="text-2xl font-black text-primary mt-1 font-mono">{venues.length}</div>
-                    <div className="text-[11px] text-secondary mt-1">Classrooms, lecture halls, and laboratories</div>
+                    <div className="text-[11px] text-secondary mt-1">Venues, lecture halls, and laboratories</div>
                   </div>
                   <div className="rounded-xl border border-hairline bg-surface p-4 shadow-sm">
                     <div className="text-xs font-semibold text-muted uppercase tracking-wider">Venue Categories</div>
                     <div className="text-2xl font-black text-primary mt-1 font-mono">{venueTypes.length}</div>
-                    <div className="text-[11px] text-secondary mt-1">Room classification types</div>
+                    <div className="text-[11px] text-secondary mt-1">Venue classification types</div>
                   </div>
                 </div>
 
@@ -841,7 +841,7 @@ export const SettingsPage: React.FC = () => {
                                 {v.building || 'Main Block'} (Floor {v.floor ?? 1})
                               </td>
                               <td className="py-2 px-3 font-mono text-secondary">{v.capacity || 60} seats</td>
-                              <td className="py-2 px-3 text-muted">{vt?.name || 'Classroom'}</td>
+                              <td className="py-2 px-3 text-muted">{vt?.name || 'Venue'}</td>
                             </tr>
                           );
                         })}
@@ -871,7 +871,7 @@ export const SettingsPage: React.FC = () => {
               >
                 <div className="rounded-xl border border-hairline bg-surface p-4 shadow-sm flex items-center justify-between">
                   <div>
-                    <div className="text-xs font-semibold text-muted uppercase tracking-wider">Faculty Roster</div>
+                    <div className="text-xs font-semibold text-muted uppercase tracking-wider">Educator Roster</div>
                     <div className="text-2xl font-black text-primary mt-1 font-mono">{educators.length}</div>
                   </div>
                   <span className="text-xs font-mono text-muted">Teaching Staff Members</span>
@@ -932,7 +932,7 @@ export const SettingsPage: React.FC = () => {
                       <span>Issue Institutional Invitation</span>
                     </h2>
                     <p className="text-xs text-secondary mt-0.5">
-                      Invite department chairs (HODs), timetable coordinators, and faculty viewers with scoped access.
+                      Invite department chairs (HODs), timetable coordinators, and educator viewers with scoped access.
                     </p>
                   </div>
 

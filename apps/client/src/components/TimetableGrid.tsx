@@ -156,12 +156,12 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
           <div>
             <h2 className="text-base font-extrabold text-primary flex items-center space-x-2">
               <span>Consolidated Institutional Master Schedule</span>
-              <span className="rounded bg-elevated border border-hairline px-2 py-0.5 font-mono text-[10px] text-muted font-bold">
+              <span className="rounded bg-elevated border border-hairline px-2 py-0.5 font-mono text-3xs text-muted font-bold">
                 Zero Collisions
               </span>
             </h2>
             <p className="text-xs text-muted">
-              Displaying all {cohorts.length} classes concurrently. Verifying zero cross-cohort educator and room collisions.
+              Displaying all {cohorts.length} classes concurrently. Verifying zero cross-cohort educator and venue collisions.
             </p>
           </div>
           <span className="font-mono text-xs text-muted">
@@ -217,24 +217,24 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
     const currentEducator = educators.find((e) => e.id === selectedEducatorId) || educators[0];
 
     return (
-      <section aria-label="Faculty Teaching Schedule" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4">
+      <section aria-label="Educator Teaching Schedule" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4">
         {/* Header with Educator Picker */}
-        <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between rounded-lg border border-hairline bg-surface p-4 gap-3">
+        <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between rounded-md border border-hairline bg-surface p-4 gap-3">
           <div>
             <div className="flex items-center space-x-2">
-              <h2 className="text-base font-extrabold text-primary">Faculty Teaching Schedule</h2>
+              <h2 className="text-base font-extrabold text-primary">Educator Teaching Schedule</h2>
               <span className="rounded bg-elevated border border-hairline px-2 py-0.5 font-mono text-xs font-bold text-secondary">
                 Individual Workload
               </span>
             </div>
             <p className="mt-1 text-xs text-muted">
-              Viewing verified individual teaching commitments for {currentEducator?.name}. Zero double-booking invariant verified.
+              Viewing verified individual teaching commitments for {currentEducator?.name}. Zero collision invariant verified.
             </p>
           </div>
 
           <div className="flex items-center space-x-2">
             <label htmlFor="educator-select" className="text-xs font-mono text-muted shrink-0">
-              Select Faculty:
+              Select Educator:
             </label>
             <select
               id="educator-select"
@@ -283,18 +283,18 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
     const currentVenue = venues.find((v) => v.id === selectedVenueId) || venues[0];
 
     return (
-      <section aria-label="Room Occupancy Heatmap" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4">
+      <section aria-label="Venue Occupancy Matrix" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4">
         {/* Header with Venue Picker */}
-        <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between rounded-lg border border-hairline bg-surface p-4 gap-3">
+        <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between rounded-md border border-hairline bg-surface p-4 gap-3">
           <div>
             <div className="flex items-center space-x-2">
-              <h2 className="text-base font-extrabold text-primary">Room Occupancy Heatmap</h2>
+              <h2 className="text-base font-extrabold text-primary">Venue Occupancy Matrix</h2>
               <span className="rounded bg-elevated border border-hairline px-2 py-0.5 font-mono text-xs font-bold text-secondary">
                 Venue Utilization
               </span>
             </div>
             <p className="mt-1 text-xs text-muted">
-              Viewing room allocation and occupancy matrix for {currentVenue?.name}.
+              Viewing venue allocation and occupancy matrix for {currentVenue?.name}.
             </p>
           </div>
 
@@ -324,7 +324,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
           onSelectSession={handleSelectSession}
           selectedMobileDay={selectedMobileDay}
           mobileViewMode={mobileViewMode}
-          customTitle={`Room Occupancy: ${currentVenue?.name}`}
+          customTitle={`Venue Occupancy: ${currentVenue?.name}`}
           activeDays={activeDays}
           gridSlots={gridSlots}
           highlightedSessionIds={highlightedSessionIds}
@@ -414,14 +414,14 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
               <button
                 key={d.day}
                 onClick={() => setSelectedMobileDay(d.day)}
-                className={`tactile-button flex-1 min-h-[44px] rounded-md border text-center py-1.5 px-2 transition-all ${
+                className={`tactile-button flex-1 min-h-[44px] rounded-md border text-center py-1.5 px-2 transition-colors ${
                   isSelected
                     ? 'border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-200 dark:bg-zinc-100 dark:text-zinc-950 font-bold shadow-xs'
                     : 'border-hairline bg-elevated text-muted font-medium'
                 }`}
               >
                 <div className="text-xs">{d.short}</div>
-                <div className="text-[10px] opacity-75">{d.name.slice(0, 3)}</div>
+                <div className="text-3xs opacity-75">{d.name.slice(0, 3)}</div>
               </button>
             );
           })}
@@ -618,11 +618,11 @@ const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
 
   if (!currentSession) {
     return (
-      <div className="flex items-center justify-between rounded-lg border border-hairline bg-surface p-3 text-xs">
-        <div className="flex items-center space-x-2 font-mono text-[11px] text-muted">
+      <div className="flex items-center justify-between rounded-md border border-hairline bg-surface p-3 text-xs">
+        <div className="flex items-center space-x-2 font-mono text-2xs text-muted">
           <Clock className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
           <span>{slot.label}</span>
-          <span className="text-[9px] uppercase tracking-wider text-muted">Period {slot.index + 1}</span>
+          <span className="text-3xs uppercase tracking-wider text-muted">Slot {slot.index + 1}</span>
         </div>
         <span className="font-mono text-xs text-muted italic">Free Academic Slot</span>
       </div>
@@ -638,7 +638,7 @@ const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
   return (
     <div
       onClick={() => onSelectSession(currentSession)}
-      className={`tactile-button rounded-lg border p-3.5 cursor-pointer shadow-xs transition-all ${
+      className={`tactile-button rounded-md border p-3.5 cursor-pointer shadow-xs transition-colors duration-150 ${
         hasClash
           ? 'border-red-500 bg-red-950/20 text-red-500 dark:text-red-400'
           : isHighlighted
@@ -652,14 +652,14 @@ const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
             {currentSession.courseCode}
           </span>
           {isLab && (
-            <span className="rounded bg-elevated border border-hairline px-1.5 py-0.5 font-mono text-[9px] font-bold text-secondary">
+            <span className="rounded bg-elevated border border-hairline px-1.5 py-0.5 font-mono text-3xs font-bold text-secondary">
               {isSecondHour ? 'LAB (HOUR 2/2)' : '2-HR LAB (HOUR 1/2)'}
             </span>
           )}
           {hasClash && (
-            <span className="flex items-center text-[10px] font-bold text-red-500 dark:text-red-400">
+            <span className="flex items-center text-3xs font-bold text-red-500 dark:text-red-400">
               <AlertOctagon className="h-3 w-3 mr-1 animate-pulse" aria-hidden="true" />
-              CLASH DETECTED
+              CONFLICT DETECTED
             </span>
           )}
           {!hasClash && isHighlighted && (
@@ -778,7 +778,7 @@ const GridCell: React.FC<GridCellProps> = ({
           }
         }}
         aria-label={`${session.courseCode}: ${session.courseName}, taught by ${session.educatorName} in ${session.venueId}`}
-        className={`tactile-button group relative flex flex-col justify-between rounded-md border p-2.5 transition-all cursor-pointer shadow-xs min-h-[68px] ${
+        className={`tactile-button group relative flex flex-col justify-between rounded-md border p-2.5 transition-colors duration-150 cursor-pointer shadow-xs min-h-[68px] ${
           hasClash
             ? 'border-red-500 bg-red-950/25 text-red-500 dark:text-red-400 shadow-[0_0_12px_rgba(239,68,68,0.2)]'
             : isHighlighted
@@ -791,18 +791,18 @@ const GridCell: React.FC<GridCellProps> = ({
             {session.courseCode}
           </span>
           {session.duration > 1 && (
-            <span className="rounded bg-elevated border border-hairline px-1 py-0.2 font-mono text-[9px] font-bold text-secondary">
+            <span className="rounded bg-elevated border border-hairline px-1 py-0.2 font-mono text-3xs font-bold text-secondary">
               2-HR LAB
             </span>
           )}
           {hasClash && (
-            <span className="flex items-center text-[10px] font-bold text-red-500 dark:text-red-400">
+            <span className="flex items-center text-3xs font-bold text-red-500 dark:text-red-400">
               <AlertOctagon className="h-3 w-3 mr-0.5 animate-pulse" aria-hidden="true" />
-              CLASH
+              CONFLICT
             </span>
           )}
           {!hasClash && isHighlighted && (
-            <span className="flex items-center text-[10px] font-bold text-amber-600 dark:text-amber-400 font-mono">
+            <span className="flex items-center text-3xs font-bold text-amber-600 dark:text-amber-400 font-mono">
               <AlertOctagon className="h-3 w-3 mr-0.5 animate-pulse" aria-hidden="true" />
               DISRUPTED
             </span>
@@ -883,17 +883,17 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
           {session.courseName}
         </h3>
 
-        <div className="space-y-2 rounded-lg border border-hairline bg-subtle p-3 text-xs">
+        <div className="space-y-2 rounded-md border border-hairline bg-subtle p-3 text-xs">
           <div className="flex items-center justify-between">
             <span className="text-muted flex items-center">
-              <Calendar className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Day and Period:
+              <Calendar className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Day and Time Slot:
             </span>
             <span className="font-mono font-bold text-primary">{dayName} &bull; {slotWindow}</span>
           </div>
 
           <div className="flex items-center justify-between">
             <span className="text-muted flex items-center">
-              <User className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Faculty Incharge:
+              <User className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Educator In-Charge:
             </span>
             <span className="font-semibold text-primary">{session.educatorName}</span>
           </div>
@@ -914,22 +914,22 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
 
           <div className="flex items-center justify-between pt-1 border-t border-hairline">
             <span className="text-muted">Solver Boolean Decision:</span>
-            <span className="font-mono text-[11px] text-secondary font-bold">X[s,v,t] = 1 (Fixed)</span>
+            <span className="font-mono text-2xs text-secondary font-bold">X[s,v,t] = 1 (Fixed)</span>
           </div>
         </div>
 
         {hasClash ? (
-          <div className="mt-3 rounded-lg border border-red-500/40 bg-red-950/20 p-3 text-xs text-red-500 dark:text-red-400">
+          <div className="mt-3 rounded-md border border-red-500/40 bg-red-950/20 p-3 text-xs text-red-500 dark:text-red-400">
             <div className="flex items-center space-x-1.5 font-bold mb-1">
               <AlertOctagon className="h-4 w-4 text-red-500" aria-hidden="true" />
               <span>Collision Flagged by Auditor</span>
             </div>
-            <p className="text-[11px]">
+            <p className="text-2xs">
               This session violates an educator or venue allocation invariant. Re-run solver to clear.
             </p>
           </div>
         ) : (
-          <div className="mt-3 flex items-center space-x-2 text-xs text-secondary bg-elevated border border-hairline p-2.5 rounded-lg">
+          <div className="mt-3 flex items-center space-x-2 text-xs text-secondary bg-elevated border border-hairline p-2.5 rounded-md">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
             <span className="font-medium">100% Conflict-Free Invariant Satisfied</span>
           </div>

@@ -277,31 +277,31 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
           </div>
 
           {/* Section 2: Venues Inventory */}
-          <div className="border border-hairline rounded-xl bg-surface p-4 sm:p-5 space-y-4 shadow-xs">
+          <div className="border border-hairline rounded-md bg-surface p-4 sm:p-5 space-y-4 shadow-xs">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <DoorOpen className="h-4 w-4 text-primary" aria-hidden="true" />
                 <h3 className="text-sm font-bold text-primary tracking-tight">
-                  Venues & Rooms ({venues.length})
+                  Venues & Facilities ({venues.length})
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAddVenue(!showAddVenue)}
                 disabled={venueTypes.length === 0}
-                className="text-xs font-semibold text-primary hover:text-muted flex items-center gap-1 disabled:opacity-40"
+                className="text-xs font-semibold text-primary hover:text-muted flex items-center gap-1 disabled:opacity-40 min-h-[44px]"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Add Room</span>
+                <span>Add Venue</span>
               </button>
             </div>
 
             {/* Add Venue Modal / Card */}
             {showAddVenue && (
-              <form onSubmit={handleAddVenue} className="p-4 rounded-xl border border-hairline bg-elevated/30 space-y-4">
+              <form onSubmit={handleAddVenue} className="p-4 rounded-md border border-hairline bg-elevated/30 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label htmlFor="venue-code-input" className="text-[11px] text-muted block mb-1">Room Code *</label>
+                    <label htmlFor="venue-code-input" className="text-2xs text-muted block mb-1">Venue Code *</label>
                     <input
                       id="venue-code-input"
                       type="text"
@@ -309,11 +309,11 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                       placeholder="LH-101"
                       value={newVenue.code}
                       onChange={(e) => setNewVenue((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
-                      className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                      className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-base sm:text-xs font-mono text-primary"
                     />
                   </div>
                   <div>
-                    <label htmlFor="venue-name-input" className="text-[11px] text-muted block mb-1">Room Name *</label>
+                    <label htmlFor="venue-name-input" className="text-2xs text-muted block mb-1">Venue Name *</label>
                     <input
                       id="venue-name-input"
                       type="text"
@@ -321,7 +321,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                       placeholder="Alan Turing Auditorium"
                       value={newVenue.name}
                       onChange={(e) => setNewVenue((p) => ({ ...p, name: e.target.value }))}
-                      className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                      className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-base sm:text-xs text-primary"
                     />
                   </div>
                   <div>
@@ -383,7 +383,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                         Maintenance Blackout Windows (Click cell to block/unblock)
                       </span>
                       <span className="text-[11px] text-muted">
-                        Blocked slots will never be scheduled by solver for this room.
+                        Blocked slots will never be scheduled by solver for this venue.
                       </span>
                     </div>
                     <span className="text-[11px] font-mono text-red-600 dark:text-red-400 font-semibold">
@@ -465,7 +465,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                     <thead>
                       <tr className="border-b border-hairline font-mono text-[11px] text-muted">
                         <th className="py-2 px-3">Code</th>
-                        <th className="py-2 px-3">Room Name</th>
+                        <th className="py-2 px-3">Venue Name</th>
                         <th className="py-2 px-3">Building / Floor</th>
                         <th className="py-2 px-3">Capacity</th>
                         <th className="py-2 px-3">Equipment</th>

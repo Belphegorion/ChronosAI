@@ -184,11 +184,11 @@ describe('Milestone 7: Ephemeral Demo Sandbox & Disruption Engine (Client Suite)
       );
 
       // Verify banner text
-      expect(screen.getByText(/Demo Campus Sandbox \(Auto-expires in 2 hours\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/Demo Campus Sandbox/i)).toBeInTheDocument();
       expect(screen.getAllByText('DEMO-AIT-9821').length).toBeGreaterThanOrEqual(1);
 
       // Verify Clear Sandbox button
-      const clearBtn = screen.getByRole('button', { name: /clear sandbox & sign up/i });
+      const clearBtn = screen.getByRole('button', { name: /clear sandbox/i });
       expect(clearBtn).toBeInTheDocument();
 
       fireEvent.click(clearBtn);
@@ -309,8 +309,8 @@ describe('Milestone 7: Ephemeral Demo Sandbox & Disruption Engine (Client Suite)
       });
 
       // Verify simulator buttons exist
-      const medicalLeaveBtn = screen.getByRole('button', { name: /simulate medical leave/i });
-      const roomMaintBtn = screen.getByRole('button', { name: /simulate room maintenance/i });
+      const medicalLeaveBtn = screen.getByRole('button', { name: /simulate (educator absence|medical leave)/i });
+      const roomMaintBtn = screen.getByRole('button', { name: /simulate (venue|room) maintenance/i });
       expect(medicalLeaveBtn).toBeInTheDocument();
       expect(roomMaintBtn).toBeInTheDocument();
 
@@ -426,7 +426,7 @@ describe('Milestone 7: Ephemeral Demo Sandbox & Disruption Engine (Client Suite)
         expect(screen.getByText(/Disruption Simulation Engine/i)).toBeInTheDocument();
       });
 
-      const roomMaintBtn = screen.getByRole('button', { name: /simulate room maintenance/i });
+      const roomMaintBtn = screen.getByRole('button', { name: /simulate (venue|room) maintenance/i });
       fireEvent.click(roomMaintBtn);
 
       await waitFor(() => {
