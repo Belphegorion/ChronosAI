@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Eye, EyeOff, AlertCircle, ArrowRight, Loader2, CheckCircle2, Circle } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
+import { Button } from '@/components/ui/button';
 
 export const SignupPage: React.FC = () => {
   const { signup, error, clearError, isLoading } = useAuth();
@@ -268,14 +269,16 @@ export const SignupPage: React.FC = () => {
                   }`}
                   placeholder="••••••••••••"
                 />
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute inset-y-0 right-0 min-w-[44px] min-h-[44px] flex items-center justify-center text-muted hover:text-primary focus:outline-none"
+                  className="absolute inset-y-0 right-0 h-full w-10 text-muted hover:text-primary"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
-                </button>
+                </Button>
               </div>
               {validationErrors.password && (
                 <p id="signup-password-err" className="mt-1 text-[11px] text-red-600 dark:text-red-400">
@@ -303,17 +306,18 @@ export const SignupPage: React.FC = () => {
                 </div>
                 <div className={`flex items-center space-x-1.5 ${hasSpecial ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted'}`}>
                   {hasSpecial ? <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" /> : <Circle className="h-3 w-3 shrink-0" aria-hidden="true" />}
-                  <span>At least 1 special character (!@#$%^&amp;*)</span>
+                  <span>At least 1 special character (!@#$%^&*)</span>
                 </div>
               </div>
             </div>
 
             {/* Submit */}
             <div className="pt-2">
-              <button
+              <Button
                 type="submit"
+                size="lg"
                 disabled={isLoading}
-                className="w-full h-11 flex items-center justify-center rounded-lg bg-cta-bg text-cta-text text-xs font-semibold hover:bg-cta-hover transition-colors disabled:opacity-60 tactile-button shadow-sm"
+                className="w-full h-11 text-xs font-semibold"
               >
                 {isLoading ? (
                   <>
@@ -326,7 +330,7 @@ export const SignupPage: React.FC = () => {
                     <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
                   </>
                 )}
-              </button>
+              </Button>
             </div>
           </form>
 

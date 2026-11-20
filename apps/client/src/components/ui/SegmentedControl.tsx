@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button } from '@/components/ui/button';
 
 export interface SegmentedOption<T extends string = string> {
   id: T;
@@ -44,16 +45,18 @@ export function SegmentedControl<T extends string = string>({
         const Icon = opt.icon;
 
         return (
-          <button
+          <Button
             key={opt.id}
             type="button"
             role="tab"
             aria-selected={isSelected}
+            variant={isSelected ? 'secondary' : 'ghost'}
+            size="sm"
             onClick={() => onChange(opt.id)}
-            className={`tactile-button relative inline-flex items-center justify-center space-x-1.5 rounded-md transition-colors ${itemHeightClass} ${
+            className={`relative inline-flex items-center justify-center space-x-1.5 rounded-md transition-colors ${itemHeightClass} ${
               isSelected
                 ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
-                : 'text-muted hover:text-primary font-medium'
+                : 'text-muted hover:text-primary font-medium border-transparent'
             }`}
           >
             {Icon && <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
@@ -69,7 +72,7 @@ export function SegmentedControl<T extends string = string>({
                 {opt.badge}
               </span>
             )}
-          </button>
+          </Button>
         );
       })}
     </div>

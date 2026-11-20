@@ -1,16 +1,8 @@
-import type { JSX } from "react";
 import { Link } from "react-router-dom";
 import { Volume2Icon, Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import {
-  LaravelIcon,
-  NextJSIcon,
-  NodeJSIcon,
-  ReactIcon,
-  TailwindCSSIcon,
-} from "@/components/ui/hero-01-utils/hero-01-icons";
 
 export interface Hero01Props {
   onExploreDemo?: () => void;
@@ -241,36 +233,30 @@ function MainContent({
         className
       )}
     >
-      <div className="mb-3 inline-flex items-center space-x-2 self-start rounded border border-hairline bg-surface px-2.5 py-1 text-xs font-mono text-secondary">
-        <span
-          className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse"
-          aria-hidden="true"
-        />
-        <span>OR-TOOLS CP-SAT • ZERO-CONFLICT GUARANTEED</span>
-      </div>
-
       <h1 className="mb-4 font-heading text-[2.5rem]/none font-medium tracking-tight text-foreground sm:mb-6 sm:text-6xl md:text-5xl lg:text-6xl xl:text-7xl">
         Zero-conflict timetables for any university.
       </h1>
 
       <p className="mb-6 text-base leading-normal! text-muted-foreground sm:mb-8 sm:text-xl sm:text-balance md:text-lg lg:text-xl">
         ChronosAI{" "}
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
           onClick={onPronounce}
-          className="relative top-0.75 inline-flex cursor-pointer transition-[scale] outline-none active:scale-[0.97] sm:top-1 text-muted-foreground hover:text-foreground"
+          className="relative top-0.75 inline-flex size-5 border-transparent p-0 text-muted-foreground hover:text-foreground hover:bg-transparent active:scale-[0.97] sm:top-1"
           aria-label="Pronunciation"
           title="Listen to pronunciation"
         >
           <Volume2Icon className="size-[1em]" />
-        </button>{" "}
+        </Button>{" "}
         provides{" "}
         <strong className="font-normal text-foreground">professional,</strong>{" "}
         <strong className="font-normal text-foreground">mathematically proven</strong>{" "}
         autonomous collegiate timetable scheduling and emergency schedule adaptation based on your institutional constraints.
       </p>
 
-      <div className="mb-6 grid grid-cols-2 items-center gap-4 sm:mb-8 sm:flex">
+      <div className="grid grid-cols-2 items-center gap-4 sm:flex">
         <Button className="border-none px-4 sm:px-8" size="lg" asChild>
           <Link to="/signup">Start free setup</Link>
         </Button>
@@ -292,27 +278,6 @@ function MainContent({
           )}
         </Button>
       </div>
-
-      <div className="relative -ml-4 lg:ml-0">
-        <div className="absolute -top-2 right-0 z-1 block h-10 w-20 bg-background mask-[linear-gradient(to_left,white,transparent)] lg:hidden" />
-
-        <div className="no-scrollbar flex items-center gap-6 overflow-x-auto px-4 lg:px-0">
-          <TechItem icon={<NodeJSIcon />} title="Node.js" />
-          <TechItem icon={<ReactIcon />} title="React 19" />
-          <TechItem icon={<TailwindCSSIcon />} title="Tailwind CSS" />
-          <TechItem icon={<NextJSIcon />} title="TypeScript" />
-          <TechItem icon={<LaravelIcon />} title="OR-Tools" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function TechItem({ icon, title }: { icon: JSX.Element; title: string }) {
-  return (
-    <div className="flex items-center space-x-2 text-muted-foreground select-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-6">
-      {icon}
-      <span className="text-sm font-medium whitespace-nowrap">{title}</span>
     </div>
   );
 }

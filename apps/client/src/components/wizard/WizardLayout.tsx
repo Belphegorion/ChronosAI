@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { AutosaveStatus } from '../../hooks/useWizardAutosave';
 import { BrandLogo } from '../BrandLogo';
+import { Button } from '@/components/ui/button';
 
 export interface WizardStepMeta {
   index: number;
@@ -156,14 +157,16 @@ export const WizardLayout: React.FC<WizardLayoutProps> = ({
 
           <div className="hidden sm:flex sm:items-center sm:space-x-4">
             {renderAutosaveBadge()}
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={onSaveAndExit}
               className="min-h-[44px] px-3.5 py-1.5 rounded-lg border border-hairline bg-surface hover:bg-elevated text-xs font-medium text-secondary hover:text-primary transition-colors flex items-center gap-1.5"
             >
               <Save className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
               <span>Save & Exit</span>
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -181,17 +184,19 @@ export const WizardLayout: React.FC<WizardLayoutProps> = ({
 
               return (
                 <li key={step.index} className="flex items-center">
-                  <button
+                  <Button
                     type="button"
                     disabled={!isAccessible}
                     onClick={() => onStepClick(step.index)}
                     aria-current={isCurrent ? 'step' : undefined}
-                    className={`min-h-[44px] px-3 py-2 rounded-lg flex items-center gap-2 text-xs transition-colors tactile-button ${
+                    variant={isCurrent ? 'default' : isCompleted ? 'secondary' : 'ghost'}
+                    size="sm"
+                    className={`min-h-[44px] px-3 py-2 rounded-lg flex items-center gap-2 text-xs transition-colors ${
                       isCurrent
                         ? 'bg-primary text-surface font-semibold shadow-xs'
                         : isCompleted
                         ? 'bg-elevated/70 text-primary hover:bg-elevated border border-hairline/80 font-medium'
-                        : 'text-muted opacity-60 cursor-not-allowed'
+                        : 'text-muted opacity-60 cursor-not-allowed border-transparent'
                     }`}
                   >
                     <span
@@ -211,7 +216,7 @@ export const WizardLayout: React.FC<WizardLayoutProps> = ({
                     </span>
                     <StepIcon className="h-3.5 w-3.5 hidden md:inline-block" aria-hidden="true" />
                     <span className="hidden sm:inline">{step.shortLabel}</span>
-                  </button>
+                  </Button>
 
                   {step.index < 8 && (
                     <span className="mx-1 text-muted/30 select-none">/</span>
@@ -233,24 +238,28 @@ export const WizardLayout: React.FC<WizardLayoutProps> = ({
         <footer className="sticky bottom-0 z-40 bg-surface/95 backdrop-blur-md border-t border-hairline py-3.5 px-4 sm:px-6 lg:px-8 pb-[max(0.875rem,env(safe-area-inset-bottom))] shadow-lg">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="flex items-center justify-between w-full sm:w-auto gap-3">
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={onBack}
                 disabled={currentStep === 1}
                 className="min-h-[44px] px-4 py-2 rounded-lg border border-hairline bg-surface hover:bg-elevated text-xs font-semibold text-secondary hover:text-primary transition-colors disabled:opacity-40 disabled:pointer-events-none flex items-center gap-2"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 <span>Back</span>
-              </button>
+              </Button>
 
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={onSaveAndExit}
                 className="min-h-[44px] px-3.5 py-2 rounded-lg border border-hairline bg-surface hover:bg-elevated text-xs font-medium text-secondary hover:text-primary transition-colors flex items-center gap-1.5"
               >
                 <Save className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
                 <span>Save & Exit</span>
-              </button>
+              </Button>
             </div>
 
             <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
@@ -260,17 +269,16 @@ export const WizardLayout: React.FC<WizardLayoutProps> = ({
                 </span>
               )}
 
-              <button
+              <Button
                 type="button"
                 onClick={() => onNext()}
                 disabled={!canContinue || isSaving}
-                className="w-full sm:w-auto min-h-[44px] px-6 py-2 rounded-lg bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors font-semibold text-xs disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-xs"
+                loading={isSaving}
+                size="lg"
+                className="w-full sm:w-auto min-h-[44px] px-6 py-2 rounded-lg bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors font-semibold text-xs disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-xs border-transparent"
               >
                 {isSaving ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    <span>Saving...</span>
-                  </>
+                  <span>Saving...</span>
                 ) : (
                   <>
                     <span>
@@ -279,7 +287,7 @@ export const WizardLayout: React.FC<WizardLayoutProps> = ({
                     <ChevronRight className="h-4 w-4" aria-hidden="true" />
                   </>
                 )}
-              </button>
+              </Button>
             </div>
           </div>
         </footer>

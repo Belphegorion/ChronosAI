@@ -10,6 +10,7 @@ import {
   DoorOpen,
 } from 'lucide-react';
 import { checkFeasibilityApi, ApiError } from '../../lib/api';
+import { Button } from '@/components/ui/button';
 
 export interface FeasibilityMeterProps {
   onEvaluated?: (isFeasible: boolean, deficitCount: number) => void;
@@ -149,19 +150,24 @@ export const FeasibilityMeter: React.FC<FeasibilityMeterProps> = ({
           </div>
         </div>
 
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={evaluateFeasibility}
           disabled={isLoading}
+          loading={isLoading}
           aria-label="Re-run feasibility check"
           className="min-h-[44px] px-3 py-1.5 rounded-lg border border-hairline bg-surface hover:bg-elevated text-xs font-semibold text-secondary hover:text-primary transition-colors flex items-center justify-center gap-1.5 self-start sm:self-auto"
         >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`}
-            aria-hidden="true"
-          />
+          {!isLoading && (
+            <RefreshCw
+              className="h-3.5 w-3.5"
+              aria-hidden="true"
+            />
+          )}
           <span>Re-verify</span>
-        </button>
+        </Button>
       </div>
 
       {/* Error state if server error */}

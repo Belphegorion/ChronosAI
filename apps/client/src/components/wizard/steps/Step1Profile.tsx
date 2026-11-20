@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Building, Award, Globe, Calendar, FileText } from 'lucide-react';
 import { useWizardAutosave } from '../../../hooks/useWizardAutosave';
+import { Button } from '@/components/ui/button';
 
 export interface Signatory {
   name: string;
@@ -178,18 +179,20 @@ export const Step1Profile: React.FC<Step1ProfileProps> = ({
           <label className="text-xs font-semibold text-primary">Academic Term *</label>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {(['ODD', 'EVEN', 'ANNUAL', 'SUMMER'] as const).map((t) => (
-              <button
+              <Button
                 key={t}
                 type="button"
+                variant={formData.term === t ? 'default' : 'outline'}
+                size="sm"
                 onClick={() => setFormData((p) => ({ ...p, term: t }))}
-                className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-semibold transition-colors flex items-center justify-center ${
+                className={`min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center ${
                   formData.term === t
                     ? 'border-primary bg-primary text-surface shadow-2xs'
                     : 'border-hairline bg-surface text-secondary hover:bg-elevated'
                 }`}
               >
                 {t} TERM
-              </button>
+              </Button>
             ))}
           </div>
         </div>

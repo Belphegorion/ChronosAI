@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Eye, EyeOff, AlertCircle, ArrowRight, Loader2, Sparkles } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
+import { Button } from '@/components/ui/button';
 
 export const LoginPage: React.FC = () => {
   const { login, demoLogin, error, clearError, isLoading } = useAuth();
@@ -159,14 +160,16 @@ export const LoginPage: React.FC = () => {
                   }`}
                   placeholder="••••••••••••"
                 />
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute inset-y-0 right-0 min-w-[44px] min-h-[44px] flex items-center justify-center text-muted hover:text-primary focus:outline-none"
+                  className="absolute inset-y-0 right-0 h-full w-10 text-muted hover:text-primary"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
-                </button>
+                </Button>
               </div>
               {validationErrors.password && (
                 <p id="login-password-error" className="mt-1 text-[11px] text-red-600 dark:text-red-400">
@@ -177,10 +180,11 @@ export const LoginPage: React.FC = () => {
 
             {/* Submit Button */}
             <div className="pt-2">
-              <button
+              <Button
                 type="submit"
+                size="lg"
                 disabled={isLoading}
-                className="w-full h-11 flex items-center justify-center rounded-lg bg-cta-bg text-cta-text text-xs font-semibold hover:bg-cta-hover transition-colors disabled:opacity-60 tactile-button shadow-sm"
+                className="w-full h-11 text-xs font-semibold"
               >
                 {isLoading ? (
                   <>
@@ -193,17 +197,19 @@ export const LoginPage: React.FC = () => {
                     <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
                   </>
                 )}
-              </button>
+              </Button>
             </div>
           </form>
 
           {/* Quick Demo Access Bar */}
           <div className="mt-6 pt-6 border-t border-hairline">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="lg"
               onClick={handleDemoClick}
               disabled={isDemoLoading}
-              className="w-full h-11 flex items-center justify-center rounded-lg border border-hairline bg-surface text-secondary hover:text-primary hover:bg-elevated text-xs font-semibold transition-colors tactile-button disabled:opacity-60"
+              className="w-full h-11 text-xs font-semibold"
             >
               {isDemoLoading ? (
                 <>
@@ -216,7 +222,7 @@ export const LoginPage: React.FC = () => {
                   <span>Explore Demo Campus (Instant)</span>
                 </>
               )}
-            </button>
+            </Button>
             <p className="mt-1.5 text-center text-[10px] text-muted font-mono">
               Pre-loaded with Apex Institute verified CSE/ECE dataset
             </p>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { DynamicHODRule } from '../types/timetable';
 import { Bot, ToggleLeft, ToggleRight, Sparkles, Send, CheckCircle2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 interface HODRuleAssistantProps {
   rules: DynamicHODRule[];
@@ -80,28 +81,31 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
               placeholder="e.g., 'Schedule AI Lab for 2 hours on Thursday and give Prof. Sharma Friday off'..."
               className="w-full min-w-0 rounded-lg border border-hairline bg-elevated py-3 pl-10 pr-24 text-xs sm:text-sm text-primary placeholder-muted focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none font-sans"
             />
-            <button
+            <Button
               type="submit"
+              size="sm"
               aria-label="Inject rule into CP-SAT solver"
-              className="tactile-button tactile-hover absolute right-1.5 min-h-[44px] sm:min-h-[36px] rounded-md bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 px-3.5 py-1.5 text-xs font-bold hover:opacity-90 flex items-center space-x-1"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[36px] bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 font-bold hover:opacity-90 flex items-center space-x-1"
             >
               <span>Inject</span>
               <Send className="h-3 w-3" aria-hidden="true" />
-            </button>
+            </Button>
           </div>
 
           {/* Quick-Prompt Chips */}
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <span className="font-mono text-[10px] text-muted uppercase mr-1">Quick Prompts:</span>
             {QUICK_PROMPTS.map((qp) => (
-              <button
+              <Button
                 key={qp}
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => handleApplyQuickPrompt(qp)}
-                className="tactile-button min-h-[44px] sm:min-h-[30px] rounded border border-hairline bg-elevated px-2.5 py-1 text-xs sm:text-[11px] text-secondary hover:border-strong hover:text-primary transition-colors inline-flex items-center"
+                className="min-h-[44px] sm:min-h-[30px] rounded border border-hairline bg-elevated px-2.5 py-1 text-xs sm:text-[11px] text-secondary hover:border-strong hover:text-primary transition-colors inline-flex items-center"
               >
                 + {qp}
-              </button>
+              </Button>
             ))}
           </div>
 

@@ -8,6 +8,7 @@ import {
   Sliders,
   Loader2,
 } from 'lucide-react';
+import { Button } from '../../ui/button';
 import {
   fetchCohorts,
   fetchEducators,
@@ -115,16 +116,16 @@ export const Step8Review: React.FC<Step8ReviewProps> = ({
           </p>
         </div>
 
-        <button
+        <Button
           type="button"
           onClick={() => setShowSolverModal(true)}
           disabled={!isFeasible || deficitCount > 0 || isLoading}
           aria-label="Generate Zero-Conflict Timetable (Clash-Free)"
-          className="min-h-[44px] px-6 py-2.5 rounded-xl bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors font-bold text-xs flex items-center justify-center gap-2 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
+          className="bg-cta-bg text-cta-text hover:bg-cta-hover border-transparent font-bold text-xs"
         >
           <Sparkles className="h-4 w-4 text-emerald-400" aria-hidden="true" />
           <span>Generate Zero-Conflict Timetable</span>
-        </button>
+        </Button>
       </div>
 
       {isLoading ? (
@@ -208,15 +209,15 @@ export const Step8Review: React.FC<Step8ReviewProps> = ({
               </p>
             </div>
 
-            <button
+            <Button
               type="button"
               onClick={() => setShowSolverModal(true)}
               disabled={!isFeasible || deficitCount > 0}
-              className="min-h-[44px] px-6 py-2.5 rounded-xl bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors font-bold text-xs flex items-center justify-center gap-2 shadow-xs shrink-0 disabled:opacity-40"
+              className="bg-cta-bg text-cta-text hover:bg-cta-hover border-transparent font-bold text-xs shrink-0"
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               <span>Generate Timetable</span>
-            </button>
+            </Button>
           </div>
         </div>
       )}

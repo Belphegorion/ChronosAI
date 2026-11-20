@@ -14,7 +14,7 @@ import {
   Layers,
   Zap,
 } from 'lucide-react';
-import { SpotlightCard, AccordionItem, Hero01 } from '../components/ui';
+import { SpotlightCard, AccordionItem, Hero01, Button } from '../components/ui';
 import { BrandLogo } from '../components/BrandLogo';
 
 export const LandingPage: React.FC = () => {
@@ -61,9 +61,6 @@ export const LandingPage: React.FC = () => {
             <BrandLogo variant="tile" size="sm" />
             <span className="text-sm font-semibold tracking-tight font-heading">ChronosAI</span>
           </Link>
-          <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono text-muted border border-hairline bg-surface">
-            CP-SAT v2.0
-          </span>
         </div>
 
         {/* Center Anchors */}
@@ -87,44 +84,46 @@ export const LandingPage: React.FC = () => {
 
         {/* Right CTA & Theme Toggle */}
         <div className="flex items-center space-x-2.5">
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="icon"
             onClick={cycleTheme}
             aria-label={`Toggle color theme. Current theme: ${theme}`}
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-hairline bg-surface text-secondary hover:text-primary hover:bg-elevated transition-colors"
+            className="h-11 w-11"
           >
             {theme === 'light' && <Sun className="h-4 w-4" aria-hidden="true" />}
             {theme === 'dark' && <Moon className="h-4 w-4" aria-hidden="true" />}
             {theme === 'system' && <Monitor className="h-4 w-4" aria-hidden="true" />}
-          </button>
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="outline"
             onClick={handleDemoClick}
             disabled={isDemoLoading}
-            className="hidden sm:inline-flex items-center justify-center h-11 px-3.5 text-xs font-medium rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 transition-colors tactile-button disabled:opacity-60"
+            className="hidden sm:inline-flex items-center justify-center h-11 px-3.5 text-xs font-semibold"
           >
             {isDemoLoading ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" aria-hidden="true" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5 text-muted" aria-hidden="true" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5 mr-1.5 text-amber-500" aria-hidden="true" />
+              <Sparkles className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" />
             )}
             <span>Live Demo</span>
-          </button>
+          </Button>
 
-          <Link
-            to="/login"
-            className="hidden sm:inline-flex items-center justify-center h-11 px-4 text-xs font-medium rounded-lg border border-hairline bg-surface text-primary hover:bg-elevated transition-colors tactile-button"
+          <Button
+            variant="outline"
+            asChild
+            className="hidden sm:inline-flex items-center justify-center h-11 px-4 text-xs font-medium"
           >
-            Log in
-          </Link>
+            <Link to="/login">Log in</Link>
+          </Button>
 
-          <Link
-            to="/signup"
-            className="inline-flex items-center justify-center h-11 px-4 text-xs font-semibold rounded-lg bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors tactile-button shadow-sm"
+          <Button
+            asChild
+            className="inline-flex items-center justify-center h-11 px-4 text-xs font-semibold"
           >
-            Start free
-          </Link>
+            <Link to="/signup">Start free</Link>
+          </Button>
         </div>
       </nav>
 
@@ -325,28 +324,22 @@ export const LandingPage: React.FC = () => {
             <div className="border border-hairline bg-surface rounded-md p-6">
               {/* Segmented Controller */}
               <div className="flex items-center space-x-2 border-b border-hairline pb-4 mb-6">
-                <button
-                  type="button"
+                <Button
+                  variant={activeTab === 'before' ? 'destructive' : 'ghost'}
+                  size="sm"
                   onClick={() => setActiveTab('before')}
-                  className={`min-h-[44px] px-4 py-2.5 rounded-md text-xs font-semibold transition-colors ${
-                    activeTab === 'before'
-                      ? 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/30'
-                      : 'text-secondary hover:text-primary'
-                  }`}
+                  className={activeTab === 'before' ? 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/30' : 'text-secondary hover:text-primary'}
                 >
                   Disruption Notice (Before)
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant={activeTab === 'after' ? 'default' : 'ghost'}
+                  size="sm"
                   onClick={() => setActiveTab('after')}
-                  className={`min-h-[44px] px-4 py-2.5 rounded-md text-xs font-semibold transition-colors ${
-                    activeTab === 'after'
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
-                      : 'text-secondary hover:text-primary'
-                  }`}
+                  className={activeTab === 'after' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30' : 'text-secondary hover:text-primary'}
                 >
                   Autonomous Resolution (After)
-                </button>
+                </Button>
               </div>
 
               {activeTab === 'before' ? (
@@ -518,19 +511,21 @@ export const LandingPage: React.FC = () => {
               Get your institution setup in under 10 minutes with guaranteed mathematical conflict-free results.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                to="/signup"
-                className="inline-flex items-center justify-center h-11 px-6 text-xs font-semibold rounded-md bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors tactile-button shadow-sm"
-              >
-                Start free setup
-              </Link>
-              <button
-                type="button"
+              <Button size="lg" className="h-11 px-6 text-xs font-semibold" asChild>
+                <Link to="/signup">Start free setup</Link>
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
                 onClick={handleDemoClick}
-                className="inline-flex items-center justify-center h-11 px-6 text-xs font-semibold rounded-md border border-hairline bg-surface text-primary hover:bg-elevated transition-colors tactile-button"
+                disabled={isDemoLoading}
+                className="h-11 px-6 text-xs font-semibold"
               >
-                Explore demo
-              </button>
+                {isDemoLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />
+                ) : null}
+                <span>Explore demo</span>
+              </Button>
             </div>
           </div>
         </section>

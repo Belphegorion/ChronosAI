@@ -14,6 +14,7 @@ import {
   inviteUserApi,
 } from '../lib/api';
 import { MiniTimeGridPreview, BreakConfig } from '../components/wizard/MiniTimeGridPreview';
+import { Button } from '@/components/ui/button';
 import {
   ShieldCheck,
   ArrowLeft,
@@ -378,25 +379,27 @@ export const SettingsPage: React.FC = () => {
             const Icon = tab.icon;
             const isSelected = activeTab === tab.id;
             return (
-              <button
+              <Button
                 key={tab.id}
                 role="tab"
                 id={`tab-${tab.id}`}
                 aria-selected={isSelected}
                 aria-controls={`panel-${tab.id}`}
+                variant={isSelected ? 'secondary' : 'ghost'}
+                size="sm"
                 onClick={() => {
                   setActiveTab(tab.id);
                   setFeedback(null);
                 }}
-                className={`tactile-button min-h-[38px] sm:min-h-[34px] inline-flex items-center space-x-2 rounded-md px-3.5 py-1.5 text-xs whitespace-nowrap transition-all ${
+                className={`min-h-[38px] sm:min-h-[34px] inline-flex items-center space-x-2 rounded-md px-3.5 py-1.5 text-xs whitespace-nowrap transition-all ${
                   isSelected
                     ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
-                    : 'text-muted hover:text-primary font-medium'
+                    : 'text-muted hover:text-primary font-medium border-transparent'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0 text-secondary" aria-hidden="true" />
                 <span>{tab.label}</span>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -518,14 +521,15 @@ export const SettingsPage: React.FC = () => {
                   </div>
 
                   <div className="pt-2">
-                    <button
+                    <Button
                       type="submit"
-                      disabled={isSaving}
-                      className="tactile-button inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-canvas hover:opacity-90 transition-opacity shadow-sm disabled:opacity-50"
+                      loading={isSaving}
+                      size="sm"
+                      className="inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-canvas hover:opacity-90 transition-opacity shadow-sm"
                     >
                       <Save className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{isSaving ? 'Saving Changes...' : 'Save Profile Changes'}</span>
-                    </button>
+                    </Button>
                   </div>
                 </form>
               </section>
@@ -549,15 +553,16 @@ export const SettingsPage: React.FC = () => {
                         Define teaching days, session slot duration, start hour, and mandatory campus breaks.
                       </p>
                     </div>
-                    <button
+                    <Button
                       type="button"
                       onClick={handleSaveTimeStructure}
-                      disabled={isSaving}
-                      className="tactile-button self-start sm:self-auto inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-canvas hover:opacity-90 transition-opacity shadow-sm disabled:opacity-50"
+                      loading={isSaving}
+                      size="sm"
+                      className="self-start sm:self-auto inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-canvas hover:opacity-90 transition-opacity shadow-sm"
                     >
                       <Save className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{isSaving ? 'Saving Grid...' : 'Save Time Structure'}</span>
-                    </button>
+                    </Button>
                   </div>
 
                   {/* Grid Parameters Form */}
@@ -616,19 +621,21 @@ export const SettingsPage: React.FC = () => {
                       {DAYS_META.map((d) => {
                         const isActive = operatingDays.includes(d.day);
                         return (
-                          <button
+                          <Button
                             key={d.day}
                             type="button"
+                            variant={isActive ? 'default' : 'outline'}
+                            size="sm"
                             onClick={() => handleToggleDay(d.day)}
                             aria-pressed={isActive}
-                            className={`tactile-button min-h-[36px] px-3.5 py-1.5 rounded-lg border text-xs font-semibold transition-all ${
+                            className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                               isActive
                                 ? 'border-primary bg-primary text-canvas shadow-xs'
                                 : 'border-hairline bg-elevated text-muted hover:text-primary hover:border-strong'
                             }`}
                           >
                             <span>{d.label}</span>
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
@@ -640,14 +647,16 @@ export const SettingsPage: React.FC = () => {
                       <label className="block text-xs font-semibold text-secondary">
                         Campus Break Recesses
                       </label>
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={handleAddBreak}
-                        className="tactile-button inline-flex items-center space-x-1 text-xs font-semibold text-primary hover:underline"
+                        className="inline-flex items-center space-x-1 text-xs font-semibold text-primary hover:underline h-auto p-0"
                       >
                         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Add Break Interval</span>
-                      </button>
+                      </Button>
                     </div>
 
                     <div className="space-y-2">
@@ -691,14 +700,16 @@ export const SettingsPage: React.FC = () => {
                               placeholder="Mins"
                             />
                           </div>
-                          <button
+                          <Button
                             type="button"
+                            variant="ghost"
+                            size="icon-xs"
                             onClick={() => handleRemoveBreak(idx)}
                             aria-label={`Remove ${b.label}`}
-                            className="tactile-button p-1.5 rounded hover:bg-surface text-muted hover:text-red-500 transition-colors"
+                            className="p-1.5 rounded hover:bg-surface text-muted hover:text-red-500 transition-colors border-transparent"
                           >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
+                          </Button>
                         </div>
                       ))}
                     </div>
@@ -1020,14 +1031,15 @@ export const SettingsPage: React.FC = () => {
                     </div>
 
                     <div className="pt-2">
-                      <button
+                      <Button
                         type="submit"
-                        disabled={isSaving}
-                        className="tactile-button inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-canvas hover:opacity-90 transition-opacity shadow-sm disabled:opacity-50"
+                        loading={isSaving}
+                        size="sm"
+                        className="inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-canvas hover:opacity-90 transition-opacity shadow-sm"
                       >
                         <MailPlus className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{isSaving ? 'Dispatching Invitation...' : 'Send Invitation'}</span>
-                      </button>
+                      </Button>
                     </div>
                   </form>
                 </div>

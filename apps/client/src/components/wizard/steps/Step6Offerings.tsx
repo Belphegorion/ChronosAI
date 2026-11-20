@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { BookOpen, Plus, Trash2, Upload, Loader2, Sparkles } from 'lucide-react';
+import { Button } from '../../ui/button';
 import {
   fetchCourses,
   createCourseApi,
@@ -237,28 +238,30 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={() => {
               setCsvEntityType('courses');
               setShowCsvModal(true);
             }}
-            className="min-h-[44px] px-3 py-2 rounded-lg border border-hairline bg-surface hover:bg-elevated text-xs font-semibold text-primary transition-colors flex items-center gap-1.5 shadow-2xs"
+            className="text-xs font-semibold"
           >
             <Upload className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
             <span>Courses CSV</span>
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="outline"
             onClick={() => {
               setCsvEntityType('offerings');
               setShowCsvModal(true);
             }}
-            className="min-h-[44px] px-3 py-2 rounded-lg border border-hairline bg-surface hover:bg-elevated text-xs font-semibold text-primary transition-colors flex items-center gap-1.5 shadow-2xs"
+            className="text-xs font-semibold"
           >
             <Upload className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
             <span>Offerings CSV</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -278,15 +281,17 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                   Course Catalog ({courses.length})
                 </h3>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setShowAddCourse(!showAddCourse)}
                 disabled={departments.length === 0}
-                className="text-xs font-semibold text-primary hover:text-muted flex items-center gap-1 disabled:opacity-40"
+                className="h-auto p-0 text-xs font-semibold text-primary hover:text-muted hover:bg-transparent border-transparent flex items-center gap-1 disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Add Course</span>
-              </button>
+              </Button>
             </div>
 
             {/* Add Course Form */}
@@ -400,12 +405,12 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                     </div>
                   </div>
                   <div className="flex items-end">
-                    <button
+                    <Button
                       type="submit"
-                      className="w-full min-h-[38px] px-4 rounded bg-primary text-surface font-semibold text-xs"
+                      className="w-full min-h-[38px] px-4 font-semibold text-xs"
                     >
                       Save Course
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </form>
@@ -443,17 +448,19 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                             {c.lectureHours || 0}-{c.tutorialHours || 0}-{c.practicalHours || 0}
                           </td>
                           <td className="py-2.5 px-3 text-right">
-                            <button
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="icon"
                               onClick={async () => {
                                 await deleteCourseApi(c._id || c.id);
                                 loadAll();
                               }}
                               aria-label={`Delete course ${c.code}`}
-                              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors"
+                              className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent"
                             >
                               <Trash2 className="h-4 w-4" aria-hidden="true" />
-                            </button>
+                            </Button>
                           </td>
                         </tr>
                       ))}
@@ -478,17 +485,19 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                           {c.type} • {c.lectureHours || 0}-{c.tutorialHours || 0}-{c.practicalHours || 0} (L-T-P)
                         </p>
                       </div>
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="icon"
                         onClick={async () => {
                           await deleteCourseApi(c._id || c.id);
                           loadAll();
                         }}
                         aria-label={`Delete course ${c.code}`}
-                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors shrink-0"
+                        className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
+                      </Button>
                     </div>
                   ))}
                 </div>
@@ -505,15 +514,17 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                   Course Offerings (Curricular Delivery Allocations) ({offerings.length})
                 </h3>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setShowAddOffering(!showAddOffering)}
                 disabled={courses.length === 0 || cohorts.length === 0 || educators.length === 0}
-                className="text-xs font-semibold text-primary hover:text-muted flex items-center gap-1 disabled:opacity-40"
+                className="h-auto p-0 text-xs font-semibold text-primary hover:text-muted hover:bg-transparent border-transparent flex items-center gap-1 disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Create Allocation</span>
-              </button>
+              </Button>
             </div>
 
             {/* Add Offering Form */}
@@ -634,36 +645,35 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                     <label className="text-[11px] text-muted block mb-1">Duration Stepper (Slots)</label>
                     <div className="grid grid-cols-3 gap-1">
                       {[1, 2, 3].map((dur) => (
-                        <button
+                        <Button
                           key={dur}
                           type="button"
+                          variant={newOffering.sessionDurationSlots === dur ? 'default' : 'outline'}
+                          size="sm"
                           onClick={() => setNewOffering((p) => ({ ...p, sessionDurationSlots: dur }))}
-                          className={`min-h-[38px] px-2 rounded border text-xs font-mono font-bold transition-colors ${
-                            newOffering.sessionDurationSlots === dur
-                              ? 'border-primary bg-primary text-surface'
-                              : 'border-hairline bg-surface text-secondary hover:bg-elevated'
-                          }`}
+                          className="font-mono font-bold text-xs"
                         >
                           {dur} {dur === 1 ? 'Slot' : dur === 2 ? 'Slots (Lab)' : 'Studio'}
-                        </button>
+                        </Button>
                       ))}
                     </div>
                   </div>
 
                   <div className="flex items-center justify-end gap-2">
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
                       onClick={() => setShowAddOffering(false)}
-                      className="min-h-[38px] px-3 rounded border border-hairline text-xs font-semibold text-secondary hover:bg-elevated"
+                      className="min-h-[38px] px-3 text-xs font-semibold"
                     >
                       Cancel
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="submit"
-                      className="min-h-[38px] px-4 rounded bg-primary text-surface font-semibold text-xs"
+                      className="min-h-[38px] px-4 font-semibold text-xs"
                     >
                       Save Allocation
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </form>
@@ -720,18 +730,20 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                                 : `${off.sessionDurationSlots} Slots (Block)`}
                             </td>
                             <td className="py-2.5 px-3 text-right">
-                              <button
+                              <Button
                                 type="button"
+                                variant="ghost"
+                                size="icon"
                                 onClick={async () => {
                                   await deleteOfferingApi(off._id || off.id);
                                   await loadAll();
                                   setRefreshTrigger((n) => n + 1);
                                 }}
                                 aria-label="Delete course offering"
-                                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors"
+                                className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent"
                               >
                                 <Trash2 className="h-4 w-4" aria-hidden="true" />
-                              </button>
+                              </Button>
                             </td>
                           </tr>
                         );
@@ -768,18 +780,20 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                             )
                           </p>
                         </div>
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
                           onClick={async () => {
                             await deleteOfferingApi(off._id || off.id);
                             await loadAll();
                             setRefreshTrigger((n) => n + 1);
                           }}
                           aria-label="Delete course offering"
-                          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors shrink-0"
+                          className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        </button>
+                        </Button>
                       </div>
                     );
                   })}

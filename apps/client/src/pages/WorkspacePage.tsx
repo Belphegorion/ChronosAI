@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import gsap from 'gsap';
 import { Navbar } from '../components/Navbar';
 import { BrandLogo } from '../components/BrandLogo';
+import { Button } from '@/components/ui/button';
 import { TelemetryHUD } from '../components/TelemetryHUD';
 import { PerspectiveTabs } from '../components/PerspectiveTabs';
 import { MultiClassExportBar } from '../components/MultiClassExportBar';
@@ -630,24 +631,22 @@ export const WorkspacePage: React.FC = () => {
             </div>
 
             <div className="flex items-center space-x-2">
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={handleClearSandbox}
-                disabled={isClearingSandbox}
-                className="tactile-button inline-flex min-h-[44px] items-center space-x-1.5 rounded-md border border-hairline bg-elevated text-primary px-3.5 py-1 text-2xs font-mono uppercase tracking-wider hover:bg-surface hover:border-strong transition-colors disabled:opacity-60 shadow-xs"
+                loading={isClearingSandbox}
+                className="inline-flex min-h-[44px] items-center space-x-1.5 rounded-md border border-hairline bg-elevated text-primary px-3.5 py-1 text-2xs font-mono uppercase tracking-wider hover:bg-surface hover:border-strong transition-colors shadow-xs"
               >
                 {isClearingSandbox ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                    <span>Clearing sandbox...</span>
-                  </>
+                  <span>Clearing sandbox...</span>
                 ) : (
                   <>
                     <Trash2 className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
                     <span>Clear Sandbox &amp; Sign Up</span>
                   </>
                 )}
-              </button>
+              </Button>
             </div>
           </div>
         </aside>
@@ -716,21 +715,26 @@ export const WorkspacePage: React.FC = () => {
                 Trigger the Google OR-Tools CP-SAT solver to compute an optimal, conflict-free schedule.
               </p>
               <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-                <button
+                <Button
+                  size="lg"
                   onClick={handleReSolve}
-                  disabled={isSolving}
-                  className="tactile-button w-full sm:w-auto inline-flex items-center justify-center space-x-2 rounded-md bg-primary px-5 py-2.5 text-xs font-bold text-canvas hover:opacity-90 transition-opacity shadow-sm disabled:opacity-50 min-h-[44px]"
+                  loading={isSolving}
+                  className="w-full sm:w-auto inline-flex items-center justify-center space-x-2 rounded-md bg-primary px-5 py-2.5 text-xs font-bold text-canvas hover:opacity-90 transition-opacity shadow-sm min-h-[44px]"
                 >
                   <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{isSolving ? 'Solving Constraints...' : 'Generate Conflict-Free Timetable'}</span>
-                </button>
-                <Link
-                  to="/onboarding"
-                  className="tactile-button w-full sm:w-auto inline-flex items-center justify-center space-x-2 rounded-md border border-hairline bg-elevated px-4 py-2.5 text-xs font-semibold text-secondary hover:text-primary hover:border-strong transition-colors min-h-[44px]"
+                </Button>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  asChild
+                  className="w-full sm:w-auto inline-flex items-center justify-center space-x-2 rounded-md border border-hairline bg-elevated px-4 py-2.5 text-xs font-semibold text-secondary hover:text-primary hover:border-strong transition-colors min-h-[44px]"
                 >
-                  <Sliders className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
-                  <span>Edit Setup</span>
-                </Link>
+                  <Link to="/onboarding">
+                    <Sliders className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                    <span>Edit Setup</span>
+                  </Link>
+                </Button>
               </div>
             </div>
           </div>
@@ -781,14 +785,15 @@ export const WorkspacePage: React.FC = () => {
 
               {/* Publish Action Button for ADMIN */}
               {isAdmin && selectedTimetable?.status === 'DRAFT' && (
-                <button
+                <Button
                   onClick={handlePublishTimetable}
-                  disabled={isPublishing}
-                  className="tactile-button inline-flex items-center justify-center space-x-1.5 rounded-md bg-emerald-600 dark:bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 dark:hover:bg-emerald-600 transition-colors shadow-xs disabled:opacity-50 min-h-[44px]"
+                  loading={isPublishing}
+                  size="sm"
+                  className="inline-flex items-center justify-center space-x-1.5 rounded-md bg-emerald-600 dark:bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 dark:hover:bg-emerald-600 transition-colors shadow-xs min-h-[44px] border-emerald-600 dark:border-emerald-500"
                 >
                   <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{isPublishing ? 'Publishing...' : 'Publish Timetable'}</span>
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -817,37 +822,43 @@ export const WorkspacePage: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => handleSimulateDisruption('FACULTY_ABSENCE')}
                   disabled={isDisrupting}
-                  className="tactile-button inline-flex min-h-[44px] items-center space-x-2 rounded-md border border-hairline bg-elevated px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-surface hover:border-strong transition-colors disabled:opacity-50"
+                  className="inline-flex min-h-[44px] items-center space-x-2 rounded-md border border-hairline bg-elevated px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-surface hover:border-strong transition-colors"
                 >
                   <UserX className="h-3.5 w-3.5 text-amber-500 shrink-0" aria-hidden="true" />
                   <span>Simulate Educator Absence</span>
                   <span className="font-mono text-3xs text-muted">(Dr. Vikram Kapoor, Tue)</span>
-                </button>
+                </Button>
 
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => handleSimulateDisruption('VENUE_UNAVAILABLE')}
                   disabled={isDisrupting}
-                  className="tactile-button inline-flex min-h-[44px] items-center space-x-2 rounded-md border border-hairline bg-elevated px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-surface hover:border-strong transition-colors disabled:opacity-50"
+                  className="inline-flex min-h-[44px] items-center space-x-2 rounded-md border border-hairline bg-elevated px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-surface hover:border-strong transition-colors"
                 >
                   <Wrench className="h-3.5 w-3.5 text-amber-500 shrink-0" aria-hidden="true" />
                   <span>Simulate Venue Maintenance</span>
                   <span className="font-mono text-3xs text-muted">(LAB-AI, Mon)</span>
-                </button>
+                </Button>
 
                 {disruptionProposal && (
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={handleResetDisruption}
-                    className="tactile-button inline-flex min-h-[44px] items-center space-x-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-semibold text-secondary hover:text-primary transition-colors"
+                    className="inline-flex min-h-[44px] items-center space-x-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-semibold text-secondary hover:text-primary transition-colors"
                   >
                     <RotateCcw className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
                     <span>Reset Simulation</span>
-                  </button>
+                  </Button>
                 )}
               </div>
 
@@ -873,14 +884,15 @@ export const WorkspacePage: React.FC = () => {
                       </span>
                     </div>
 
-                    <button
+                    <Button
                       type="button"
+                      size="sm"
                       onClick={handleApplyRecoveryPlan}
-                      className="tactile-button inline-flex min-h-[40px] items-center space-x-1.5 rounded-md bg-emerald-600 dark:bg-emerald-500 text-white px-4 py-1.5 text-xs font-bold hover:bg-emerald-700 dark:hover:bg-emerald-600 transition-colors shadow-xs"
+                      className="inline-flex min-h-[40px] items-center space-x-1.5 rounded-md bg-emerald-600 dark:bg-emerald-500 text-white px-4 py-1.5 text-xs font-bold hover:bg-emerald-700 dark:hover:bg-emerald-600 transition-colors shadow-xs border-emerald-600 dark:border-emerald-500"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>Apply Recovery Plan</span>
-                    </button>
+                    </Button>
                   </div>
 
                   {/* Detailed Reassignments List */}

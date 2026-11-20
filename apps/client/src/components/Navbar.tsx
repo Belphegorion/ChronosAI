@@ -82,9 +82,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="text-sm sm:text-base font-black tracking-tight text-primary font-sans truncate max-w-[160px] sm:max-w-[240px]">
                 {institution?.name || 'ChronosAI'}
               </span>
-              <span className="rounded border border-hairline bg-elevated px-1.5 py-0.5 text-[9px] sm:text-[10px] font-mono font-semibold tracking-wider text-muted uppercase shrink-0">
-                {institution?.code || 'CP-SAT'}
-              </span>
             </div>
             <p className="text-[10px] sm:text-xs text-muted truncate font-medium max-w-[120px] sm:max-w-none">
               Autonomous Academic Timetable Operating System
@@ -213,11 +210,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* User Profile & Menu Badge */}
           {user && (
             <div className="relative" ref={userMenuRef}>
-              <button
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                 aria-label="Open user profile menu"
                 aria-expanded={isUserMenuOpen}
-                className="tactile-button tactile-hover inline-flex min-h-[44px] sm:min-h-[36px] items-center space-x-1.5 rounded-md border border-hairline bg-elevated px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-subtle shrink-0"
+                className="inline-flex min-h-[44px] sm:min-h-[36px] items-center space-x-1.5 rounded-md border border-hairline bg-elevated px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-subtle shrink-0"
               >
                 <div className="h-5 w-5 rounded-full bg-zinc-800 text-zinc-100 dark:bg-zinc-200 dark:text-zinc-900 flex items-center justify-center font-bold text-[10px] shrink-0">
                   {user.name ? user.name.slice(0, 1).toUpperCase() : 'U'}
@@ -227,7 +226,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   {user.role}
                 </span>
                 <ChevronDown className="h-3 w-3 text-muted" aria-hidden="true" />
-              </button>
+              </Button>
 
               {isUserMenuOpen && (
                 <div
@@ -279,14 +278,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </div>
 
                   <div className="pt-1 border-t border-hairline">
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={handleLogout}
                       role="menuitem"
-                      className="flex items-center space-x-2 w-full px-3 py-1.5 rounded-md hover:bg-red-500/10 text-red-500 transition-colors text-left font-semibold"
+                      className="flex items-center space-x-2 w-full justify-start px-3 py-1.5 rounded-md hover:bg-red-500/10 text-red-500 hover:text-red-600 transition-colors text-left font-semibold border-none"
                     >
                       <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Log out</span>
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}

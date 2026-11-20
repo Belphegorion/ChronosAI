@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Sliders, Plus, Trash2, ShieldCheck, Loader2 } from 'lucide-react';
+import { Button } from '../../ui/button';
 import {
   fetchRules,
   createRuleApi,
@@ -172,15 +173,15 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
           </p>
         </div>
 
-        <button
+        <Button
           type="button"
           onClick={() => setShowAddCustom(!showAddCustom)}
           disabled={departments.length === 0}
-          className="min-h-[44px] px-3.5 py-2 rounded-lg bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors font-semibold text-xs flex items-center gap-1.5 shadow-2xs self-start sm:self-auto disabled:opacity-40"
+          className="bg-cta-bg text-cta-text hover:bg-cta-hover border-transparent font-semibold text-xs self-start sm:self-auto disabled:opacity-40"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>Add Custom Policy</span>
-        </button>
+        </Button>
       </div>
 
       {isLoading ? (
@@ -208,13 +209,14 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
                 Enforces unbroken consecutive sessions for laboratories and workshops in the same venue.
               </p>
             </div>
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={() => handleQuickAddPrebuilt('CONTIGUOUS_BLOCK')}
-              className="mt-3 min-h-[44px] w-full py-2 rounded-lg border border-hairline bg-elevated/40 hover:bg-elevated text-xs font-semibold text-primary transition-colors flex items-center justify-center"
+              className="mt-3 w-full bg-elevated/40 hover:bg-elevated text-xs font-semibold text-primary"
             >
               + Activate Policy
-            </button>
+            </Button>
           </div>
 
           {/* Card 2 */}
@@ -228,13 +230,14 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
                 Blocks scheduling for designated departments on specified afternoons (e.g. Wednesday seminars).
               </p>
             </div>
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={() => handleQuickAddPrebuilt('TEMPORAL_BLACKOUT')}
-              className="mt-3 min-h-[44px] w-full py-2 rounded-lg border border-hairline bg-elevated/40 hover:bg-elevated text-xs font-semibold text-primary transition-colors flex items-center justify-center"
+              className="mt-3 w-full bg-elevated/40 hover:bg-elevated text-xs font-semibold text-primary"
             >
               + Activate Policy
-            </button>
+            </Button>
           </div>
 
           {/* Card 3 */}
@@ -248,13 +251,14 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
                 Caps session frequency to maximum 1 lecture per course per day per student cohort.
               </p>
             </div>
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={() => handleQuickAddPrebuilt('DAILY_DISPERSION')}
-              className="mt-3 min-h-[44px] w-full py-2 rounded-lg border border-hairline bg-elevated/40 hover:bg-elevated text-xs font-semibold text-primary transition-colors flex items-center justify-center"
+              className="mt-3 w-full bg-elevated/40 hover:bg-elevated text-xs font-semibold text-primary"
             >
               + Activate Policy
-            </button>
+            </Button>
           </div>
 
           {/* Card 4 */}
@@ -268,13 +272,14 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
                 Strict weekly lecture delivery caps preventing under- or over-delivery of credits.
               </p>
             </div>
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={() => handleQuickAddPrebuilt('WEEKLY_QUOTA')}
-              className="mt-3 min-h-[44px] w-full py-2 rounded-lg border border-hairline bg-elevated/40 hover:bg-elevated text-xs font-semibold text-primary transition-colors flex items-center justify-center"
+              className="mt-3 w-full bg-elevated/40 hover:bg-elevated text-xs font-semibold text-primary"
             >
               + Activate Policy
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -372,19 +377,20 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-hairline">
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={() => setShowAddCustom(false)}
-              className="min-h-[38px] px-3 rounded border border-hairline text-xs font-semibold text-secondary hover:bg-elevated"
+              className="min-h-[38px] px-3 text-xs font-semibold"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
-              className="min-h-[38px] px-4 rounded bg-primary text-surface font-semibold text-xs"
+              className="min-h-[38px] px-4 font-semibold text-xs"
             >
               Save Policy
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -409,17 +415,19 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
                   </span>
                   <span className="font-semibold text-primary truncate">{rule.name}</span>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   onClick={async () => {
                     await deleteRuleApi(rule._id || rule.id);
                     loadAll();
                   }}
                   aria-label={`Delete rule ${rule.name}`}
-                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors shrink-0"
+                  className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             ))}
           </div>

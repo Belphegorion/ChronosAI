@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Eye, EyeOff, AlertCircle, CheckCircle2, ArrowRight, Loader2, KeyRound } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, CheckCircle2, ArrowRight, KeyRound } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
+import { Button } from '@/components/ui/button';
 
 export const ResetPasswordPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -83,13 +84,16 @@ export const ResetPasswordPage: React.FC = () => {
                 Your credentials have been securely hashed and stored. All previous sessions have been invalidated.
               </p>
               <div className="pt-4 border-t border-hairline">
-                <Link
-                  to="/login"
-                  className="inline-flex items-center justify-center h-11 w-full px-4 rounded-lg bg-cta-bg text-cta-text text-xs font-semibold hover:bg-cta-hover transition-colors"
+                <Button
+                  size="lg"
+                  className="h-11 w-full bg-cta-bg text-cta-text hover:bg-cta-hover border-transparent"
+                  asChild
                 >
-                  <span>Sign in with new password</span>
-                  <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
-                </Link>
+                  <Link to="/login">
+                    <span>Sign in with new password</span>
+                    <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </Button>
               </div>
             </div>
           ) : (
@@ -118,14 +122,16 @@ export const ResetPasswordPage: React.FC = () => {
                     className="block w-full rounded-lg border border-hairline px-3 py-2 text-xs text-primary bg-canvas pr-10 placeholder:text-muted focus:border-focus focus:ring-focus focus:outline-none focus:ring-1"
                     placeholder="••••••••••••"
                   />
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute inset-y-0 right-0 min-w-[44px] min-h-[44px] flex items-center justify-center text-muted hover:text-primary focus:outline-none"
+                    className="absolute inset-y-0 right-0 h-full w-10 text-muted hover:text-primary focus:outline-none"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -152,23 +158,21 @@ export const ResetPasswordPage: React.FC = () => {
                 </p>
               )}
 
-              <button
+              <Button
                 type="submit"
-                disabled={isLoading}
-                className="w-full h-11 flex items-center justify-center rounded-lg bg-cta-bg text-cta-text text-xs font-semibold hover:bg-cta-hover transition-colors disabled:opacity-60 tactile-button shadow-sm"
+                loading={isLoading}
+                size="lg"
+                className="w-full h-11 bg-cta-bg text-cta-text hover:bg-cta-hover border-transparent"
               >
                 {isLoading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-                    <span>Updating security hash...</span>
-                  </>
+                  <span>Updating security hash...</span>
                 ) : (
                   <>
                     <KeyRound className="mr-2 h-4 w-4" aria-hidden="true" />
                     <span>Update password</span>
                   </>
                 )}
-              </button>
+              </Button>
             </form>
           )}
         </div>

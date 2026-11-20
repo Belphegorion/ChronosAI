@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Loader2, Mail } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
+import { Button } from '@/components/ui/button';
 
 export const ForgotPasswordPage: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -103,10 +104,11 @@ export const ForgotPasswordPage: React.FC = () => {
                 )}
               </div>
 
-              <button
+              <Button
                 type="submit"
+                size="lg"
                 disabled={isLoading}
-                className="w-full h-11 flex items-center justify-center rounded-lg bg-cta-bg text-cta-text text-xs font-semibold hover:bg-cta-hover transition-colors disabled:opacity-60 tactile-button shadow-sm"
+                className="w-full h-11 text-xs font-semibold"
               >
                 {isLoading ? (
                   <>
@@ -119,16 +121,20 @@ export const ForgotPasswordPage: React.FC = () => {
                     <span>Send recovery link</span>
                   </>
                 )}
-              </button>
+              </Button>
 
               <div className="text-center pt-2">
-                <Link
-                  to="/login"
-                  className="min-h-[44px] inline-flex items-center text-xs font-medium text-secondary hover:text-primary transition-colors"
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  asChild
+                  className="text-xs font-medium text-secondary hover:text-primary"
                 >
-                  <ArrowLeft className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Back to login</span>
-                </Link>
+                  <Link to="/login">
+                    <ArrowLeft className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Back to login</span>
+                  </Link>
+                </Button>
               </div>
             </form>
           )}

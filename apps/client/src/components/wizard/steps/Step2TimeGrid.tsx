@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Calendar, Clock, Plus, Trash2 } from 'lucide-react';
 import { useWizardAutosave } from '../../../hooks/useWizardAutosave';
 import { MiniTimeGridPreview, BreakConfig } from '../MiniTimeGridPreview';
+import { Button } from '@/components/ui/button';
 
 export interface Step2Data {
   days: number[];
@@ -142,20 +143,24 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
               <span>Active Teaching Days *</span>
             </label>
             <div className="flex items-center gap-2">
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="xs"
                 onClick={() => setPresetDays('mon-fri')}
-                className="text-[11px] font-mono px-2 py-1 rounded bg-elevated text-secondary hover:text-primary transition-colors border border-hairline"
+                className="text-[11px] font-mono px-2 py-1 rounded bg-elevated text-secondary hover:text-primary transition-colors border border-hairline h-auto"
               >
                 Mon–Fri (5d)
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="outline"
+                size="xs"
                 onClick={() => setPresetDays('mon-sat')}
-                className="text-[11px] font-mono px-2 py-1 rounded bg-elevated text-secondary hover:text-primary transition-colors border border-hairline"
+                className="text-[11px] font-mono px-2 py-1 rounded bg-elevated text-secondary hover:text-primary transition-colors border border-hairline h-auto"
               >
                 Mon–Sat (6d)
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -163,18 +168,20 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
             {[1, 2, 3, 4, 5, 6, 7].map((d) => {
               const active = formData.days.includes(d);
               return (
-                <button
+                <Button
                   key={d}
                   type="button"
+                  variant={active ? 'default' : 'outline'}
+                  size="sm"
                   onClick={() => toggleDay(d)}
-                  className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-semibold transition-colors flex items-center justify-center ${
+                  className={`min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center ${
                     active
                       ? 'border-primary bg-primary text-surface shadow-2xs'
                       : 'border-hairline bg-surface text-secondary hover:bg-elevated'
                   }`}
                 >
                   {DAY_LABELS[d]}
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -201,18 +208,20 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
           <label className="text-xs font-semibold text-primary">Period Duration (Minutes) *</label>
           <div className="grid grid-cols-4 gap-2">
             {[30, 45, 50, 60].map((mins) => (
-              <button
+              <Button
                 key={mins}
                 type="button"
+                variant={formData.slotMinutes === mins ? 'default' : 'outline'}
+                size="sm"
                 onClick={() => setFormData((p) => ({ ...p, slotMinutes: mins }))}
-                className={`min-h-[44px] px-2 py-2 rounded-lg border text-xs font-mono font-bold transition-colors flex items-center justify-center ${
+                className={`min-h-[44px] px-2 py-2 rounded-lg text-xs font-mono font-bold transition-colors flex items-center justify-center ${
                   formData.slotMinutes === mins
                     ? 'border-primary bg-primary text-surface shadow-2xs'
                     : 'border-hairline bg-surface text-secondary hover:bg-elevated'
                 }`}
               >
                 {mins}m
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -254,14 +263,16 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
               Lunch and tea recesses partition the day and prohibit multi-hour classes from straddling break boundaries.
             </p>
           </div>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={addBreak}
             className="min-h-[36px] px-3 py-1.5 rounded-lg border border-hairline bg-surface hover:bg-elevated text-xs font-semibold text-primary transition-colors flex items-center gap-1.5 shadow-2xs"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Add Break</span>
-          </button>
+          </Button>
         </div>
 
         {formData.breaks.length === 0 ? (
@@ -325,14 +336,16 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
                 </div>
 
                 <div className="sm:col-span-1 flex justify-end">
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     onClick={() => removeBreak(idx)}
                     aria-label={`Remove break ${idx + 1}`}
-                    className="min-h-[44px] min-w-[44px] rounded-md flex items-center justify-center text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors"
+                    className="min-h-[44px] min-w-[44px] rounded-md flex items-center justify-center text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors border-transparent"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}

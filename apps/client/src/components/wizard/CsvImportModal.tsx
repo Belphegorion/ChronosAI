@@ -6,10 +6,10 @@ import {
   AlertCircle,
   CheckCircle2,
   FileText,
-  Loader2,
   Check,
 } from 'lucide-react';
 import { fetchCSVTemplateApi, importCSVApi, ApiError } from '../../lib/api';
+import { Button } from '@/components/ui/button';
 
 export type SupportedEntityType =
   | 'venues'
@@ -164,14 +164,16 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
               Bulk ingest records with atomic row-level validation.
             </p>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={onClose}
             aria-label="Close dialog"
-            className="min-h-[44px] min-w-[44px] rounded-lg flex items-center justify-center text-muted hover:text-primary hover:bg-elevated transition-colors"
+            className="min-h-[44px] min-w-[44px] rounded-lg flex items-center justify-center text-muted hover:text-primary hover:bg-elevated transition-colors border-transparent"
           >
             <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
 
         {/* Modal Body */}
@@ -182,19 +184,18 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
               <FileText className="h-4 w-4 text-primary" aria-hidden="true" />
               <span>Use standard column format for seamless parsing</span>
             </div>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={handleDownloadTemplate}
               disabled={isDownloading}
+              loading={isDownloading}
               className="min-h-[44px] px-3.5 py-2 rounded-lg border border-hairline bg-surface hover:bg-elevated text-xs font-semibold text-primary transition-colors flex items-center gap-1.5 shadow-2xs self-start sm:self-auto"
             >
-              {isDownloading ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <Download className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
-              )}
+              {!isDownloading && <Download className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />}
               <span>Download Template</span>
-            </button>
+            </Button>
           </div>
 
           {/* Drag & Drop Zone */}
@@ -326,25 +327,26 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
 
         {/* Modal Footer */}
         <div className="border-t border-hairline pt-4 mt-4 flex items-center justify-end gap-3">
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={onClose}
             className="min-h-[44px] px-4 py-2 rounded-lg border border-hairline bg-surface hover:bg-elevated text-xs font-semibold text-secondary hover:text-primary transition-colors"
           >
             Cancel
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
             onClick={handleUpload}
             disabled={!file || isLoading}
-            className="min-h-[44px] px-5 py-2 rounded-lg bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors font-semibold text-xs disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
+            loading={isLoading}
+            size="sm"
+            className="min-h-[44px] px-5 py-2 rounded-lg bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors font-semibold text-xs disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 border-transparent"
           >
             {isLoading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>Processing CSV...</span>
-              </>
+              <span>Processing CSV...</span>
             ) : dryRun ? (
               <>
                 <Check className="h-4 w-4" aria-hidden="true" />
@@ -356,7 +358,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                 <span>Import Into Database</span>
               </>
             )}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

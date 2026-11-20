@@ -14,6 +14,7 @@ import {
   Smartphone,
   Table as TableIcon,
 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 export interface GridSlot {
   index: number;
@@ -380,28 +381,34 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
       <div className="md:hidden mb-3 flex items-center justify-between bg-surface border border-hairline rounded-lg p-1.5">
         <span className="text-[11px] font-mono text-muted pl-2 font-semibold uppercase">View Mode:</span>
         <div className="inline-flex rounded-md bg-elevated p-0.5 border border-hairline">
-          <button
+          <Button
+            type="button"
+            variant={mobileViewMode === 'STREAM' ? 'secondary' : 'ghost'}
+            size="sm"
             onClick={() => setMobileViewMode('STREAM')}
-            className={`tactile-button min-h-[36px] px-2.5 py-1 text-xs rounded flex items-center space-x-1 transition-colors ${
+            className={`min-h-[36px] px-2.5 py-1 text-xs rounded flex items-center space-x-1 transition-colors ${
               mobileViewMode === 'STREAM'
                 ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
-                : 'text-muted font-medium'
+                : 'text-muted font-medium border-transparent'
             }`}
           >
             <Smartphone className="h-3 w-3" aria-hidden="true" />
             <span>Day Stream</span>
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button"
+            variant={mobileViewMode === 'TABLE' ? 'secondary' : 'ghost'}
+            size="sm"
             onClick={() => setMobileViewMode('TABLE')}
-            className={`tactile-button min-h-[36px] px-2.5 py-1 text-xs rounded flex items-center space-x-1 transition-colors ${
+            className={`min-h-[36px] px-2.5 py-1 text-xs rounded flex items-center space-x-1 transition-colors ${
               mobileViewMode === 'TABLE'
                 ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
-                : 'text-muted font-medium'
+                : 'text-muted font-medium border-transparent'
             }`}
           >
             <TableIcon className="h-3 w-3" aria-hidden="true" />
             <span>Full Matrix</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -411,10 +418,13 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
           {activeDays.map((d) => {
             const isSelected = d.day === selectedMobileDay;
             return (
-              <button
+              <Button
                 key={d.day}
+                type="button"
+                variant={isSelected ? 'default' : 'outline'}
+                size="sm"
                 onClick={() => setSelectedMobileDay(d.day)}
-                className={`tactile-button flex-1 min-h-[44px] rounded-md border text-center py-1.5 px-2 transition-colors ${
+                className={`flex-1 min-h-[44px] rounded-md text-center py-1.5 px-2 transition-colors flex flex-col items-center justify-center ${
                   isSelected
                     ? 'border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-200 dark:bg-zinc-100 dark:text-zinc-950 font-bold shadow-xs'
                     : 'border-hairline bg-elevated text-muted font-medium'
@@ -422,7 +432,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
               >
                 <div className="text-xs">{d.short}</div>
                 <div className="text-3xs opacity-75">{d.name.slice(0, 3)}</div>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -870,13 +880,16 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
             </span>
           </div>
 
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
             onClick={onClose}
             aria-label="Close Session Inspector"
-            className="tactile-button rounded-md p-1.5 text-muted hover:text-primary hover:bg-elevated"
+            className="rounded-md p-1.5 text-muted hover:text-primary hover:bg-elevated border-transparent"
           >
             <X className="h-5 w-5" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
 
         <h3 id="session-inspector-title" className="text-base font-bold text-primary mb-2">
@@ -936,12 +949,15 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
         )}
 
         <div className="mt-4 flex justify-end">
-          <button
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             onClick={onClose}
-            className="tactile-button w-full sm:w-auto min-h-[40px] sm:min-h-[36px] rounded-md border border-hairline bg-elevated px-4 py-2 text-xs font-semibold text-primary hover:bg-subtle"
+            className="w-full sm:w-auto min-h-[40px] sm:min-h-[36px] rounded-md border border-hairline bg-elevated px-4 py-2 text-xs font-semibold text-primary hover:bg-subtle"
           >
             Dismiss
-          </button>
+          </Button>
         </div>
       </div>
     </div>

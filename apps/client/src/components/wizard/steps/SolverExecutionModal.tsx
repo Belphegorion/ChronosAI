@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { triggerSolveApi, completeOnboardingApi, ApiError } from '../../../lib/api';
+import { Button } from '@/components/ui/button';
 
 export type SolverStage = 'IDLE' | 'QUEUED' | 'SOLVING' | 'OPTIMAL_PROVEN' | 'INFEASIBLE' | 'ERROR';
 
@@ -196,14 +197,16 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
           </div>
 
           {(stage === 'OPTIMAL_PROVEN' || stage === 'INFEASIBLE' || stage === 'ERROR') && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onClick={onClose}
               aria-label="Close dialog"
-              className="min-h-[44px] min-w-[44px] rounded-lg flex items-center justify-center text-muted hover:text-primary hover:bg-elevated transition-colors"
+              className="min-h-[44px] min-w-[44px] rounded-lg flex items-center justify-center text-muted hover:text-primary hover:bg-elevated transition-colors border-transparent"
             >
               <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+            </Button>
           )}
         </div>
 
@@ -278,24 +281,23 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
               </p>
             </div>
 
-            <button
+            <Button
               type="button"
               onClick={handleFinalizeWorkspace}
               disabled={isFinalizing}
-              className="w-full min-h-[48px] px-6 rounded-xl bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors font-bold text-xs flex items-center justify-center gap-2 shadow-sm"
+              loading={isFinalizing}
+              size="lg"
+              className="w-full min-h-[48px] px-6 rounded-xl bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors font-bold text-xs flex items-center justify-center gap-2 shadow-sm border-transparent"
             >
               {isFinalizing ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  <span>Launching Academic Workspace...</span>
-                </>
+                <span>Launching Academic Workspace...</span>
               ) : (
                 <>
                   <span>Open Academic Workspace</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </>
               )}
-            </button>
+            </Button>
           </div>
         )}
 
@@ -319,9 +321,11 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
               </span>
               <div className="space-y-1.5">
                 {determineDeepLinks(musReport.explanation).map((link, idx) => (
-                  <button
+                  <Button
                     key={idx}
                     type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={() => {
                       onClose();
                       onDeepLinkStep(link.step);
@@ -330,7 +334,7 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
                   >
                     <span>{link.label}</span>
                     <ExternalLink className="h-3.5 w-3.5 text-muted group-hover:text-primary transition-colors" aria-hidden="true" />
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -343,13 +347,15 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
             <div className="p-4 rounded-xl border border-red-500/30 bg-red-500/10 text-xs text-red-600 dark:text-red-400 font-mono">
               {errorMessage}
             </div>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={onClose}
               className="w-full min-h-[44px] rounded-lg border border-hairline text-xs font-semibold text-secondary hover:bg-elevated"
             >
               Close Diagnostic
-            </button>
+            </Button>
           </div>
         )}
       </div>
