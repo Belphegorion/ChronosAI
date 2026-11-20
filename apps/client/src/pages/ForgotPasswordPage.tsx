@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Loader2, Mail } from 'lucide-react';
+import { BrandLogo } from '../components/BrandLogo';
 
 export const ForgotPasswordPage: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -35,11 +36,9 @@ export const ForgotPasswordPage: React.FC = () => {
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom)] bg-canvas flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <Link to="/" className="flex items-center justify-center space-x-2 text-primary font-bold">
-          <span className="flex h-8 w-8 items-center justify-center rounded bg-primary text-canvas font-mono text-sm font-black">
-            C
-          </span>
-          <span className="text-xl font-bold tracking-tight">ChronosAI</span>
+        <Link to="/" className="flex items-center justify-center space-x-2.5 text-primary font-bold group">
+          <BrandLogo variant="tile" size="md" />
+          <span className="text-xl font-bold tracking-tight font-heading">ChronosAI</span>
         </Link>
         <h1 className="mt-4 text-center text-2xl font-bold tracking-tight text-primary">
           Reset your password

@@ -18,6 +18,7 @@ import {
 import { ThemeMode } from '../App';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '@/components/ui/button';
+import { BrandLogo } from './BrandLogo';
 
 interface NavbarProps {
   onReSolve: () => void;
@@ -69,8 +70,12 @@ export const Navbar: React.FC<NavbarProps> = ({
       <div className="mx-auto flex min-h-[56px] sm:min-h-[64px] max-w-7xl items-center justify-between px-3 sm:px-6 lg:px-8 py-2 w-full min-w-0">
         {/* Brand and Mission Control Identity */}
         <div className="flex items-center space-x-2 sm:space-x-3 shrink-0 pr-2">
-          <Link to="/app" className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg border border-hairline bg-elevated text-primary shadow-sm hover:border-strong transition-colors">
-            <Calendar className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+          <Link
+            to="/app"
+            aria-label="ChronosAI Timetable Mission Control"
+            className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface hover:bg-elevated text-primary shadow-xs hover:border-strong transition-colors"
+          >
+            <BrandLogo variant="mark" className="h-4.5 sm:h-5 w-auto" />
           </Link>
           <div className="min-w-0">
             <div className="flex items-center space-x-1.5 min-w-0">

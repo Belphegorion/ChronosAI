@@ -15,6 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { SpotlightCard, AccordionItem, Hero01 } from '../components/ui';
+import { BrandLogo } from '../components/BrandLogo';
 
 export const LandingPage: React.FC = () => {
   const { demoLogin } = useAuth();
@@ -57,10 +58,8 @@ export const LandingPage: React.FC = () => {
       >
         <div className="flex items-center space-x-3">
           <Link to="/" className="flex items-center space-x-2 text-primary font-bold tracking-tight">
-            <span className="flex h-7 w-7 items-center justify-center rounded bg-primary text-canvas font-mono text-xs font-black">
-              C
-            </span>
-            <span className="text-sm font-semibold tracking-tight">ChronosAI</span>
+            <BrandLogo variant="tile" size="sm" />
+            <span className="text-sm font-semibold tracking-tight font-heading">ChronosAI</span>
           </Link>
           <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono text-muted border border-hairline bg-surface">
             CP-SAT v2.0
@@ -541,7 +540,8 @@ export const LandingPage: React.FC = () => {
       <footer className="border-t border-hairline bg-canvas py-8 text-xs text-muted">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center space-x-2">
-            <span className="font-bold text-primary">ChronosAI Academic OS</span>
+            <BrandLogo variant="mark" className="h-4 w-auto text-primary" />
+            <span className="font-bold text-primary font-heading">ChronosAI Academic OS</span>
             <span>&bull;</span>
             <span>Zero-Conflict Solver</span>
           </div>

@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { AutosaveStatus } from '../../hooks/useWizardAutosave';
+import { BrandLogo } from '../BrandLogo';
 
 export interface WizardStepMeta {
   index: number;
@@ -138,9 +139,7 @@ export const WizardLayout: React.FC<WizardLayoutProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
-              <span className="w-8 h-8 rounded-lg bg-primary text-surface flex items-center justify-center font-bold text-xs tracking-wider">
-                C
-              </span>
+              <BrandLogo variant="tile" size="sm" />
               <div>
                 <h1 className="text-sm sm:text-base font-bold tracking-tight text-primary">
                   Academic Onboarding Wizard

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import gsap from 'gsap';
 import { Navbar } from '../components/Navbar';
+import { BrandLogo } from '../components/BrandLogo';
 import { TelemetryHUD } from '../components/TelemetryHUD';
 import { PerspectiveTabs } from '../components/PerspectiveTabs';
 import { MultiClassExportBar } from '../components/MultiClassExportBar';
@@ -988,7 +989,8 @@ export const WorkspacePage: React.FC = () => {
       <footer className="no-print border-t border-hairline bg-surface py-6 text-center text-xs text-muted">
         <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 text-secondary">
-            <span className="font-bold text-primary">ChronosAI Academic OS</span>
+            <BrandLogo variant="mark" className="h-3.5 w-auto text-primary" />
+            <span className="font-bold text-primary font-heading">ChronosAI Academic OS</span>
             <span>&bull;</span>
             <span>Zero-Conflict Workspace</span>
           </div>
