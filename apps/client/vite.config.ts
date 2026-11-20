@@ -21,5 +21,23 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
+    fs: {
+      allow: ['..'],
+    },
+  },
+  optimizeDeps: {
+    include: [
+      'react',
+      'react-dom',
+      'react/jsx-runtime',
+      'react/jsx-dev-runtime',
+      'react-dom/client',
+      'react-router-dom',
+      'gsap',
+      'lenis',
+      'lucide-react',
+      'clsx',
+      'tailwind-merge',
+    ],
   },
 });
