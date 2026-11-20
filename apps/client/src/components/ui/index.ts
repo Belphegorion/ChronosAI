@@ -8,4 +8,5 @@ export * from './CountUp';
 export * from './Accordion';
 export * from './ResponsiveDialog';
 export { default as Demo } from './demo';
+export * from './hero-01';
 

@@ -1,12 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { HeroSolverSimulation } from '../components/HeroSolverSimulation';
 import { useAuth } from '../context/AuthContext';
 import { useTheme, ThemeMode } from '../context/ThemeContext';
 import { initLenis, destroyLenis } from '../lib/lenisScroll';
 import {
-  CheckCircle,
-  ArrowRight,
   Sun,
   Moon,
   Monitor,
@@ -17,7 +14,7 @@ import {
   Layers,
   Zap,
 } from 'lucide-react';
-import { SpotlightCard, AccordionItem } from '../components/ui';
+import { SpotlightCard, AccordionItem, Hero01 } from '../components/ui';
 
 export const LandingPage: React.FC = () => {
   const { demoLogin } = useAuth();
@@ -134,73 +131,9 @@ export const LandingPage: React.FC = () => {
 
       {/* Main Content Surfaces */}
       <main id="main-content" tabIndex={-1} className="flex-1">
-        {/* 2.1 Hero Section */}
-        <section aria-labelledby="hero-title" className="py-12 sm:py-20 lg:py-24 border-b border-hairline">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-              {/* Left Column: 7 cols */}
-              <div className="lg:col-span-7 flex flex-col items-start space-y-6">
-                <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded border border-hairline bg-surface text-xs font-mono text-secondary">
-                  <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
-                  <span>OR-TOOLS CP-SAT • ZERO-CONFLICT GUARANTEED</span>
-                </div>
-
-                <h1
-                  id="hero-title"
-                  className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-primary leading-[1.1] text-balance"
-                >
-                  Zero-conflict timetables for any university.
-                </h1>
-
-                <p className="text-base sm:text-lg text-secondary leading-relaxed max-w-2xl text-pretty">
-                  Configure your term, input educators and courses, and solve complex multi-department schedules in
-                  seconds. Mathematically guaranteed conflict-free.
-                </p>
-
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <Link
-                    to="/signup"
-                    className="inline-flex items-center justify-center h-12 px-6 text-sm font-semibold rounded-md bg-cta-bg text-cta-text hover:bg-cta-hover transition-colors tactile-button shadow-sm group"
-                  >
-                    <span>Start free setup</span>
-                    <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                  </Link>
-
-                  <button
-                    type="button"
-                    onClick={handleDemoClick}
-                    disabled={isDemoLoading}
-                    className="inline-flex items-center justify-center h-12 px-6 text-sm font-semibold rounded-md border border-hairline bg-surface text-primary hover:bg-elevated transition-colors tactile-button disabled:opacity-60"
-                  >
-                    {isDemoLoading ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-                        <span>Launching demo...</span>
-                      </>
-                    ) : (
-                      <span>Explore live demo</span>
-                    )}
-                  </button>
-                </div>
-
-                <div className="flex items-center space-x-6 pt-4 text-xs text-muted font-mono">
-                  <div className="flex items-center space-x-1.5">
-                    <CheckCircle className="h-4 w-4 text-emerald-500 shrink-0" aria-hidden="true" />
-                    <span>No credit card required</span>
-                  </div>
-                  <div className="flex items-center space-x-1.5">
-                    <CheckCircle className="h-4 w-4 text-emerald-500 shrink-0" aria-hidden="true" />
-                    <span>Self-serve 8-step wizard</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Column: 5 cols */}
-              <div className="lg:col-span-5">
-                <HeroSolverSimulation />
-              </div>
-            </div>
-          </div>
+        {/* 2.1 Hero Section (Golden Ratio Architectural Grid & Golden Spiral Wireframe) */}
+        <section aria-labelledby="hero-title" className="border-b border-hairline overflow-hidden">
+          <Hero01 onExploreDemo={handleDemoClick} isDemoLoading={isDemoLoading} />
         </section>
 
         {/* 2.2 Proof Strip */}

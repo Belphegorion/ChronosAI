@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @theme {
+  --font-heading: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-primary: var(--primary);
@@ -17,9 +18,17 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-muted-foreground: var(--muted-foreground);
+  --color-line: var(--border);
 }
 
 @variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading, var(--font-sans));
+    letter-spacing: -0.025em;
+  }
+}
 
 @layer base {
   :root {
@@ -347,3 +356,45 @@
     color: #52525B !important;
   }
 }
+
+/* Screen Line & Geometric Golden Ratio Wireframe Utilities */
+.screen-line-top {
+  position: relative;
+}
+.screen-line-top::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -50vw;
+  right: -50vw;
+  height: 1px;
+  background-color: var(--color-line, var(--border));
+  pointer-events: none;
+}
+
+.screen-line-bottom {
+  position: relative;
+}
+.screen-line-bottom::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: -50vw;
+  right: -50vw;
+  height: 1px;
+  background-color: var(--color-line, var(--border));
+  pointer-events: none;
+}
+
+.text-line {
+  color: var(--color-line, var(--border));
+}
+
+.border-line {
+  border-color: var(--color-line, var(--border));
+}
+
+.text-border {
+  color: var(--border);
+}
+

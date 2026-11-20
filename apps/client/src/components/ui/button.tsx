@@ -53,6 +53,7 @@ export type ButtonProps = useRender.ComponentProps<"button"> & {
   variant?: VariantProps<typeof buttonVariants>["variant"]
   size?: VariantProps<typeof buttonVariants>["size"]
   loading?: boolean
+  asChild?: boolean
 }
 
 export function Button({
@@ -63,16 +64,25 @@ export function Button({
   children,
   loading = false,
   disabled: disabledProp,
+  asChild,
   ...props
 }: ButtonProps): React.ReactElement {
+  let effectiveRender = render
+  let effectiveChildren = children
+
+  if (asChild && React.isValidElement(children)) {
+    effectiveRender = children
+    effectiveChildren = undefined
+  }
+
   const isDisabled: boolean = Boolean(loading || disabledProp)
   const typeValue: React.ButtonHTMLAttributes<HTMLButtonElement>["type"] =
-    render ? undefined : "button"
+    effectiveRender ? undefined : "button"
 
   const defaultProps = {
     children: (
       <>
-        {children}
+        {effectiveChildren}
         {loading && (
           <Spinner
             className="pointer-events-none absolute"
@@ -92,7 +102,7 @@ export function Button({
   return useRender({
     defaultTagName: "button",
     props: mergeProps<"button">(defaultProps, props),
-    render,
+    render: effectiveRender,
   })
 }
 
