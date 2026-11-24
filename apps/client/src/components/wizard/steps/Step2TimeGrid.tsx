@@ -63,16 +63,20 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
     onAutosaveStatusChange?.(status, lastSavedAt);
   }, [status, lastSavedAt, onAutosaveStatusChange]);
 
-  // Validation: days >= 1, slotsPerDay between 5 and 10, slotMinutes > 0
+  // Validation: days >= 1, slotsPerDay between 5 and 10, slotMinutes between 15 and 180
   useEffect(() => {
     const isDaysValid = formData.days.length >= 1;
     const isSlotsValid = formData.slotsPerDay >= 5 && formData.slotsPerDay <= 10;
-    const isSlotMinsValid = [30, 45, 50, 60].includes(formData.slotMinutes);
+    const isSlotMinsValid =
+      typeof formData.slotMinutes === 'number' &&
+      !isNaN(formData.slotMinutes) &&
+      formData.slotMinutes >= 15 &&
+      formData.slotMinutes <= 180;
 
     let reason = '';
     if (!isDaysValid) reason = 'Select at least one active academic day';
     else if (!isSlotsValid) reason = 'Slots per day must be between 5 and 10 periods';
-    else if (!isSlotMinsValid) reason = 'Select a standard period duration (30, 45, 50, or 60 minutes)';
+    else if (!isSlotMinsValid) reason = 'Period duration must be between 15 and 180 minutes';
 
     const isValid = isDaysValid && isSlotsValid && isSlotMinsValid;
     onValidityChange?.(isValid, reason);
@@ -205,7 +209,12 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
 
         {/* Period Duration (Slot Minutes) */}
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-primary">Period Duration (Minutes) *</label>
+          <div className="flex items-center justify-between">
+            <label htmlFor="slot-minutes-input" className="text-xs font-semibold text-primary">
+              Period Duration *
+            </label>
+            <span className="text-[11px] font-mono text-muted">{formData.slotMinutes} min / period</span>
+          </div>
           <div className="grid grid-cols-4 gap-2">
             {[30, 45, 50, 60].map((mins) => (
               <Button
@@ -223,6 +232,26 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
                 {mins}m
               </Button>
             ))}
+          </div>
+          <div className="flex items-center gap-2 pt-1">
+            <label htmlFor="slot-minutes-input" className="text-[11px] text-secondary font-medium shrink-0">
+              Custom Duration:
+            </label>
+            <input
+              id="slot-minutes-input"
+              type="number"
+              min={15}
+              max={180}
+              step={5}
+              value={formData.slotMinutes || ''}
+              onChange={(e) => {
+                const val = parseInt(e.target.value, 10);
+                setFormData((p) => ({ ...p, slotMinutes: isNaN(val) ? 0 : val }));
+              }}
+              className="w-24 min-h-[38px] px-2.5 py-1.5 rounded-md border border-hairline bg-surface text-primary font-mono text-xs focus:ring-2 focus:ring-primary focus:outline-hidden"
+              placeholder="e.g. 55"
+            />
+            <span className="text-[11px] font-mono text-muted">minutes</span>
           </div>
         </div>
 

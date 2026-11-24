@@ -20,8 +20,10 @@ import { auditSchedule } from '../lib/conflictAuditor';
 import { initLenis, destroyLenis } from '../lib/lenisScroll';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { TimeStructureModal, TimeConfigData } from '../components/TimeStructureModal';
 import {
   fetchInstitution,
+  updateInstitutionApi,
   fetchCohorts,
   fetchTimetables,
   fetchTimetableById,
@@ -78,7 +80,7 @@ interface DisruptionProposal {
 }
 
 export const WorkspacePage: React.FC = () => {
-  const { user, institution: authInstitution, purgeDemo } = useAuth();
+  const { user, institution: authInstitution, purgeDemo, updateInstitution } = useAuth();
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
 
@@ -94,6 +96,7 @@ export const WorkspacePage: React.FC = () => {
   const [isPublishing, setIsPublishing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [isTimeStructureModalOpen, setIsTimeStructureModalOpen] = useState(false);
   const [notification, setNotification] = useState<string | null>(null);
 
   // Demo Sandbox & Disruption Engine states
@@ -607,6 +610,36 @@ export const WorkspacePage: React.FC = () => {
     setTimeout(() => setNotification(null), 3000);
   };
 
+  // Save updated schedule timings
+  const handleSaveTimeConfig = async (newConfig: TimeConfigData) => {
+    try {
+      const updated = await updateInstitutionApi({ timeConfig: newConfig });
+      setInstitution(updated);
+      if (updateInstitution) {
+        updateInstitution(updated);
+      }
+      setNotification(`Schedule time structure updated: Periods set to ${newConfig.slotMinutes}m starting at ${newConfig.dayStart}.`);
+      setTimeout(() => setNotification(null), 4000);
+    } catch (err: any) {
+      setNotification(`Failed to save timings: ${err?.problem?.detail || err?.message || 'Unknown error'}`);
+    }
+  };
+
+  // Adjust duration for a specific session
+  const handleUpdateSessionDuration = (sessionId: string, newDuration: number) => {
+    setSessions((prev) => {
+      const updated = prev.map((s) => (s.id === sessionId ? { ...s, duration: newDuration } : s));
+      const newAudit = auditSchedule(updated, institution?.timeConfig);
+      if (newAudit.hasClash) {
+        setNotification('Warning: Extending session duration causes conflict with overlapping educator or venue allocation.');
+      } else {
+        setNotification(`Session duration updated to ${newDuration} ${newDuration === 1 ? 'period' : 'periods'}. Invariant verified.`);
+      }
+      setTimeout(() => setNotification(null), 3500);
+      return updated;
+    });
+  };
+
   return (
     <div className="min-h-screen bg-canvas text-primary flex flex-col transition-colors duration-150">
       {/* 0. Top Demo Sandbox Banner */}
@@ -656,6 +689,7 @@ export const WorkspacePage: React.FC = () => {
       <Navbar
         onReSolve={handleReSolve}
         onOpenExportModal={() => setIsExportModalOpen(true)}
+        onOpenTimeStructureModal={() => setIsTimeStructureModalOpen(true)}
         isSolving={isSolving}
         hasClash={auditReport.hasClash}
         theme={theme}
@@ -975,6 +1009,8 @@ export const WorkspacePage: React.FC = () => {
                   ? disruptionProposal.reassignments.map((r) => r.sessionId)
                   : undefined
               }
+              onOpenTimeStructureModal={() => setIsTimeStructureModalOpen(true)}
+              onUpdateSessionDuration={handleUpdateSessionDuration}
             />
 
             {/* Class Roster & Direct Single Download Cards */}
@@ -996,6 +1032,15 @@ export const WorkspacePage: React.FC = () => {
           </>
         )}
       </main>
+
+      {/* Schedule Timing & Period Duration Modal */}
+      <TimeStructureModal
+        isOpen={isTimeStructureModalOpen}
+        onClose={() => setIsTimeStructureModalOpen(false)}
+        timeConfig={institution?.timeConfig}
+        onSave={handleSaveTimeConfig}
+        sessions={sessions}
+      />
 
       {/* Institutional Footer */}
       <footer className="no-print border-t border-hairline bg-surface py-6 text-center text-xs text-muted">

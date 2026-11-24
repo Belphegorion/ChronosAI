@@ -581,14 +581,31 @@ export const SettingsPage: React.FC = () => {
                     </div>
 
                     <div>
-                      <label htmlFor="slot-minutes" className="block text-xs font-semibold text-secondary mb-1">
-                        Session Slot Duration (Minutes)
-                      </label>
+                      <div className="flex items-center justify-between mb-1">
+                        <label htmlFor="slot-minutes" className="block text-xs font-semibold text-secondary">
+                          Period Duration (Minutes)
+                        </label>
+                        <span className="text-[11px] font-mono text-muted">{slotMinutes}m</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                        {[30, 45, 50, 60, 75, 90].map((mins) => (
+                          <Button
+                            key={mins}
+                            type="button"
+                            variant={slotMinutes === mins ? 'default' : 'outline'}
+                            size="xs"
+                            onClick={() => setSlotMinutes(mins)}
+                            className="px-2 py-0.5 text-xs font-mono h-auto"
+                          >
+                            {mins}m
+                          </Button>
+                        ))}
+                      </div>
                       <input
                         id="slot-minutes"
                         type="number"
-                        min={30}
-                        max={120}
+                        min={15}
+                        max={180}
                         step={5}
                         value={slotMinutes}
                         onChange={(e) => setSlotMinutes(Number(e.target.value))}

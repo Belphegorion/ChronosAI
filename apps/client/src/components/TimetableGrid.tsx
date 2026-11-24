@@ -42,6 +42,8 @@ interface TimetableGridProps {
   auditReport: ConflictAuditReport;
   timeConfig?: any;
   highlightedSessionIds?: string[];
+  onOpenTimeStructureModal?: () => void;
+  onUpdateSessionDuration?: (sessionId: string, newDuration: number) => void;
 }
 
 export const TimetableGrid: React.FC<TimetableGridProps> = ({
@@ -52,6 +54,8 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
   auditReport,
   timeConfig,
   highlightedSessionIds,
+  onOpenTimeStructureModal,
+  onUpdateSessionDuration,
 }) => {
   // Dynamic Days from timeConfig
   const activeDays: Array<{ day: number; name: string; short: string }> = useMemo(() => {
@@ -147,6 +151,11 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
     setInspectedSession(session);
   };
 
+  const handleUpdateDuration = (sessionId: string, newDuration: number) => {
+    onUpdateSessionDuration?.(sessionId, newDuration);
+    setInspectedSession((prev) => (prev && prev.id === sessionId ? { ...prev, duration: newDuration } : prev));
+  };
+
   // ----------------------------------------------------
   // Perspective 1: MASTER (All Cohorts Concurrently)
   // ----------------------------------------------------
@@ -195,6 +204,8 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
               activeDays={activeDays}
               gridSlots={gridSlots}
               highlightedSessionIds={highlightedSessionIds}
+              onOpenTimeStructureModal={onOpenTimeStructureModal}
+              timeConfig={timeConfig}
             />
           </div>
         ))}
@@ -204,6 +215,9 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
             session={inspectedSession}
             onClose={() => setInspectedSession(null)}
             auditReport={auditReport}
+            gridSlots={gridSlots}
+            timeConfig={timeConfig}
+            onUpdateSessionDuration={handleUpdateDuration}
           />
         )}
       </section>
@@ -263,6 +277,8 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
           activeDays={activeDays}
           gridSlots={gridSlots}
           highlightedSessionIds={highlightedSessionIds}
+          onOpenTimeStructureModal={onOpenTimeStructureModal}
+          timeConfig={timeConfig}
         />
 
         {inspectedSession && (
@@ -270,6 +286,9 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
             session={inspectedSession}
             onClose={() => setInspectedSession(null)}
             auditReport={auditReport}
+            gridSlots={gridSlots}
+            timeConfig={timeConfig}
+            onUpdateSessionDuration={handleUpdateDuration}
           />
         )}
       </section>
@@ -329,6 +348,8 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
           activeDays={activeDays}
           gridSlots={gridSlots}
           highlightedSessionIds={highlightedSessionIds}
+          onOpenTimeStructureModal={onOpenTimeStructureModal}
+          timeConfig={timeConfig}
         />
 
         {inspectedSession && (
@@ -336,6 +357,9 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
             session={inspectedSession}
             onClose={() => setInspectedSession(null)}
             auditReport={auditReport}
+            gridSlots={gridSlots}
+            timeConfig={timeConfig}
+            onUpdateSessionDuration={handleUpdateDuration}
           />
         )}
       </section>
@@ -449,6 +473,8 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
         activeDays={activeDays}
         gridSlots={gridSlots}
         highlightedSessionIds={highlightedSessionIds}
+        onOpenTimeStructureModal={onOpenTimeStructureModal}
+        timeConfig={timeConfig}
       />
 
       {/* Inspection Modal / Drawer */}
@@ -457,6 +483,9 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
           session={inspectedSession}
           onClose={() => setInspectedSession(null)}
           auditReport={auditReport}
+          gridSlots={gridSlots}
+          timeConfig={timeConfig}
+          onUpdateSessionDuration={handleUpdateDuration}
         />
       )}
     </section>
@@ -477,6 +506,8 @@ interface SingleCohortGridProps {
   activeDays: Array<{ day: number; name: string; short: string }>;
   gridSlots: GridSlot[];
   highlightedSessionIds?: string[];
+  onOpenTimeStructureModal?: () => void;
+  timeConfig?: any;
 }
 
 const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
@@ -489,6 +520,8 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
   activeDays,
   gridSlots,
   highlightedSessionIds,
+  onOpenTimeStructureModal,
+  timeConfig,
 }) => {
   return (
     <>
@@ -532,10 +565,22 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
           <thead>
             <tr className="border-b border-hairline bg-elevated">
               <th className="sticky left-0 z-20 w-28 sm:w-32 p-3 text-center font-mono text-xs font-bold uppercase tracking-wider text-muted border-r border-hairline bg-elevated">
-                <div className="flex items-center justify-center space-x-1.5">
-                  <Clock className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
-                  <span>Timeslot</span>
-                </div>
+                {onOpenTimeStructureModal ? (
+                  <button
+                    type="button"
+                    onClick={onOpenTimeStructureModal}
+                    title="Click to adjust period timing and duration"
+                    className="flex items-center justify-center space-x-1.5 mx-auto hover:text-primary transition-colors cursor-pointer group"
+                  >
+                    <Clock className="h-3.5 w-3.5 text-secondary group-hover:text-primary transition-colors" aria-hidden="true" />
+                    <span className="group-hover:underline">Timeslot</span>
+                  </button>
+                ) : (
+                  <div className="flex items-center justify-center space-x-1.5">
+                    <Clock className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
+                    <span>Timeslot</span>
+                  </div>
+                )}
               </th>
               {activeDays.map((d) => (
                 <th
@@ -555,8 +600,37 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
               <React.Fragment key={slot.index}>
                 <tr className="hover:bg-elevated/40 transition-colors">
                   <td className="sticky left-0 z-10 p-2.5 text-center font-mono text-xs text-muted border-r border-hairline bg-surface">
-                    <div className="font-bold text-primary">{slot.label}</div>
-                    <div className="text-[10px] text-muted uppercase">{slot.name}</div>
+                    {onOpenTimeStructureModal ? (
+                      <button
+                        type="button"
+                        onClick={onOpenTimeStructureModal}
+                        title={`Click to adjust timing for ${slot.name}`}
+                        aria-label={`Click to adjust timing for ${slot.name}`}
+                        className="w-full text-center hover:bg-elevated/60 p-1 rounded transition-colors cursor-pointer group"
+                      >
+                        <div className="font-bold text-primary group-hover:text-primary">{slot.label}</div>
+                        <div className="text-[10px] text-muted uppercase flex items-center justify-center gap-1">
+                          <span>{slot.name}</span>
+                          {timeConfig?.slotMinutes && (
+                            <span className="text-[9px] font-normal px-1 rounded bg-elevated border border-hairline">
+                              {timeConfig.slotMinutes}m
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    ) : (
+                      <>
+                        <div className="font-bold text-primary">{slot.label}</div>
+                        <div className="text-[10px] text-muted uppercase flex items-center justify-center gap-1">
+                          <span>{slot.name}</span>
+                          {timeConfig?.slotMinutes && (
+                            <span className="text-[9px] font-normal px-1 rounded bg-elevated border border-hairline">
+                              {timeConfig.slotMinutes}m
+                            </span>
+                          )}
+                        </div>
+                      </>
+                    )}
                   </td>
                   {activeDays.map((d) => (
                     <GridCell
@@ -841,15 +915,34 @@ interface SessionDetailModalProps {
   session: Session;
   onClose: () => void;
   auditReport: ConflictAuditReport;
+  gridSlots?: GridSlot[];
+  timeConfig?: any;
+  onUpdateSessionDuration?: (sessionId: string, newDuration: number) => void;
 }
 
 const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
   session,
   onClose,
   auditReport,
+  gridSlots,
+  timeConfig,
+  onUpdateSessionDuration,
 }) => {
   const dayName = DAYS_OF_WEEK.find((d) => d.day === session.day)?.name || `Day ${session.day}`;
-  const slotWindow = STANDARD_TIMESLOTS.find((s) => s.index === session.startSlot)?.label || `Slot ${session.startSlot}`;
+  
+  const startSlotObj = gridSlots?.find((s) => s.index === session.startSlot);
+  const dur = session.duration || 1;
+  const endSlotObj = gridSlots?.find((s) => s.index === session.startSlot + dur - 1);
+
+  let slotWindow = startSlotObj?.label || STANDARD_TIMESLOTS.find((s) => s.index === session.startSlot)?.label || `Slot ${session.startSlot + 1}`;
+  if (startSlotObj && endSlotObj && dur > 1) {
+    const sStart = startSlotObj.label.split(' - ')[0];
+    const sEnd = endSlotObj.label.split(' - ')[1] || endSlotObj.label;
+    slotWindow = `${sStart} - ${sEnd} (${dur} Periods)`;
+  }
+
+  const periodMinutes = Number(timeConfig?.slotMinutes) || 60;
+  const totalDurationMinutes = dur * periodMinutes;
   const hasClash = auditReport.violations.some((v) => v.involvedSessionIds.includes(session.id));
 
   return (
@@ -899,9 +992,47 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
         <div className="space-y-2 rounded-md border border-hairline bg-subtle p-3 text-xs">
           <div className="flex items-center justify-between">
             <span className="text-muted flex items-center">
-              <Calendar className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Day and Time Slot:
+              <Calendar className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Day &amp; Time Window:
             </span>
             <span className="font-mono font-bold text-primary">{dayName} &bull; {slotWindow}</span>
+          </div>
+
+          {/* Dynamic Session Duration Control */}
+          <div className="flex items-center justify-between pt-1 border-t border-hairline">
+            <span className="text-muted flex items-center">
+              <Clock className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Duration:
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="font-mono font-bold text-primary">
+                {dur} {dur === 1 ? 'Period' : 'Periods'} ({totalDurationMinutes}m)
+              </span>
+              {onUpdateSessionDuration && (
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-xs"
+                    disabled={dur <= 1}
+                    onClick={() => onUpdateSessionDuration(session.id, Math.max(1, dur - 1))}
+                    aria-label="Decrease session duration"
+                    className="h-6 w-6 p-0 font-bold border-hairline"
+                  >
+                    -
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-xs"
+                    disabled={dur >= 4}
+                    onClick={() => onUpdateSessionDuration(session.id, Math.min(4, dur + 1))}
+                    aria-label="Increase session duration"
+                    className="h-6 w-6 p-0 font-bold border-hairline"
+                  >
+                    +
+                  </Button>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center justify-between">

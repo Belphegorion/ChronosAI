@@ -14,6 +14,7 @@ import {
   LogOut,
   ChevronDown,
   Sliders,
+  Clock,
 } from 'lucide-react';
 import { ThemeMode } from '../App';
 import { useAuth } from '../context/AuthContext';
@@ -23,6 +24,7 @@ import { BrandLogo } from './BrandLogo';
 interface NavbarProps {
   onReSolve: () => void;
   onOpenExportModal: () => void;
+  onOpenTimeStructureModal?: () => void;
   isSolving: boolean;
   hasClash: boolean;
   theme: ThemeMode;
@@ -34,6 +36,7 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({
   onReSolve,
   onOpenExportModal,
+  onOpenTimeStructureModal,
   isSolving,
   hasClash,
   theme,
@@ -177,6 +180,20 @@ export const Navbar: React.FC<NavbarProps> = ({
             {theme === 'dark' && <Moon className="h-4 w-4 text-zinc-300" aria-hidden="true" />}
             {theme === 'system' && <Monitor className="h-4 w-4 text-secondary" aria-hidden="true" />}
           </Button>
+
+          {/* Timing & Periods Quick Adjust Button */}
+          {onOpenTimeStructureModal && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onOpenTimeStructureModal}
+              aria-label="Adjust schedule timing and period duration"
+              className="min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-3 text-xs"
+            >
+              <Clock className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
+              <span className="hidden sm:inline">Timing &amp; Periods</span>
+            </Button>
+          )}
 
           {/* Re-Solve Button */}
           <Button
