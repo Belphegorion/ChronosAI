@@ -1,0 +1,6 @@
+{
+  "single_worker_match": true,
+  "multi_worker_match": true,
+  "sessions_count": 7,
+  "status": "OPTIMAL"
+}

@@ -1,0 +1,78 @@
+{
+  "ALL_VALID": {
+    "status": "PASS",
+    "message": "Successfully validated full env"
+  },
+  "MISSING_MONGODB_URI": {
+    "status": "PASS",
+    "caught": true,
+    "errors": {
+      "MONGODB_URI": [
+        "Required"
+      ]
+    }
+  },
+  "MISSING_REDIS_URL": {
+    "status": "PASS",
+    "caught": true,
+    "errors": {
+      "REDIS_URL": [
+        "Required"
+      ]
+    }
+  },
+  "MISSING_JWT_ACCESS_SECRET": {
+    "status": "PASS",
+    "caught": true,
+    "errors": {
+      "JWT_ACCESS_SECRET": [
+        "Required"
+      ]
+    }
+  },
+  "MISSING_JWT_REFRESH_SECRET": {
+    "status": "PASS",
+    "caught": true,
+    "errors": {
+      "JWT_REFRESH_SECRET": [
+        "Required"
+      ]
+    }
+  },
+  "MISSING_CLIENT_URL": {
+    "status": "PASS",
+    "caught": true,
+    "errors": {
+      "CLIENT_URL": [
+        "Required"
+      ]
+    }
+  },
+  "MISSING_SOLVER_URL": {
+    "status": "PASS",
+    "caught": true,
+    "errors": {
+      "SOLVER_URL": [
+        "Required"
+      ]
+    }
+  },
+  "SHORT_JWT_ACCESS_SECRET": {
+    "status": "PASS",
+    "caught": true,
+    "errors": {
+      "JWT_ACCESS_SECRET": [
+        "JWT_ACCESS_SECRET must be at least 32 characters for security"
+      ]
+    }
+  },
+  "INVALID_SOLVER_URL": {
+    "status": "PASS",
+    "caught": true,
+    "errors": {
+      "SOLVER_URL": [
+        "SOLVER_URL must be a valid URL"
+      ]
+    }
+  }
+}
