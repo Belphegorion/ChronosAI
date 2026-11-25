@@ -314,8 +314,24 @@ export function createAuthController(config: EnvConfig) {
             email: user.email,
             name: user.name,
             role: user.role,
+            departmentId: user.departmentId?.toString(),
+            emailVerified: user.emailVerified,
             institutionId: user.institutionId.toString(),
           },
+          institution: institution
+            ? {
+                id: institution._id.toString(),
+                name: institution.name,
+                code: institution.code,
+                slug: institution.slug,
+                isDemo: institution.isDemo,
+                expiresAt: institution.expiresAt,
+                onboarding: {
+                  status: institution.onboarding?.status || 'complete',
+                },
+                timeConfig: institution.timeConfig,
+              }
+            : null,
           onboardingStatus: institution?.onboarding?.status || 'complete',
         });
       } catch (err) {

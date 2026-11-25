@@ -13,6 +13,7 @@ interface ClassSummaryCardsProps {
   onSelectCohort: (id: string) => void;
   timetableId?: string;
   academicYear?: string;
+  timeConfig?: any;
 }
 
 export const ClassSummaryCards: React.FC<ClassSummaryCardsProps> = ({
@@ -22,6 +23,7 @@ export const ClassSummaryCards: React.FC<ClassSummaryCardsProps> = ({
   onSelectCohort,
   timetableId,
   academicYear,
+  timeConfig,
 }) => {
   const handleDownloadCohortCsv = async (cohort: Cohort) => {
     try {
@@ -31,10 +33,10 @@ export const ClassSummaryCards: React.FC<ClassSummaryCardsProps> = ({
           `Timetable_${cohort.code}.csv`
         );
       } else {
-        downloadSingleCohortCsv(cohort, sessions);
+        downloadSingleCohortCsv(cohort, sessions, timeConfig);
       }
     } catch {
-      downloadSingleCohortCsv(cohort, sessions);
+      downloadSingleCohortCsv(cohort, sessions, timeConfig);
     }
   };
 

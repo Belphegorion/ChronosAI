@@ -135,16 +135,43 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
   }, [activeDays, selectedMobileDay]);
 
   // Educator Filter (for EDUCATOR perspective)
-  const educators = Array.from(
-    new Map(sessions.map((s) => [s.educatorId, { id: s.educatorId, name: s.educatorName }])).values()
+  const educators = useMemo(
+    () =>
+      Array.from(
+        new Map(sessions.map((s) => [s.educatorId, { id: s.educatorId, name: s.educatorName }])).values()
+      ),
+    [sessions]
   );
   const [selectedEducatorId, setSelectedEducatorId] = useState<string>(educators[0]?.id || 'FAC-01');
 
   // Venue Filter (for VENUE perspective)
-  const venues = Array.from(
-    new Map(sessions.map((s) => [s.venueId, { id: s.venueId, name: s.venueName }])).values()
+  const venues = useMemo(
+    () =>
+      Array.from(
+        new Map(sessions.map((s) => [s.venueId, { id: s.venueId, name: s.venueName }])).values()
+      ),
+    [sessions]
   );
   const [selectedVenueId, setSelectedVenueId] = useState<string>(venues[0]?.id || 'LH-101');
+
+  useEffect(() => {
+    if (educators.length > 0 && !educators.some((e) => e.id === selectedEducatorId)) {
+      setSelectedEducatorId(educators[0].id);
+    }
+  }, [educators, selectedEducatorId]);
+
+  useEffect(() => {
+    if (venues.length > 0 && !venues.some((v) => v.id === selectedVenueId)) {
+      setSelectedVenueId(venues[0].id);
+    }
+  }, [venues, selectedVenueId]);
+
+  const effectiveEducatorId = educators.some((e) => e.id === selectedEducatorId)
+    ? selectedEducatorId
+    : educators[0]?.id || selectedEducatorId;
+  const effectiveVenueId = venues.some((v) => v.id === selectedVenueId)
+    ? selectedVenueId
+    : venues[0]?.id || selectedVenueId;
 
   // Handle Session Inspection
   const handleSelectSession = (session: Session) => {
@@ -228,8 +255,8 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
   // Perspective 2: EDUCATOR (Faculty Workload Schedule)
   // ----------------------------------------------------
   if (perspective === 'EDUCATOR') {
-    const educatorSessions = sessions.filter((s) => s.educatorId === selectedEducatorId);
-    const currentEducator = educators.find((e) => e.id === selectedEducatorId) || educators[0];
+    const educatorSessions = sessions.filter((s) => s.educatorId === effectiveEducatorId);
+    const currentEducator = educators.find((e) => e.id === effectiveEducatorId) || educators[0];
 
     return (
       <section aria-label="Educator Teaching Schedule" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4">
@@ -253,7 +280,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
             </label>
             <select
               id="educator-select"
-              value={selectedEducatorId}
+              value={effectiveEducatorId}
               onChange={(e) => setSelectedEducatorId(e.target.value)}
               className="min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none"
             >
@@ -299,8 +326,8 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
   // Perspective 3: VENUE (Room and Laboratory Occupancy)
   // ----------------------------------------------------
   if (perspective === 'VENUE') {
-    const venueSessions = sessions.filter((s) => s.venueId === selectedVenueId);
-    const currentVenue = venues.find((v) => v.id === selectedVenueId) || venues[0];
+    const venueSessions = sessions.filter((s) => s.venueId === effectiveVenueId);
+    const currentVenue = venues.find((v) => v.id === effectiveVenueId) || venues[0];
 
     return (
       <section aria-label="Venue Occupancy Matrix" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4">
@@ -324,7 +351,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
             </label>
             <select
               id="venue-select"
-              value={selectedVenueId}
+              value={effectiveVenueId}
               onChange={(e) => setSelectedVenueId(e.target.value)}
               className="min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none"
             >
@@ -385,7 +412,10 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
             </span>
           </div>
           <p className="mt-1 text-xs text-muted">
-            Department of {activeCohort.department} &bull; Semester {activeCohort.semester} &bull; Headcount: {activeCohort.studentCount} students
+            {/^department\b/i.test(activeCohort.department)
+              ? activeCohort.department
+              : `Department of ${activeCohort.department}`}{' '}
+            &bull; Semester {activeCohort.semester} &bull; Headcount: {activeCohort.studentCount} students
           </p>
         </div>
 
@@ -410,7 +440,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
             variant={mobileViewMode === 'STREAM' ? 'secondary' : 'ghost'}
             size="sm"
             onClick={() => setMobileViewMode('STREAM')}
-            className={`min-h-[36px] px-2.5 py-1 text-xs rounded flex items-center space-x-1 transition-colors ${
+            className={`min-h-[44px] sm:min-h-[36px] px-3 py-1 text-xs rounded flex items-center space-x-1 transition-colors ${
               mobileViewMode === 'STREAM'
                 ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
                 : 'text-muted font-medium border-transparent'
@@ -424,7 +454,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
             variant={mobileViewMode === 'TABLE' ? 'secondary' : 'ghost'}
             size="sm"
             onClick={() => setMobileViewMode('TABLE')}
-            className={`min-h-[36px] px-2.5 py-1 text-xs rounded flex items-center space-x-1 transition-colors ${
+            className={`min-h-[44px] sm:min-h-[36px] px-3 py-1 text-xs rounded flex items-center space-x-1 transition-colors ${
               mobileViewMode === 'TABLE'
                 ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
                 : 'text-muted font-medium border-transparent'
@@ -564,13 +594,13 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
           {/* Table Header: Days of the Week */}
           <thead>
             <tr className="border-b border-hairline bg-elevated">
-              <th className="sticky left-0 z-20 w-28 sm:w-32 p-3 text-center font-mono text-xs font-bold uppercase tracking-wider text-muted border-r border-hairline bg-elevated">
+              <th className="sticky left-0 z-20 w-28 sm:w-32 p-2 text-center font-mono text-xs font-bold uppercase tracking-wider text-muted border-r border-hairline bg-elevated">
                 {onOpenTimeStructureModal ? (
                   <button
                     type="button"
                     onClick={onOpenTimeStructureModal}
                     title="Click to adjust period timing and duration"
-                    className="flex items-center justify-center space-x-1.5 mx-auto hover:text-primary transition-colors cursor-pointer group"
+                    className="flex min-h-[36px] w-full items-center justify-center space-x-1.5 px-2 py-1 rounded hover:bg-surface/60 hover:text-primary transition-colors cursor-pointer group"
                   >
                     <Clock className="h-3.5 w-3.5 text-secondary group-hover:text-primary transition-colors" aria-hidden="true" />
                     <span className="group-hover:underline">Timeslot</span>
@@ -928,7 +958,7 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
   timeConfig,
   onUpdateSessionDuration,
 }) => {
-  const dayName = DAYS_OF_WEEK.find((d) => d.day === session.day)?.name || `Day ${session.day}`;
+  const dayName = DAY_NAMES_LOOKUP[session.day]?.name || DAYS_OF_WEEK.find((d) => d.day === session.day)?.name || `Day ${session.day}`;
   
   const startSlotObj = gridSlots?.find((s) => s.index === session.startSlot);
   const dur = session.duration || 1;

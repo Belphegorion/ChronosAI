@@ -671,5 +671,348 @@ describe('Workspace Rewire & Dynamic Dimension Grid Suite', () => {
       const violation = report.violations[0];
       expect(violation.message).toContain('08:00 - 08:45');
     });
+
+    it('renders Saturday cleanly in SessionDetailModal and syncs Educator/Venue selectors on async load', async () => {
+      const sistecTimeConfig = {
+        days: [1, 2, 3, 4, 5, 6],
+        dayStart: '09:35',
+        slotMinutes: 60,
+        slotsPerDay: 6,
+        breaks: [{ afterSlot: 4, minutes: 35, label: 'Lunch Break' }],
+      };
+
+      const sistecCohort = {
+        id: 'V-SEM-CSE-1',
+        name: 'V-SEM-CSE-1 (Super-50)',
+        code: 'V-SEM-CSE-1',
+        department: 'Computer Science & Engineering',
+        semester: 5,
+        academicYear: '2026-2027',
+        studentCount: 50,
+        advisor: 'Dr. Anuj Kumar Pal',
+        roomAnchor: 'LAB-8',
+      };
+
+      const asyncSessions = [
+        {
+          id: 'sistec-sat-1',
+          courseCode: 'CS-502',
+          courseName: 'DBMS',
+          educatorId: 'FAC-HY',
+          educatorName: 'Himanshu Yadav',
+          venueId: 'LAB-8',
+          venueName: 'LAB-8',
+          cohortId: 'V-SEM-CSE-1',
+          cohortName: 'V-SEM-CSE-1 (Super-50)',
+          day: 6,
+          startSlot: 0,
+          duration: 1,
+          sessionType: 'LECTURE' as const,
+        },
+      ];
+
+      const cleanAudit = auditSchedule([], sistecTimeConfig);
+      const { rerender } = render(
+        <TimetableGrid
+          perspective="EDUCATOR"
+          activeCohort={sistecCohort}
+          cohorts={[sistecCohort]}
+          sessions={[]}
+          auditReport={cleanAudit}
+          timeConfig={sistecTimeConfig}
+        />
+      );
+
+      // Re-render when async sessions arrive from backend
+      const populatedAudit = auditSchedule(asyncSessions, sistecTimeConfig);
+      rerender(
+        <TimetableGrid
+          perspective="EDUCATOR"
+          activeCohort={sistecCohort}
+          cohorts={[sistecCohort]}
+          sessions={asyncSessions}
+          auditReport={populatedAudit}
+          timeConfig={sistecTimeConfig}
+        />
+      );
+
+      const eduSelect = screen.getByLabelText(/Select Educator/i) as HTMLSelectElement;
+      await waitFor(() => {
+        expect(eduSelect.value).toBe('FAC-HY');
+      });
+      expect(screen.getAllByText('CS-502').length).toBeGreaterThanOrEqual(1);
+
+      // Click Saturday session to verify SessionDetailModal renders "Saturday" (not "Day 6") and "09:35 - 10:35"
+      fireEvent.click(screen.getAllByText('CS-502')[0]);
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent(/Saturday/i);
+      expect(dialog).not.toHaveTextContent(/Day 6/i);
+      expect(dialog).toHaveTextContent(/09:35 - 10:35/);
+
+      fireEvent.click(screen.getByRole('button', { name: /Close Session Inspector/i }));
+
+      // Switch to VENUE perspective and assert LAB-8 syncs cleanly
+      rerender(
+        <TimetableGrid
+          perspective="VENUE"
+          activeCohort={sistecCohort}
+          cohorts={[sistecCohort]}
+          sessions={asyncSessions}
+          auditReport={populatedAudit}
+          timeConfig={sistecTimeConfig}
+        />
+      );
+
+      const venueSelect = screen.getByLabelText(/Select Venue/i) as HTMLSelectElement;
+      await waitFor(() => {
+        expect(venueSelect.value).toBe('LAB-8');
+      });
+      expect(screen.getAllByText('CS-502').length).toBeGreaterThanOrEqual(1);
+    });
+
+    it('audits 6-day 09:35 schedule cleanly and flags Saturday collisions with 09:35 window', () => {
+      const sistecTimeConfig = {
+        days: [1, 2, 3, 4, 5, 6],
+        dayStart: '09:35',
+        slotMinutes: 60,
+        slotsPerDay: 6,
+        breaks: [{ afterSlot: 4, minutes: 35, label: 'Lunch Break' }],
+      };
+
+      const cleanSaturday = [
+        {
+          id: 's1',
+          courseCode: 'CS-501',
+          courseName: 'TOC',
+          educatorId: 'FAC-AT',
+          educatorName: 'Anita Tandan',
+          venueId: 'LAB-8',
+          venueName: 'LAB-8',
+          cohortId: 'V-SEM-CSE-1',
+          cohortName: 'V-SEM-CSE-1',
+          day: 6,
+          startSlot: 0,
+          duration: 1,
+          sessionType: 'LECTURE' as const,
+        },
+        {
+          id: 's2',
+          courseCode: 'CS-503',
+          courseName: 'PYTHON',
+          educatorId: 'FAC-SP',
+          educatorName: 'Surbhi Parihar',
+          venueId: 'ROOM-212',
+          venueName: 'ROOM-212',
+          cohortId: 'V-SEM-CSE-2',
+          cohortName: 'V-SEM-CSE-2',
+          day: 6,
+          startSlot: 0,
+          duration: 1,
+          sessionType: 'LECTURE' as const,
+        },
+      ];
+
+      expect(auditSchedule(cleanSaturday, sistecTimeConfig).hasClash).toBe(false);
+
+      // Force an educator collision on Saturday Period 1
+      const clashed = [
+        cleanSaturday[0],
+        { ...cleanSaturday[1], educatorId: 'FAC-AT', educatorName: 'Anita Tandan' },
+      ];
+      const report = auditSchedule(clashed, sistecTimeConfig);
+      expect(report.hasClash).toBe(true);
+      expect(report.violations[0].message).toContain('Saturday');
+      expect(report.violations[0].message).toContain('09:35 - 10:35');
+    });
+
+    it('hydrates non-demo tenant detail when timetables list has unpopulated ObjectIds and preserves schedule on solver error', async () => {
+      const nonDemoInst = {
+        id: 'sistec_inst_1',
+        name: 'Sagar Institute of Science, Technology and Research (SISTec-R)',
+        code: 'SISTEC-R',
+        isDemo: false,
+        timeConfig: {
+          days: [1, 2, 3, 4, 5, 6],
+          dayStart: '09:35',
+          slotMinutes: 60,
+          slotsPerDay: 6,
+          breaks: [{ afterSlot: 4, minutes: 35, label: 'Lunch Break' }],
+        },
+      };
+
+      vi.spyOn(api, 'fetchInstitution').mockResolvedValue(nonDemoInst);
+      vi.spyOn(api, 'fetchCohorts').mockResolvedValue([
+        {
+          _id: 'coh_cse1',
+          name: 'V-SEM-CSE-1 (Super-50)',
+          code: 'V-SEM-CSE-1',
+          departmentId: { name: 'Computer Science & Engineering', code: 'CSE' },
+          semester: 5,
+          academicYear: 2026,
+          headcount: 50,
+          baseVenueId: { code: 'LAB-8', name: 'LAB-8' },
+        },
+      ] as any);
+
+      // List returns unpopulated session ObjectIds (no courseCode / courseId.code)
+      vi.spyOn(api, 'fetchTimetables').mockResolvedValue([
+        {
+          _id: 'tt_sistec_1',
+          name: 'SISTec-R Official V1',
+          status: 'PUBLISHED',
+          sessions: [
+            {
+              _id: 'sess_raw_1',
+              courseId: '65f000000000000000000001',
+              educatorId: '65f000000000000000000002',
+              venueId: '65f000000000000000000003',
+              cohortId: 'coh_cse1',
+              day: 1,
+              slot: 2,
+              duration: 1,
+              sessionType: 'LECTURE',
+            },
+          ],
+        },
+      ]);
+
+      const detailSpy = vi.spyOn(api, 'fetchTimetableById').mockResolvedValue({
+        _id: 'tt_sistec_1',
+        name: 'SISTec-R Official V1',
+        status: 'PUBLISHED',
+        sessions: [
+          {
+            _id: 'sess_raw_1',
+            courseId: { _id: 'c1', code: 'CS-502', name: 'DBMS' },
+            educatorId: { _id: 'e1', employeeCode: 'FAC-HY', name: 'Himanshu Yadav' },
+            venueId: { _id: 'v1', code: 'LAB-8', name: 'LAB-8' },
+            cohortId: { _id: 'coh_cse1', code: 'V-SEM-CSE-1', name: 'V-SEM-CSE-1 (Super-50)' },
+            day: 1,
+            slot: 2,
+            duration: 1,
+            sessionType: 'LECTURE',
+          },
+        ],
+      });
+
+      vi.spyOn(api, 'fetchRules').mockResolvedValue([]);
+      vi.spyOn(api, 'triggerSolveApi').mockRejectedValue(new Error('Solver offline'));
+
+      renderWorkspace({
+        institution: nonDemoInst as any,
+      });
+
+      await waitFor(() => {
+        expect(detailSpy).toHaveBeenCalledWith('tt_sistec_1');
+        expect(screen.getAllByText('CS-502').length).toBeGreaterThanOrEqual(1);
+      });
+
+      // TelemetryHUD shows real department name, not hardcoded Apex departments
+      expect(screen.getByText('[Computer Science & Engineering]')).toBeInTheDocument();
+
+      // Dynamic disruption buttons show real educator & venue from active schedule
+      expect(screen.getByRole('button', { name: /Simulate Educator Absence.*Himanshu Yadav, Mon/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Simulate Venue Maintenance.*LAB-8, Mon/i })).toBeInTheDocument();
+
+      // Clicking Re-Solve when solver fails on non-demo tenant preserves CS-502 instead of overwriting with INITIAL_SESSIONS
+      fireEvent.click(screen.getByRole('button', { name: /Re-solve schedule using Google OR-Tools CP-SAT/i }));
+      await waitFor(() => {
+        expect(screen.getByText(/Re-Solve Failed/i)).toBeInTheDocument();
+      });
+      expect(screen.getAllByText('CS-502').length).toBeGreaterThanOrEqual(1);
+    });
+
+    it('deduplicates Department of prefix, Export Center cohort pills, and injects tenant course codes in HODRuleAssistant', async () => {
+      const nonDemoInst = {
+        id: 'sistec_inst_1',
+        name: 'Sagar Institute of Science, Technology and Research (SISTec-R)',
+        code: 'SISTEC-R',
+        isDemo: false,
+        timeConfig: {
+          days: [1, 2, 3, 4, 5, 6],
+          dayStart: '09:35',
+          slotMinutes: 60,
+          slotsPerDay: 6,
+          breaks: [{ afterSlot: 4, minutes: 35, label: 'Lunch Break' }],
+        },
+      };
+
+      vi.spyOn(api, 'fetchInstitution').mockResolvedValue(nonDemoInst);
+      vi.spyOn(api, 'fetchCohorts').mockResolvedValue([
+        {
+          _id: 'coh_cse1',
+          name: 'V-SEM-CSE-1 (Super-50)',
+          code: 'V-SEM-CSE-1',
+          departmentId: { name: 'Department of Computer Science and Engineering', code: 'CSE' },
+          semester: 5,
+          academicYear: 2026,
+          headcount: 50,
+          baseVenueId: { code: 'LAB-8', name: 'LAB-8' },
+        },
+        {
+          _id: 'coh_cse2',
+          name: 'V-SEM-CSE-2',
+          code: 'V-SEM-CSE-2',
+          departmentId: { name: 'Department of Computer Science and Engineering', code: 'CSE' },
+          semester: 5,
+          academicYear: 2026,
+          headcount: 60,
+          baseVenueId: { code: 'ROOM-212', name: 'ROOM-212' },
+        },
+      ] as any);
+      vi.spyOn(api, 'fetchTimetables').mockResolvedValue([
+        {
+          _id: 'tt_sistec_1',
+          status: 'PUBLISHED',
+          sessions: [
+            {
+              _id: 's1',
+              courseCode: 'PYTHON',
+              courseName: 'PYTHON Lab',
+              educatorCode: 'FAC-VS',
+              educatorName: 'Vasudha Sharma',
+              venueCode: 'LAB-8',
+              venueName: 'LAB-8',
+              cohortId: 'coh_cse1',
+              cohortCode: 'V-SEM-CSE-1',
+              day: 4,
+              slot: 0,
+              duration: 2,
+              sessionType: 'PRACTICAL',
+            },
+          ],
+        },
+      ]);
+      vi.spyOn(api, 'fetchRules').mockResolvedValue([]);
+
+      renderWorkspace({ institution: nonDemoInst as any });
+
+      await waitFor(() => {
+        expect(screen.getAllByText('PYTHON').length).toBeGreaterThanOrEqual(1);
+      });
+
+      // Must NOT double "Department of Department of ..."
+      expect(screen.queryByText(/Department of Department of/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/Department of Computer Science and Engineering • Semester 5/i)).toBeInTheDocument();
+
+      // Open Export Center and verify cohort summary pills are not duplicated
+      fireEvent.click(screen.getByRole('button', { name: /Open Multi-Class Timetable Export Center/i }));
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('V-SEM-CSE-1 (Super-50)');
+      expect(dialog).toHaveTextContent('V-SEM-CSE-2');
+      expect(dialog).not.toHaveTextContent('V-SEM-CSE-1 (V-SEM-CSE-1)');
+      expect(dialog).not.toHaveTextContent('V-SEM-CSE-2 (V-SEM-CSE-2)');
+      fireEvent.click(screen.getByRole('button', { name: /Close Export Center/i }));
+
+      // Quick prompt & rule injection use real tenant course code ("PYTHON") instead of Apex "CS304"
+      const quickChip = screen.getByRole('button', { name: /Contiguous 2-Hr PYTHON Lab Block/i });
+      fireEvent.click(quickChip);
+      fireEvent.click(screen.getByRole('button', { name: /Inject rule into CP-SAT solver/i }));
+      await waitFor(() => {
+        expect(screen.getByText(/Active Rules:/i)).toBeInTheDocument();
+        expect(screen.queryByText('CS304')).not.toBeInTheDocument();
+      });
+    });
   });
 });
+

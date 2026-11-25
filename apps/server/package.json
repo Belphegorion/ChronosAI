@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "seed:sistec": "tsx src/seeds/sistecSeed.ts"
   },
   "dependencies": {
     "@chronosai/shared-types": "*",

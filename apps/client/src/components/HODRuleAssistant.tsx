@@ -7,9 +7,10 @@ interface HODRuleAssistantProps {
   rules: DynamicHODRule[];
   onToggleRule: (ruleId: string) => void;
   onAddRulePrompt: (promptText: string) => void;
+  quickPrompts?: string[];
 }
 
-const QUICK_PROMPTS = [
+const DEFAULT_QUICK_PROMPTS = [
   'Contiguous 2-Hr AI Lab on Thursday',
   'Dr. Vikram Kapoor Friday Research Day Off',
   'Morning 09:00 Core CS Session Only',
@@ -19,9 +20,11 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
   rules,
   onToggleRule,
   onAddRulePrompt,
+  quickPrompts,
 }) => {
   const [promptInput, setPromptInput] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const activeQuickPrompts = quickPrompts && quickPrompts.length > 0 ? quickPrompts : DEFAULT_QUICK_PROMPTS;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,14 +81,14 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
               type="text"
               value={promptInput}
               onChange={(e) => setPromptInput(e.target.value)}
-              placeholder="e.g., 'Schedule AI Lab for 2 hours on Thursday and give Prof. Sharma Friday off'..."
-              className="w-full min-w-0 rounded-lg border border-hairline bg-elevated py-3 pl-10 pr-24 text-xs sm:text-sm text-primary placeholder-muted focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none font-sans"
+              placeholder="e.g., 'Schedule 2-hr Lab block on Thursday and protect faculty morning slots'..."
+              className="w-full min-w-0 rounded-lg border border-hairline bg-elevated py-3.5 sm:py-3 pl-10 pr-24 text-xs sm:text-sm text-primary placeholder-muted focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none font-sans"
             />
             <Button
               type="submit"
               size="sm"
               aria-label="Inject rule into CP-SAT solver"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[36px] bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 font-bold hover:opacity-90 flex items-center space-x-1"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[44px] sm:min-h-[36px] bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 font-bold hover:opacity-90 flex items-center space-x-1"
             >
               <span>Inject</span>
               <Send className="h-3 w-3" aria-hidden="true" />
@@ -95,7 +98,7 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
           {/* Quick-Prompt Chips */}
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <span className="font-mono text-[10px] text-muted uppercase mr-1">Quick Prompts:</span>
-            {QUICK_PROMPTS.map((qp) => (
+            {activeQuickPrompts.map((qp) => (
               <Button
                 key={qp}
                 type="button"

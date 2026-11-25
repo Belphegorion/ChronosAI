@@ -95,6 +95,7 @@ export function createTimetableController(config: EnvConfig) {
         });
 
         const { timetable, result } = await solveAndPersistTimetable(payload, config.SOLVER_URL);
+        const populatedTimetable = await populateTimetableDoc(timetable);
 
         await recordAuditLog({
           institutionId,
@@ -108,7 +109,7 @@ export function createTimetableController(config: EnvConfig) {
 
         return res.status(201).json({
           message: 'Timetable solved and draft saved successfully',
-          timetable,
+          timetable: populatedTimetable,
           solverMetrics: (result as any).metrics || {
             status: result.status,
             solveTimeMs: result.solveTimeMs,

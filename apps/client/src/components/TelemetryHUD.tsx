@@ -7,6 +7,7 @@ interface TelemetryHUDProps {
   sessionCount: number;
   activeRulesCount: number;
   auditReport: ConflictAuditReport;
+  departmentLabel?: string;
 }
 
 export const TelemetryHUD: React.FC<TelemetryHUDProps> = ({
@@ -14,6 +15,7 @@ export const TelemetryHUD: React.FC<TelemetryHUDProps> = ({
   sessionCount,
   activeRulesCount,
   auditReport,
+  departmentLabel = '[CSE, ECE, AI/ML]',
 }) => {
   const teacherClashes = auditReport.violations.filter((v) => v.type === 'EDUCATOR_CLASH').length;
   const roomClashes = auditReport.violations.filter((v) => v.type === 'VENUE_CLASH').length;
@@ -34,7 +36,7 @@ export const TelemetryHUD: React.FC<TelemetryHUDProps> = ({
             <span className="font-mono text-[11px] text-muted">Sections</span>
           </div>
           <div className="mt-1 font-mono text-[10px] text-muted truncate">
-            [CSE, ECE, AI/ML]
+            {departmentLabel}
           </div>
         </div>
 

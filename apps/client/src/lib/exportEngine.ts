@@ -30,9 +30,109 @@ export const PDF_PALETTE = {
   badgeBg: '#E5E7EB',
 } as const;
 
+const DAY_NAMES_MAP: Record<number, string> = {
+  1: 'Monday',
+  2: 'Tuesday',
+  3: 'Wednesday',
+  4: 'Thursday',
+  5: 'Friday',
+  6: 'Saturday',
+  7: 'Sunday',
+};
+
+interface TimeBreakEntry {
+  afterSlot: number;
+  minutes: number;
+  label: string;
+}
+
+interface ExportTimeConfig {
+  days?: number[];
+  dayStart?: string;
+  slotMinutes?: number;
+  slotsPerDay?: number;
+  breaks?: TimeBreakEntry[];
+}
+
+function buildDynamicTimeslots(timeConfig?: ExportTimeConfig): Array<{
+  index: number;
+  label: string;
+  breakBefore?: { label: string; timeRange: string; minutes: number };
+}> {
+  if (!timeConfig || !Number(timeConfig.slotMinutes)) {
+    return STANDARD_TIMESLOTS.map((s) => ({
+      index: s.index,
+      label: s.label,
+      breakBefore: s.index === 4 ? { label: 'LUNCH RECESS & CAMPUS TRANSIT WINDOW', timeRange: '13:00 - 14:00', minutes: 60 } : undefined,
+    }));
+  }
+
+  const dayStart = timeConfig.dayStart || '09:00';
+  const slotMinutes = Number(timeConfig.slotMinutes) > 0 ? Number(timeConfig.slotMinutes) : 60;
+  const slotsPerDay = Number(timeConfig.slotsPerDay) > 0 ? Number(timeConfig.slotsPerDay) : 7;
+  const breaks = Array.isArray(timeConfig.breaks) ? timeConfig.breaks : [];
+
+  const [hStr, mStr] = dayStart.split(':');
+  let currentMins = (parseInt(hStr, 10) || 9) * 60 + (parseInt(mStr, 10) || 0);
+
+  const fmt = (mins: number) => {
+    const hh = Math.floor(mins / 60) % 24;
+    const mm = mins % 60;
+    return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  };
+
+  let pendingBreak: { label: string; timeRange: string; minutes: number } | undefined;
+  const preBreak = breaks.find((b) => Number(b.afterSlot) === 0 && Number(b.minutes) > 0);
+  if (preBreak) {
+    const bStart = fmt(currentMins);
+    currentMins += Number(preBreak.minutes);
+    pendingBreak = {
+      label: preBreak.label || 'Assembly',
+      timeRange: `${bStart} - ${fmt(currentMins)}`,
+      minutes: Number(preBreak.minutes),
+    };
+  }
+
+  const result: Array<{
+    index: number;
+    label: string;
+    breakBefore?: { label: string; timeRange: string; minutes: number };
+  }> = [];
+
+  for (let s = 1; s <= slotsPerDay; s++) {
+    const startStr = fmt(currentMins);
+    currentMins += slotMinutes;
+    const endStr = fmt(currentMins);
+    result.push({
+      index: s - 1,
+      label: `${startStr} - ${endStr}`,
+      breakBefore: pendingBreak,
+    });
+    pendingBreak = undefined;
+
+    const afterBreak = breaks.find((b) => Number(b.afterSlot) === s && Number(b.minutes) > 0);
+    if (afterBreak) {
+      const bStart = fmt(currentMins);
+      currentMins += Number(afterBreak.minutes);
+      pendingBreak = {
+        label: afterBreak.label || 'Break',
+        timeRange: `${bStart} - ${fmt(currentMins)}`,
+        minutes: Number(afterBreak.minutes),
+      };
+    }
+  }
+
+  return result;
+}
+
 // 1. Export Master CSV for All Classes
-export function downloadMasterCsv(cohorts: Cohort[], sessions: Session[]): void {
+export function downloadMasterCsv(
+  cohorts: Cohort[],
+  sessions: Session[],
+  timeConfig?: ExportTimeConfig
+): void {
   const rows: string[][] = [];
+  const slots = buildDynamicTimeslots(timeConfig);
 
   // Header row
   rows.push([
@@ -62,8 +162,8 @@ export function downloadMasterCsv(cohorts: Cohort[], sessions: Session[]): void 
 
   for (const session of sortedSessions) {
     const cohort = cohorts.find((c) => c.id === session.cohortId);
-    const day = DAYS_OF_WEEK.find((d) => d.day === session.day)?.name || `Day ${session.day}`;
-    const timeslot = STANDARD_TIMESLOTS.find((s) => s.index === session.startSlot)?.label || `Slot ${session.startSlot}`;
+    const day = DAY_NAMES_MAP[session.day] || DAYS_OF_WEEK.find((d) => d.day === session.day)?.name || `Day ${session.day}`;
+    const timeslot = slots.find((s) => s.index === session.startSlot)?.label || `Slot ${session.startSlot}`;
 
     rows.push([
       `"${cohort?.code || session.cohortId}"`,
@@ -90,15 +190,20 @@ export function downloadMasterCsv(cohorts: Cohort[], sessions: Session[]): void 
 }
 
 // 2. Export Single Cohort CSV
-export function downloadSingleCohortCsv(cohort: Cohort, sessions: Session[]): void {
+export function downloadSingleCohortCsv(
+  cohort: Cohort,
+  sessions: Session[],
+  timeConfig?: ExportTimeConfig
+): void {
   const cohortSessions = sessions.filter((s) => s.cohortId === cohort.id);
+  const slots = buildDynamicTimeslots(timeConfig);
   const rows: string[][] = [
     ['Day', 'Timeslot', 'Course Code', 'Course Title', 'Type', 'Duration', 'Educator', 'Venue'],
   ];
 
   for (const s of cohortSessions) {
-    const day = DAYS_OF_WEEK.find((d) => d.day === s.day)?.name || `Day ${s.day}`;
-    const timeslot = STANDARD_TIMESLOTS.find((t) => t.index === s.startSlot)?.label || `Slot ${s.startSlot}`;
+    const day = DAY_NAMES_MAP[s.day] || DAYS_OF_WEEK.find((d) => d.day === s.day)?.name || `Day ${s.day}`;
+    const timeslot = slots.find((t) => t.index === s.startSlot)?.label || `Slot ${s.startSlot}`;
     rows.push([
       `"${day}"`,
       `"${timeslot}"`,
@@ -120,10 +225,11 @@ export function downloadSingleCohortCsv(cohort: Cohort, sessions: Session[]): vo
 export function downloadJsonArchive(
   cohorts: Cohort[],
   sessions: Session[],
-  rules: DynamicHODRule[]
+  rules: DynamicHODRule[],
+  institutionName = 'College of Engineering & Technology'
 ): void {
   const payload = {
-    institution: 'College of Engineering & Technology',
+    institution: institutionName,
     system: 'ChronosAI Academic Timetable & Disruption Management',
     generatedAt: new Date().toISOString(),
     totalCohorts: cohorts.length,
@@ -139,12 +245,23 @@ export function downloadJsonArchive(
 }
 
 // 4. Multi-Class Standalone Printable Wall Chart (Vector HTML/PDF Trigger)
-export function downloadAllClassesPrintable(cohorts: Cohort[], sessions: Session[]): void {
+export function downloadAllClassesPrintable(
+  cohorts: Cohort[],
+  sessions: Session[],
+  timeConfig?: ExportTimeConfig,
+  institutionName = 'COLLEGE OF ENGINEERING & TECHNOLOGY'
+): void {
   const printWindow = window.open('', '_blank');
   if (!printWindow) {
     alert('Please allow popups to open the multi-class printable timetable wall chart.');
     return;
   }
+
+  const activeDays =
+    Array.isArray(timeConfig?.days) && timeConfig.days.length > 0
+      ? timeConfig.days.map((d) => ({ day: d, name: DAY_NAMES_MAP[d] || `Day ${d}` }))
+      : DAYS_OF_WEEK;
+  const slots = buildDynamicTimeslots(timeConfig);
 
   const htmlContent = `
 <!DOCTYPE html>
@@ -292,15 +409,18 @@ export function downloadAllClassesPrintable(cohorts: Cohort[], sessions: Session
   ${cohorts
     .map((cohort) => {
       const cohortSessions = sessions.filter((s) => s.cohortId === cohort.id);
+      const cohortDisplay = cohort.name.toUpperCase().includes(cohort.code.toUpperCase())
+        ? cohort.name
+        : `${cohort.name} (${cohort.code})`;
       return `
     <div class="cohort-sheet">
       <div>
         <div class="header-box">
           <div>
-            <div class="inst-title">COLLEGE OF ENGINEERING & TECHNOLOGY</div>
-            <div class="cohort-title">${cohort.name} (${cohort.code})</div>
+            <div class="inst-title">${institutionName.toUpperCase()}</div>
+            <div class="cohort-title">${cohortDisplay}</div>
             <div style="font-size:7.5pt; color:#52525B; margin-top:2px;">
-              Department: ${cohort.department} &bull; Semester ${cohort.semester} &bull; Academic Year: ${cohort.academicYear}
+              ${cohort.department} &bull; Semester ${cohort.semester} &bull; Academic Year: ${cohort.academicYear}
             </div>
           </div>
           <div class="meta-box">
@@ -315,27 +435,22 @@ export function downloadAllClassesPrintable(cohorts: Cohort[], sessions: Session
           <thead>
             <tr>
               <th style="width: 85px;">Time</th>
-              ${DAYS_OF_WEEK.map((d) => `<th>${d.name}</th>`).join('')}
+              ${activeDays.map((d) => `<th>${d.name}</th>`).join('')}
             </tr>
           </thead>
           <tbody>
-            ${STANDARD_TIMESLOTS.map((slot) => {
-              if (slot.index === 4) {
-                // Prepend lunch break row before slot 4 (14:00)
-                return `
+            ${slots.map((slot) => {
+              const breakRow = slot.breakBefore
+                ? `
                 <tr>
-                  <td class="time-col">13:00 - 14:00</td>
-                  <td colspan="5" class="lunch-cell">&mdash; LUNCH RECESS & CAMPUS TRANSIT WINDOW &mdash;</td>
-                </tr>
-                <tr>
-                  <td class="time-col">${slot.label}</td>
-                  ${DAYS_OF_WEEK.map((d) => renderCell(cohortSessions, d.day, slot.index)).join('')}
-                </tr>`;
-              }
-              return `
+                  <td class="time-col">${slot.breakBefore.timeRange}</td>
+                  <td colspan="${activeDays.length}" class="lunch-cell">&mdash; ${slot.breakBefore.label.toUpperCase()} (${slot.breakBefore.minutes} MINS) &mdash;</td>
+                </tr>`
+                : '';
+              return `${breakRow}
               <tr>
                 <td class="time-col">${slot.label}</td>
-                ${DAYS_OF_WEEK.map((d) => renderCell(cohortSessions, d.day, slot.index)).join('')}
+                ${activeDays.map((d) => renderCell(cohortSessions, d.day, slot.index)).join('')}
               </tr>`;
             }).join('')}
           </tbody>

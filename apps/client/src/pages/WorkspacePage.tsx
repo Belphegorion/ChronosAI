@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import gsap from 'gsap';
 import { Navbar } from '../components/Navbar';
@@ -77,6 +77,24 @@ interface DisruptionProposal {
     reason?: string;
   }>;
   newSessions: Session[];
+}
+
+const DAY_SHORT_NAMES: Record<number, string> = {
+  1: 'Mon',
+  2: 'Tue',
+  3: 'Wed',
+  4: 'Thu',
+  5: 'Fri',
+  6: 'Sat',
+  7: 'Sun',
+};
+
+function hasPopulatedSessionRefs(timetableDoc: any): boolean {
+  if (!Array.isArray(timetableDoc?.sessions) || timetableDoc.sessions.length === 0) {
+    return false;
+  }
+  const sample = timetableDoc.sessions[0];
+  return Boolean(sample?.courseCode || sample?.courseId?.code);
 }
 
 export const WorkspacePage: React.FC = () => {
@@ -192,17 +210,21 @@ export const WorkspacePage: React.FC = () => {
         }
 
         // 3. Dynamic HOD Rules
-        if (rulesRes.status === 'fulfilled' && Array.isArray(rulesRes.value) && rulesRes.value.length > 0) {
-          const mappedRules: DynamicHODRule[] = rulesRes.value.map((r: any) => ({
-            id: r._id?.toString() || r.id,
-            title: r.name || 'Dynamic Policy',
-            ruleType: r.ruleType || 'CONTIGUOUS_BLOCK',
-            description: r.description || `Constraint rule for ${r.name}`,
-            courseCode: r.courseOfferingId?.courseId?.code || 'CS301',
-            active: r.active !== false,
-            isHard: r.isHard !== false,
-          }));
-          setHodRules(mappedRules);
+        if (rulesRes.status === 'fulfilled' && Array.isArray(rulesRes.value)) {
+          if (rulesRes.value.length > 0) {
+            const mappedRules: DynamicHODRule[] = rulesRes.value.map((r: any) => ({
+              id: r._id?.toString() || r.id,
+              title: r.name || 'Dynamic Policy',
+              ruleType: r.ruleType || 'CONTIGUOUS_BLOCK',
+              description: r.description || `Constraint rule for ${r.name}`,
+              courseCode: r.courseOfferingId?.courseId?.code || r.educatorId?.employeeCode || 'POLICY',
+              active: r.active !== false,
+              isHard: r.isHard !== false,
+            }));
+            setHodRules(mappedRules);
+          } else if (activeInst?.isDemo === false) {
+            setHodRules([]);
+          }
         }
 
         // 4. Timetables
@@ -217,18 +239,22 @@ export const WorkspacePage: React.FC = () => {
             const targetId = targetTimetable._id?.toString() || targetTimetable.id;
             setSelectedTimetableId(targetId);
 
-            // If timetable already has populated sessions, map them
-            if (targetTimetable.sessions && targetTimetable.sessions.length > 0) {
+            // Only map directly if nested session refs are already populated
+            if (hasPopulatedSessionRefs(targetTimetable)) {
               const mapped = mapTimetableSessions(targetTimetable, activeCohortsList);
               setSessions(mapped);
             } else {
-              // Fetch full detail
+              // Fetch full detail with populated course, educator, venue, and cohort refs
               try {
                 const detail = await fetchTimetableById(targetId);
                 const mapped = mapTimetableSessions(detail, activeCohortsList);
-                setSessions(mapped.length > 0 ? mapped : INITIAL_SESSIONS);
+                if (mapped.length > 0) {
+                  setSessions(mapped);
+                } else {
+                  setSessions(activeInst?.isDemo === false ? [] : INITIAL_SESSIONS);
+                }
               } catch {
-                setSessions(INITIAL_SESSIONS);
+                setSessions(activeInst?.isDemo === false ? [] : INITIAL_SESSIONS);
               }
             }
           } else {
@@ -261,12 +287,161 @@ export const WorkspacePage: React.FC = () => {
     (t) => (t._id?.toString() || t.id) === selectedTimetableId
   );
 
+  const departmentLabel = useMemo(() => {
+    const uniqueDepts = Array.from(
+      new Set(cohorts.map((c) => c.department).filter(Boolean))
+    );
+    return uniqueDepts.length > 0 ? `[${uniqueDepts.join(', ')}]` : '[CSE, ECE, AI/ML]';
+  }, [cohorts]);
+
+  const disruptionTargets = useMemo(() => {
+    const slotOccupied = (slotA: number, durA: number, slotB: number, durB: number) =>
+      slotA < slotB + durB && slotB < slotA + durA;
+
+    const hasKapoor = sessions.some(
+      (s) => (s.educatorId === 'EMP-104' || s.educatorName?.includes('Kapoor')) && s.day === 2
+    );
+    let educator = {
+      educatorId: 'EMP-104',
+      educatorName: 'Dr. Vikram Kapoor',
+      day: 2,
+      dayShort: 'Tue',
+      isDemoFallback: true,
+    };
+
+    if (!hasKapoor && sessions.length > 0) {
+      const byEducatorDay = new Map<string, Session[]>();
+      for (const s of sessions) {
+        if (!s.educatorId) continue;
+        const key = `${s.educatorId}::${s.day}`;
+        const list = byEducatorDay.get(key) || [];
+        list.push(s);
+        byEducatorDay.set(key, list);
+      }
+
+      const candidates = Array.from(byEducatorDay.values()).map((daySessions) => {
+        const sample = daySessions[0];
+        const allSingle = daySessions.every((s) => (s.duration || 1) === 1);
+        const allHavePeerSub = daySessions.every((s) => {
+          const peerEducators = Array.from(
+            new Set(
+              sessions
+                .filter((other) => other.courseCode === s.courseCode && other.educatorId !== s.educatorId)
+                .map((other) => other.educatorId)
+            )
+          );
+          return peerEducators.some(
+            (peerId) =>
+              !sessions.some(
+                (other) =>
+                  other.educatorId === peerId &&
+                  other.day === s.day &&
+                  slotOccupied(other.startSlot, other.duration || 1, s.startSlot, s.duration || 1)
+              )
+          );
+        });
+        return {
+          educatorId: sample.educatorId,
+          educatorName: sample.educatorName || sample.educatorId,
+          day: sample.day,
+          dayShort: DAY_SHORT_NAMES[sample.day] || `D${sample.day}`,
+          isDemoFallback: false,
+          count: daySessions.length,
+          allSingle,
+          allHavePeerSub,
+        };
+      });
+
+      candidates.sort((a, b) => {
+        if (a.allHavePeerSub !== b.allHavePeerSub) return a.allHavePeerSub ? -1 : 1;
+        if (a.allSingle !== b.allSingle) return a.allSingle ? -1 : 1;
+        if (a.count !== b.count) return a.count - b.count;
+        return a.day - b.day;
+      });
+
+      if (candidates[0]) {
+        educator = candidates[0];
+      }
+    }
+
+    const hasLabAi = sessions.some(
+      (s) => (s.venueId === 'LAB-AI' || s.venueName?.includes('LAB-AI')) && s.day === 1
+    );
+    let venue = {
+      venueId: 'LAB-AI',
+      venueName: 'LAB-AI',
+      day: 1,
+      dayShort: 'Mon',
+      isDemoFallback: true,
+    };
+
+    if (!hasLabAi && sessions.length > 0) {
+      const byVenueDay = new Map<string, Session[]>();
+      for (const s of sessions) {
+        if (!s.venueId) continue;
+        const key = `${s.venueId}::${s.day}`;
+        const list = byVenueDay.get(key) || [];
+        list.push(s);
+        byVenueDay.set(key, list);
+      }
+
+      const candidates = Array.from(byVenueDay.values()).map((daySessions) => {
+        const sample = daySessions[0];
+        const allHavePeerVenue = daySessions.every((s) => {
+          const isLab = s.sessionType === 'PRACTICAL' || s.venueId.toUpperCase().includes('LAB');
+          const peerVenues = Array.from(
+            new Set(
+              sessions
+                .filter((other) => {
+                  if (other.venueId === s.venueId) return false;
+                  const otherIsLab =
+                    other.sessionType === 'PRACTICAL' || other.venueId.toUpperCase().includes('LAB');
+                  return isLab ? otherIsLab : !otherIsLab;
+                })
+                .map((other) => other.venueId)
+            )
+          );
+          return peerVenues.some(
+            (peerVenueId) =>
+              !sessions.some(
+                (other) =>
+                  other.venueId === peerVenueId &&
+                  other.day === s.day &&
+                  slotOccupied(other.startSlot, other.duration || 1, s.startSlot, s.duration || 1)
+              )
+          );
+        });
+        return {
+          venueId: sample.venueId,
+          venueName: sample.venueName || sample.venueId,
+          day: sample.day,
+          dayShort: DAY_SHORT_NAMES[sample.day] || `D${sample.day}`,
+          isDemoFallback: false,
+          count: daySessions.length,
+          allHavePeerVenue,
+        };
+      });
+
+      candidates.sort((a, b) => {
+        if (a.allHavePeerVenue !== b.allHavePeerVenue) return a.allHavePeerVenue ? -1 : 1;
+        if (a.count !== b.count) return a.count - b.count;
+        return a.day - b.day;
+      });
+
+      if (candidates[0]) {
+        venue = candidates[0];
+      }
+    }
+
+    return { educator, venue };
+  }, [sessions]);
+
   // Switch Timetable Version
   const handleSelectVersion = async (targetId: string) => {
     setSelectedTimetableId(targetId);
     const cached = timetables.find((t) => (t._id?.toString() || t.id) === targetId);
 
-    if (cached?.sessions && cached.sessions.length > 0) {
+    if (hasPopulatedSessionRefs(cached)) {
       setSessions(mapTimetableSessions(cached, cohorts));
       setNotification(`Switched to version: ${cached.name || cached.status}`);
       setTimeout(() => setNotification(null), 3000);
@@ -340,30 +515,36 @@ export const WorkspacePage: React.FC = () => {
       } else {
         throw new Error('No timetable returned from solver');
       }
-    } catch {
-      // Graceful offline/simulation fallback
-      setTimeout(() => {
-        setSessions([...INITIAL_SESSIONS]);
-        setNotification('Solver Solved: Proven 100% Conflict-Free in 0.82 seconds (Optimality Gap: 0.0%)');
+    } catch (err: any) {
+      if (institution?.isDemo === false) {
+        const msg = err?.problem?.detail || err?.message || 'Solver worker unreachable or returned an error.';
+        setNotification(`Re-Solve Failed: ${msg} Preserving active institutional schedule.`);
+        setTimeout(() => setNotification(null), 5000);
+      } else {
+        // Graceful offline/simulation fallback for standalone/demo mode
+        setTimeout(() => {
+          setSessions([...INITIAL_SESSIONS]);
+          setNotification('Solver Solved: Proven 100% Conflict-Free in 0.82 seconds (Optimality Gap: 0.0%)');
 
-        const prefersReducedMotion =
-          typeof window !== 'undefined' &&
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          const prefersReducedMotion =
+            typeof window !== 'undefined' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        if (!prefersReducedMotion) {
-          const isDark = document.documentElement.classList.contains('dark');
-          const highlightColor = isDark ? '#FFFFFF' : '#09090B';
-          const restColor = isDark ? '#FAFAFA' : '#18181B';
+          if (!prefersReducedMotion) {
+            const isDark = document.documentElement.classList.contains('dark');
+            const highlightColor = isDark ? '#FFFFFF' : '#09090B';
+            const restColor = isDark ? '#FAFAFA' : '#18181B';
 
-          gsap.fromTo(
-            '.telemetry-metric',
-            { scale: 1.08, color: highlightColor },
-            { scale: 1, color: restColor, duration: 0.3, ease: 'power2.out', stagger: 0.04 }
-          );
-        }
+            gsap.fromTo(
+              '.telemetry-metric',
+              { scale: 1.08, color: highlightColor },
+              { scale: 1, color: restColor, duration: 0.3, ease: 'power2.out', stagger: 0.04 }
+            );
+          }
 
-        setTimeout(() => setNotification(null), 4000);
-      }, 800);
+          setTimeout(() => setNotification(null), 4000);
+        }, 800);
+      }
     } finally {
       setIsSolving(false);
     }
@@ -376,12 +557,17 @@ export const WorkspacePage: React.FC = () => {
   };
 
   const handleAddRulePrompt = (promptText: string) => {
+    const matchedCourse = sessions.find((s) =>
+      promptText.toUpperCase().includes(s.courseCode.toUpperCase())
+    )?.courseCode;
+    const defaultCourseCode = matchedCourse || sessions[0]?.courseCode || 'CS304';
+
     const newRule: DynamicHODRule = {
       id: `rule-${Date.now()}`,
       title: 'Dynamic HOD Policy',
       ruleType: 'CONTIGUOUS_BLOCK',
       description: promptText,
-      courseCode: 'CS304',
+      courseCode: defaultCourseCode,
       active: true,
       isHard: true,
     };
@@ -394,6 +580,22 @@ export const WorkspacePage: React.FC = () => {
     institution?.code?.startsWith('DEMO-') ||
     authInstitution?.code?.startsWith('DEMO-')
   );
+
+  const hodQuickPrompts = useMemo(() => {
+    if (isDemoMode || sessions.length === 0) return undefined;
+    const firstLab = sessions.find((s) => s.duration > 1 || s.sessionType === 'PRACTICAL');
+    const firstEdu = sessions.find((s) => s.educatorName);
+    const dayStart = institution?.timeConfig?.dayStart || '09:00';
+    return [
+      firstLab
+        ? `Contiguous 2-Hr ${firstLab.courseCode} Lab Block`
+        : 'Contiguous 2-Hr Practical Lab Block',
+      firstEdu
+        ? `${firstEdu.educatorName} Morning Slot Preference`
+        : 'Educator Morning Slot Preference',
+      `Morning ${dayStart} Core Theory Session Priority`,
+    ];
+  }, [isDemoMode, sessions, institution?.timeConfig?.dayStart]);
 
   const handleClearSandbox = async () => {
     setIsClearingSandbox(true);
@@ -414,19 +616,21 @@ export const WorkspacePage: React.FC = () => {
   const handleSimulateDisruption = async (scenario: 'FACULTY_ABSENCE' | 'VENUE_UNAVAILABLE') => {
     setIsDisrupting(true);
     try {
+      const eduTarget = disruptionTargets.educator;
+      const venueTarget = disruptionTargets.venue;
       const payload =
         scenario === 'FACULTY_ABSENCE'
           ? {
               scenario: 'FACULTY_ABSENCE' as const,
-              educatorId: 'EMP-104',
-              day: 2,
-              reason: 'Sudden high fever - Dr. Vikram Kapoor medical leave',
+              educatorId: eduTarget.educatorId,
+              day: eduTarget.day,
+              reason: `Sudden medical leave - ${eduTarget.educatorName}`,
             }
           : {
               scenario: 'VENUE_UNAVAILABLE' as const,
-              venueId: 'LAB-AI',
-              day: 1,
-              reason: 'Power grid fault - LAB-AI emergency maintenance',
+              venueId: venueTarget.venueId,
+              day: venueTarget.day,
+              reason: `Emergency maintenance - ${venueTarget.venueName}`,
             };
 
       if (selectedTimetableId) {
@@ -436,7 +640,7 @@ export const WorkspacePage: React.FC = () => {
             const mappedNew = mapTimetableSessions(res.timetable, cohorts);
             setDisruptionProposal({
               scenario,
-              targetName: scenario === 'FACULTY_ABSENCE' ? 'Dr. Vikram Kapoor' : 'LAB-AI',
+              targetName: scenario === 'FACULTY_ABSENCE' ? eduTarget.educatorName : venueTarget.venueName,
               affectedCount: res.affectedCount,
               reassignedCount: res.reassignedCount,
               retainedPercentage: res.retainedPercentage,
@@ -455,6 +659,72 @@ export const WorkspacePage: React.FC = () => {
 
       // Local fallback simulation (works offline and in tests)
       if (scenario === 'FACULTY_ABSENCE') {
+        if (!eduTarget.isDemoFallback) {
+          const slotOccupied = (slotA: number, durA: number, slotB: number, durB: number) =>
+            slotA < slotB + durB && slotB < slotA + durA;
+          const affectedSessions = sessions.filter(
+            (s) => s.educatorId === eduTarget.educatorId && s.day === eduTarget.day
+          );
+          const reassignments: DisruptionProposal['reassignments'] = [];
+          const replacementsById = new Map<string, { id: string; name: string }>();
+
+          for (const affected of affectedSessions) {
+            const candidate = sessions.find(
+              (other) =>
+                other.educatorId !== affected.educatorId &&
+                other.courseCode === affected.courseCode &&
+                !sessions.some(
+                  (busy) =>
+                    busy.educatorId === other.educatorId &&
+                    busy.day === affected.day &&
+                    slotOccupied(busy.startSlot, busy.duration || 1, affected.startSlot, affected.duration || 1)
+                )
+            ) || sessions.find(
+              (other) =>
+                other.educatorId !== affected.educatorId &&
+                !sessions.some(
+                  (busy) =>
+                    busy.educatorId === other.educatorId &&
+                    busy.day === affected.day &&
+                    slotOccupied(busy.startSlot, busy.duration || 1, affected.startSlot, affected.duration || 1)
+                )
+            );
+            if (candidate) {
+              replacementsById.set(affected.id, { id: candidate.educatorId, name: candidate.educatorName });
+              reassignments.push({
+                sessionId: affected.id,
+                cohortName: affected.cohortName || affected.cohortId,
+                courseCode: affected.courseCode,
+                dayOfWeek: affected.day,
+                slotIndex: affected.startSlot,
+                originalEducatorId: eduTarget.educatorName,
+                replacementEducatorId: candidate.educatorName,
+              });
+            }
+          }
+
+          const newSessions = sessions.map((s) => {
+            const rep = replacementsById.get(s.id);
+            return rep ? { ...s, educatorId: rep.id, educatorName: rep.name } : s;
+          });
+          const totalSessions = Math.max(sessions.length, 1);
+          const retainedPercentage = Math.round(((totalSessions - (affectedSessions.length - reassignments.length)) / totalSessions) * 100);
+
+          setDisruptionProposal({
+            scenario,
+            targetName: eduTarget.educatorName,
+            affectedCount: affectedSessions.length,
+            reassignedCount: reassignments.length,
+            retainedPercentage,
+            reassignments,
+            newSessions,
+          });
+          setNotification(
+            `Disruption simulated: ${eduTarget.educatorName} on leave. ${affectedSessions.length} session(s) affected.`
+          );
+          return;
+        }
+
         const kapoorSessions = sessions.filter(
           (s) =>
             (s.educatorId === 'EMP-104' ||
@@ -524,6 +794,75 @@ export const WorkspacePage: React.FC = () => {
         });
         setNotification('Disruption simulated: Dr. Vikram Kapoor on leave. 2 sessions affected.');
       } else {
+        if (!venueTarget.isDemoFallback) {
+          const slotOccupied = (slotA: number, durA: number, slotB: number, durB: number) =>
+            slotA < slotB + durB && slotB < slotA + durA;
+          const affectedSessions = sessions.filter(
+            (s) => s.venueId === venueTarget.venueId && s.day === venueTarget.day
+          );
+          const reassignments: DisruptionProposal['reassignments'] = [];
+          const replacementsById = new Map<string, { id: string; name: string }>();
+
+          for (const affected of affectedSessions) {
+            const isLab = affected.sessionType === 'PRACTICAL' || affected.venueId.toUpperCase().includes('LAB');
+            const candidate = sessions.find(
+              (other) =>
+                other.venueId !== affected.venueId &&
+                (isLab
+                  ? other.sessionType === 'PRACTICAL' || other.venueId.toUpperCase().includes('LAB')
+                  : other.sessionType !== 'PRACTICAL' && !other.venueId.toUpperCase().includes('LAB')) &&
+                !sessions.some(
+                  (busy) =>
+                    busy.venueId === other.venueId &&
+                    busy.day === affected.day &&
+                    slotOccupied(busy.startSlot, busy.duration || 1, affected.startSlot, affected.duration || 1)
+                )
+            ) || sessions.find(
+              (other) =>
+                other.venueId !== affected.venueId &&
+                !sessions.some(
+                  (busy) =>
+                    busy.venueId === other.venueId &&
+                    busy.day === affected.day &&
+                    slotOccupied(busy.startSlot, busy.duration || 1, affected.startSlot, affected.duration || 1)
+                )
+            );
+            if (candidate) {
+              replacementsById.set(affected.id, { id: candidate.venueId, name: candidate.venueName });
+              reassignments.push({
+                sessionId: affected.id,
+                cohortName: affected.cohortName || affected.cohortId,
+                courseCode: affected.courseCode,
+                dayOfWeek: affected.day,
+                slotIndex: affected.startSlot,
+                originalVenueId: venueTarget.venueId,
+                replacementVenueId: candidate.venueId,
+              });
+            }
+          }
+
+          const newSessions = sessions.map((s) => {
+            const rep = replacementsById.get(s.id);
+            return rep ? { ...s, venueId: rep.id, venueName: rep.name } : s;
+          });
+          const totalSessions = Math.max(sessions.length, 1);
+          const retainedPercentage = Math.round(((totalSessions - (affectedSessions.length - reassignments.length)) / totalSessions) * 100);
+
+          setDisruptionProposal({
+            scenario,
+            targetName: venueTarget.venueName,
+            affectedCount: affectedSessions.length,
+            reassignedCount: reassignments.length,
+            retainedPercentage,
+            reassignments,
+            newSessions,
+          });
+          setNotification(
+            `Disruption simulated: ${venueTarget.venueName} under maintenance. ${affectedSessions.length} session(s) affected.`
+          );
+          return;
+        }
+
         const labAiSessions = sessions.filter(
           (s) =>
             (s.venueId === 'LAB-AI' ||
@@ -730,6 +1069,7 @@ export const WorkspacePage: React.FC = () => {
             sessionCount={sessions.length}
             activeRulesCount={hodRules.filter((r) => r.active).length}
             auditReport={auditReport}
+            departmentLabel={departmentLabel}
           />
         )}
 
@@ -777,11 +1117,11 @@ export const WorkspacePage: React.FC = () => {
         {/* Timetable Version Switcher Bar & Publish Controls (When timetables exist) */}
         {!isLoading && timetables.length > 0 && (
           <div className="no-print mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-md border border-hairline bg-surface p-3 shadow-xs">
-              <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-md border border-hairline bg-surface p-3 shadow-xs min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto min-w-0">
                 <label
                   htmlFor="timetable-version-select"
-                  className="text-xs font-semibold text-secondary flex items-center space-x-1.5"
+                  className="text-xs font-semibold text-secondary flex items-center space-x-1.5 shrink-0"
                 >
                   <Layers className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
                   <span>Schedule Version:</span>
@@ -790,7 +1130,7 @@ export const WorkspacePage: React.FC = () => {
                   id="timetable-version-select"
                   value={selectedTimetableId || ''}
                   onChange={(e) => handleSelectVersion(e.target.value)}
-                  className="min-h-[36px] rounded-md border border-hairline bg-elevated px-2.5 py-1 text-xs font-semibold text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                  className="w-full sm:w-auto max-w-full min-w-0 min-h-[44px] sm:min-h-[36px] rounded-md border border-hairline bg-elevated px-2.5 py-1 text-xs font-semibold text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
                 >
                   {timetables.map((t) => {
                     const tid = t._id?.toString() || t.id;
@@ -866,7 +1206,9 @@ export const WorkspacePage: React.FC = () => {
                 >
                   <UserX className="h-3.5 w-3.5 text-amber-500 shrink-0" aria-hidden="true" />
                   <span>Simulate Educator Absence</span>
-                  <span className="font-mono text-3xs text-muted">(Dr. Vikram Kapoor, Tue)</span>
+                  <span className="font-mono text-3xs text-muted">
+                    ({disruptionTargets.educator.educatorName}, {disruptionTargets.educator.dayShort})
+                  </span>
                 </Button>
 
                 <Button
@@ -879,7 +1221,9 @@ export const WorkspacePage: React.FC = () => {
                 >
                   <Wrench className="h-3.5 w-3.5 text-amber-500 shrink-0" aria-hidden="true" />
                   <span>Simulate Venue Maintenance</span>
-                  <span className="font-mono text-3xs text-muted">(LAB-AI, Mon)</span>
+                  <span className="font-mono text-3xs text-muted">
+                    ({disruptionTargets.venue.venueId}, {disruptionTargets.venue.dayShort})
+                  </span>
                 </Button>
 
                 {disruptionProposal && (
@@ -985,6 +1329,8 @@ export const WorkspacePage: React.FC = () => {
               isOpenModal={isExportModalOpen}
               onCloseModal={() => setIsExportModalOpen(false)}
               timetableId={selectedTimetableId || undefined}
+              timeConfig={institution?.timeConfig}
+              institutionName={institution?.name}
             />
 
             {/* Perspective Switcher & Cohort Selector */}
@@ -1021,6 +1367,7 @@ export const WorkspacePage: React.FC = () => {
               onSelectCohort={setActiveCohortId}
               timetableId={selectedTimetableId || undefined}
               academicYear={institution?.academicYear}
+              timeConfig={institution?.timeConfig}
             />
 
             {/* Dynamic HOD Rule Assistant */}
@@ -1028,6 +1375,7 @@ export const WorkspacePage: React.FC = () => {
               rules={hodRules}
               onToggleRule={handleToggleRule}
               onAddRulePrompt={handleAddRulePrompt}
+              quickPrompts={hodQuickPrompts}
             />
           </>
         )}

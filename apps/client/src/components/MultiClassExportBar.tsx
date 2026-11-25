@@ -28,6 +28,8 @@ interface MultiClassExportBarProps {
   isOpenModal: boolean;
   onCloseModal: () => void;
   timetableId?: string;
+  timeConfig?: any;
+  institutionName?: string;
 }
 
 export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
@@ -38,6 +40,8 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
   isOpenModal,
   onCloseModal,
   timetableId,
+  timeConfig,
+  institutionName,
 }) => {
   const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
   const modalContentRef = useRef<HTMLDivElement>(null);
@@ -61,7 +65,7 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
           'Timetable_WallCharts.pdf'
         );
       } else {
-        downloadAllClassesPrintable(cohorts, sessions);
+        downloadAllClassesPrintable(cohorts, sessions, timeConfig, institutionName);
       }
       showNotice(`Generated printable vector wall charts for all ${cohorts.length} cohorts!`);
     } catch (err: any) {
@@ -77,7 +81,7 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
           'Master_Timetable.csv'
         );
       } else {
-        downloadMasterCsv(cohorts, sessions);
+        downloadMasterCsv(cohorts, sessions, timeConfig);
       }
       showNotice(`Downloaded master spreadsheet for all ${cohorts.length} cohorts (.CSV)!`);
     } catch (err: any) {
@@ -93,7 +97,7 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
           `Timetable_${activeCohort.code}.csv`
         );
       } else {
-        downloadSingleCohortCsv(activeCohort, sessions);
+        downloadSingleCohortCsv(activeCohort, sessions, timeConfig);
       }
       showNotice(`Downloaded timetable spreadsheet for ${activeCohort.code}!`);
     } catch (err: any) {
@@ -109,7 +113,7 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
           'Timetable_Archive.json'
         );
       } else {
-        downloadJsonArchive(cohorts, sessions, rules);
+        downloadJsonArchive(cohorts, sessions, rules, institutionName);
       }
       showNotice(`Exported complete institutional JSON timetable archive!`);
     } catch (err: any) {
@@ -258,15 +262,21 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
                 </span>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {cohorts.map((c) => (
-                  <span
-                    key={c.id}
-                    className="inline-flex items-center rounded border border-hairline bg-surface px-2 py-0.5 font-mono text-[11px] text-primary"
-                  >
-                    <Building className="h-3 w-3 mr-1 text-muted" aria-hidden="true" />
-                    {c.code} ({c.name.split('(')[0].trim()})
-                  </span>
-                ))}
+                {cohorts.map((c) => {
+                  const baseName = c.name.split('(')[0].trim();
+                  const label = baseName.toUpperCase() === c.code.toUpperCase()
+                    ? c.name
+                    : `${c.code} (${baseName})`;
+                  return (
+                    <span
+                      key={c.id}
+                      className="inline-flex items-center rounded border border-hairline bg-surface px-2 py-0.5 font-mono text-[11px] text-primary"
+                    >
+                      <Building className="h-3 w-3 mr-1 text-muted" aria-hidden="true" />
+                      {label}
+                    </span>
+                  );
+                })}
               </div>
             </div>
 

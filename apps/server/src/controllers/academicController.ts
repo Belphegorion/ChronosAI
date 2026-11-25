@@ -304,7 +304,10 @@ export const getCohorts = async (req: Request, res: Response) => {
   if (req.user?.role === 'HOD' && req.user.departmentId) {
     filter.departmentId = req.user.departmentId;
   }
-  const items = await Cohort.find(filter).sort({ code: 1 });
+  const items = await Cohort.find(filter)
+    .populate('departmentId', 'name code')
+    .populate('baseVenueId', 'code name')
+    .sort({ code: 1 });
   res.status(200).json(items);
 };
 
@@ -1544,7 +1547,13 @@ export const getRules = async (req: Request, res: Response) => {
   if (req.user?.role === 'HOD' && req.user.departmentId) {
     filter.departmentId = req.user.departmentId;
   }
-  const items = await DynamicHODRule.find(filter);
+  const items = await DynamicHODRule.find(filter)
+    .populate({
+      path: 'courseOfferingId',
+      select: 'courseId cohortId',
+      populate: { path: 'courseId', select: 'code name' },
+    })
+    .populate('educatorId', 'name employeeCode');
   res.status(200).json(items);
 };
 

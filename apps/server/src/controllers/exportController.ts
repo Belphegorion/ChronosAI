@@ -262,20 +262,33 @@ export function createExportController(_config: EnvConfig) {
           .roundedRect(leftMargin, bannerY, contentWidth, 22, 3)
           .fillAndStroke('#F3F4F6', '#E5E7EB');
 
+        const cohortBannerTitle = cohort.name?.toUpperCase().includes(String(cohort.code || '').toUpperCase())
+          ? cohort.name
+          : `${cohort.name} (${cohort.code})`;
+
         doc
           .font('Helvetica-Bold')
           .fontSize(9.5)
           .fillColor('#111827')
-          .text(`${cohort.name} (${cohort.code})`, leftMargin + 8, bannerY + 6);
+          .text(cohortBannerTitle, leftMargin + 8, bannerY + 6, {
+            width: 174,
+            height: 12,
+            ellipsis: true,
+          });
 
         doc
           .font('Helvetica')
           .fontSize(8)
           .fillColor('#4B5563')
           .text(
-            `Dept: ${deptName}  |  Semester: ${cohort.semester}  |  Enrolled: ${cohort.headcount || 0} Students  |  Advisor: ${cohort.advisorName || 'Faculty Advisor'}`,
-            leftMargin + 190,
-            bannerY + 7
+            `Dept: ${deptName}  |  Sem: ${cohort.semester}  |  Enrolled: ${cohort.headcount || 0}  |  Advisor: ${cohort.advisorName || 'Faculty Advisor'}`,
+            leftMargin + 188,
+            bannerY + 7,
+            {
+              width: contentWidth - 332,
+              height: 11,
+              ellipsis: true,
+            }
           );
 
         doc
@@ -288,7 +301,7 @@ export function createExportController(_config: EnvConfig) {
           });
 
         // 3. Timetable Matrix Grid
-        const tableStartY = 76;
+        const tableStartY = 82;
         const timeColWidth = 80;
         const dayColWidth = (contentWidth - timeColWidth) / days.length;
         const headerHeight = 18;
@@ -529,12 +542,13 @@ export function createExportController(_config: EnvConfig) {
                   });
               }
             } else if (parentSession) {
+              const contHour = slot.slotIndex - (parentSession.slot ?? parentSession.startSlot ?? 0) + 1;
               doc.rect(cellX, currentY, dayColWidth, slotRowHeight).fillAndStroke('#FFFBEB', '#FDE68A');
               doc
                 .font('Helvetica-Bold')
                 .fontSize(slotRowHeight >= 30 ? 6.5 : 5.5)
                 .fillColor('#92400E')
-                .text(`↑ ${parentSession.courseCode} Lab (Hour 2)`, cellX + 2, currentY + slotRowHeight / 2 - 4, {
+                .text(`^ ${parentSession.courseCode} (Hour ${contHour})`, cellX + 2, currentY + slotRowHeight / 2 - 4, {
                   width: dayColWidth - 4,
                   align: 'center',
                 });

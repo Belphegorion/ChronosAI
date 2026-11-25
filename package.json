@@ -17,6 +17,7 @@
     "lint": "eslint .",
     "test": "npm run test --workspaces --if-present && npm run test:solver",
     "test:solver": "python -m unittest discover -s apps/solver/tests",
+    "seed:sistec": "npm run seed:sistec --workspace=@chronosai/server",
     "ci": "npm run typecheck && npm run lint && npm run test && npm run build"
   },
   "devDependencies": {
