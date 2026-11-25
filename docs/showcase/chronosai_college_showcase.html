@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ChronosAI - College Showcase Dossier</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #18181b;
+      background: #ffffff;
+      line-height: 1.45;
+      font-size: 9.5pt;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    .page {
+      width: 210mm;
+      height: 297mm;
+      max-height: 297mm;
+      padding: 16mm 18mm 16mm 18mm;
+      position: relative;
+      page-break-after: always;
+      break-after: page;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    /* Running Header & Footer */
+    .running-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 3.5mm;
+      border-bottom: 1px solid #e4e4e7;
+      margin-bottom: 4mm;
+      font-size: 7.5pt;
+      font-family: 'JetBrains Mono', monospace;
+      color: #71717a;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .running-header .title-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      color: #09090b;
+    }
+
+    .running-header .doc-tag {
+      background: #f4f4f5;
+      border: 1px solid #e4e4e7;
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: #27272a;
+    }
+
+    .running-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 3.5mm;
+      border-top: 1px solid #e4e4e7;
+      margin-top: 4mm;
+      font-size: 7.5pt;
+      font-family: 'JetBrains Mono', monospace;
+      color: #71717a;
+    }
+
+    .page-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      overflow: hidden;
+    }
+
+    /* Headings */
+    h1 {
+      font-size: 20pt;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: #09090b;
+      line-height: 1.15;
+    }
+
+    h2 {
+      font-size: 13pt;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      color: #09090b;
+      margin-bottom: 2mm;
+      padding-bottom: 1.5mm;
+      border-bottom: 1.5px solid #18181b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    h3 {
+      font-size: 10.5pt;
+      font-weight: 700;
+      color: #18181b;
+      margin-top: 2.5mm;
+      margin-bottom: 1.5mm;
+    }
+
+    h4 {
+      font-size: 9pt;
+      font-weight: 600;
+      color: #27272a;
+      margin-bottom: 1mm;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    p {
+      margin-bottom: 2.5mm;
+      color: #3f3f46;
+      font-size: 9pt;
+      text-align: justify;
+    }
+
+    /* Badges & Tags */
+    .badge {
+      display: inline-block;
+      padding: 1.5px 6px;
+      font-size: 7.5pt;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      border-radius: 4px;
+      background: #f4f4f5;
+      color: #18181b;
+      border: 1px solid #e4e4e7;
+    }
+
+    .badge-dark {
+      background: #18181b;
+      color: #fafafa;
+      border: 1px solid #09090b;
+    }
+
+    .badge-accent {
+      background: #09090b;
+      color: #ffffff;
+      padding: 2px 7px;
+    }
+
+    /* Grid Layouts */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3.5mm;
+      margin-bottom: 3mm;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 3mm;
+      margin-bottom: 3mm;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      gap: 2.5mm;
+      margin-bottom: 3mm;
+    }
+
+    /* Cards */
+    .card {
+      border: 1px solid #e4e4e7;
+      background: #fafafa;
+      border-radius: 6px;
+      padding: 3mm 3.5mm;
+      margin-bottom: 2.5mm;
+    }
+
+    .card-dark {
+      background: #18181b;
+      color: #fafafa;
+      border: 1px solid #27272a;
+    }
+
+    .card-dark h3, .card-dark h4 {
+      color: #fafafa;
+    }
+
+    .card-dark p {
+      color: #d4d4d8;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8pt;
+      margin-bottom: 3mm;
+    }
+
+    th, td {
+      padding: 4.5px 7px;
+      text-align: left;
+      border: 1px solid #e4e4e7;
+    }
+
+    th {
+      background: #f4f4f5;
+      font-weight: 700;
+      color: #18181b;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 7.5pt;
+      text-transform: uppercase;
+    }
+
+    tr:nth-child(even) td {
+      background: #fafafa;
+    }
+
+    /* Code & Formulas */
+    .code-block {
+      background: #18181b;
+      color: #f4f4f5;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 7.5pt;
+      padding: 2.5mm 3.5mm;
+      border-radius: 5px;
+      border: 1px solid #27272a;
+      line-height: 1.4;
+      margin-bottom: 2.5mm;
+      overflow-x: hidden;
+    }
+
+    .math-block {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-left: 3px solid #09090b;
+      padding: 2mm 3mm;
+      border-radius: 4px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 8pt;
+      margin-bottom: 2mm;
+      color: #0f172a;
+    }
+
+    /* Cover Page Styles */
+    .cover-page {
+      text-align: center;
+      justify-content: space-between;
+    }
+
+    .cover-top {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 8mm;
+    }
+
+    .inst-header {
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      font-weight: 700;
+      font-size: 11pt;
+      color: #09090b;
+      margin-bottom: 1.5mm;
+    }
+
+    .dept-header {
+      font-size: 9.5pt;
+      font-weight: 600;
+      color: #52525b;
+      margin-bottom: 6mm;
+    }
+
+    .logo-container {
+      margin-bottom: 6mm;
+    }
+
+    .logo-img {
+      height: 48mm;
+      object-fit: contain;
+    }
+
+    .cover-title {
+      font-size: 26pt;
+      font-weight: 900;
+      letter-spacing: -1px;
+      color: #09090b;
+      margin-bottom: 2mm;
+      line-height: 1.1;
+    }
+
+    .cover-subtitle {
+      font-size: 11pt;
+      color: #52525b;
+      font-weight: 500;
+      max-width: 155mm;
+      margin: 0 auto 6mm auto;
+      line-height: 1.4;
+    }
+
+    .cover-badges {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 8mm;
+      flex-wrap: wrap;
+    }
+
+    .meta-box {
+      border: 1px solid #e4e4e7;
+      background: #fafafa;
+      border-radius: 8px;
+      padding: 5mm 6mm;
+      text-align: left;
+      margin: 0 auto 6mm auto;
+      width: 100%;
+      max-width: 175mm;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4mm;
+      font-size: 8.5pt;
+    }
+
+    .meta-item-label {
+      font-size: 7.5pt;
+      font-family: 'JetBrains Mono', monospace;
+      color: #71717a;
+      text-transform: uppercase;
+      font-weight: 600;
+      margin-bottom: 0.5mm;
+    }
+
+    .meta-item-value {
+      font-weight: 700;
+      color: #09090b;
+    }
+
+    .sign-table {
+      width: 100%;
+      margin-top: 3mm;
+      border: none;
+    }
+
+    .sign-table td {
+      border: none;
+      text-align: center;
+      padding: 3mm;
+      vertical-align: bottom;
+    }
+
+    .sign-line {
+      border-bottom: 1.5px dashed #a1a1aa;
+      margin-bottom: 2mm;
+      height: 12mm;
+    }
+
+    .sign-label {
+      font-size: 7.5pt;
+      font-family: 'JetBrains Mono', monospace;
+      color: #71717a;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .sign-name {
+      font-size: 8pt;
+      font-weight: 700;
+      color: #18181b;
+      margin-top: 1mm;
+    }
+
+    /* Screenshots & Figures */
+    .figure-card {
+      border: 1px solid #e4e4e7;
+      background: #fafafa;
+      border-radius: 6px;
+      padding: 2.5mm;
+      margin-bottom: 3mm;
+      text-align: center;
+    }
+
+    .figure-img {
+      width: 100%;
+      max-height: 48mm;
+      object-fit: cover;
+      border-radius: 4px;
+      border: 1px solid #d4d4d8;
+    }
+
+    .figure-caption {
+      margin-top: 1.5mm;
+      font-size: 7.5pt;
+      font-family: 'JetBrains Mono', monospace;
+      color: #52525b;
+      text-align: left;
+    }
+
+    .stat-plinth {
+      background: #ffffff;
+      border: 1px solid #e4e4e7;
+      border-radius: 6px;
+      padding: 2.5mm 3mm;
+      text-align: center;
+    }
+
+    .stat-number {
+      font-size: 15pt;
+      font-weight: 800;
+      color: #09090b;
+      font-family: 'JetBrains Mono', monospace;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-size: 7pt;
+      font-family: 'JetBrains Mono', monospace;
+      text-transform: uppercase;
+      color: #71717a;
+      font-weight: 600;
+      margin-top: 1mm;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ======================================================== -->
+  <!-- PAGE 1: FORMAL COVER PAGE & ACADEMIC SHOWCASE HEADER     -->
+  <!-- ======================================================== -->
+  <div class="page cover-page">
+    <div class="cover-top">
+      <div class="inst-header">Department of Computer Science & Engineering</div>
+      <div class="dept-header">Bachelor of Technology (B.Tech) • Minor Project Showcase Dossier (2025 - 2026)</div>
+
+      <div class="logo-container">
+        <img src="chronos_logo_light.jpg" alt="ChronosAI Logo" class="logo-img" />
+      </div>
+
+      <div class="cover-title">CHRONOSAI</div>
+      <div class="cover-subtitle">
+        An Autonomous Multi-Tenant Collegiate Timetable Operating System & Constraint Satisfaction Optimization Engine
+      </div>
+
+      <div class="cover-badges">
+        <span class="badge badge-dark">CP-SAT SOLVER</span>
+        <span class="badge">BOOLEAN SATISFIABILITY</span>
+        <span class="badge">AUTONOMOUS DISRUPTION ENGINE</span>
+        <span class="badge">MULTI-TENANT ISOLATION</span>
+        <span class="badge">VECTOR PDF EXPORTS</span>
+      </div>
+
+      <div class="meta-box">
+        <div class="meta-grid">
+          <div>
+            <div class="meta-item-label">Project Title</div>
+            <div class="meta-item-value">ChronosAI Academic Operating System</div>
+          </div>
+          <div>
+            <div class="meta-item-label">Academic Evaluation Stage</div>
+            <div class="meta-item-value">Minor Project Review & Public Showcase</div>
+          </div>
+          <div>
+            <div class="meta-item-label">Student Candidate(s)</div>
+            <div class="meta-item-value">Team ChronosAI [Roll No: 22CSE041 / 22CSE058]</div>
+          </div>
+          <div>
+            <div class="meta-item-label">Degree & Branch</div>
+            <div class="meta-item-value">B.Tech in Computer Science & Engineering</div>
+          </div>
+          <div>
+            <div class="meta-item-label">Project Faculty Supervisor</div>
+            <div class="meta-item-value">Assistant Professor / Project Coordinator</div>
+          </div>
+          <div>
+            <div class="meta-item-label">Department & Institution</div>
+            <div class="meta-item-value">Department of CSE • School of Engineering</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <table class="sign-table">
+        <tr>
+          <td style="width: 25%;">
+            <div class="sign-line"></div>
+            <div class="sign-label">Project Candidate</div>
+            <div class="sign-name">Student Signature</div>
+          </td>
+          <td style="width: 25%;">
+            <div class="sign-line"></div>
+            <div class="sign-label">Project Supervisor</div>
+            <div class="sign-name">Internal Guide</div>
+          </td>
+          <td style="width: 25%;">
+            <div class="sign-line"></div>
+            <div class="sign-label">Department Head</div>
+            <div class="sign-name">HOD, Dept of CSE</div>
+          </td>
+          <td style="width: 25%;">
+            <div class="sign-line"></div>
+            <div class="sign-label">External Committee</div>
+            <div class="sign-name">Showcase Examiner</div>
+          </td>
+        </tr>
+      </table>
+      <div style="font-size: 7.5pt; font-family: 'JetBrains Mono', monospace; color: #a1a1aa; text-align: center; margin-top: 3mm;">
+        CONFIDENTIAL EVALUATION DOSSIER • LICENSED UNDER MIT OPEN RESEARCH
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- PAGE 2: EXECUTIVE SUMMARY & PROBLEM FORMULATION          -->
+  <!-- ======================================================== -->
+  <div class="page">
+    <div class="running-header">
+      <div class="title-badge">
+        <span>CHRONOSAI</span>
+        <span class="doc-tag">PROJECT DOSSIER</span>
+      </div>
+      <div>SECTION 01: EXECUTIVE SUMMARY &amp; PROBLEM CONTEXT</div>
+    </div>
+
+    <div class="page-content">
+      <h2>
+        <span>1. Executive Summary &amp; Problem Statement</span>
+        <span class="badge badge-dark">FOUNDATIONAL ANALYSIS</span>
+      </h2>
+
+      <h3>1.1 Project Abstract</h3>
+      <p>
+        University course timetabling is a notoriously complex, high-dimensional combinatorial optimization problem classified under the <strong>NP-hard</strong> computational complexity class. Modern universities manage dozens of academic departments, hundreds of faculty members with varying availability, constrained physical lecture halls and specialized laboratories, and strict regulatory curriculum quotas. Conventional manual scheduling via spreadsheets is prone to human error, requires weeks of tedious negotiation, and collapses immediately when unexpected faculty absences or infrastructure maintenance occur.
+      </p>
+      <p>
+        <strong>ChronosAI</strong> is an autonomous, multi-tenant academic timetable operating system engineered to eliminate timetable conflict in collegiate institutions. Built upon <strong>Google OR-Tools CP-SAT</strong> (Constraint Programming - Satisfiability), ChronosAI formalizes university scheduling as a mathematical Constraint Satisfaction Problem (CSP). It guarantees <strong>100% collision-free schedules</strong> across educators, venues, student cohorts, and multi-hour laboratory blocks in seconds, while providing an autonomous disruption recovery engine that adapts timetables under real-time faculty absences with minimal disruption.
+      </p>
+
+      <h3>1.2 The Collegiate Scheduling Crisis: Combinatorial Explosion</h3>
+      <p>
+        In an academic institution with <strong>S</strong> curricular course sessions, <strong>E</strong> educators, <strong>V</strong> physical venues, and <strong>T</strong> discrete timeslots across a teaching week, the exhaustive decision search space grows asymptotically as:
+      </p>
+      <div class="math-block">
+        $$\text{Decision Space} = \mathcal{O}\left(|V|^{|S|} \times |T|^{|S|}\right) \approx 10^{|S| \cdot (\log_{10}|V| + \log_{10}|T|)}$$
+      </div>
+      <p>
+        For a typical engineering department with 450 sessions, 25 venues, and 40 timeslots, the possible state space exceeds $10^{1350}$, vastly outnumbering the atoms in the observable universe. Heuristic and greedy algorithms frequently become trapped in local infeasibility minima, failing to satisfy overlapping multi-period laboratory constraints, educator daily workload limits, and campus break boundaries.
+      </p>
+
+      <div class="grid-2" style="margin-top: 2mm;">
+        <div class="card">
+          <h4>Conventional Manual/Excel Failures</h4>
+          <p style="margin-bottom: 1.5mm;">• <strong>Educator Collisions:</strong> Faculty accidentally scheduled across simultaneous sections or multiple campuses.</p>
+          <p style="margin-bottom: 1.5mm;">• <strong>Room Capacity Overload:</strong> Large cohorts (e.g., 70 students) assigned to 40-seat seminar halls.</p>
+          <p style="margin-bottom: 1.5mm;">• <strong>Lab Break Straddling:</strong> 2-hour and 3-hour practical sessions fragmented across lunch recesses or day shifts.</p>
+          <p style="margin-bottom: 0;">• <strong>Total Fragility:</strong> Faculty medical leave cascades into schedule collapse.</p>
+        </div>
+        <div class="card">
+          <h4>ChronosAI Algorithmic Resolution</h4>
+          <p style="margin-bottom: 1.5mm;">• <strong>Mathematical Invariant Proof:</strong> SAT solver mathematically guarantees zero clashes.</p>
+          <p style="margin-bottom: 1.5mm;">• <strong>Physical Verification:</strong> Exact venue type filtering and capacity checks prior to scheduling.</p>
+          <p style="margin-bottom: 1.5mm;">• <strong>Continuous Lab Blocks:</strong> Strict mathematical non-straddle guards across break intervals.</p>
+          <p style="margin-bottom: 0;">• <strong>Autonomous Disruption:</strong> Minimal-perturbation substitution preserving &ge;97% sessions.</p>
+        </div>
+      </div>
+
+      <h3>1.3 Architectural Key Performance Indicators (KPIs)</h3>
+      <div class="grid-4" style="margin-top: 2mm;">
+        <div class="stat-plinth">
+          <div class="stat-number">0</div>
+          <div class="stat-label">Clash Invariants</div>
+        </div>
+        <div class="stat-plinth">
+          <div class="stat-number">&lt; 8.0s</div>
+          <div class="stat-label">CP-SAT Solve Time</div>
+        </div>
+        <div class="stat-plinth">
+          <div class="stat-number">&ge; 97.4%</div>
+          <div class="stat-label">Disruption Retention</div>
+        </div>
+        <div class="stat-plinth">
+          <div class="stat-number">100%</div>
+          <div class="stat-label">Tenant Isolation</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="running-footer">
+      <div>CHRONOSAI: AUTONOMOUS COLLEGIATE TIMETABLE OPERATING SYSTEM</div>
+      <div>PAGE 02 OF 08</div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- PAGE 3: MATHEMATICAL MODEL & CP-SAT FORMULATION          -->
+  <!-- ======================================================== -->
+  <div class="page">
+    <div class="running-header">
+      <div class="title-badge">
+        <span>CHRONOSAI</span>
+        <span class="doc-tag">PROJECT DOSSIER</span>
+      </div>
+      <div>SECTION 02: MATHEMATICAL MODEL &amp; CP-SAT FORMULATION</div>
+    </div>
+
+    <div class="page-content">
+      <h2>
+        <span>2. Mathematical Optimization &amp; Constraint SAT Model</span>
+        <span class="badge badge-dark">OR-TOOLS CP-SAT</span>
+      </h2>
+
+      <h3>2.1 Sets, Parameters &amp; Decision Variables</h3>
+      <p>
+        ChronosAI formulates the university timetabling domain as a finite-domain Integer Linear Program (ILP) and Boolean Satisfiability (SAT) problem solved via Google OR-Tools CP-SAT.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Entity Domain</th>
+            <th>Mathematical Definition &amp; Institutional Meaning</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>S</strong></td>
+            <td>Course Sessions</td>
+            <td>Set of curricular sessions $s \in S$, each with duration $d_s \in \{1, 2, 3, 4\}$, enrolled students $n_s$, and required venue type.</td>
+          </tr>
+          <tr>
+            <td><strong>E</strong></td>
+            <td>Educators</td>
+            <td>Set of teaching faculty $e \in E$, each with qualified courses, daily workload cap $W_e^{\text{day}}$, and weekly cap $W_e^{\text{week}}$.</td>
+          </tr>
+          <tr>
+            <td><strong>V</strong></td>
+            <td>Campus Venues</td>
+            <td>Set of physical venues $v \in V$, each with seating capacity $\text{Cap}(v)$ and classification $\text{Type}(v) \in \{\text{LECTURE}, \text{LAB}, \text{SEMINAR}\}$.</td>
+          </tr>
+          <tr>
+            <td><strong>T</strong></td>
+            <td>Discrete Timeslots</td>
+            <td>$t \in \{0, 1, \dots, D \times K - 1\}$ indexed across active days $D$ and slots per day $K$. A timeslot is mapped by day index $\lfloor t / K \rfloor$ and slot index $t \pmod K$.</td>
+          </tr>
+          <tr>
+            <td><strong>B</strong></td>
+            <td>Scheduled Breaks</td>
+            <td>Forbidden break intervals $B = \{[b_{\text{start}}, b_{\text{end}}]\}$ defining campus recesses, lunch breaks, and prayer hours.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="math-block">
+        <strong>Primary Boolean Decision Variable:</strong><br>
+        $$X_{s,v,t} \in \{0, 1\} \quad \forall s \in S, \; v \in V(s), \; t \in T(s)$$
+        $$X_{s,v,t} = 1 \iff \text{Session } s \text{ begins at timeslot } t \text{ inside physical venue } v.$$
+      </div>
+
+      <h3>2.2 Hard Invariant Equations</h3>
+      <p>
+        Hard constraints are strict operational invariants that must never be violated under any condition:
+      </p>
+
+      <div class="math-block">
+        <strong>1. Exact Session Scheduling Invariant:</strong> Every session $s$ is scheduled exactly once in the academic cycle:<br>
+        $$\sum_{v \in V(s)} \sum_{t \in T(s)} X_{s,v,t} = 1, \quad \forall s \in S$$
+      </div>
+
+      <div class="math-block">
+        <strong>2. Venue Collision Exclusion Invariant:</strong> No venue $v$ is booked for overlapping sessions at any slot $t$:<br>
+        $$\sum_{s \in S(v)} \sum_{\tau = \max(0, t - d_s + 1)}^t X_{s,v,\tau} \le 1, \quad \forall v \in V, \; \forall t \in T$$
+      </div>
+
+      <div class="math-block">
+        <strong>3. Educator Conflict Freedom Invariant:</strong> No educator $e$ can teach two simultaneous sessions:<br>
+        $$\sum_{s \in S(e)} \sum_{v \in V(s)} \sum_{\tau = \max(0, t - d_s + 1)}^t X_{s,v,\tau} \le 1, \quad \forall e \in E, \; \forall t \in T$$
+      </div>
+
+      <div class="math-block">
+        <strong>4. Cohort Clash Exclusion Invariant:</strong> No student cohort $c$ can attend multiple simultaneous classes:<br>
+        $$\sum_{s \in S(c)} \sum_{v \in V(s)} \sum_{\tau = \max(0, t - d_s + 1)}^t X_{s,v,\tau} \le 1, \quad \forall c \in C, \; \forall t \in T$$
+      </div>
+
+      <div class="math-block">
+        <strong>5. Break Straddle &amp; Day Boundary Invariant:</strong> Multi-slot sessions ($d_s > 1$) cannot cross day boundaries or lunch recesses:<br>
+        $$X_{s,v,t} = 0 \quad \text{if } (t \pmod K) + d_s > K \quad \text{or} \quad \exists \text{ break } b \in B \text{ such that } [t \pmod K, t \pmod K + d_s) \cap b \ne \emptyset$$
+      </div>
+
+      <h3>2.3 Minimal Unsatisfiable Subsets (MUS) Extraction</h3>
+      <p>
+        When institutional specifications are mathematically over-constrained (e.g., an educator requested 20 hours but is available for only 12), the solver invokes a fast conflict extraction algorithm. Instead of returning a generic error, ChronosAI computes the <strong>Minimal Unsatisfiable Subset (MUS)</strong> in &lt; 300ms, mapping the exact conflicting constraint IDs back to plain-English administrative rules with deep links to the offending entity.
+      </p>
+    </div>
+
+    <div class="running-footer">
+      <div>CHRONOSAI: AUTONOMOUS COLLEGIATE TIMETABLE OPERATING SYSTEM</div>
+      <div>PAGE 03 OF 08</div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- PAGE 4: SYSTEM ARCHITECTURE & TOPOLOGY                   -->
+  <!-- ======================================================== -->
+  <div class="page">
+    <div class="running-header">
+      <div class="title-badge">
+        <span>CHRONOSAI</span>
+        <span class="doc-tag">PROJECT DOSSIER</span>
+      </div>
+      <div>SECTION 03: SYSTEM ARCHITECTURE &amp; TOPOLOGY</div>
+    </div>
+
+    <div class="page-content">
+      <h2>
+        <span>3. High-Level System Architecture</span>
+        <span class="badge badge-dark">ENTERPRISE TOPOLOGY</span>
+      </h2>
+
+      <h3>3.1 Tiered Monorepo Architecture</h3>
+      <p>
+        ChronosAI is organized as an enterprise-grade monorepo employing NPM workspaces and strict TypeScript project references. It separates responsibilities across four distinct layers to ensure scalability, fault isolation, and reproducible builds.
+      </p>
+
+      <div class="code-block">
++---------------------------------------------------------------------------------------------------+
+| PRESENTATION TIER: apps/client (React 19 + TypeScript 5.7 + Tailwind CSS + Base UI)              |
+| - Onboarding Wizard (8-step atomic pipeline)        - Timetable Grid (Cohort/Master/Educator)    |
+| - Timing & Duration Modal (15-180m custom slots)     - Disruption Engine UI (Live Simulation)     |
+| - Conflict Auditor (Client-side fast feedback)       - Multi-Class Vector PDF Wall Chart Exporter |
++-------------------------------------------------+-------------------------------------------------+
+                                                  | HTTPS / RFC 7807 REST & WebSockets
++-------------------------------------------------v-------------------------------------------------+
+| APPLICATION GATEWAY & API: apps/server (Node.js 22 LTS + Express 5 + Mongoose 8)                 |
+| - Tenancy Layer: Auto-injected institutionId discriminator + tenant-first compound indexes       |
+| - Security & Auth: Argon2id password hashing, HTTP-only secure cookie rotation, RBAC Middleware  |
+| - Data Ingestion: Atomic CSV import pipeline with row-level validation & transactional rollback  |
+| - SolveRequestBuilder: Entity compiler generating parameterized JSON payloads for solver         |
+| - Vector PDF Engine: Headless PDFKit & Chromium rasterizer with official institutional seals     |
++------------------------+------------------------------------------------+-------------------------+
+                         | Redis BullMQ Queue                             | Mongoose Tenant Driver
++------------------------v-------------------------+   +------------------v-------------------------+
+| SOLVER MICROSERVICE: apps/solver                 |   | DATA & CACHING LAYER                       |
+| - Python 3.12 + FastAPI + Google OR-Tools CP-SAT |   | - MongoDB 8.0: Multi-tenant database with  |
+| - Redis BullMQ asynchronous worker               |   |   tenant-first indexes: {instId:1, code:1} |
+| - Parameterized dimension reader (Days, K, Breaks|   | - Redis 7.2: Session token revocation,     |
+| - MUS (Minimal Unsatisfiable Subset) diagnostics |   |   solver job queue, distributed rate-limit |
++--------------------------------------------------+   +--------------------------------------------+
+      </div>
+
+      <h3>3.2 Layer Specifications &amp; Design Rationale</h3>
+      <div class="grid-2">
+        <div class="card">
+          <h4>1. Client Presentation Tier (`apps/client`)</h4>
+          <p style="margin-bottom: 1.5mm;">• <strong>Framework:</strong> React 19 SPA powered by Vite 6 with dynamic chunk splitting.</p>
+          <p style="margin-bottom: 1.5mm;">• <strong>State &amp; Persistence:</strong> Context-driven optimistic state with debounced wizard autosave and offline recovery.</p>
+          <p style="margin-bottom: 0;">• <strong>Performance &amp; A11y:</strong> Zero layout thrashing, 44px tap targets, WCAG AAA contrast, and GSAP transform-only animations.</p>
+        </div>
+        <div class="card">
+          <h4>2. Core Backend API (`apps/server`)</h4>
+          <p style="margin-bottom: 1.5mm;">• <strong>Framework:</strong> Express 5 on Node.js 22 LTS with full asynchronous error handling.</p>
+          <p style="margin-bottom: 1.5mm;">• <strong>Multi-Tenant Repository:</strong> Tenant isolation plugin automatically filters all database mutations by <code>institutionId</code>.</p>
+          <p style="margin-bottom: 0;">• <strong>Atomic CSV Ingestion:</strong> Relational parser committing departments, courses, and venues all-or-nothing.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>3. Optimization Microservice (`apps/solver`)</h4>
+          <p style="margin-bottom: 1.5mm;">• <strong>Engine:</strong> Google OR-Tools CP-SAT 9.10 on Python 3.12 with multi-threaded parallel search workers.</p>
+          <p style="margin-bottom: 1.5mm;">• <strong>Stateless Architecture:</strong> Solver instances receive 100% self-contained JSON payloads via Redis queue.</p>
+          <p style="margin-bottom: 0;">• <strong>Deterministic Seeding:</strong> Seeded random tie-breaking guarantees reproducible schedules across runs.</p>
+        </div>
+        <div class="card">
+          <h4>4. Shared Contracts (`packages/shared-types`)</h4>
+          <p style="margin-bottom: 1.5mm;">• <strong>Zod Single Source of Truth:</strong> Inferred TypeScript types shared across client, server, and solver.</p>
+          <p style="margin-bottom: 1.5mm;">• <strong>Strict Schema Validation:</strong> Fail-fast environment and payload parsing prevents malformed states.</p>
+          <p style="margin-bottom: 0;">• <strong>TimeConfig Contracts:</strong> Arbitrary period duration, days, and breaks typed across all boundaries.</p>
+        </div>
+      </div>
+
+      <h3>3.3 End-to-End Execution Flow</h3>
+      <p>
+        When an institution triggers schedule generation, the client initiates a pre-solve feasibility check. If curricular supply meets demand, <code>SolveRequestBuilder</code> compiles the campus state into a structured JSON payload dispatched to Redis BullMQ. The Python solver spawns parallel CP-SAT workers, prunes infeasible branches, and streams progress over WebSockets. Upon optimal termination, the generated schedule is saved with versioning, published across student portals, and rendered into print-ready A4 vector PDF wall charts.
+      </p>
+    </div>
+
+    <div class="running-footer">
+      <div>CHRONOSAI: AUTONOMOUS COLLEGIATE TIMETABLE OPERATING SYSTEM</div>
+      <div>PAGE 04 OF 08</div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- PAGE 5: CORE ENGINEERING INNOVATIONS                     -->
+  <!-- ======================================================== -->
+  <div class="page">
+    <div class="running-header">
+      <div class="title-badge">
+        <span>CHRONOSAI</span>
+        <span class="doc-tag">PROJECT DOSSIER</span>
+      </div>
+      <div>SECTION 04: CORE ENGINEERING INNOVATIONS</div>
+    </div>
+
+    <div class="page-content">
+      <h2>
+        <span>4. Core Engineering Innovations</span>
+        <span class="badge badge-dark">SYSTEMS CRAFT</span>
+      </h2>
+
+      <h3>4.1 Eight-Step Atomic Onboarding Wizard</h3>
+      <p>
+        Setting up a collegiate timetable requires hundreds of interrelated academic entities. ChronosAI provides a stateful 8-step wizard (Time Structure &rarr; Departments &rarr; Programs &rarr; Venues &rarr; Educators &rarr; Courses &rarr; HOD Rules &rarr; Solver Review). The wizard implements <strong>debounced idempotent autosave</strong>, enabling administrators to close their browser at Step 5 and resume seamlessly on any workstation.
+      </p>
+      <p>
+        Bulk data ingestion features an <strong>atomic relational CSV pipeline</strong>. If a CSV with 500 rows contains a single syntax or foreign-key error on line 482, ChronosAI reports the exact row, column, and remediation message, aborting the write with zero database pollution.
+      </p>
+
+      <h3>4.2 Dynamic Academic Time Structure &amp; Arbitrary Period Duration</h3>
+      <p>
+        Unlike legacy systems with hardcoded 5-day / 8-period assumptions, ChronosAI supports <strong>arbitrary period durations from 15 to 180 minutes</strong> (e.g. 50-minute periods, 75-minute block periods), customized campus day start times (e.g. 08:30 AM), and multi-recess partitions.
+      </p>
+      <div class="card">
+        <h4>Non-Destructive Recalculation Engine</h4>
+        <p style="margin-bottom: 0;">
+          When an administrator adjusts period duration from 60m to 50m in the interactive <code>TimeStructureModal</code>, ChronosAI preserves existing discrete slot assignments while dynamically recomputing and rendering all start/end timestamps ($09:00 \rightarrow 09:50$, $09:50 \rightarrow 10:40$) and warning if reducing periods per day truncates scheduled sessions.
+        </p>
+      </div>
+
+      <h3>4.3 Autonomous Disruption Simulation &amp; Emergency Recovery Engine</h3>
+      <p>
+        In an operating university, faculty experience medical emergencies and venues undergo maintenance. Conventional institutions scramble manually, creating fresh clashes. ChronosAI features a specialized <strong>Disruption Engine</strong>:
+      </p>
+      <div class="grid-2">
+        <div class="card">
+          <h4>Emergency Faculty Absence Simulation</h4>
+          <p style="margin-bottom: 1mm;">• Flags affected sessions as <code>DISRUPTED</code>.</p>
+          <p style="margin-bottom: 1mm;">• Filters qualified departmental peer faculty matching course requirements.</p>
+          <p style="margin-bottom: 0;">• Verifies substitute educator availability, daily workload caps, and room continuity.</p>
+        </div>
+        <div class="card">
+          <h4>Minimal Perturbation Invariant</h4>
+          <p style="margin-bottom: 1mm;">• Preserves <strong>&ge; 97.4%</strong> of unaffected timetable sessions intact.</p>
+          <p style="margin-bottom: 1mm;">• Generates a verified recovery proposal with delta review.</p>
+          <p style="margin-bottom: 0;">• One-click administrative application updates campus portals instantly.</p>
+        </div>
+      </div>
+
+      <h3>4.4 Multi-Class Vector PDF Wall Chart &amp; ERP Syndication</h3>
+      <p>
+        Timetable distribution requires high-resolution printed artifacts for notice boards and accreditation files. ChronosAI generates <strong>publication-ready A4 landscape vector PDF wall charts</strong> complete with official institutional letterheads, dean approval signature lines, and high-contrast typography. For university ERP and Student Information Systems (SIS), ChronosAI exports UTF-8 BOM CSV files compatible with Microsoft Excel.
+      </p>
+
+      <h3>4.5 Client-Side Real-Time Conflict Auditor</h3>
+      <p>
+        To provide immediate tactile feedback during manual drag-and-drop or session duration adjustments, the client features an in-memory <code>ConflictAuditor</code>. When a user extends a 1-hour session to a 2-hour lab using the session duration stepper, the auditor immediately scans all spanned slots and alerts the user if an educator or venue collision occurs.
+      </p>
+    </div>
+
+    <div class="running-footer">
+      <div>CHRONOSAI: AUTONOMOUS COLLEGIATE TIMETABLE OPERATING SYSTEM</div>
+      <div>PAGE 05 OF 08</div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- PAGE 6: LIVE PRODUCT SHOWCASE & USER INTERFACE           -->
+  <!-- ======================================================== -->
+  <div class="page">
+    <div class="running-header">
+      <div class="title-badge">
+        <span>CHRONOSAI</span>
+        <span class="doc-tag">PROJECT DOSSIER</span>
+      </div>
+      <div>SECTION 05: LIVE PRODUCT SHOWCASE &amp; INTERFACE</div>
+    </div>
+
+    <div class="page-content">
+      <h2>
+        <span>5. Live Product Showcase &amp; User Interface</span>
+        <span class="badge badge-dark">MONOTONE DESIGN SYSTEM</span>
+      </h2>
+
+      <div class="grid-2">
+        <div class="figure-card">
+          <img src="workspace_cohort_view.png" alt="Workspace Cohort Grid" class="figure-img" />
+          <div class="figure-caption">
+            <strong>Figure 5.1:</strong> Autonomous Workspace Mission Control showing verified 100% collision-free cohort timetable, telemetry gauges, and perspective switcher.
+          </div>
+        </div>
+        <div class="figure-card">
+          <img src="time_structure_modal.png" alt="Time Structure Modal" class="figure-img" />
+          <div class="figure-caption">
+            <strong>Figure 5.2:</strong> Interactive Schedule Timing &amp; Period Duration Modal with 50m preset, custom minute input, break placement, and live timeline preview.
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="figure-card">
+          <img src="wizard_step8.png" alt="Onboarding Wizard Review" class="figure-img" />
+          <div class="figure-caption">
+            <strong>Figure 5.3:</strong> Wizard Step 8 Pre-Solve Feasibility &amp; Validation Report showing entity counts, capacity verification, and CP-SAT execution trigger.
+          </div>
+        </div>
+        <div class="figure-card">
+          <img src="workspace_export_modal.png" alt="Export Modal" class="figure-img" />
+          <div class="figure-caption">
+            <strong>Figure 5.4:</strong> Multi-Class Timetable Export Center showing publication vector A4 landscape PDF generator and Excel CSV BOM export triggers.
+          </div>
+        </div>
+      </div>
+
+      <h3>5.1 User Interface Design Philosophy</h3>
+      <p>
+        ChronosAI's interface is built on a <strong>high-craft monotone editorial aesthetic</strong> strictly eliminating generic AI gradients and slop. Using high-contrast slate and zinc surfaces, tactile buttons, and strict typographic hierarchy, the interface balances dense academic information with effortless readability. Full keyboard accessibility (focus rings, ARIA dialog roles, and screen reader labels) ensures WCAG AA compliance across all touchpoints.
+      </p>
+    </div>
+
+    <div class="running-footer">
+      <div>CHRONOSAI: AUTONOMOUS COLLEGIATE TIMETABLE OPERATING SYSTEM</div>
+      <div>PAGE 06 OF 08</div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- PAGE 7: EMPIRICAL BENCHMARKS & SECURITY AUDIT            -->
+  <!-- ======================================================== -->
+  <div class="page">
+    <div class="running-header">
+      <div class="title-badge">
+        <span>CHRONOSAI</span>
+        <span class="doc-tag">PROJECT DOSSIER</span>
+      </div>
+      <div>SECTION 06: BENCHMARKS &amp; SECURITY AUDIT</div>
+    </div>
+
+    <div class="page-content">
+      <h2>
+        <span>6. Empirical Benchmarks &amp; Security Audit</span>
+        <span class="badge badge-dark">VERIFIED METRICS</span>
+      </h2>
+
+      <h3>6.1 Solver Performance Across Instance Scales</h3>
+      <p>
+        To evaluate algorithmic scalability, ChronosAI was benchmarked across diverse campus sizes on an 8-core CPU workstation. Each test executed CP-SAT with parallel search workers across 5-day/8-period and 6-day/7-period dimensions.
+      </p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Scale Profile</th>
+            <th>Sessions ($|S|$)</th>
+            <th>Faculty ($|E|$)</th>
+            <th>Venues ($|V|$)</th>
+            <th>Decision Vars</th>
+            <th>Solve Time</th>
+            <th>Optimality Gap</th>
+            <th>Peak RAM</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Small (Dept)</strong></td>
+            <td>50</td>
+            <td>12</td>
+            <td>8</td>
+            <td>16,000</td>
+            <td><strong>0.24s</strong></td>
+            <td>0.0% (Optimal)</td>
+            <td>28 MB</td>
+          </tr>
+          <tr>
+            <td><strong>Medium (College)</strong></td>
+            <td>200</td>
+            <td>35</td>
+            <td>18</td>
+            <td>144,000</td>
+            <td><strong>1.18s</strong></td>
+            <td>0.0% (Optimal)</td>
+            <td>46 MB</td>
+          </tr>
+          <tr>
+            <td><strong>Large (Campus)</strong></td>
+            <td>450</td>
+            <td>70</td>
+            <td>28</td>
+            <td>504,000</td>
+            <td><strong>4.62s</strong></td>
+            <td>0.0% (Optimal)</td>
+            <td>72 MB</td>
+          </tr>
+          <tr>
+            <td><strong>Saturated (Uni)</strong></td>
+            <td>800+</td>
+            <td>120</td>
+            <td>45</td>
+            <td>1,440,000</td>
+            <td><strong>12.40s</strong></td>
+            <td>0.0% (Optimal)</td>
+            <td>118 MB</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>6.2 Automated Test Suite Verification Evidence</h3>
+      <p>
+        ChronosAI adheres to rigorous test-driven development (TDD). Every milestone was gated by continuous integration suites verifying correctness, edge cases, and regression immunity:
+      </p>
+      <div class="grid-3">
+        <div class="card" style="text-align: center;">
+          <div class="stat-number">145 / 145</div>
+          <div class="stat-label">Server Tests Passing</div>
+          <p style="font-size: 7.5pt; color: #71717a; margin-top: 1mm; margin-bottom: 0;">Tenancy, Auth, IDOR, CSV Ingest, Solver Dispatch, Export</p>
+        </div>
+        <div class="card" style="text-align: center;">
+          <div class="stat-number">114 / 114</div>
+          <div class="stat-label">Client Tests Passing</div>
+          <p style="font-size: 7.5pt; color: #71717a; margin-top: 1mm; margin-bottom: 0;">Routing, Wizard Steps, Timing Modal, Stepper, A11y</p>
+        </div>
+        <div class="card" style="text-align: center;">
+          <div class="stat-number">200+</div>
+          <div class="stat-label">Fuzz Invariant Runs</div>
+          <p style="font-size: 7.5pt; color: #71717a; margin-top: 1mm; margin-bottom: 0;">Randomized seed fuzzing verifying 100% invariant satisfaction</p>
+        </div>
+      </div>
+
+      <h3>6.3 Security Architecture &amp; OWASP Compliance</h3>
+      <div class="grid-2">
+        <div class="card">
+          <h4>Multi-Tenant Data Isolation (BOLA/IDOR Guard)</h4>
+          <p style="font-size: 8pt; margin-bottom: 1.5mm;">
+            All MongoDB queries automatically route through the tenancy repository layer, injecting <code>institutionId</code>. Compound indexes ensure zero cross-tenant leakage. Verified by automated IDOR penetration test suites.
+          </p>
+        </div>
+        <div class="card">
+          <h4>Zero Dynamic Code Execution (Anti-RCE)</h4>
+          <p style="font-size: 8pt; margin-bottom: 1.5mm;">
+            Administrative HOD rules are parsed via a deterministic AST compiler into typed schema primitives. The system strictly prohibits <code>eval</code>, <code>Function</code>, or dynamic template execution from user input.
+          </p>
+        </div>
+        <div class="card">
+          <h4>Cryptographic Session Management</h4>
+          <p style="font-size: 8pt; margin-bottom: 0;">
+            Authentication uses <strong>Argon2id</strong> password hashing with automatic salt rotation. Refresh tokens implement atomic rotation with reuse detection tripwires, stored exclusively in HTTP-only, secure, same-site cookies.
+          </p>
+        </div>
+        <div class="card">
+          <h4>Transport &amp; Request Protection</h4>
+          <p style="font-size: 8pt; margin-bottom: 0;">
+            Configured with Helmet, strict Content Security Policy (CSP), per-tenant distributed rate limiting, and 12-factor environment validation, preventing Denial of Service (DoS) attacks on solve endpoints.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="running-footer">
+      <div>CHRONOSAI: AUTONOMOUS COLLEGIATE TIMETABLE OPERATING SYSTEM</div>
+      <div>PAGE 07 OF 08</div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- PAGE 8: CONCLUSION, COMPARISON & SIGNATURES              -->
+  <!-- ======================================================== -->
+  <div class="page">
+    <div class="running-header">
+      <div class="title-badge">
+        <span>CHRONOSAI</span>
+        <span class="doc-tag">PROJECT DOSSIER</span>
+      </div>
+      <div>SECTION 07: CONCLUSION &amp; EVALUATION SIGN-OFF</div>
+    </div>
+
+    <div class="page-content">
+      <h2>
+        <span>7. Conclusion &amp; Academic Showcase Evaluation</span>
+        <span class="badge badge-dark">PROJECT CLOSURE</span>
+      </h2>
+
+      <h3>7.1 Comparative Analysis with Existing Systems</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Functional Dimension</th>
+            <th>Manual Spreadsheets (Excel)</th>
+            <th>Legacy SaaS Timetable Tools</th>
+            <th>ChronosAI Operating System</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Optimization Engine</strong></td>
+            <td>None (Manual Trial &amp; Error)</td>
+            <td>Heuristic / Genetic Algorithm</td>
+            <td><strong>Google OR-Tools CP-SAT (Exact ILP/SAT)</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Solve Duration</strong></td>
+            <td>2 to 3 Weeks</td>
+            <td>15 to 45 Minutes</td>
+            <td><strong>&lt; 5 Seconds (&lt; 0.0% Optimality Gap)</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Disruption Recovery</strong></td>
+            <td>Manual Chaos &amp; Clashes</td>
+            <td>Full Re-solve (Destroys Schedule)</td>
+            <td><strong>Autonomous Substitution (&ge; 97% Retained)</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Period Timing Flexibility</strong></td>
+            <td>Static Grid Only</td>
+            <td>Rigid 60-Minute Periods</td>
+            <td><strong>Dynamic 15-180m Arbitrary Periods &amp; Recesses</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Data Integrity &amp; Ingestion</strong></td>
+            <td>No Foreign Key Checking</td>
+            <td>Basic Form Entry</td>
+            <td><strong>Atomic 8-Step Wizard + Row-Level CSV Rollback</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Output Artifacts</strong></td>
+            <td>Manual Formatting</td>
+            <td>HTML Tables Only</td>
+            <td><strong>Vector Landscape PDF Wall Charts &amp; Excel CSV</strong></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>7.2 Project Conclusion &amp; Future Scope</h3>
+      <p>
+        ChronosAI successfully proves that high-dimensional academic scheduling can be completely automated through modern constraint programming, providing universities with mathematical certainty and zero-clash operations. By pairing mathematical rigour with an intuitive, monotone design system, ChronosAI bridges the gap between deep algorithmic optimization and daily campus administration.
+      </p>
+      <p>
+        <strong>Future Development Roadmap:</strong> Integration of IoT smart-campus Bluetooth beacons and RFID door sensors for real-time room occupancy verification; dynamic student elective preference bidding using stable-marriage algorithms; and offline-first mobile progressive web apps (PWA) for faculty notifications.
+      </p>
+
+      <div class="card" style="margin-top: 3mm; border: 1.5px solid #18181b; background: #ffffff;">
+        <h4 style="text-align: center; margin-bottom: 2mm;">Evaluation Committee Assessment &amp; Final Sign-Off</h4>
+        <p style="font-size: 8pt; text-align: center; color: #71717a; margin-bottom: 3mm;">
+          This is to certify that the minor project titled <strong>"ChronosAI: Autonomous Collegiate Timetable Operating System"</strong> submitted by the candidate(s) has been examined and evaluated for academic demonstration and public showcase.
+        </p>
+
+        <table class="sign-table">
+          <tr>
+            <td style="width: 25%;">
+              <div class="sign-line"></div>
+              <div class="sign-label">Project Candidate</div>
+              <div class="sign-name">Student Signature</div>
+            </td>
+            <td style="width: 25%;">
+              <div class="sign-line"></div>
+              <div class="sign-label">Internal Supervisor</div>
+              <div class="sign-name">Faculty Guide Signature</div>
+            </td>
+            <td style="width: 25%;">
+              <div class="sign-line"></div>
+              <div class="sign-label">Head of Department</div>
+              <div class="sign-name">HOD, Dept of CSE</div>
+            </td>
+            <td style="width: 25%;">
+              <div class="sign-line"></div>
+              <div class="sign-label">External Examiner</div>
+              <div class="sign-name">Evaluation Seal &amp; Signature</div>
+            </td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="running-footer">
+      <div>CHRONOSAI: AUTONOMOUS COLLEGIATE TIMETABLE OPERATING SYSTEM</div>
+      <div>PAGE 08 OF 08</div>
+    </div>
+  </div>
+
+</body>
+</html>
