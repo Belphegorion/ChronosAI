@@ -524,6 +524,82 @@ class TestSolverInvariants(unittest.TestCase):
         self.assertIn("metrics", data)
         self.assertGreater(len(data["sessions"]), 0)
 
+    # -------------------------------------------------------------
+    # 9. Spare / Overflow / Backup Venues
+    # -------------------------------------------------------------
+    def test_spare_venue_reserved_when_primary_available(self):
+        """Solver prefers primary venues and keeps spare venues free when primary capacity suffices."""
+        payload = self._create_base_payload(days=[1, 2, 3, 4, 5], slots_per_day=7)
+        payload.venues = [
+            Venue(id="venue-lh1", code="LH-101", capacity=70, venueTypeId="lecture-hall", isSpare=False),
+            Venue(id="venue-lh-spare", code="LH-SPARE", capacity=70, venueTypeId="lecture-hall", isSpare=True),
+            Venue(id="venue-lab1", code="LAB-101", capacity=40, venueTypeId="lab", isSpare=False),
+        ]
+
+        engine = SolverEngine(payload)
+        result = engine.solve()
+
+        self.assertIn(result.status, ("OPTIMAL", "FEASIBLE"))
+        self.assertEqual(len(result.sessions), 7)
+        # All lecture sessions should stay in primary LH-101, leaving LH-SPARE untouched
+        for s in result.sessions:
+            self.assertNotEqual(s.venueId, "venue-lh-spare")
+
+    def test_spare_venue_utilized_during_maintenance_or_overflow(self):
+        """Solver seamlessly utilizes spare venues when primary venue is under maintenance."""
+        from models import UnavailableSlot
+
+        payload = self._create_base_payload(days=[1], slots_per_day=4, breaks=[])
+        # Single primary lecture hall blocked on all slots of Day 1 (maintenance!)
+        blocked_slots = [UnavailableSlot(day=1, slot=idx) for idx in range(4)]
+        payload.venues = [
+            Venue(
+                id="venue-lh1",
+                code="LH-101",
+                capacity=70,
+                venueTypeId="lecture-hall",
+                isSpare=False,
+                unavailableSlots=blocked_slots,
+            ),
+            Venue(
+                id="venue-lh-spare",
+                code="LH-SPARE",
+                capacity=70,
+                venueTypeId="lecture-hall",
+                isSpare=True,
+            ),
+            Venue(id="venue-lab1", code="LAB-101", capacity=40, venueTypeId="lab", isSpare=False),
+        ]
+        # 2 sessions on Day 1 needing lecture-hall
+        payload.offerings = [
+            CourseOffering(
+                id="off-1",
+                courseId="c-algo",
+                cohortId="cohort-1",
+                educatorId="edu-1",
+                sessionsPerWeek=1,
+                sessionDurationSlots=1,
+                requiredVenueTypeId="lecture-hall",
+            ),
+            CourseOffering(
+                id="off-2",
+                courseId="c-dbms",
+                cohortId="cohort-1",
+                educatorId="edu-2",
+                sessionsPerWeek=1,
+                sessionDurationSlots=1,
+                requiredVenueTypeId="lecture-hall",
+            ),
+        ]
+
+        engine = SolverEngine(payload)
+        result = engine.solve()
+
+        self.assertIn(result.status, ("OPTIMAL", "FEASIBLE"))
+        self.assertEqual(len(result.sessions), 2)
+        for s in result.sessions:
+            self.assertEqual(s.venueId, "venue-lh-spare")
+
 
 if __name__ == "__main__":
     unittest.main()

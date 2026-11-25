@@ -437,6 +437,71 @@ describe('Workspace Rewire & Dynamic Dimension Grid Suite', () => {
       expect(screen.getByText('admin@apextech.edu')).toBeInTheDocument();
     });
 
+    it('creates a spare venue and toggles Primary/Spare role in SettingsPage Venues tab', async () => {
+      vi.spyOn(api, 'fetchInstitution').mockResolvedValue({ id: 'inst_1', name: 'Apex', code: 'AIT' });
+      vi.spyOn(api, 'fetchDepartments').mockResolvedValue([]);
+      vi.spyOn(api, 'fetchPrograms').mockResolvedValue([]);
+      vi.spyOn(api, 'fetchCohorts').mockResolvedValue([]);
+      vi.spyOn(api, 'fetchVenues').mockResolvedValue([
+        { _id: 'v1', name: 'Turing Hall', code: 'LH-101', capacity: 80, venueTypeId: 'vt1', isSpare: false },
+      ]);
+      vi.spyOn(api, 'fetchVenueTypes').mockResolvedValue([
+        { _id: 'vt1', name: 'Lecture Hall', code: 'LH' },
+      ]);
+      vi.spyOn(api, 'fetchEducators').mockResolvedValue([]);
+      vi.spyOn(api, 'fetchUsers').mockResolvedValue([]);
+
+      const createSpy = vi.spyOn(api, 'createVenueApi').mockResolvedValue({
+        _id: 'v_spare_1',
+        code: 'SPARE-101',
+        name: 'Overflow Seminar Hall',
+        capacity: 90,
+        venueTypeId: 'vt1',
+        isSpare: true,
+      });
+      const updateSpy = vi.spyOn(api, 'updateVenueApi').mockResolvedValue({
+        _id: 'v1',
+        code: 'LH-101',
+        name: 'Turing Hall',
+        capacity: 80,
+        venueTypeId: 'vt1',
+        isSpare: true,
+      });
+
+      renderSettings();
+
+      await waitFor(() => {
+        expect(screen.getByRole('tab', { name: /Venues/i })).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('tab', { name: /Venues/i }));
+      expect(screen.getByText(/Spare \/ Backup Venues/i)).toBeInTheDocument();
+
+      // Open Add Spare Venue form (pre-checked as spare)
+      fireEvent.click(screen.getByRole('button', { name: /Add Spare Venue/i }));
+      fireEvent.change(screen.getByLabelText(/Venue Code \*/i), { target: { value: 'SPARE-101' } });
+      fireEvent.change(screen.getByLabelText(/Venue Name \*/i), { target: { value: 'Overflow Seminar Hall' } });
+      fireEvent.click(screen.getByRole('button', { name: /Save Venue/i }));
+
+      await waitFor(() => {
+        expect(createSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            code: 'SPARE-101',
+            name: 'Overflow Seminar Hall',
+            isSpare: true,
+          })
+        );
+        expect(screen.getByText('SPARE-101')).toBeInTheDocument();
+      });
+
+      // Toggle existing LH-101 from Primary -> Spare / Backup
+      const toggleBtn = screen.getByRole('button', { name: /Toggle spare status for LH-101/i });
+      fireEvent.click(toggleBtn);
+      await waitFor(() => {
+        expect(updateSpy).toHaveBeenCalledWith('v1', { isSpare: true });
+      });
+    });
+
     it('submits user invitation form and updates list', async () => {
       vi.spyOn(api, 'fetchInstitution').mockResolvedValue({ id: 'inst_1', name: 'Apex', code: 'AIT' });
       vi.spyOn(api, 'fetchDepartments').mockResolvedValue([]);
@@ -1011,6 +1076,266 @@ describe('Workspace Rewire & Dynamic Dimension Grid Suite', () => {
       await waitFor(() => {
         expect(screen.getByText(/Active Rules:/i)).toBeInTheDocument();
         expect(screen.queryByText('CS304')).not.toBeInTheDocument();
+      });
+    });
+
+    it('supports interactive Educator/Venue/Day/Period selection, spare relocation badge, and 422 diagnostic alert', async () => {
+      const nonDemoInst = {
+        id: 'inst_interactive_1',
+        name: 'SISTec Research Campus',
+        code: 'SISTEC-R',
+        isDemo: false,
+        timeConfig: {
+          days: [1, 2, 3, 4, 5, 6],
+          dayStart: '09:35',
+          slotMinutes: 60,
+          slotsPerDay: 6,
+          breaks: [{ afterSlot: 4, minutes: 35, label: 'Lunch' }],
+        },
+      };
+
+      vi.spyOn(api, 'fetchInstitution').mockResolvedValue(nonDemoInst);
+      vi.spyOn(api, 'fetchCohorts').mockResolvedValue([
+        {
+          _id: 'coh_1',
+          name: 'V-SEM-CSE-1',
+          code: 'V-SEM-CSE-1',
+          departmentId: { name: 'CSE', code: 'CSE' },
+          semester: 5,
+          academicYear: 2026,
+          headcount: 55,
+          baseVenueId: { code: 'ROOM-212', name: 'Room 212' },
+        },
+      ] as any);
+      vi.spyOn(api, 'fetchEducators').mockResolvedValue([
+        { _id: 'edu_bb', employeeCode: 'FAC-BB', name: 'Bhavna Bajpai' },
+        { _id: 'edu_hy', employeeCode: 'FAC-HY', name: 'Himanshu Yadav' },
+      ] as any);
+      vi.spyOn(api, 'fetchVenues').mockResolvedValue([
+        { _id: 'ven_212', code: 'ROOM-212', name: 'Classroom 212', capacity: 60, isSpare: false },
+        { _id: 'ven_lab8', code: 'LAB-8', name: 'AI Compute Lab 8', capacity: 40, isSpare: false },
+        { _id: 'ven_spare', code: 'ROOM-213', name: 'Emergency Backup Hall', capacity: 70, isSpare: true },
+      ] as any);
+      vi.spyOn(api, 'fetchTimetables').mockResolvedValue([
+        {
+          _id: 'tt_int_1',
+          status: 'PUBLISHED',
+          sessions: [
+            {
+              _id: 's1',
+              courseCode: 'CS-502',
+              courseName: 'DBMS',
+              educatorCode: 'FAC-HY',
+              educatorName: 'Himanshu Yadav',
+              venueCode: 'LAB-8',
+              venueName: 'AI Compute Lab 8',
+              cohortId: 'coh_1',
+              cohortCode: 'V-SEM-CSE-1',
+              day: 1,
+              slot: 0,
+              duration: 1,
+              sessionType: 'PRACTICAL',
+            },
+            {
+              _id: 's2',
+              courseCode: 'CS-503',
+              courseName: 'OS',
+              educatorCode: 'FAC-BB',
+              educatorName: 'Bhavna Bajpai',
+              venueCode: 'ROOM-212',
+              venueName: 'Classroom 212',
+              cohortId: 'coh_1',
+              cohortCode: 'V-SEM-CSE-1',
+              day: 3,
+              slot: 2,
+              duration: 1,
+              sessionType: 'LECTURE',
+            },
+          ],
+        },
+      ]);
+      vi.spyOn(api, 'fetchRules').mockResolvedValue([]);
+
+      const disruptSpy = vi.spyOn(api, 'disruptTimetableApi').mockImplementation(
+        async (_ttId, payload) => {
+          if (payload.scenario === 'FACULTY_ABSENCE') {
+            return {
+              success: true,
+              dryRun: payload.dryRun,
+              message: 'Disruption resolved',
+              affectedCount: 1,
+              reassignedCount: 1,
+              retainedPercentage: 100,
+              reassignments: [
+                {
+                  sessionId: 's2',
+                  cohortName: 'V-SEM-CSE-1',
+                  courseCode: 'CS-503',
+                  dayOfWeek: payload.day,
+                  slotIndex: payload.slot ?? 2,
+                  replacementEducatorName: 'Himanshu Yadav',
+                },
+              ],
+              timetable: {
+                _id: 'tt_int_1',
+                sessions: [
+                  {
+                    _id: 's1',
+                    courseCode: 'CS-502',
+                    courseName: 'DBMS',
+                    educatorCode: 'FAC-HY',
+                    educatorName: 'Himanshu Yadav',
+                    venueCode: 'LAB-8',
+                    venueName: 'AI Compute Lab 8',
+                    cohortId: 'coh_1',
+                    cohortCode: 'V-SEM-CSE-1',
+                    day: 1,
+                    slot: 0,
+                    duration: 1,
+                    sessionType: 'PRACTICAL',
+                  },
+                  {
+                    _id: 's2',
+                    courseCode: 'CS-503',
+                    courseName: 'OS',
+                    educatorCode: 'FAC-HY',
+                    educatorName: 'Himanshu Yadav',
+                    venueCode: 'ROOM-212',
+                    venueName: 'Classroom 212',
+                    cohortId: 'coh_1',
+                    cohortCode: 'V-SEM-CSE-1',
+                    day: 3,
+                    slot: 2,
+                    duration: 1,
+                    sessionType: 'LECTURE',
+                  },
+                ],
+              },
+            };
+          }
+          if (payload.day === 4) {
+            throw new api.ApiError({
+              status: 422,
+              title: 'Disruption Recovery Infeasible',
+              detail: 'No available alternative or spare venue matching facility type and capacity',
+              unresolvedSessions: [
+                {
+                  sessionId: 's1',
+                  courseCode: 'CS-502',
+                  dayOfWeek: 4,
+                  slotIndex: 0,
+                  reason: 'All labs occupied',
+                },
+              ],
+            });
+          }
+          return {
+            success: true,
+            dryRun: payload.dryRun,
+            message: 'Relocated to spare venue',
+            affectedCount: 1,
+            reassignedCount: 1,
+            retainedPercentage: 100,
+            reassignments: [
+              {
+                sessionId: 's2',
+                cohortName: 'V-SEM-CSE-1',
+                courseCode: 'CS-503',
+                dayOfWeek: payload.day,
+                slotIndex: payload.slot ?? 2,
+                replacementVenueCode: 'ROOM-213',
+                replacementVenueName: 'Emergency Backup Hall',
+                replacementVenueIsSpare: true,
+              },
+            ],
+            timetable: {
+              _id: 'tt_int_1',
+              sessions: [],
+            },
+          };
+        }
+      );
+
+      renderWorkspace({ institution: nonDemoInst as any });
+
+      await waitFor(() => {
+        expect(screen.getByText(/1 Spare Backup Ready/i)).toBeInTheDocument();
+      });
+
+      // 1. Select custom Educator (Bhavna Bajpai), Wednesday (Day 3), Period 3 (slot 2)
+      fireEvent.change(screen.getByLabelText(/^Educator$/i), { target: { value: 'FAC-BB' } });
+      fireEvent.change(screen.getAllByLabelText(/^Day$/i)[0], { target: { value: '3' } });
+      fireEvent.change(screen.getAllByLabelText(/^Period Scope$/i)[0], { target: { value: '2' } });
+
+      fireEvent.click(
+        screen.getByRole('button', { name: /Simulate Educator Absence.*Bhavna Bajpai, Wed, P3/i })
+      );
+
+      await waitFor(() => {
+        expect(disruptSpy).toHaveBeenCalledWith(
+          'tt_int_1',
+          expect.objectContaining({
+            scenario: 'FACULTY_ABSENCE',
+            educatorId: 'edu_bb',
+            day: 3,
+            slot: 2,
+            dryRun: true,
+          })
+        );
+        expect(screen.getByRole('region', { name: /Recovery Plan Telemetry/i })).toBeInTheDocument();
+      });
+
+      // Apply commits with dryRun: false
+      fireEvent.click(screen.getByRole('button', { name: /Apply Recovery Plan/i }));
+      await waitFor(() => {
+        expect(disruptSpy).toHaveBeenCalledWith(
+          'tt_int_1',
+          expect.objectContaining({
+            scenario: 'FACULTY_ABSENCE',
+            educatorId: 'edu_bb',
+            day: 3,
+            slot: 2,
+            dryRun: false,
+          })
+        );
+        expect(screen.queryByRole('button', { name: /Apply Recovery Plan/i })).not.toBeInTheDocument();
+      });
+
+      // 2. Select custom Venue (ROOM-212), Wednesday (Day 3), Period 3 (slot 2) -> sees SPARE badge
+      fireEvent.change(screen.getByLabelText(/^Venue$/i), { target: { value: 'ROOM-212' } });
+      fireEvent.change(screen.getAllByLabelText(/^Day$/i)[1], { target: { value: '3' } });
+      fireEvent.change(screen.getAllByLabelText(/^Period Scope$/i)[1], { target: { value: '2' } });
+
+      fireEvent.click(
+        screen.getByRole('button', { name: /Simulate Venue Maintenance.*ROOM-212, Wed, P3/i })
+      );
+
+      await waitFor(() => {
+        expect(disruptSpy).toHaveBeenCalledWith(
+          'tt_int_1',
+          expect.objectContaining({
+            scenario: 'VENUE_UNAVAILABLE',
+            venueId: 'ven_212',
+            day: 3,
+            slot: 2,
+            dryRun: true,
+          })
+        );
+        const telemetry = screen.getByRole('region', { name: /Recovery Plan Telemetry/i });
+        expect(telemetry).toHaveTextContent(/ROOM-213/);
+        expect(telemetry).toHaveTextContent(/SPARE/);
+      });
+
+      // 3. Switching Venue Maintenance Day to Thursday (4) triggers 422 diagnostic alert instead of fake fallback
+      fireEvent.change(screen.getAllByLabelText(/^Day$/i)[1], { target: { value: '4' } });
+      fireEvent.click(
+        screen.getByRole('button', { name: /Simulate Venue Maintenance.*ROOM-212, Thu, P3/i })
+      );
+
+      await waitFor(() => {
+        const alert = screen.getByRole('alert');
+        expect(alert).toHaveTextContent(/Recovery Infeasible/i);
+        expect(alert).toHaveTextContent(/All labs occupied/i);
       });
     });
   });

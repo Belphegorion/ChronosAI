@@ -23,7 +23,7 @@ export interface RowError {
 }
 
 const TEMPLATES: Record<string, string> = {
-  venues: `Code,Name,Building,Floor,Capacity,VenueType,EquipmentTags\nLH-101,Alan Turing Auditorium,Aryabhata Block,1,80,LECTURE_HALL,PROJECTOR;SMART_BOARD\nLH-102,Ada Lovelace Hall,Aryabhata Block,1,75,LECTURE_HALL,PROJECTOR\nLAB-AI,AI & High Performance Computing Lab,Ramanujan Block,2,40,COMPUTER_LAB,GPU_CLUSTER;WORKSTATIONS\nLAB-SYS,Systems & Operating Systems Lab,Ramanujan Block,2,35,COMPUTER_LAB,WORKSTATIONS\n`,
+  venues: `Code,Name,Building,Floor,Capacity,VenueType,EquipmentTags,IsSpare\nLH-101,Alan Turing Auditorium,Aryabhata Block,1,80,LECTURE_HALL,PROJECTOR;SMART_BOARD,false\nLH-102,Ada Lovelace Hall,Aryabhata Block,1,75,LECTURE_HALL,PROJECTOR,false\nLH-SPARE,Backup Lecture Hall,Aryabhata Block,1,80,LECTURE_HALL,PROJECTOR,true\nLAB-AI,AI & High Performance Computing Lab,Ramanujan Block,2,40,COMPUTER_LAB,GPU_CLUSTER;WORKSTATIONS,false\nLAB-SYS,Systems & Operating Systems Lab,Ramanujan Block,2,35,COMPUTER_LAB,WORKSTATIONS,false\n`,
   educators: `EmployeeCode,Name,Email,DepartmentCode,MaxHoursPerDay,MaxHoursPerWeek,QualifiedCourses\nEMP-101,Prof. A. Rao,a.rao@apextech.edu,CSE,4,16,CS301;CS306\nEMP-102,Dr. Meenakshi Sundaram,m.sundaram@apextech.edu,CSE,4,18,CS302;CS392\nEMP-103,Prof. Neha Sharma,n.sharma@apextech.edu,CSE,3,14,CS303;CS393\nEMP-104,Dr. Vikram Kapoor,v.kapoor@apextech.edu,CSE,4,18,CS304;CS391\n`,
   courses: `Code,Name,DepartmentCode,Type,LectureHours,TutorialHours,PracticalHours,RequiredVenueTypeCode\nCS301,Design & Analysis of Algorithms,CSE,THEORY,3,1,0,LECTURE_HALL\nCS302,Operating Systems,CSE,THEORY,3,1,0,LECTURE_HALL\nCS391,Algorithms Laboratory,CSE,LAB,0,0,2,COMPUTER_LAB\nCS393,Operating Systems Laboratory,CSE,LAB,0,0,2,COMPUTER_LAB\n`,
   offerings: `CourseCode,CohortCode,EducatorCode,SessionsPerWeek,DurationSlots,RequiredVenueType,PinnedVenueCode\nCS301,CSE-3A,EMP-101,4,1,LECTURE_HALL,LH-101\nCS302,CSE-3A,EMP-102,4,1,LECTURE_HALL,LH-101\nCS391,CSE-3A,EMP-104,1,2,COMPUTER_LAB,LAB-AI\nCS393,CSE-3A,EMP-103,1,2,COMPUTER_LAB,LAB-SYS\n`,
@@ -227,6 +227,7 @@ async function processVenuesCSV(
     const capacityStr = getField(data, 'Capacity', 'capacity').trim();
     const venueTypeCode = getField(data, 'VenueType', 'venueType', 'type').trim().toUpperCase();
     const equipmentStr = getField(data, 'EquipmentTags', 'equipmentTags', 'equipment').trim();
+    const isSpareStr = getField(data, 'IsSpare', 'isSpare', 'Spare', 'spare').trim().toLowerCase();
 
     if (!code) {
       errors.push({ row: line, field: 'code', value: code, reason: 'Venue code is required' });
@@ -260,9 +261,27 @@ async function processVenuesCSV(
       errors.push({ row: line, field: 'venueType', value: venueTypeCode, reason: `VenueType '${venueTypeCode}' not found` });
     }
 
+    let isSpare = false;
+    let isSpareValid = true;
+    if (isSpareStr) {
+      if (['true', '1', 'yes', 'y', 'spare'].includes(isSpareStr)) {
+        isSpare = true;
+      } else if (['false', '0', 'no', 'n'].includes(isSpareStr)) {
+        isSpare = false;
+      } else {
+        isSpareValid = false;
+        errors.push({
+          row: line,
+          field: 'isSpare',
+          value: isSpareStr,
+          reason: 'IsSpare must be true/false (or yes/no)',
+        });
+      }
+    }
+
     const equipmentTags = equipmentStr ? equipmentStr.split(';').map((t) => t.trim()).filter(Boolean) : [];
 
-    if (venueType && !isNaN(capacity) && capacity >= 1 && code && name && building) {
+    if (venueType && !isNaN(capacity) && capacity >= 1 && !isNaN(floor) && code && name && building && isSpareValid) {
       docsToInsert.push({
         code,
         name,
@@ -271,6 +290,7 @@ async function processVenuesCSV(
         capacity,
         venueTypeId: venueType._id,
         equipmentTags,
+        isSpare,
         unavailableSlots: [],
       });
     }

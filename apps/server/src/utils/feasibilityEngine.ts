@@ -213,7 +213,7 @@ export async function runFeasibilityCheck(institutionId: string | Types.ObjectId
   // --- Formula 3: Specialized Venue Type Sufficiency Bound ---
   const venuesByType = new Map<string, typeof venues>();
   for (const v of venues) {
-    const vtKey = v.venueTypeId.toString();
+    const vtKey = (v.venueTypeId?._id ?? v.venueTypeId)?.toString() || '';
     if (!venuesByType.has(vtKey)) {
       venuesByType.set(vtKey, []);
     }
@@ -238,6 +238,19 @@ export async function runFeasibilityCheck(institutionId: string | Types.ObjectId
       const unavail = v.unavailableSlots?.length || 0;
       return sum + Math.max(0, usableSlotsPerWeek - unavail);
     }, 0);
+    const hasSpare = typeVenues.some((v) => v.isSpare);
+    const primarySupplySlots = typeVenues
+      .filter((v) => !v.isSpare)
+      .reduce((sum, v) => {
+        const unavail = v.unavailableSlots?.length || 0;
+        return sum + Math.max(0, usableSlotsPerWeek - unavail);
+      }, 0);
+
+    if (hasSpare && demandSlots <= supplySlots && demandSlots > primarySupplySlots) {
+      warnings.push(
+        `Facility ${venueType.name}: primary venue capacity (${primarySupplySlots}h) is below demand (${demandSlots}h); solver will utilize designated spare/backup venues for overflow.`
+      );
+    }
 
     if (demandSlots > supplySlots) {
       const deficit = demandSlots - supplySlots;

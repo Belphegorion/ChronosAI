@@ -330,6 +330,54 @@ describe('Academic CRUD & Tenant Isolation (/api/*)', () => {
       expect(invalidSlotVenue.status).toBe(422);
     });
 
+    it('creates, updates, and validates isSpare flag on Venues without resetting omitted fields', async () => {
+      const vtRes = await request(app)
+        .post('/api/venue-types')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ code: 'SPARE_TEST_LH', name: 'Spare Test Lecture Hall', isSpecialized: false });
+      const venueTypeId = vtRes.body._id;
+
+      // Default isSpare is false when omitted; explicit true is persisted
+      const spareRes = await request(app)
+        .post('/api/venues')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          code: 'LH-SPARE-1',
+          name: 'Overflow Standby Hall',
+          building: 'Backup Block',
+          floor: 2,
+          capacity: 90,
+          venueTypeId,
+          isSpare: true,
+        });
+      expect(spareRes.status).toBe(201);
+      expect(spareRes.body.isSpare).toBe(true);
+
+      // Updating an unrelated field via PUT must preserve isSpare=true
+      const renameRes = await request(app)
+        .put(`/api/venues/${spareRes.body._id}`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ name: 'Renamed Overflow Standby Hall' });
+      expect(renameRes.status).toBe(200);
+      expect(renameRes.body.name).toBe('Renamed Overflow Standby Hall');
+      expect(renameRes.body.isSpare).toBe(true);
+
+      // Invalid non-boolean isSpare on PUT returns 422
+      const invalidToggle = await request(app)
+        .put(`/api/venues/${spareRes.body._id}`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ isSpare: 'not-a-boolean' });
+      expect(invalidToggle.status).toBe(422);
+
+      // Valid boolean toggle to false persists
+      const toggleFalse = await request(app)
+        .put(`/api/venues/${spareRes.body._id}`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ isSpare: false });
+      expect(toggleFalse.status).toBe(200);
+      expect(toggleFalse.body.isSpare).toBe(false);
+    });
+
     it('validates break straddling on CourseOffering session duration', async () => {
       // Setup Dept, Program, Cohort, Educator, VenueType, Course
       const dept = (await request(app).post('/api/departments').set('Authorization', `Bearer ${tokenA}`).send({ name: 'CS', code: 'CS' })).body;

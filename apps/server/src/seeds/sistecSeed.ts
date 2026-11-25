@@ -262,12 +262,13 @@ export async function seedSistecShowcase(options?: {
     await Venue.create({
       institutionId,
       code: 'ROOM-213',
-      name: 'Room No-213 (Lecture Classroom)',
+      name: 'Room No-213 (Backup Lecture Classroom)',
       building: 'Main Academic Block',
       floor: 2,
       capacity: 70,
       venueTypeId: vtLecture._id,
       equipmentTags: ['Projector'],
+      isSpare: true,
     });
 
     // 7. Cohorts (Sections)

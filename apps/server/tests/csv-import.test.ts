@@ -226,6 +226,39 @@ LH-101,Duplicate Auditorium,Aryabhata Block,1,80,LECTURE_HALL,PROJECTOR`;
       expect(dupErr.row).toBe(3);
       expect(dupErr.reason).toContain('Duplicate venue code within uploaded batch');
     });
+
+    it('imports optional IsSpare column and rejects invalid IsSpare values', async () => {
+      const spareCsv = `Code,Name,Building,Floor,Capacity,VenueType,EquipmentTags,IsSpare
+LH-105,Regular Hall,Main,1,70,LECTURE_HALL,PROJECTOR,false
+LH-SPARE,Backup Hall,Annex,1,75,LECTURE_HALL,PROJECTOR,true`;
+
+      const okRes = await request(app)
+        .post('/api/import/csv/venues')
+        .set('Authorization', `Bearer ${token}`)
+        .attach('file', Buffer.from(spareCsv), 'venues-spare.csv');
+
+      expect(okRes.status).toBe(200);
+      expect(okRes.body.insertedRows).toBe(2);
+
+      const regular = await Venue.findOne({ code: 'LH-105' }).setOptions({ skipTenantScoping: true });
+      const spare = await Venue.findOne({ code: 'LH-SPARE' }).setOptions({ skipTenantScoping: true });
+      expect(regular?.isSpare).toBe(false);
+      expect(spare?.isSpare).toBe(true);
+
+      const badSpareCsv = `Code,Name,Building,Floor,Capacity,VenueType,EquipmentTags,IsSpare
+LH-BAD,Invalid Flag Hall,Main,1,60,LECTURE_HALL,PROJECTOR,MAYBE`;
+
+      const badRes = await request(app)
+        .post('/api/import/csv/venues')
+        .set('Authorization', `Bearer ${token}`)
+        .attach('file', Buffer.from(badSpareCsv), 'venues-bad-spare.csv');
+
+      expect(badRes.status).toBe(400);
+      expect(badRes.body.insertedRows).toBe(0);
+      const spareErr = badRes.body.errors.find((e: any) => e.field === 'isSpare');
+      expect(spareErr).toBeDefined();
+      expect(spareErr.row).toBe(2);
+    });
   });
 
   describe('Full Relational CSV Import Pipeline (Educators, Courses, Cohorts, Offerings)', () => {

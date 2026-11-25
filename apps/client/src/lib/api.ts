@@ -223,11 +223,32 @@ export async function createVenueApi(data: {
   floor: number;
   capacity: number;
   venueTypeId: string;
+  isSpare?: boolean;
   equipmentTags?: string[];
   unavailableSlots?: Array<{ day: number; slot: number }>;
 }) {
   return request<any>('/api/venues', {
     method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateVenueApi(
+  id: string,
+  data: {
+    code?: string;
+    name?: string;
+    building?: string;
+    floor?: number;
+    capacity?: number;
+    venueTypeId?: string;
+    isSpare?: boolean;
+    equipmentTags?: string[];
+    unavailableSlots?: Array<{ day: number; slot: number }>;
+  }
+) {
+  return request<any>(`/api/venues/${id}`, {
+    method: 'PUT',
     body: JSON.stringify(data),
   });
 }
@@ -519,25 +540,45 @@ export async function disruptTimetableApi(
     educatorId?: string;
     venueId?: string;
     day: number;
+    slot?: number;
+    dryRun?: boolean;
     reason?: string;
   }
 ) {
   return request<{
     success: boolean;
+    dryRun?: boolean;
     message: string;
     affectedCount: number;
     reassignedCount: number;
     retainedPercentage: number;
+    unresolvedSessions?: Array<{
+      sessionId: string;
+      courseCode?: string;
+      cohortName?: string;
+      dayOfWeek: number;
+      slotIndex: number;
+      reason?: string;
+    }>;
     reassignments: Array<{
       sessionId: string;
       cohortName: string;
       courseCode: string;
       dayOfWeek: number;
       slotIndex: number;
+      duration?: number;
+      type?: string;
       originalEducatorId?: string;
+      originalEducatorName?: string;
       replacementEducatorId?: string;
+      replacementEducatorName?: string;
+      replacementEducatorCode?: string;
       originalVenueId?: string;
+      originalVenueCode?: string;
       replacementVenueId?: string;
+      replacementVenueCode?: string;
+      replacementVenueName?: string;
+      replacementVenueIsSpare?: boolean;
       reason?: string;
     }>;
     timetable: any;

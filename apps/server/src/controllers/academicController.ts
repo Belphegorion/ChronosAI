@@ -891,6 +891,17 @@ export const updateVenue = async (req: Request, res: Response) => {
     }
   }
 
+  if (req.body.isSpare !== undefined && typeof req.body.isSpare !== 'boolean') {
+    res.status(422).json({
+      type: 'https://chronosai.internal/errors/validation-failed',
+      title: 'Validation Failed',
+      status: 422,
+      detail: 'isSpare must be a boolean',
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
   Object.assign(item, req.body);
   await item.save();
   res.status(200).json(item);

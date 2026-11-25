@@ -31,6 +31,7 @@ export const VenueSchema = z.object({
   capacity: z.number().int().min(1, 'Capacity must be at least 1 seat (negative or zero capacity is invalid)').max(5000, 'Capacity cannot exceed 5000'),
   venueTypeId: z.string().min(1, 'venueTypeId is required'),
   equipmentTags: z.array(z.string().trim()).default([]),
+  isSpare: z.boolean().default(false),
   unavailableSlots: z.array(UnavailableSlotSchema).default([]),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),

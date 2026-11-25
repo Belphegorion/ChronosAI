@@ -74,6 +74,7 @@ class Venue(BaseModel):
     code: str
     capacity: int = Field(gt=0)
     venueTypeId: str
+    isSpare: bool = False
     unavailableSlots: List[UnavailableSlot] = Field(default_factory=list)
 
 

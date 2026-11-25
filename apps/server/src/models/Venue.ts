@@ -15,6 +15,7 @@ export interface IVenueDocument extends Document {
   capacity: number;
   venueTypeId: Types.ObjectId;
   equipmentTags: string[];
+  isSpare: boolean;
   unavailableSlots: IVenueUnavailableSlot[];
   createdAt: Date;
   updatedAt: Date;
@@ -71,6 +72,11 @@ export const VenueSchema = new Schema<IVenueDocument>(
     equipmentTags: {
       type: [String],
       default: [],
+    },
+    isSpare: {
+      type: Boolean,
+      default: false,
+      index: true,
     },
     unavailableSlots: {
       type: [UnavailableSlotSchema],

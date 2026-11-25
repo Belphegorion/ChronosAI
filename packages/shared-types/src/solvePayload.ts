@@ -37,6 +37,7 @@ export const SolveRequestPayloadSchema = z.object({
     code: z.string().min(1),
     capacity: z.number().int().positive(),
     venueTypeId: z.string().min(1),
+    isSpare: z.boolean().default(false),
     unavailableSlots: z.array(UnavailableSlotSchema).default([]),
   })),
   courses: z.array(z.object({

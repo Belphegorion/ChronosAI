@@ -30,13 +30,17 @@ import {
   publishTimetableApi,
   triggerSolveApi,
   fetchRules,
+  fetchEducators,
+  fetchVenues,
   purgeDemoApi,
   disruptTimetableApi,
+  ApiError,
 } from '../lib/api';
 import {
   Sparkles,
   Calendar,
   Layers,
+  Shield,
   ShieldCheck,
   Sliders,
   Loader2,
@@ -49,12 +53,24 @@ import {
   Trash2,
 } from 'lucide-react';
 
+interface DisruptionRequestPayload {
+  scenario: 'FACULTY_ABSENCE' | 'VENUE_UNAVAILABLE';
+  educatorId?: string;
+  venueId?: string;
+  day: number;
+  slot?: number;
+  reason?: string;
+}
+
 interface DisruptionProposal {
   scenario: 'FACULTY_ABSENCE' | 'VENUE_UNAVAILABLE';
   targetName: string;
+  day: number;
+  slot: number | null;
   affectedCount: number;
   reassignedCount: number;
   retainedPercentage: number;
+  requestPayload: DisruptionRequestPayload;
   reassignments: Array<{
     sessionId: string;
     cohortName?: string;
@@ -63,6 +79,8 @@ interface DisruptionProposal {
     courseName?: string;
     dayOfWeek?: number;
     slotIndex?: number;
+    duration?: number;
+    type?: string;
     originalEducatorId?: string;
     originalEducatorName?: string;
     replacementEducatorId?: string;
@@ -74,6 +92,7 @@ interface DisruptionProposal {
     replacementVenueId?: string;
     replacementVenueCode?: string;
     replacementVenueName?: string;
+    replacementVenueIsSpare?: boolean;
     reason?: string;
   }>;
   newSessions: Session[];
@@ -88,6 +107,56 @@ const DAY_SHORT_NAMES: Record<number, string> = {
   6: 'Sat',
   7: 'Sun',
 };
+
+const DAY_FULL_NAMES: Record<number, string> = {
+  1: 'Monday',
+  2: 'Tuesday',
+  3: 'Wednesday',
+  4: 'Thursday',
+  5: 'Friday',
+  6: 'Saturday',
+  7: 'Sunday',
+};
+
+function buildPeriodOptions(timeConfig?: any): Array<{ index: number; label: string }> {
+  const slotsPerDay = Number(timeConfig?.slotsPerDay) > 0 ? Number(timeConfig.slotsPerDay) : 7;
+  const slotMinutes = Number(timeConfig?.slotMinutes) > 0 ? Number(timeConfig.slotMinutes) : 60;
+  const dayStart = timeConfig?.dayStart || '09:00';
+  const breaks = Array.isArray(timeConfig?.breaks) ? timeConfig.breaks : [];
+
+  const [startH, startM] = String(dayStart)
+    .split(':')
+    .map((v) => parseInt(v, 10) || 0);
+  let currentMins = startH * 60 + startM;
+
+  for (const b of breaks) {
+    if (Number(b.afterSlot) === 0 && Number(b.minutes) > 0) {
+      currentMins += Number(b.minutes);
+    }
+  }
+
+  const fmt = (mins: number) => {
+    const h = Math.floor(mins / 60) % 24;
+    const m = mins % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  };
+
+  const options: Array<{ index: number; label: string }> = [];
+  for (let s = 1; s <= slotsPerDay; s++) {
+    const startStr = fmt(currentMins);
+    currentMins += slotMinutes;
+    const endStr = fmt(currentMins);
+    options.push({
+      index: s - 1,
+      label: `P${s} (${startStr}–${endStr})`,
+    });
+    const matchedBreak = breaks.find((b: any) => Number(b.afterSlot) === s);
+    if (matchedBreak && Number(matchedBreak.minutes) > 0) {
+      currentMins += Number(matchedBreak.minutes);
+    }
+  }
+  return options;
+}
 
 function hasPopulatedSessionRefs(timetableDoc: any): boolean {
   if (!Array.isArray(timetableDoc?.sessions) || timetableDoc.sessions.length === 0) {
@@ -120,7 +189,17 @@ export const WorkspacePage: React.FC = () => {
   // Demo Sandbox & Disruption Engine states
   const [isClearingSandbox, setIsClearingSandbox] = useState(false);
   const [isDisrupting, setIsDisrupting] = useState(false);
+  const [isApplyingRecovery, setIsApplyingRecovery] = useState(false);
   const [disruptionProposal, setDisruptionProposal] = useState<DisruptionProposal | null>(null);
+  const [disruptionError, setDisruptionError] = useState<string | null>(null);
+  const [institutionEducators, setInstitutionEducators] = useState<any[]>([]);
+  const [institutionVenues, setInstitutionVenues] = useState<any[]>([]);
+  const [selectedAbsenceEducatorId, setSelectedAbsenceEducatorId] = useState<string | null>(null);
+  const [selectedAbsenceDay, setSelectedAbsenceDay] = useState<number | null>(null);
+  const [absenceSlot, setAbsenceSlot] = useState<number | null>(null);
+  const [selectedMaintVenueId, setSelectedMaintVenueId] = useState<string | null>(null);
+  const [selectedMaintDay, setSelectedMaintDay] = useState<number | null>(null);
+  const [maintSlot, setMaintSlot] = useState<number | null>(null);
 
   const hasSchedule = timetables.length > 0 || sessions.length > 0;
 
@@ -173,12 +252,15 @@ export const WorkspacePage: React.FC = () => {
     async function loadWorkspaceData() {
       setIsLoading(true);
       try {
-        const [instRes, cohortsRes, timetablesRes, rulesRes] = await Promise.allSettled([
-          fetchInstitution(),
-          fetchCohorts(),
-          fetchTimetables(),
-          fetchRules(),
-        ]);
+        const [instRes, cohortsRes, timetablesRes, rulesRes, educatorsRes, venuesRes] =
+          await Promise.allSettled([
+            fetchInstitution(),
+            fetchCohorts(),
+            fetchTimetables(),
+            fetchRules(),
+            fetchEducators(),
+            fetchVenues(),
+          ]);
 
         if (!isMounted) return;
 
@@ -187,6 +269,14 @@ export const WorkspacePage: React.FC = () => {
         if (instRes.status === 'fulfilled' && instRes.value) {
           activeInst = instRes.value;
           setInstitution(instRes.value);
+        }
+
+        // Store full tenant educator & venue catalogs (including unscheduled spare venues)
+        if (educatorsRes.status === 'fulfilled' && Array.isArray(educatorsRes.value)) {
+          setInstitutionEducators(educatorsRes.value);
+        }
+        if (venuesRes.status === 'fulfilled' && Array.isArray(venuesRes.value)) {
+          setInstitutionVenues(venuesRes.value);
         }
 
         // 2. Cohorts
@@ -436,9 +526,240 @@ export const WorkspacePage: React.FC = () => {
     return { educator, venue };
   }, [sessions]);
 
+  const configuredDays = useMemo(() => {
+    const daysFromConfig: number[] =
+      Array.isArray(institution?.timeConfig?.days) && institution.timeConfig.days.length > 0
+        ? institution.timeConfig.days.map((d: any) => Number(d)).filter((d: number) => d >= 1 && d <= 7)
+        : [1, 2, 3, 4, 5];
+    const daysFromSessions = sessions.map((s) => Number(s.day)).filter((d) => d >= 1 && d <= 7);
+    const merged = Array.from(new Set([...daysFromConfig, ...daysFromSessions])).sort((a, b) => a - b);
+    return merged.map((day) => ({
+      day,
+      short: DAY_SHORT_NAMES[day] || `D${day}`,
+      label: DAY_FULL_NAMES[day] || `Day ${day}`,
+    }));
+  }, [institution?.timeConfig?.days, sessions]);
+
+  const periodOptions = useMemo(
+    () => buildPeriodOptions(institution?.timeConfig),
+    [institution?.timeConfig]
+  );
+
+  const availableEducators = useMemo(() => {
+    const entries: Array<{
+      id: string;
+      apiId: string;
+      code: string;
+      name: string;
+      sessionCount: number;
+      matchTokens: string[];
+    }> = [];
+
+    const addOrMerge = (item: {
+      id: string;
+      apiId: string;
+      code: string;
+      name: string;
+      incrementSession?: boolean;
+      tokens: string[];
+    }) => {
+      const cleanTokens = Array.from(new Set(item.tokens.map((t) => String(t).trim()).filter(Boolean)));
+      const existing = entries.find((e) =>
+        e.matchTokens.some((t) => cleanTokens.includes(t))
+      );
+      if (existing) {
+        if (item.incrementSession) existing.sessionCount += 1;
+        if (!existing.code && item.code) existing.code = item.code;
+        if (existing.name === existing.code && item.name) existing.name = item.name;
+        if (existing.apiId === existing.id && item.apiId) existing.apiId = item.apiId;
+        existing.matchTokens = Array.from(new Set([...existing.matchTokens, ...cleanTokens]));
+      } else {
+        entries.push({
+          id: item.id,
+          apiId: item.apiId,
+          code: item.code,
+          name: item.name,
+          sessionCount: item.incrementSession ? 1 : 0,
+          matchTokens: cleanTokens,
+        });
+      }
+    };
+
+    for (const doc of institutionEducators) {
+      const docId = doc._id?.toString() || doc.id?.toString() || '';
+      const code = doc.employeeCode || docId;
+      const name = doc.name || code || 'Educator';
+      const key = code || docId;
+      if (!key) continue;
+      addOrMerge({
+        id: key,
+        apiId: docId || code,
+        code,
+        name,
+        incrementSession: false,
+        tokens: [docId, code, name],
+      });
+    }
+
+    for (const s of sessions) {
+      if (!s.educatorId && !s.educatorName) continue;
+      const key = s.educatorId || s.educatorName;
+      addOrMerge({
+        id: key,
+        apiId: key,
+        code: s.educatorId || '',
+        name: s.educatorName || s.educatorId || 'Educator',
+        incrementSession: true,
+        tokens: [s.educatorId, s.educatorName],
+      });
+    }
+
+    return entries.sort((a, b) => {
+      if ((a.sessionCount > 0) !== (b.sessionCount > 0)) return a.sessionCount > 0 ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+  }, [institutionEducators, sessions]);
+
+  const availableVenues = useMemo(() => {
+    const entries: Array<{
+      id: string;
+      apiId: string;
+      code: string;
+      name: string;
+      isSpare: boolean;
+      capacity: number;
+      venueTypeId: string;
+      sessionCount: number;
+      matchTokens: string[];
+    }> = [];
+
+    const addOrMerge = (item: {
+      id: string;
+      apiId: string;
+      code: string;
+      name: string;
+      isSpare: boolean;
+      capacity: number;
+      venueTypeId: string;
+      incrementSession?: boolean;
+      tokens: string[];
+    }) => {
+      const cleanTokens = Array.from(new Set(item.tokens.map((t) => String(t).trim()).filter(Boolean)));
+      const existing = entries.find((e) =>
+        e.matchTokens.some((t) => cleanTokens.includes(t))
+      );
+      if (existing) {
+        if (item.incrementSession) existing.sessionCount += 1;
+        if (!existing.code && item.code) existing.code = item.code;
+        if ((!existing.name || existing.name === existing.code) && item.name) existing.name = item.name;
+        if (item.isSpare) existing.isSpare = true;
+        if (item.capacity) existing.capacity = item.capacity;
+        if (item.venueTypeId) existing.venueTypeId = item.venueTypeId;
+        existing.matchTokens = Array.from(new Set([...existing.matchTokens, ...cleanTokens]));
+      } else {
+        entries.push({
+          id: item.id,
+          apiId: item.apiId,
+          code: item.code,
+          name: item.name,
+          isSpare: item.isSpare,
+          capacity: item.capacity,
+          venueTypeId: item.venueTypeId,
+          sessionCount: item.incrementSession ? 1 : 0,
+          matchTokens: cleanTokens,
+        });
+      }
+    };
+
+    for (const doc of institutionVenues) {
+      const docId = doc._id?.toString() || doc.id?.toString() || '';
+      const code = doc.code || docId;
+      const name = doc.name || code || 'Venue';
+      const key = code || docId;
+      if (!key) continue;
+      addOrMerge({
+        id: key,
+        apiId: docId || code,
+        code,
+        name,
+        isSpare: Boolean(doc.isSpare),
+        capacity: Number(doc.capacity) || 60,
+        venueTypeId: doc.venueTypeId?._id?.toString() || doc.venueTypeId?.toString() || '',
+        incrementSession: false,
+        tokens: [docId, code, name],
+      });
+    }
+
+    for (const s of sessions) {
+      if (!s.venueId && !s.venueName) continue;
+      const key = s.venueId || s.venueName;
+      addOrMerge({
+        id: key,
+        apiId: key,
+        code: s.venueId || '',
+        name: s.venueName || s.venueId || 'Venue',
+        isSpare: false,
+        capacity: 60,
+        venueTypeId: '',
+        incrementSession: true,
+        tokens: [s.venueId, s.venueName],
+      });
+    }
+
+    return entries.sort((a, b) => {
+      if (a.isSpare !== b.isSpare) return a.isSpare ? 1 : -1;
+      if ((a.sessionCount > 0) !== (b.sessionCount > 0)) return a.sessionCount > 0 ? -1 : 1;
+      return (a.code || a.name).localeCompare(b.code || b.name);
+    });
+  }, [institutionVenues, sessions]);
+
+  const spareVenues = useMemo(
+    () => availableVenues.filter((v) => v.isSpare),
+    [availableVenues]
+  );
+
+  // Synchronous derived defaults (eliminates useEffect lag on async schedule hydration)
+  const absenceEducatorId = selectedAbsenceEducatorId ?? disruptionTargets.educator.educatorId;
+  const absenceDay = selectedAbsenceDay ?? disruptionTargets.educator.day;
+  const maintVenueId = selectedMaintVenueId ?? disruptionTargets.venue.venueId;
+  const maintDay = selectedMaintDay ?? disruptionTargets.venue.day;
+
+  const selectedEducatorEntry = useMemo(
+    () =>
+      availableEducators.find(
+        (e) => e.id === absenceEducatorId || e.matchTokens.includes(absenceEducatorId)
+      ) || null,
+    [availableEducators, absenceEducatorId]
+  );
+
+  const selectedVenueEntry = useMemo(
+    () =>
+      availableVenues.find(
+        (v) => v.id === maintVenueId || v.matchTokens.includes(maintVenueId)
+      ) || null,
+    [availableVenues, maintVenueId]
+  );
+
+  const selectedEducatorLabel =
+    selectedEducatorEntry?.name ||
+    disruptionTargets.educator.educatorName;
+
+  const selectedVenueLabel =
+    selectedVenueEntry?.code ||
+    selectedVenueEntry?.name ||
+    disruptionTargets.venue.venueId;
+
   // Switch Timetable Version
   const handleSelectVersion = async (targetId: string) => {
     setSelectedTimetableId(targetId);
+    setSelectedAbsenceEducatorId(null);
+    setSelectedAbsenceDay(null);
+    setAbsenceSlot(null);
+    setSelectedMaintVenueId(null);
+    setSelectedMaintDay(null);
+    setMaintSlot(null);
+    setDisruptionProposal(null);
+    setDisruptionError(null);
     const cached = timetables.find((t) => (t._id?.toString() || t.id) === targetId);
 
     if (hasPopulatedSessionRefs(cached)) {
@@ -615,90 +936,152 @@ export const WorkspacePage: React.FC = () => {
 
   const handleSimulateDisruption = async (scenario: 'FACULTY_ABSENCE' | 'VENUE_UNAVAILABLE') => {
     setIsDisrupting(true);
+    setDisruptionError(null);
     try {
-      const eduTarget = disruptionTargets.educator;
-      const venueTarget = disruptionTargets.venue;
-      const payload =
+      const slotOccupied = (slotA: number, durA: number, slotB: number, durB: number) =>
+        slotA < slotB + durB && slotB < slotA + durA;
+      const matchesSelectedSlot = (s: Session, chosenSlot: number | null) => {
+        if (chosenSlot === null) return true;
+        const dur = s.duration || 1;
+        return chosenSlot >= s.startSlot && chosenSlot < s.startSlot + dur;
+      };
+
+      const targetDay = scenario === 'FACULTY_ABSENCE' ? absenceDay : maintDay;
+      const targetSlot = scenario === 'FACULTY_ABSENCE' ? absenceSlot : maintSlot;
+      const targetName =
+        scenario === 'FACULTY_ABSENCE' ? selectedEducatorLabel : selectedVenueLabel;
+
+      const requestPayload: DisruptionRequestPayload =
         scenario === 'FACULTY_ABSENCE'
           ? {
-              scenario: 'FACULTY_ABSENCE' as const,
-              educatorId: eduTarget.educatorId,
-              day: eduTarget.day,
-              reason: `Sudden medical leave - ${eduTarget.educatorName}`,
+              scenario: 'FACULTY_ABSENCE',
+              educatorId: selectedEducatorEntry?.apiId || absenceEducatorId,
+              day: absenceDay,
+              ...(absenceSlot !== null ? { slot: absenceSlot } : {}),
+              reason: `Sudden medical leave - ${selectedEducatorLabel}`,
             }
           : {
-              scenario: 'VENUE_UNAVAILABLE' as const,
-              venueId: venueTarget.venueId,
-              day: venueTarget.day,
-              reason: `Emergency maintenance - ${venueTarget.venueName}`,
+              scenario: 'VENUE_UNAVAILABLE',
+              venueId: selectedVenueEntry?.apiId || maintVenueId,
+              day: maintDay,
+              ...(maintSlot !== null ? { slot: maintSlot } : {}),
+              reason: `Emergency maintenance - ${selectedVenueLabel}`,
             };
 
       if (selectedTimetableId) {
         try {
-          const res = await disruptTimetableApi(selectedTimetableId, payload);
+          const res = await disruptTimetableApi(selectedTimetableId, {
+            ...requestPayload,
+            dryRun: true,
+          });
           if (res?.timetable) {
             const mappedNew = mapTimetableSessions(res.timetable, cohorts);
             setDisruptionProposal({
               scenario,
-              targetName: scenario === 'FACULTY_ABSENCE' ? eduTarget.educatorName : venueTarget.venueName,
+              targetName,
+              day: targetDay,
+              slot: targetSlot,
               affectedCount: res.affectedCount,
               reassignedCount: res.reassignedCount,
               retainedPercentage: res.retainedPercentage,
-              reassignments: res.reassignments,
+              requestPayload,
+              reassignments: res.reassignments || [],
               newSessions: mappedNew,
             });
             setNotification(
-              `Disruption simulated: ${res.affectedCount} sessions affected. Invariant satisfied (${res.retainedPercentage}% retained).`
+              res.affectedCount === 0
+                ? `No scheduled sessions found for ${targetName} on ${DAY_SHORT_NAMES[targetDay] || `Day ${targetDay}`}${targetSlot !== null ? ` P${targetSlot + 1}` : ''}.`
+                : `Disruption simulated: ${res.affectedCount} sessions affected. Invariant satisfied (${res.retainedPercentage}% retained).`
             );
             return;
           }
-        } catch (apiErr) {
+        } catch (apiErr: any) {
+          const status = apiErr instanceof ApiError ? apiErr.status : apiErr?.status;
+          if (status === 422 || status === 400 || status === 404) {
+            const firstUnresolved = apiErr?.problem?.unresolvedSessions?.[0];
+            const baseMsg =
+              apiErr?.message ||
+              apiErr?.problem?.detail ||
+              'Disruption recovery infeasible with current staffing/venue capacity.';
+            const detailedMsg = firstUnresolved?.reason
+              ? `${baseMsg} (${firstUnresolved.courseCode || 'Session'}: ${firstUnresolved.reason})`
+              : baseMsg;
+            setDisruptionProposal(null);
+            setDisruptionError(detailedMsg);
+            setNotification(`Disruption infeasible: ${detailedMsg}`);
+            return;
+          }
           console.warn('Backend disrupt API call failed, falling back to local simulation:', apiErr);
         }
       }
 
-      // Local fallback simulation (works offline and in tests)
+      // Local fallback simulation (offline / unpersisted demo sandbox)
       if (scenario === 'FACULTY_ABSENCE') {
-        if (!eduTarget.isDemoFallback) {
-          const slotOccupied = (slotA: number, durA: number, slotB: number, durB: number) =>
-            slotA < slotB + durB && slotB < slotA + durA;
+        const useLegacyKapoorFallback =
+          disruptionTargets.educator.isDemoFallback &&
+          absenceEducatorId === 'EMP-104' &&
+          absenceDay === 2 &&
+          absenceSlot === null;
+
+        if (!useLegacyKapoorFallback) {
+          const eduTokens = selectedEducatorEntry?.matchTokens || [absenceEducatorId];
           const affectedSessions = sessions.filter(
-            (s) => s.educatorId === eduTarget.educatorId && s.day === eduTarget.day
+            (s) =>
+              s.day === absenceDay &&
+              matchesSelectedSlot(s, absenceSlot) &&
+              (eduTokens.includes(s.educatorId) || eduTokens.includes(s.educatorName))
           );
           const reassignments: DisruptionProposal['reassignments'] = [];
           const replacementsById = new Map<string, { id: string; name: string }>();
 
+          const candidateEducators = availableEducators.filter(
+            (e) => !e.matchTokens.some((tok) => eduTokens.includes(tok))
+          );
+
           for (const affected of affectedSessions) {
-            const candidate = sessions.find(
-              (other) =>
-                other.educatorId !== affected.educatorId &&
-                other.courseCode === affected.courseCode &&
+            const sameCourseEducators = candidateEducators.filter((cand) =>
+              sessions.some(
+                (s) =>
+                  s.courseCode === affected.courseCode &&
+                  (cand.matchTokens.includes(s.educatorId) || cand.matchTokens.includes(s.educatorName))
+              )
+            );
+            const orderedPool = [
+              ...sameCourseEducators,
+              ...candidateEducators.filter((c) => !sameCourseEducators.includes(c)),
+            ];
+
+            const candidate = orderedPool.find(
+              (cand) =>
                 !sessions.some(
                   (busy) =>
-                    busy.educatorId === other.educatorId &&
+                    (cand.matchTokens.includes(busy.educatorId) ||
+                      cand.matchTokens.includes(busy.educatorName)) &&
                     busy.day === affected.day &&
-                    slotOccupied(busy.startSlot, busy.duration || 1, affected.startSlot, affected.duration || 1)
-                )
-            ) || sessions.find(
-              (other) =>
-                other.educatorId !== affected.educatorId &&
-                !sessions.some(
-                  (busy) =>
-                    busy.educatorId === other.educatorId &&
-                    busy.day === affected.day &&
-                    slotOccupied(busy.startSlot, busy.duration || 1, affected.startSlot, affected.duration || 1)
+                    slotOccupied(
+                      busy.startSlot,
+                      busy.duration || 1,
+                      affected.startSlot,
+                      affected.duration || 1
+                    )
                 )
             );
+
             if (candidate) {
-              replacementsById.set(affected.id, { id: candidate.educatorId, name: candidate.educatorName });
+              replacementsById.set(affected.id, {
+                id: candidate.code || candidate.id,
+                name: candidate.name,
+              });
               reassignments.push({
                 sessionId: affected.id,
                 cohortName: affected.cohortName || affected.cohortId,
                 courseCode: affected.courseCode,
                 dayOfWeek: affected.day,
                 slotIndex: affected.startSlot,
-                originalEducatorId: eduTarget.educatorName,
-                replacementEducatorId: candidate.educatorName,
+                originalEducatorId: selectedEducatorLabel,
+                originalEducatorName: selectedEducatorLabel,
+                replacementEducatorId: candidate.name,
+                replacementEducatorName: candidate.name,
               });
             }
           }
@@ -708,19 +1091,25 @@ export const WorkspacePage: React.FC = () => {
             return rep ? { ...s, educatorId: rep.id, educatorName: rep.name } : s;
           });
           const totalSessions = Math.max(sessions.length, 1);
-          const retainedPercentage = Math.round(((totalSessions - (affectedSessions.length - reassignments.length)) / totalSessions) * 100);
+          const unresolvedCount = affectedSessions.length - reassignments.length;
+          const retainedPercentage = Math.round(
+            ((totalSessions - unresolvedCount) / totalSessions) * 100
+          );
 
           setDisruptionProposal({
             scenario,
-            targetName: eduTarget.educatorName,
+            targetName: selectedEducatorLabel,
+            day: absenceDay,
+            slot: absenceSlot,
             affectedCount: affectedSessions.length,
             reassignedCount: reassignments.length,
             retainedPercentage,
+            requestPayload,
             reassignments,
             newSessions,
           });
           setNotification(
-            `Disruption simulated: ${eduTarget.educatorName} on leave. ${affectedSessions.length} session(s) affected.`
+            `Disruption simulated: ${selectedEducatorLabel} on leave. ${affectedSessions.length} session(s) affected.`
           );
           return;
         }
@@ -786,57 +1175,86 @@ export const WorkspacePage: React.FC = () => {
         setDisruptionProposal({
           scenario,
           targetName: 'Dr. Vikram Kapoor',
+          day: 2,
+          slot: null,
           affectedCount: fallbackReassignments.length,
           reassignedCount: fallbackReassignments.length,
           retainedPercentage: 100,
+          requestPayload,
           reassignments: fallbackReassignments,
           newSessions,
         });
         setNotification('Disruption simulated: Dr. Vikram Kapoor on leave. 2 sessions affected.');
       } else {
-        if (!venueTarget.isDemoFallback) {
-          const slotOccupied = (slotA: number, durA: number, slotB: number, durB: number) =>
-            slotA < slotB + durB && slotB < slotA + durA;
+        const useLegacyLabAiFallback =
+          disruptionTargets.venue.isDemoFallback &&
+          maintVenueId === 'LAB-AI' &&
+          maintDay === 1 &&
+          maintSlot === null;
+
+        if (!useLegacyLabAiFallback) {
+          const venueTokens = selectedVenueEntry?.matchTokens || [maintVenueId];
           const affectedSessions = sessions.filter(
-            (s) => s.venueId === venueTarget.venueId && s.day === venueTarget.day
+            (s) =>
+              s.day === maintDay &&
+              matchesSelectedSlot(s, maintSlot) &&
+              (venueTokens.includes(s.venueId) || venueTokens.includes(s.venueName))
           );
           const reassignments: DisruptionProposal['reassignments'] = [];
           const replacementsById = new Map<string, { id: string; name: string }>();
 
+          const candidateVenues = availableVenues.filter(
+            (v) => !v.matchTokens.some((tok) => venueTokens.includes(tok))
+          );
+
           for (const affected of affectedSessions) {
-            const isLab = affected.sessionType === 'PRACTICAL' || affected.venueId.toUpperCase().includes('LAB');
-            const candidate = sessions.find(
-              (other) =>
-                other.venueId !== affected.venueId &&
-                (isLab
-                  ? other.sessionType === 'PRACTICAL' || other.venueId.toUpperCase().includes('LAB')
-                  : other.sessionType !== 'PRACTICAL' && !other.venueId.toUpperCase().includes('LAB')) &&
-                !sessions.some(
-                  (busy) =>
-                    busy.venueId === other.venueId &&
-                    busy.day === affected.day &&
-                    slotOccupied(busy.startSlot, busy.duration || 1, affected.startSlot, affected.duration || 1)
-                )
-            ) || sessions.find(
-              (other) =>
-                other.venueId !== affected.venueId &&
-                !sessions.some(
-                  (busy) =>
-                    busy.venueId === other.venueId &&
-                    busy.day === affected.day &&
-                    slotOccupied(busy.startSlot, busy.duration || 1, affected.startSlot, affected.duration || 1)
-                )
-            );
+            const isLab =
+              affected.sessionType === 'PRACTICAL' || affected.venueId.toUpperCase().includes('LAB');
+
+            const compatibleCandidates = candidateVenues
+              .filter((v) => {
+                const candIsLab =
+                  v.code.toUpperCase().includes('LAB') || v.name.toUpperCase().includes('LAB');
+                if (isLab) return candIsLab;
+                return !candIsLab || v.isSpare;
+              })
+              .filter(
+                (v) =>
+                  !sessions.some(
+                    (busy) =>
+                      (v.matchTokens.includes(busy.venueId) || v.matchTokens.includes(busy.venueName)) &&
+                      busy.day === affected.day &&
+                      slotOccupied(
+                        busy.startSlot,
+                        busy.duration || 1,
+                        affected.startSlot,
+                        affected.duration || 1
+                      )
+                  )
+              )
+              .sort((a, b) => {
+                if (a.isSpare !== b.isSpare) return a.isSpare ? -1 : 1;
+                return a.capacity - b.capacity;
+              });
+
+            const candidate = compatibleCandidates[0];
             if (candidate) {
-              replacementsById.set(affected.id, { id: candidate.venueId, name: candidate.venueName });
+              replacementsById.set(affected.id, {
+                id: candidate.code || candidate.id,
+                name: candidate.name || candidate.code,
+              });
               reassignments.push({
                 sessionId: affected.id,
                 cohortName: affected.cohortName || affected.cohortId,
                 courseCode: affected.courseCode,
                 dayOfWeek: affected.day,
                 slotIndex: affected.startSlot,
-                originalVenueId: venueTarget.venueId,
-                replacementVenueId: candidate.venueId,
+                originalVenueId: selectedVenueLabel,
+                originalVenueCode: selectedVenueLabel,
+                replacementVenueId: candidate.code || candidate.id,
+                replacementVenueCode: candidate.code || candidate.id,
+                replacementVenueName: candidate.name,
+                replacementVenueIsSpare: candidate.isSpare,
               });
             }
           }
@@ -846,19 +1264,25 @@ export const WorkspacePage: React.FC = () => {
             return rep ? { ...s, venueId: rep.id, venueName: rep.name } : s;
           });
           const totalSessions = Math.max(sessions.length, 1);
-          const retainedPercentage = Math.round(((totalSessions - (affectedSessions.length - reassignments.length)) / totalSessions) * 100);
+          const unresolvedCount = affectedSessions.length - reassignments.length;
+          const retainedPercentage = Math.round(
+            ((totalSessions - unresolvedCount) / totalSessions) * 100
+          );
 
           setDisruptionProposal({
             scenario,
-            targetName: venueTarget.venueName,
+            targetName: selectedVenueLabel,
+            day: maintDay,
+            slot: maintSlot,
             affectedCount: affectedSessions.length,
             reassignedCount: reassignments.length,
             retainedPercentage,
+            requestPayload,
             reassignments,
             newSessions,
           });
           setNotification(
-            `Disruption simulated: ${venueTarget.venueName} under maintenance. ${affectedSessions.length} session(s) affected.`
+            `Disruption simulated: ${selectedVenueLabel} under maintenance. ${affectedSessions.length} session(s) affected.`
           );
           return;
         }
@@ -914,9 +1338,12 @@ export const WorkspacePage: React.FC = () => {
         setDisruptionProposal({
           scenario,
           targetName: 'LAB-AI',
+          day: 1,
+          slot: null,
           affectedCount: fallbackReassignments.length,
           reassignedCount: fallbackReassignments.length,
           retainedPercentage: 100,
+          requestPayload,
           reassignments: fallbackReassignments,
           newSessions,
         });
@@ -929,22 +1356,58 @@ export const WorkspacePage: React.FC = () => {
     }
   };
 
-  const handleApplyRecoveryPlan = () => {
+  const handleApplyRecoveryPlan = async () => {
     if (!disruptionProposal) return;
-    setSessions(disruptionProposal.newSessions);
-    const count = disruptionProposal.reassignedCount;
-    const scenarioName =
-      disruptionProposal.scenario === 'FACULTY_ABSENCE'
-        ? 'Educator Absence'
-        : 'Venue Maintenance';
-    setNotification(
-      `Recovery plan applied: ${count} sessions successfully reassigned for ${scenarioName}. Schedule 100% zero-conflict.`
-    );
-    setDisruptionProposal(null);
+    setIsApplyingRecovery(true);
+    setDisruptionError(null);
+    let committedSessions = disruptionProposal.newSessions;
+
+    try {
+      if (selectedTimetableId && disruptionProposal.affectedCount > 0) {
+        try {
+          const committed = await disruptTimetableApi(selectedTimetableId, {
+            ...disruptionProposal.requestPayload,
+            dryRun: false,
+          });
+          if (committed?.timetable) {
+            committedSessions = mapTimetableSessions(committed.timetable, cohorts);
+            setTimetables((prev) =>
+              prev.map((t) =>
+                (t._id?.toString() || t.id) === selectedTimetableId ? committed.timetable : t
+              )
+            );
+          }
+        } catch (apiErr: any) {
+          const status = apiErr instanceof ApiError ? apiErr.status : apiErr?.status;
+          if (status === 422 || status === 400 || status === 404) {
+            setDisruptionError(
+              apiErr?.message || 'Unable to commit recovery plan because schedule state changed.'
+            );
+            setIsApplyingRecovery(false);
+            return;
+          }
+          // Offline / unpersisted fallback: apply locally computed sessions
+        }
+      }
+
+      setSessions(committedSessions);
+      const count = disruptionProposal.reassignedCount;
+      const scenarioName =
+        disruptionProposal.scenario === 'FACULTY_ABSENCE'
+          ? 'Educator Absence'
+          : 'Venue Maintenance';
+      setNotification(
+        `Recovery plan applied: ${count} sessions successfully reassigned for ${scenarioName}. Schedule 100% zero-conflict.`
+      );
+      setDisruptionProposal(null);
+    } finally {
+      setIsApplyingRecovery(false);
+    }
   };
 
   const handleResetDisruption = () => {
     setDisruptionProposal(null);
+    setDisruptionError(null);
     setNotification('Disruption simulation reset. Original baseline schedule restored.');
     setTimeout(() => setNotification(null), 3000);
   };
@@ -1044,7 +1507,7 @@ export const WorkspacePage: React.FC = () => {
         {notification && (
           <div className="no-print mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-3">
             <div
-              role="alert"
+              role="status"
               aria-live="polite"
               className="flex items-center space-x-2 rounded-lg border border-hairline bg-surface px-3.5 py-2.5 text-xs text-secondary shadow-sm"
             >
@@ -1179,9 +1642,9 @@ export const WorkspacePage: React.FC = () => {
             aria-label="Autonomous Disruption Simulation Engine"
             className="no-print mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-3"
           >
-            <div className="rounded-md border border-hairline bg-surface p-3.5 sm:p-4 shadow-xs space-y-3">
+            <div className="rounded-md border border-hairline bg-surface p-3.5 sm:p-4 shadow-xs space-y-3.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-hairline pb-2.5">
-                <div className="flex items-center space-x-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Zap className="h-4 w-4 text-amber-500 shrink-0" aria-hidden="true" />
                   <h3 className="text-xs font-bold uppercase tracking-wider text-primary font-mono">
                     Disruption Simulation Engine
@@ -1189,56 +1652,273 @@ export const WorkspacePage: React.FC = () => {
                   <span className="rounded bg-elevated border border-hairline px-2 py-0.5 font-mono text-3xs text-muted font-bold">
                     Invariant ≥ 97% Retained
                   </span>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-3xs font-bold border ${
+                      spareVenues.length > 0
+                        ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30'
+                        : 'bg-elevated text-muted border-hairline'
+                    }`}
+                  >
+                    <Shield className="h-3 w-3" aria-hidden="true" />
+                    <span>
+                      {spareVenues.length > 0
+                        ? `${spareVenues.length} Spare Backup${spareVenues.length > 1 ? 's' : ''} Ready`
+                        : '0 Spare Backups'}
+                    </span>
+                  </span>
                 </div>
                 <p className="text-2xs text-muted">
-                  Simulate emergency educator absences or venue maintenance to trigger autonomous recovery.
+                  Pick any educator or venue, day, and optional period to preview zero-clash recovery or spare relocation.
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleSimulateDisruption('FACULTY_ABSENCE')}
-                  disabled={isDisrupting}
-                  className="inline-flex min-h-[44px] items-center space-x-2 rounded-md border border-hairline bg-elevated px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-surface hover:border-strong transition-colors"
-                >
-                  <UserX className="h-3.5 w-3.5 text-amber-500 shrink-0" aria-hidden="true" />
-                  <span>Simulate Educator Absence</span>
-                  <span className="font-mono text-3xs text-muted">
-                    ({disruptionTargets.educator.educatorName}, {disruptionTargets.educator.dayShort})
-                  </span>
-                </Button>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                {/* Educator Absence Panel */}
+                <div className="rounded-lg border border-hairline bg-elevated/30 p-3 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-primary">
+                      <UserX className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                      <span>Educator Absence Scenario</span>
+                    </div>
+                    <span className="font-mono text-[10px] text-muted">
+                      {absenceSlot === null ? 'Full Day' : `Period ${absenceSlot + 1}`}
+                    </span>
+                  </div>
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleSimulateDisruption('VENUE_UNAVAILABLE')}
-                  disabled={isDisrupting}
-                  className="inline-flex min-h-[44px] items-center space-x-2 rounded-md border border-hairline bg-elevated px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-surface hover:border-strong transition-colors"
-                >
-                  <Wrench className="h-3.5 w-3.5 text-amber-500 shrink-0" aria-hidden="true" />
-                  <span>Simulate Venue Maintenance</span>
-                  <span className="font-mono text-3xs text-muted">
-                    ({disruptionTargets.venue.venueId}, {disruptionTargets.venue.dayShort})
-                  </span>
-                </Button>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="sm:col-span-1">
+                      <label htmlFor="absence-educator-select" className="block text-[11px] font-medium text-secondary mb-1">
+                        Educator
+                      </label>
+                      <select
+                        id="absence-educator-select"
+                        value={selectedEducatorEntry?.id || absenceEducatorId}
+                        onChange={(e) => {
+                          setSelectedAbsenceEducatorId(e.target.value);
+                          setSelectedAbsenceDay((prev) => prev ?? disruptionTargets.educator.day);
+                          setDisruptionError(null);
+                        }}
+                        className="w-full min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
+                      >
+                        {availableEducators.length === 0 || !selectedEducatorEntry ? (
+                          <option value={absenceEducatorId}>{selectedEducatorLabel}</option>
+                        ) : null}
+                        {availableEducators.map((edu) => (
+                          <option key={edu.id} value={edu.id}>
+                            {edu.name}
+                            {edu.code && edu.code !== edu.name ? ` (${edu.code})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-                {disruptionProposal && (
+                    <div>
+                      <label htmlFor="absence-day-select" className="block text-[11px] font-medium text-secondary mb-1">
+                        Day
+                      </label>
+                      <select
+                        id="absence-day-select"
+                        value={absenceDay}
+                        onChange={(e) => {
+                          setSelectedAbsenceEducatorId(
+                            (prev) => prev ?? (selectedEducatorEntry?.id || disruptionTargets.educator.educatorId)
+                          );
+                          setSelectedAbsenceDay(Number(e.target.value));
+                          setDisruptionError(null);
+                        }}
+                        className="w-full min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
+                      >
+                        {configuredDays.map((d) => (
+                          <option key={d.day} value={d.day}>
+                            {d.label} ({d.short})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="absence-slot-select" className="block text-[11px] font-medium text-secondary mb-1">
+                        Period Scope
+                      </label>
+                      <select
+                        id="absence-slot-select"
+                        value={absenceSlot === null ? '' : String(absenceSlot)}
+                        onChange={(e) => {
+                          setSelectedAbsenceEducatorId(
+                            (prev) => prev ?? (selectedEducatorEntry?.id || disruptionTargets.educator.educatorId)
+                          );
+                          setSelectedAbsenceDay((prev) => prev ?? disruptionTargets.educator.day);
+                          setAbsenceSlot(e.target.value === '' ? null : Number(e.target.value));
+                          setDisruptionError(null);
+                        }}
+                        className="w-full min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
+                      >
+                        <option value="">All Day (Full Day)</option>
+                        {periodOptions.map((p) => (
+                          <option key={p.index} value={String(p.index)}>
+                            {p.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={handleResetDisruption}
-                    className="inline-flex min-h-[44px] items-center space-x-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-semibold text-secondary hover:text-primary transition-colors"
+                    onClick={() => handleSimulateDisruption('FACULTY_ABSENCE')}
+                    disabled={isDisrupting}
+                    className="w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center space-x-2 rounded-md border border-hairline bg-surface px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-elevated hover:border-strong transition-colors"
                   >
-                    <RotateCcw className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-                    <span>Reset Simulation</span>
+                    <UserX className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                    <span>Simulate Educator Absence</span>
+                    <span className="font-mono text-3xs text-muted">
+                      ({selectedEducatorLabel}, {DAY_SHORT_NAMES[absenceDay] || `D${absenceDay}`}
+                      {absenceSlot !== null ? `, P${absenceSlot + 1}` : ''})
+                    </span>
                   </Button>
-                )}
+                </div>
+
+                {/* Venue Maintenance Panel */}
+                <div className="rounded-lg border border-hairline bg-elevated/30 p-3 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-primary">
+                      <Wrench className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                      <span>Venue Maintenance Scenario</span>
+                    </div>
+                    <span className="font-mono text-[10px] text-muted">
+                      {maintSlot === null ? 'Full Day' : `Period ${maintSlot + 1}`}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="sm:col-span-1">
+                      <label htmlFor="maint-venue-select" className="block text-[11px] font-medium text-secondary mb-1">
+                        Venue
+                      </label>
+                      <select
+                        id="maint-venue-select"
+                        value={selectedVenueEntry?.id || maintVenueId}
+                        onChange={(e) => {
+                          setSelectedMaintVenueId(e.target.value);
+                          setSelectedMaintDay((prev) => prev ?? disruptionTargets.venue.day);
+                          setDisruptionError(null);
+                        }}
+                        className="w-full min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
+                      >
+                        {availableVenues.length === 0 || !selectedVenueEntry ? (
+                          <option value={maintVenueId}>{selectedVenueLabel}</option>
+                        ) : null}
+                        {availableVenues.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.code || v.name}
+                            {v.name && v.code && v.name !== v.code ? ` — ${v.name}` : ''}
+                            {v.isSpare ? ' [SPARE]' : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="maint-day-select" className="block text-[11px] font-medium text-secondary mb-1">
+                        Day
+                      </label>
+                      <select
+                        id="maint-day-select"
+                        value={maintDay}
+                        onChange={(e) => {
+                          setSelectedMaintVenueId(
+                            (prev) => prev ?? (selectedVenueEntry?.id || disruptionTargets.venue.venueId)
+                          );
+                          setSelectedMaintDay(Number(e.target.value));
+                          setDisruptionError(null);
+                        }}
+                        className="w-full min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
+                      >
+                        {configuredDays.map((d) => (
+                          <option key={d.day} value={d.day}>
+                            {d.label} ({d.short})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="maint-slot-select" className="block text-[11px] font-medium text-secondary mb-1">
+                        Period Scope
+                      </label>
+                      <select
+                        id="maint-slot-select"
+                        value={maintSlot === null ? '' : String(maintSlot)}
+                        onChange={(e) => {
+                          setSelectedMaintVenueId(
+                            (prev) => prev ?? (selectedVenueEntry?.id || disruptionTargets.venue.venueId)
+                          );
+                          setSelectedMaintDay((prev) => prev ?? disruptionTargets.venue.day);
+                          setMaintSlot(e.target.value === '' ? null : Number(e.target.value));
+                          setDisruptionError(null);
+                        }}
+                        className="w-full min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
+                      >
+                        <option value="">All Day (Full Day)</option>
+                        {periodOptions.map((p) => (
+                          <option key={p.index} value={String(p.index)}>
+                            {p.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleSimulateDisruption('VENUE_UNAVAILABLE')}
+                      disabled={isDisrupting}
+                      className="w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center space-x-2 rounded-md border border-hairline bg-surface px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-elevated hover:border-strong transition-colors"
+                    >
+                      <Wrench className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                      <span>Simulate Venue Maintenance</span>
+                      <span className="font-mono text-3xs text-muted">
+                        ({selectedVenueLabel}, {DAY_SHORT_NAMES[maintDay] || `D${maintDay}`}
+                        {maintSlot !== null ? `, P${maintSlot + 1}` : ''})
+                      </span>
+                    </Button>
+
+                    {(disruptionProposal || disruptionError) && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleResetDisruption}
+                        className="inline-flex min-h-[44px] items-center space-x-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-semibold text-secondary hover:text-primary transition-colors"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                        <span>Reset Simulation</span>
+                      </Button>
+                    )}
+                  </div>
+                </div>
               </div>
+
+              {/* Explicit Infeasible / Diagnostic Alert */}
+              {disruptionError && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-red-500/35 bg-red-500/10 p-3 flex items-start gap-2.5 text-xs text-red-700 dark:text-red-300"
+                >
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="space-y-1">
+                    <div className="font-bold font-mono uppercase text-[11px]">
+                      Recovery Infeasible / Rejected
+                    </div>
+                    <p>{disruptionError}</p>
+                  </div>
+                </div>
+              )}
 
               {/* Disruption Recovery Proposal Preview */}
               {disruptionProposal && (
@@ -1249,11 +1929,11 @@ export const WorkspacePage: React.FC = () => {
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="inline-flex items-center space-x-1 rounded bg-amber-500/20 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                      <span className="inline-flex items-center space-x-1 rounded bg-amber-500/20 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-800 dark:text-amber-300">
                         <AlertTriangle className="mr-1 h-3 w-3" aria-hidden="true" />
                         <span>{disruptionProposal.affectedCount} Sessions Affected</span>
                       </span>
-                      <span className="inline-flex items-center space-x-1 rounded bg-emerald-500/20 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                      <span className="inline-flex items-center space-x-1 rounded bg-emerald-500/20 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
                         <CheckCircle2 className="mr-1 h-3 w-3" aria-hidden="true" />
                         <span>{disruptionProposal.reassignedCount} Reassigned</span>
                       </span>
@@ -1262,16 +1942,27 @@ export const WorkspacePage: React.FC = () => {
                       </span>
                     </div>
 
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={handleApplyRecoveryPlan}
-                      className="inline-flex min-h-[40px] items-center space-x-1.5 rounded-md bg-emerald-600 dark:bg-emerald-500 text-white px-4 py-1.5 text-xs font-bold hover:bg-emerald-700 dark:hover:bg-emerald-600 transition-colors shadow-xs border-emerald-600 dark:border-emerald-500"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>Apply Recovery Plan</span>
-                    </Button>
+                    {disruptionProposal.affectedCount > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isApplyingRecovery}
+                        onClick={handleApplyRecoveryPlan}
+                        className="inline-flex min-h-[44px] sm:min-h-[40px] items-center space-x-1.5 rounded-md bg-emerald-600 dark:bg-emerald-500 text-white px-4 py-1.5 text-xs font-bold hover:bg-emerald-700 dark:hover:bg-emerald-600 transition-colors shadow-xs border-emerald-600 dark:border-emerald-500"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>{isApplyingRecovery ? 'Applying...' : 'Apply Recovery Plan'}</span>
+                      </Button>
+                    )}
                   </div>
+
+                  {disruptionProposal.affectedCount === 0 && (
+                    <p className="text-xs text-secondary font-mono">
+                      No classes scheduled for {disruptionProposal.targetName} on{' '}
+                      {DAY_SHORT_NAMES[disruptionProposal.day] || `Day ${disruptionProposal.day}`}
+                      {disruptionProposal.slot !== null ? ` Period ${disruptionProposal.slot + 1}` : ''}. Zero disruption impact.
+                    </p>
+                  )}
 
                   {/* Detailed Reassignments List */}
                   {disruptionProposal.reassignments.length > 0 && (
@@ -1281,6 +1972,8 @@ export const WorkspacePage: React.FC = () => {
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                         {disruptionProposal.reassignments.map((r, i) => {
+                          const isVenueScenario =
+                            disruptionProposal.scenario === 'VENUE_UNAVAILABLE' || r.type === 'VENUE_RELOCATION';
                           const replFaculty =
                             r.replacementEducatorName ||
                             r.replacementEducatorCode ||
@@ -1289,21 +1982,30 @@ export const WorkspacePage: React.FC = () => {
                             r.replacementVenueCode ||
                             r.replacementVenueName ||
                             r.replacementVenueId;
+                          const replacementLabel = isVenueScenario
+                            ? replVenue ? `→ ${replVenue}` : 'Relocated'
+                            : replFaculty ? `→ ${replFaculty}` : 'Reallocated';
 
                           return (
                             <div
                               key={i}
-                              className="flex items-center justify-between rounded border border-hairline bg-surface p-2 text-[11px]"
+                              className="flex flex-wrap items-center justify-between gap-2 rounded border border-hairline bg-surface p-2 text-[11px]"
                             >
                               <span className="font-mono font-bold text-primary">
                                 {r.courseCode || 'Course'} ({r.cohortName || r.cohortCode || 'Cohort'})
+                                {r.dayOfWeek !== undefined && r.slotIndex !== undefined ? (
+                                  <span className="ml-1.5 text-[10px] font-normal text-muted">
+                                    • {DAY_SHORT_NAMES[r.dayOfWeek] || `D${r.dayOfWeek}`} P{r.slotIndex + 1}
+                                  </span>
+                                ) : null}
                               </span>
-                              <span className="text-secondary font-mono">
-                                {replFaculty
-                                  ? `→ ${replFaculty}`
-                                  : replVenue
-                                  ? `→ ${replVenue}`
-                                  : 'Reallocated'}
+                              <span className="inline-flex items-center gap-1.5 text-secondary font-mono">
+                                <span>{replacementLabel}</span>
+                                {r.replacementVenueIsSpare && (
+                                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 text-[10px] font-bold">
+                                    SPARE
+                                  </span>
+                                )}
                               </span>
                             </div>
                           );

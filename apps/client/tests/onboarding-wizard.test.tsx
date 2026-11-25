@@ -42,9 +42,10 @@ vi.mock('../src/lib/api', async () => {
       { id: 'vt_2', name: 'Computer Lab', code: 'LAB' },
     ]),
     fetchVenues: vi.fn().mockResolvedValue([
-      { id: 'v_1', code: 'LH-101', name: 'Hall 101', capacity: 70, venueTypeId: 'vt_1' },
+      { id: 'v_1', code: 'LH-101', name: 'Hall 101', capacity: 70, venueTypeId: 'vt_1', isSpare: false },
     ]),
     createVenueApi: vi.fn().mockResolvedValue({ id: 'v_new' }),
+    updateVenueApi: vi.fn().mockResolvedValue({ id: 'v_1', isSpare: true }),
     fetchEducators: vi.fn().mockResolvedValue([
       { id: 'edu_1', name: 'Dr. Alan Turing', employeeCode: 'EMP01', maxHoursPerWeek: 18 },
     ]),
@@ -324,6 +325,41 @@ describe('Onboarding Wizard Specification & Integration Suite', () => {
       fireEvent.click(slotBtn);
 
       expect(screen.getByText(/1 Blocked Slots/i)).toBeInTheDocument();
+    });
+
+    it('creates a spare venue via Add Spare Venue button and toggles existing venue spare status', async () => {
+      render(<Step4Venues days={[1, 2, 3]} slotsPerDay={4} />);
+
+      await waitFor(() => {
+        expect(screen.getAllByText('LH-101').length).toBeGreaterThan(0);
+      });
+
+      const addSpareBtn = screen.getByRole('button', { name: /add spare venue/i });
+      fireEvent.click(addSpareBtn);
+
+      const spareCheckbox = screen.getByLabelText(/designate as spare \/ overflow \/ backup venue/i) as HTMLInputElement;
+      expect(spareCheckbox.checked).toBe(true);
+
+      fireEvent.change(screen.getByLabelText(/venue code \*/i), { target: { value: 'SPARE-201' } });
+      fireEvent.change(screen.getByLabelText(/venue name \*/i), { target: { value: 'Emergency Backup Hall' } });
+      fireEvent.click(screen.getByRole('button', { name: /save venue/i }));
+
+      await waitFor(() => {
+        expect(api.createVenueApi).toHaveBeenCalledWith(
+          expect.objectContaining({
+            code: 'SPARE-201',
+            name: 'Emergency Backup Hall',
+            isSpare: true,
+          })
+        );
+      });
+
+      const toggleButtons = screen.getAllByRole('button', { name: /toggle spare status for lh-101/i });
+      fireEvent.click(toggleButtons[0]);
+
+      await waitFor(() => {
+        expect(api.updateVenueApi).toHaveBeenCalledWith('v_1', { isSpare: true });
+      });
     });
   });
 

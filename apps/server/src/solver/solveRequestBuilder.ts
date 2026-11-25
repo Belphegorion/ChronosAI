@@ -109,6 +109,7 @@ export async function buildSolveRequest(
     code: v.code,
     capacity: v.capacity,
     venueTypeId: v.venueTypeId.toString(),
+    isSpare: Boolean(v.isSpare),
     unavailableSlots: (v.unavailableSlots || []).map((s) => ({ day: s.day, slot: s.slot })),
   }));
 

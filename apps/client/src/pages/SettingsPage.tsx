@@ -9,6 +9,9 @@ import {
   fetchCohorts,
   fetchVenues,
   fetchVenueTypes,
+  createVenueApi,
+  updateVenueApi,
+  deleteVenueApi,
   fetchEducators,
   fetchUsers,
   inviteUserApi,
@@ -16,6 +19,7 @@ import {
 import { MiniTimeGridPreview, BreakConfig } from '../components/wizard/MiniTimeGridPreview';
 import { Button } from '@/components/ui/button';
 import {
+  Shield,
   ShieldCheck,
   ArrowLeft,
   Building,
@@ -89,6 +93,30 @@ export const SettingsPage: React.FC = () => {
   const [inviteSuccessNotice, setInviteSuccessNotice] = useState<string | null>(null);
   const [inviteDebugToken, setInviteDebugToken] = useState<string | null>(null);
 
+  // Venue Management State
+  const [showAddSettingsVenue, setShowAddSettingsVenue] = useState(false);
+  const [isCreatingVenue, setIsCreatingVenue] = useState(false);
+  const [togglingVenueId, setTogglingVenueId] = useState<string | null>(null);
+  const [newSettingsVenue, setNewSettingsVenue] = useState<{
+    code: string;
+    name: string;
+    building: string;
+    floor: number;
+    capacity: number;
+    venueTypeId: string;
+    isSpare: boolean;
+    equipmentTags: string;
+  }>({
+    code: '',
+    name: '',
+    building: 'Main Block',
+    floor: 1,
+    capacity: 60,
+    venueTypeId: '',
+    isSpare: false,
+    equipmentTags: 'PROJECTOR, WHITEBOARD',
+  });
+
   // Status & Feedback
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -146,7 +174,14 @@ export const SettingsPage: React.FC = () => {
         if (progRes.status === 'fulfilled' && Array.isArray(progRes.value)) setPrograms(progRes.value);
         if (cohortRes.status === 'fulfilled' && Array.isArray(cohortRes.value)) setCohorts(cohortRes.value);
         if (venueRes.status === 'fulfilled' && Array.isArray(venueRes.value)) setVenues(venueRes.value);
-        if (vtRes.status === 'fulfilled' && Array.isArray(vtRes.value)) setVenueTypes(vtRes.value);
+        if (vtRes.status === 'fulfilled' && Array.isArray(vtRes.value)) {
+          setVenueTypes(vtRes.value);
+          if (vtRes.value.length > 0) {
+            setNewSettingsVenue((prev) =>
+              prev.venueTypeId ? prev : { ...prev, venueTypeId: vtRes.value[0]._id || vtRes.value[0].id }
+            );
+          }
+        }
         if (eduRes.status === 'fulfilled' && Array.isArray(eduRes.value)) setEducators(eduRes.value);
         if (usersRes.status === 'fulfilled' && Array.isArray(usersRes.value)) setUsersList(usersRes.value);
       } catch (err) {
@@ -162,6 +197,93 @@ export const SettingsPage: React.FC = () => {
       mounted = false;
     };
   }, []);
+
+  const handleCreateSettingsVenue = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const chosenTypeId = newSettingsVenue.venueTypeId || venueTypes[0]?._id || venueTypes[0]?.id;
+    if (!newSettingsVenue.code || !newSettingsVenue.name || !chosenTypeId) return;
+    setIsCreatingVenue(true);
+    setFeedback(null);
+    try {
+      const tags = newSettingsVenue.equipmentTags
+        .split(',')
+        .map((t) => t.trim().toUpperCase())
+        .filter(Boolean);
+      const created = await createVenueApi({
+        code: newSettingsVenue.code,
+        name: newSettingsVenue.name,
+        building: newSettingsVenue.building,
+        floor: newSettingsVenue.floor,
+        capacity: newSettingsVenue.capacity,
+        venueTypeId: chosenTypeId,
+        isSpare: newSettingsVenue.isSpare,
+        equipmentTags: tags,
+      });
+      setVenues((prev) => [
+        ...prev,
+        created || {
+          _id: `tmp_${Date.now()}`,
+          code: newSettingsVenue.code,
+          name: newSettingsVenue.name,
+          building: newSettingsVenue.building,
+          floor: newSettingsVenue.floor,
+          capacity: newSettingsVenue.capacity,
+          venueTypeId: chosenTypeId,
+          isSpare: newSettingsVenue.isSpare,
+        },
+      ]);
+      setFeedback({
+        type: 'success',
+        message: `${newSettingsVenue.isSpare ? 'Spare venue' : 'Venue'} ${newSettingsVenue.code} added successfully.`,
+      });
+      setNewSettingsVenue((prev) => ({
+        ...prev,
+        code: '',
+        name: '',
+        isSpare: false,
+      }));
+      setShowAddSettingsVenue(false);
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err.message || 'Failed to create venue.' });
+    } finally {
+      setIsCreatingVenue(false);
+    }
+  };
+
+  const handleToggleSettingsVenueSpare = async (venue: any) => {
+    const id = venue._id || venue.id;
+    const nextSpare = !Boolean(venue.isSpare);
+    setTogglingVenueId(id);
+    setFeedback(null);
+    try {
+      const updated = await updateVenueApi(id, { isSpare: nextSpare });
+      setVenues((prev) =>
+        prev.map((item) =>
+          (item._id || item.id) === id ? { ...item, ...(updated || {}), isSpare: nextSpare } : item
+        )
+      );
+      setFeedback({
+        type: 'success',
+        message: `Venue ${venue.code} updated to ${nextSpare ? 'Spare / Backup' : 'Primary'} status.`,
+      });
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err.message || 'Failed to update venue spare status.' });
+    } finally {
+      setTogglingVenueId(null);
+    }
+  };
+
+  const handleDeleteSettingsVenue = async (venue: any) => {
+    const id = venue._id || venue.id;
+    setFeedback(null);
+    try {
+      await deleteVenueApi(id);
+      setVenues((prev) => prev.filter((item) => (item._id || item.id) !== id));
+      setFeedback({ type: 'success', message: `Venue ${venue.code} removed.` });
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err.message || 'Failed to delete venue.' });
+    }
+  };
 
   // Save Profile Details
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -832,11 +954,23 @@ export const SettingsPage: React.FC = () => {
                 aria-labelledby="tab-venues"
                 className="space-y-6"
               >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="rounded-xl border border-hairline bg-surface p-4 shadow-sm">
                     <div className="text-xs font-semibold text-muted uppercase tracking-wider">Total Venues</div>
                     <div className="text-2xl font-black text-primary mt-1 font-mono">{venues.length}</div>
                     <div className="text-[11px] text-secondary mt-1">Venues, lecture halls, and laboratories</div>
+                  </div>
+                  <div className="rounded-xl border border-amber-500/25 bg-surface p-4 shadow-sm">
+                    <div className="text-xs font-semibold text-amber-800 dark:text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
+                      <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Spare / Backup Venues</span>
+                    </div>
+                    <div className="text-2xl font-black text-primary mt-1 font-mono">
+                      {venues.filter((v) => Boolean(v.isSpare)).length}
+                    </div>
+                    <div className="text-[11px] text-secondary mt-1">
+                      Reserved for maintenance &amp; disruption recovery
+                    </div>
                   </div>
                   <div className="rounded-xl border border-hairline bg-surface p-4 shadow-sm">
                     <div className="text-xs font-semibold text-muted uppercase tracking-wider">Venue Categories</div>
@@ -846,36 +980,258 @@ export const SettingsPage: React.FC = () => {
                 </div>
 
                 <div className="rounded-xl border border-hairline bg-surface p-5 shadow-sm space-y-4">
-                  <h3 className="text-sm font-bold text-primary">Physical Venues &amp; Auditoriums</h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-primary">Physical Venues &amp; Auditoriums</h3>
+                      <p className="text-xs text-muted mt-0.5">
+                        Toggle any venue between Primary scheduling capacity and Spare / Backup overflow reserve.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={venueTypes.length === 0}
+                        onClick={() => {
+                          setNewSettingsVenue((prev) => ({ ...prev, isSpare: false }));
+                          setShowAddSettingsVenue((prev) => (newSettingsVenue.isSpare ? true : !prev));
+                        }}
+                        className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold flex items-center gap-1.5"
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Add Venue</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={venueTypes.length === 0}
+                        onClick={() => {
+                          setNewSettingsVenue((prev) => ({ ...prev, isSpare: true }));
+                          setShowAddSettingsVenue(true);
+                        }}
+                        className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold border-amber-500/30 text-amber-800 dark:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 flex items-center gap-1.5"
+                      >
+                        <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Add Spare Venue</span>
+                      </Button>
+                    </div>
+                  </div>
+
+                  {showAddSettingsVenue && (
+                    <form
+                      onSubmit={handleCreateSettingsVenue}
+                      className="p-4 rounded-lg border border-hairline bg-elevated/30 space-y-4"
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label htmlFor="settings-venue-code" className="text-xs text-muted block mb-1">
+                            Venue Code *
+                          </label>
+                          <input
+                            id="settings-venue-code"
+                            type="text"
+                            required
+                            placeholder="ROOM-SPARE"
+                            value={newSettingsVenue.code}
+                            onChange={(e) =>
+                              setNewSettingsVenue((p) => ({ ...p, code: e.target.value.toUpperCase() }))
+                            }
+                            className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="settings-venue-name" className="text-xs text-muted block mb-1">
+                            Venue Name *
+                          </label>
+                          <input
+                            id="settings-venue-name"
+                            type="text"
+                            required
+                            placeholder="Overflow Seminar Hall"
+                            value={newSettingsVenue.name}
+                            onChange={(e) => setNewSettingsVenue((p) => ({ ...p, name: e.target.value }))}
+                            className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="settings-venue-type" className="text-xs text-muted block mb-1">
+                            Facility Type *
+                          </label>
+                          <select
+                            id="settings-venue-type"
+                            value={newSettingsVenue.venueTypeId || venueTypes[0]?._id || venueTypes[0]?.id || ''}
+                            onChange={(e) =>
+                              setNewSettingsVenue((p) => ({ ...p, venueTypeId: e.target.value }))
+                            }
+                            className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
+                          >
+                            {venueTypes.map((vt) => (
+                              <option key={vt._id || vt.id} value={vt._id || vt.id}>
+                                {vt.name} ({vt.code})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label htmlFor="settings-venue-building" className="text-xs text-muted block mb-1">
+                            Building
+                          </label>
+                          <input
+                            id="settings-venue-building"
+                            type="text"
+                            value={newSettingsVenue.building}
+                            onChange={(e) =>
+                              setNewSettingsVenue((p) => ({ ...p, building: e.target.value }))
+                            }
+                            className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="settings-venue-capacity" className="text-xs text-muted block mb-1">
+                            Capacity *
+                          </label>
+                          <input
+                            id="settings-venue-capacity"
+                            type="number"
+                            min={10}
+                            required
+                            value={newSettingsVenue.capacity}
+                            onChange={(e) =>
+                              setNewSettingsVenue((p) => ({
+                                ...p,
+                                capacity: parseInt(e.target.value, 10) || 60,
+                              }))
+                            }
+                            className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="settings-venue-tags" className="text-xs text-muted block mb-1">
+                            Equipment Tags
+                          </label>
+                          <input
+                            id="settings-venue-tags"
+                            type="text"
+                            value={newSettingsVenue.equipmentTags}
+                            onChange={(e) =>
+                              setNewSettingsVenue((p) => ({ ...p, equipmentTags: e.target.value }))
+                            }
+                            className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="rounded-md border border-hairline bg-surface p-3 flex items-start gap-3">
+                        <input
+                          id="settings-venue-is-spare"
+                          type="checkbox"
+                          checked={newSettingsVenue.isSpare}
+                          onChange={(e) =>
+                            setNewSettingsVenue((p) => ({ ...p, isSpare: e.target.checked }))
+                          }
+                          className="mt-0.5 h-4 w-4 rounded border-hairline accent-amber-600 focus-visible:outline-2 focus-visible:outline-offset-2"
+                        />
+                        <div className="space-y-0.5">
+                          <label
+                            htmlFor="settings-venue-is-spare"
+                            className="text-xs font-semibold text-primary cursor-pointer"
+                          >
+                            Designate as Spare / Overflow / Backup Venue
+                          </label>
+                          <p className="text-[11px] text-muted">
+                            Held in reserve during normal timetable generation and prioritized during maintenance relocation.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setShowAddSettingsVenue(false)}
+                          className="min-h-[38px] px-3 text-xs font-semibold"
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="submit"
+                          disabled={isCreatingVenue}
+                          className="min-h-[38px] px-4 text-xs font-semibold"
+                        >
+                          {isCreatingVenue ? 'Saving...' : 'Save Venue'}
+                        </Button>
+                      </div>
+                    </form>
+                  )}
+
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
                         <tr className="border-b border-hairline text-muted font-semibold">
                           <th className="py-2.5 px-3">Code</th>
                           <th className="py-2.5 px-3">Name</th>
+                          <th className="py-2.5 px-3">Role</th>
                           <th className="py-2.5 px-3">Building / Floor</th>
                           <th className="py-2.5 px-3">Capacity</th>
                           <th className="py-2.5 px-3">Type</th>
+                          <th className="py-2.5 px-3 text-right">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-hairline">
                         {venues.map((v) => {
-                          const vt = venueTypes.find((t) => t._id === v.venueTypeId || t.id === v.venueTypeId);
+                          const venueId = v._id || v.id;
+                          const vt = venueTypes.find(
+                            (t) => t._id === v.venueTypeId || t.id === v.venueTypeId
+                          );
+                          const isSpare = Boolean(v.isSpare);
+                          const isToggling = togglingVenueId === venueId;
                           return (
-                            <tr key={v._id || v.id || v.code} className="hover:bg-elevated/40">
+                            <tr key={venueId || v.code} className="hover:bg-elevated/40">
                               <td className="py-2 px-3 font-mono font-bold text-primary">{v.code}</td>
                               <td className="py-2 px-3 text-secondary">{v.name}</td>
+                              <td className="py-2 px-3">
+                                <button
+                                  type="button"
+                                  disabled={isToggling || !venueId}
+                                  onClick={() => handleToggleSettingsVenueSpare(v)}
+                                  aria-pressed={isSpare}
+                                  aria-label={`Toggle spare status for ${v.code} (currently ${isSpare ? 'Spare / Backup' : 'Primary'})`}
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded text-[11px] font-mono font-semibold border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                                    isSpare
+                                      ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/25'
+                                      : 'bg-elevated text-secondary border-hairline hover:bg-elevated/80'
+                                  }`}
+                                >
+                                  {isSpare && <Shield className="h-3 w-3" aria-hidden="true" />}
+                                  <span>{isToggling ? 'Updating...' : isSpare ? 'Spare / Backup' : 'Primary'}</span>
+                                </button>
+                              </td>
                               <td className="py-2 px-3 text-muted">
                                 {v.building || 'Main Block'} (Floor {v.floor ?? 1})
                               </td>
                               <td className="py-2 px-3 font-mono text-secondary">{v.capacity || 60} seats</td>
                               <td className="py-2 px-3 text-muted">{vt?.name || 'Venue'}</td>
+                              <td className="py-2 px-3 text-right">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  disabled={!venueId}
+                                  onClick={() => handleDeleteSettingsVenue(v)}
+                                  aria-label={`Delete venue ${v.code}`}
+                                  className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent min-h-[44px] min-w-[44px] inline-flex items-center justify-center"
+                                >
+                                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                </Button>
+                              </td>
                             </tr>
                           );
                         })}
                         {venues.length === 0 && (
                           <tr>
-                            <td colSpan={5} className="py-4 text-center text-muted">
+                            <td colSpan={7} className="py-4 text-center text-muted">
                               No venues registered yet.
                             </td>
                           </tr>

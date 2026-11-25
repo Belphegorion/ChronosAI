@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
 import type { EnvConfig } from '@chronosai/shared-types';
-import { Timetable, Course, Educator, Venue, Cohort, StudentGroup, User } from '../models/index.js';
+import { Timetable, Course, Educator, Venue, VenueType, Cohort, StudentGroup, User } from '../models/index.js';
 import { TenantContext } from '../tenancy/tenantContext.js';
 import { buildSolveRequest } from '../solver/solveRequestBuilder.js';
 import {
@@ -31,10 +31,15 @@ export async function populateTimetableDoc(timetable: any) {
   const cohortMap = new Map(cohorts.map((c) => [c._id.toString(), c]));
 
   const populatedSessions = timetable.sessions.map((s: any) => {
-    const c = courseMap.get(s.courseId.toString());
-    const e = educatorMap.get(s.educatorId.toString());
-    const v = venueMap.get(s.venueId.toString());
-    const co = cohortMap.get(s.cohortId.toString());
+    const courseIdKey = (s.courseId?._id ?? s.courseId)?.toString() || '';
+    const educatorIdKey = (s.educatorId?._id ?? s.educatorId)?.toString() || '';
+    const venueIdKey = (s.venueId?._id ?? s.venueId)?.toString() || '';
+    const cohortIdKey = (s.cohortId?._id ?? s.cohortId)?.toString() || '';
+
+    const c = courseMap.get(courseIdKey);
+    const e = educatorMap.get(educatorIdKey);
+    const v = venueMap.get(venueIdKey);
+    const co = cohortMap.get(cohortIdKey);
 
     return {
       ...(typeof s.toObject === 'function' ? s.toObject() : s),
@@ -335,7 +340,7 @@ export function createTimetableController(config: EnvConfig) {
         });
       }
 
-      const { scenario, educatorId, venueId, day } = req.body || {};
+      const { scenario, educatorId, venueId, day, slot, dryRun } = req.body || {};
       if (!scenario || !['FACULTY_ABSENCE', 'VENUE_UNAVAILABLE'].includes(scenario)) {
         return res.status(400).json({
           type: 'https://chronosai.internal/errors/bad-request',
@@ -347,7 +352,7 @@ export function createTimetableController(config: EnvConfig) {
       }
 
       const targetDay = Number(day);
-      if (!targetDay || targetDay < 1 || targetDay > 7) {
+      if (!Number.isInteger(targetDay) || targetDay < 1 || targetDay > 7) {
         return res.status(400).json({
           type: 'https://chronosai.internal/errors/bad-request',
           title: 'Invalid Disruption Day',
@@ -356,6 +361,22 @@ export function createTimetableController(config: EnvConfig) {
           instance: req.originalUrl,
         });
       }
+
+      let targetSlot: number | null = null;
+      if (slot !== undefined && slot !== null && slot !== '') {
+        targetSlot = Number(slot);
+        if (!Number.isInteger(targetSlot) || targetSlot < 0 || targetSlot > 15) {
+          return res.status(400).json({
+            type: 'https://chronosai.internal/errors/bad-request',
+            title: 'Invalid Disruption Slot',
+            status: 400,
+            detail: 'Slot must be an integer between 0 and 15',
+            instance: req.originalUrl,
+          });
+        }
+      }
+
+      const isDryRun = Boolean(dryRun);
 
       let targetEducator: any = null;
       let targetVenue: any = null;
@@ -418,14 +439,19 @@ export function createTimetableController(config: EnvConfig) {
         }
       }
 
-      // Identify affected sessions
+      // Identify affected sessions (full day or specific period covering targetSlot)
       const affectedSessions = timetable.sessions.filter((s: any) => {
         const sDay = s.day ?? s.dayOfWeek;
         if (sDay !== targetDay) return false;
+        if (targetSlot !== null) {
+          const sSlot = s.slot ?? s.startSlotIndex ?? 0;
+          const sDur = s.duration ?? s.durationSlots ?? 1;
+          if (targetSlot < sSlot || targetSlot >= sSlot + sDur) return false;
+        }
         if (scenario === 'FACULTY_ABSENCE') {
-          return s.educatorId?.toString() === targetEducator._id.toString();
+          return (s.educatorId?._id ?? s.educatorId)?.toString() === targetEducator._id.toString();
         } else {
-          return s.venueId?.toString() === targetVenue._id.toString();
+          return (s.venueId?._id ?? s.venueId)?.toString() === targetVenue._id.toString();
         }
       });
 
@@ -433,6 +459,8 @@ export function createTimetableController(config: EnvConfig) {
         const populated = await populateTimetableDoc(timetable);
         return res.status(200).json({
           success: true,
+          dryRun: isDryRun,
+          scenario,
           message: 'No sessions affected by this disruption scenario',
           affectedCount: 0,
           reassignedCount: 0,
@@ -453,12 +481,12 @@ export function createTimetableController(config: EnvConfig) {
         for (const s of affectedSessions) {
           const sessionSlot = s.slot ?? s.startSlotIndex ?? 0;
           const sessionDur = s.duration ?? s.durationSlots ?? 1;
-          const courseIdStr = s.courseId.toString();
+          const courseIdStr = (s.courseId?._id ?? s.courseId)?.toString() || '';
 
           const qualifiedCandidates = allEducators.filter((cand) => {
             // Must have course in qualifiedCourseIds
-            const isQualified = cand.qualifiedCourseIds.some(
-              (cId: any) => cId.toString() === courseIdStr
+            const isQualified = cand.qualifiedCourseIds?.some(
+              (cId: any) => (cId?._id ?? cId)?.toString() === courseIdStr
             );
             if (!isQualified) return false;
 
@@ -472,7 +500,8 @@ export function createTimetableController(config: EnvConfig) {
             // Must not clash with any session currently scheduled for this candidate
             const hasClash = timetable.sessions.some((otherSession: any) => {
               if (otherSession._id?.toString() === s._id?.toString()) return false;
-              if (otherSession.educatorId?.toString() !== cand._id.toString()) return false;
+              const otherEduId = (otherSession.educatorId?._id ?? otherSession.educatorId)?.toString();
+              if (otherEduId !== cand._id.toString()) return false;
               const oDay = otherSession.day ?? otherSession.dayOfWeek;
               if (oDay !== targetDay) return false;
               const oSlot = otherSession.slot ?? otherSession.startSlotIndex ?? 0;
@@ -485,7 +514,8 @@ export function createTimetableController(config: EnvConfig) {
             const currentDailyHours = timetable.sessions
               .filter((other: any) => {
                 if (other._id?.toString() === s._id?.toString()) return false;
-                if (other.educatorId?.toString() !== cand._id.toString()) return false;
+                const otherEduId = (other.educatorId?._id ?? other.educatorId)?.toString();
+                if (otherEduId !== cand._id.toString()) return false;
                 return (other.day ?? other.dayOfWeek) === targetDay;
               })
               .reduce((acc: number, curr: any) => acc + (curr.duration ?? curr.durationSlots ?? 1), 0);
@@ -495,7 +525,8 @@ export function createTimetableController(config: EnvConfig) {
             const currentWeeklyHours = timetable.sessions
               .filter((other: any) => {
                 if (other._id?.toString() === s._id?.toString()) return false;
-                return other.educatorId?.toString() === cand._id.toString();
+                const otherEduId = (other.educatorId?._id ?? other.educatorId)?.toString();
+                return otherEduId === cand._id.toString();
               })
               .reduce((acc: number, curr: any) => acc + (curr.duration ?? curr.durationSlots ?? 1), 0);
             if (currentWeeklyHours + sessionDur > cand.maxHoursPerWeek) return false;
@@ -507,10 +538,14 @@ export function createTimetableController(config: EnvConfig) {
             // Sort by lowest daily load on this day
             qualifiedCandidates.sort((a, b) => {
               const aLoad = timetable.sessions.filter(
-                (o: any) => o.educatorId?.toString() === a._id.toString() && (o.day ?? o.dayOfWeek) === targetDay
+                (o: any) =>
+                  (o.educatorId?._id ?? o.educatorId)?.toString() === a._id.toString() &&
+                  (o.day ?? o.dayOfWeek) === targetDay
               ).length;
               const bLoad = timetable.sessions.filter(
-                (o: any) => o.educatorId?.toString() === b._id.toString() && (o.day ?? o.dayOfWeek) === targetDay
+                (o: any) =>
+                  (o.educatorId?._id ?? o.educatorId)?.toString() === b._id.toString() &&
+                  (o.day ?? o.dayOfWeek) === targetDay
               ).length;
               return aLoad - bLoad;
             });
@@ -524,7 +559,7 @@ export function createTimetableController(config: EnvConfig) {
               slot: sessionSlot,
               slotIndex: sessionSlot,
               duration: sessionDur,
-              courseId: s.courseId.toString(),
+              courseId: courseIdStr,
               type: 'FACULTY_SUBSTITUTION',
               originalEducatorId: targetEducator._id.toString(),
               originalEducatorName: targetEducator.name,
@@ -539,19 +574,39 @@ export function createTimetableController(config: EnvConfig) {
               dayOfWeek: targetDay,
               slot: sessionSlot,
               slotIndex: sessionSlot,
-              courseId: s.courseId.toString(),
+              courseId: courseIdStr,
               reason: 'No qualified replacement educator available within hour caps and schedule bounds',
             });
           }
         }
       } else {
-        const allVenues = await Venue.find({
-          _id: { $ne: targetVenue._id },
-        });
+        const affectedCourseIds = [
+          ...new Set(
+            affectedSessions
+              .map((s: any) => (s.courseId?._id ?? s.courseId)?.toString())
+              .filter(Boolean)
+          ),
+        ];
+        const [allVenues, allVenueTypes, affectedCourses] = await Promise.all([
+          Venue.find({ _id: { $ne: targetVenue._id } }),
+          VenueType.find({}),
+          Course.find({ _id: { $in: affectedCourseIds } }),
+        ]);
+        const venueTypeMap = new Map(allVenueTypes.map((vt) => [vt._id.toString(), vt]));
+        const targetVenueTypeId = (targetVenue.venueTypeId?._id ?? targetVenue.venueTypeId)?.toString() || '';
+        const targetVenueType = venueTypeMap.get(targetVenueTypeId);
+        const affectedCourseMap = new Map(affectedCourses.map((c) => [c._id.toString(), c]));
 
         for (const s of affectedSessions) {
           const sessionSlot = s.slot ?? s.startSlotIndex ?? 0;
           const sessionDur = s.duration ?? s.durationSlots ?? 1;
+          const sessionCourseId = (s.courseId?._id ?? s.courseId)?.toString() || '';
+          const courseDoc = sessionCourseId ? affectedCourseMap.get(sessionCourseId) : null;
+          const isPractical = s.sessionType === 'PRACTICAL';
+          const courseRequiresSpecialized = Boolean(
+            courseDoc?.requiredVenueTypeId &&
+              venueTypeMap.get((courseDoc.requiredVenueTypeId?._id ?? courseDoc.requiredVenueTypeId)?.toString())?.isSpecialized
+          );
 
           let sessionHeadcount = targetVenue.capacity;
           if (s.studentGroupId) {
@@ -560,15 +615,25 @@ export function createTimetableController(config: EnvConfig) {
           } else if (s.cohortId) {
             const cohortDoc = await Cohort.findById(s.cohortId);
             if (cohortDoc) {
-              const isLab = s.sessionType === 'PRACTICAL' || sessionDur > 1 || targetVenue.code.startsWith('LAB');
+              const isLab = isPractical || sessionDur > 1 || targetVenue.code.startsWith('LAB');
               sessionHeadcount = isLab ? Math.ceil(cohortDoc.headcount / 2) : cohortDoc.headcount;
             }
           }
           const requiredCapacity = Math.min(sessionHeadcount, targetVenue.capacity);
 
           const suitableVenues = allVenues.filter((cand) => {
-            if (cand.venueTypeId.toString() !== targetVenue.venueTypeId.toString()) return false;
             if (cand.capacity < requiredCapacity) return false;
+
+            const candVenueTypeId = (cand.venueTypeId?._id ?? cand.venueTypeId)?.toString() || '';
+            const sameVenueType = candVenueTypeId === targetVenueTypeId;
+            const candVenueType = venueTypeMap.get(candVenueTypeId);
+            const allowGenericSpare =
+              Boolean(cand.isSpare) &&
+              !candVenueType?.isSpecialized &&
+              !isPractical &&
+              (!targetVenueType?.isSpecialized || !courseRequiresSpecialized);
+
+            if (!sameVenueType && !allowGenericSpare) return false;
 
             const isUnavailable = cand.unavailableSlots?.some((slotItem: any) => {
               if (slotItem.day !== targetDay) return false;
@@ -578,7 +643,8 @@ export function createTimetableController(config: EnvConfig) {
 
             const hasClash = timetable.sessions.some((otherSession: any) => {
               if (otherSession._id?.toString() === s._id?.toString()) return false;
-              if (otherSession.venueId?.toString() !== cand._id.toString()) return false;
+              const otherVenueId = (otherSession.venueId?._id ?? otherSession.venueId)?.toString();
+              if (otherVenueId !== cand._id.toString()) return false;
               const oDay = otherSession.day ?? otherSession.dayOfWeek;
               if (oDay !== targetDay) return false;
               const oSlot = otherSession.slot ?? otherSession.startSlotIndex ?? 0;
@@ -591,7 +657,17 @@ export function createTimetableController(config: EnvConfig) {
           });
 
           if (suitableVenues.length > 0) {
-            suitableVenues.sort((a, b) => a.capacity - b.capacity);
+            // Prioritize: (0) Spare venue of exact same type, (1) Spare non-specialized backup, (2) Regular idle venue of exact same type
+            suitableVenues.sort((a, b) => {
+              const aTypeId = (a.venueTypeId?._id ?? a.venueTypeId)?.toString() || '';
+              const bTypeId = (b.venueTypeId?._id ?? b.venueTypeId)?.toString() || '';
+              const aSameType = aTypeId === targetVenueTypeId;
+              const bSameType = bTypeId === targetVenueTypeId;
+              const aTier = a.isSpare ? (aSameType ? 0 : 1) : 2;
+              const bTier = b.isSpare ? (bSameType ? 0 : 1) : 2;
+              if (aTier !== bTier) return aTier - bTier;
+              return a.capacity - b.capacity;
+            });
             const chosenVenue = suitableVenues[0];
             s.venueId = chosenVenue._id;
             reassignments.push({
@@ -601,7 +677,7 @@ export function createTimetableController(config: EnvConfig) {
               slot: sessionSlot,
               slotIndex: sessionSlot,
               duration: sessionDur,
-              courseId: s.courseId.toString(),
+              courseId: sessionCourseId,
               type: 'VENUE_RELOCATION',
               originalVenueId: targetVenue._id.toString(),
               originalVenueCode: targetVenue.code,
@@ -609,6 +685,10 @@ export function createTimetableController(config: EnvConfig) {
               replacementVenueId: chosenVenue._id.toString(),
               replacementVenueCode: chosenVenue.code,
               replacementVenueName: chosenVenue.name,
+              replacementVenueIsSpare: Boolean(chosenVenue.isSpare),
+              reason: chosenVenue.isSpare
+                ? 'Relocated to designated spare/backup venue'
+                : 'Relocated to available compatible venue',
             });
           } else {
             unresolved.push({
@@ -617,7 +697,8 @@ export function createTimetableController(config: EnvConfig) {
               dayOfWeek: targetDay,
               slot: sessionSlot,
               slotIndex: sessionSlot,
-              reason: 'No available alternative venue matching venue type and capacity',
+              courseId: sessionCourseId,
+              reason: 'No available alternative or spare venue matching facility type and capacity',
             });
           }
         }
@@ -676,24 +757,28 @@ export function createTimetableController(config: EnvConfig) {
         });
       }
 
-      timetable.markModified('sessions');
-      timetable.version = (timetable.version || 1) + 1;
-      await timetable.save();
+      if (!isDryRun) {
+        timetable.markModified('sessions');
+        timetable.version = (timetable.version || 1) + 1;
+        await timetable.save();
 
-      await recordAuditLog({
-        institutionId: timetable.institutionId,
-        userId: req.user?.userId,
-        action: 'SESSION_OVERRIDE',
-        resourceType: 'Timetable',
-        resourceId: timetable._id.toString(),
-        diff: {
-          scenarioType: scenario,
-          affectedCount: affectedSessions.length,
-          reassignedCount: reassignments.length,
-          version: timetable.version,
-        },
-        req,
-      });
+        await recordAuditLog({
+          institutionId: timetable.institutionId,
+          userId: req.user?.userId,
+          action: 'SESSION_OVERRIDE',
+          resourceType: 'Timetable',
+          resourceId: timetable._id.toString(),
+          diff: {
+            scenarioType: scenario,
+            day: targetDay,
+            slot: targetSlot,
+            affectedCount: affectedSessions.length,
+            reassignedCount: reassignments.length,
+            version: timetable.version,
+          },
+          req,
+        });
+      }
 
       const populated = await populateTimetableDoc(timetable);
       const totalSessions = timetable.sessions.length;
@@ -706,6 +791,7 @@ export function createTimetableController(config: EnvConfig) {
 
       return res.status(200).json({
         success: true,
+        dryRun: isDryRun,
         message: `Disruption resolved: ${reassignedCount} of ${affectedCount} session(s) reassigned successfully`,
         scenario,
         affectedCount,

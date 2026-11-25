@@ -540,4 +540,415 @@ describe('Autonomous Faculty/Venue Disruption Recovery Engine (/api/timetables/:
     expect(unmodifiedTimetable!.version).toBe(1);
     expect(unmodifiedTimetable!.sessions.every((s: any) => s.educatorId.toString() === targetFaculty._id.toString())).toBe(true);
   });
+
+  it('supports slot-specific FACULTY_ABSENCE with dryRun preview and commits only when dryRun=false', async () => {
+    const inst = await Institution.create({
+      name: 'Slot Precision Institute',
+      code: 'SPI',
+      slug: 'spi',
+    });
+    const user = await User.create({
+      institutionId: inst._id,
+      name: 'Admin',
+      email: 'admin@spi.edu',
+      passwordHash: 'dummy',
+      role: 'ADMIN',
+      emailVerified: true,
+    });
+    const dept = await Department.create({
+      institutionId: inst._id,
+      name: 'Computer Science',
+      code: 'CSE',
+    });
+    const prog = await Program.create({
+      institutionId: inst._id,
+      departmentId: dept._id,
+      name: 'B.Tech',
+      code: 'BT',
+      durationYears: 4,
+    });
+    const vt = await VenueType.create({
+      institutionId: inst._id,
+      name: 'Hall',
+      code: 'HALL',
+      isSpecialized: false,
+    });
+    const venue1 = await Venue.create({
+      institutionId: inst._id,
+      code: 'H-1',
+      name: 'Hall 1',
+      building: 'A',
+      floor: 1,
+      capacity: 60,
+      venueTypeId: vt._id,
+    });
+    const cohort = await Cohort.create({
+      institutionId: inst._id,
+      departmentId: dept._id,
+      programId: prog._id,
+      code: 'C-1',
+      name: 'Cohort 1',
+      academicYear: 1,
+      semester: 1,
+      section: 'A',
+      headcount: 45,
+      baseVenueId: venue1._id,
+    });
+    const course = await Course.create({
+      institutionId: inst._id,
+      departmentId: dept._id,
+      code: 'CS201',
+      name: 'Data Structures',
+      type: 'THEORY',
+      lectureHours: 4,
+      tutorialHours: 0,
+      practicalHours: 0,
+      requiredVenueTypeId: vt._id,
+    });
+    const absentEdu = await Educator.create({
+      institutionId: inst._id,
+      employeeCode: 'EMP-A',
+      name: 'Dr. Alpha',
+      email: 'alpha@spi.edu',
+      departmentId: dept._id,
+      maxHoursPerDay: 4,
+      maxHoursPerWeek: 18,
+      qualifiedCourseIds: [course._id],
+    });
+    const subEdu = await Educator.create({
+      institutionId: inst._id,
+      employeeCode: 'EMP-B',
+      name: 'Prof. Beta',
+      email: 'beta@spi.edu',
+      departmentId: dept._id,
+      maxHoursPerDay: 4,
+      maxHoursPerWeek: 18,
+      qualifiedCourseIds: [course._id],
+    });
+
+    const timetable = await Timetable.create({
+      institutionId: inst._id,
+      academicYear: '2026-2027',
+      term: 'ODD',
+      status: 'PUBLISHED',
+      version: 1,
+      sessions: [
+        {
+          courseId: course._id,
+          cohortId: cohort._id,
+          educatorId: absentEdu._id,
+          venueId: venue1._id,
+          day: 1,
+          slot: 0,
+          duration: 1,
+          dayOfWeek: 1,
+          startSlotIndex: 0,
+          durationSlots: 1,
+          sessionType: 'LECTURE',
+        },
+        {
+          courseId: course._id,
+          cohortId: cohort._id,
+          educatorId: absentEdu._id,
+          venueId: venue1._id,
+          day: 1,
+          slot: 2,
+          duration: 2, // Covers slots 2 and 3
+          dayOfWeek: 1,
+          startSlotIndex: 2,
+          durationSlots: 2,
+          sessionType: 'LECTURE',
+        },
+      ],
+    });
+
+    const token = signAccessToken(
+      {
+        userId: user._id.toString(),
+        institutionId: inst._id.toString(),
+        role: 'ADMIN',
+      },
+      testConfig.JWT_ACCESS_SECRET
+    );
+
+    // Invalid slot (> 15) returns 400
+    const badSlotRes = await request(app)
+      .post(`/api/timetables/${timetable._id}/disrupt`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        scenario: 'FACULTY_ABSENCE',
+        educatorId: absentEdu._id.toString(),
+        day: 1,
+        slot: 20,
+      });
+    expect(badSlotRes.status).toBe(400);
+
+    // Target slot 3 -> matches multi-slot session starting at slot 2 (duration 2), leaves slot 0 untouched
+    const dryRunRes = await request(app)
+      .post(`/api/timetables/${timetable._id}/disrupt`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        scenario: 'FACULTY_ABSENCE',
+        educatorId: absentEdu._id.toString(),
+        day: 1,
+        slot: 3,
+        dryRun: true,
+      });
+
+    expect(dryRunRes.status).toBe(200);
+    expect(dryRunRes.body.dryRun).toBe(true);
+    expect(dryRunRes.body.affectedCount).toBe(1);
+    expect(dryRunRes.body.reassignedCount).toBe(1);
+    expect(dryRunRes.body.reassignments[0].slot).toBe(2);
+    expect(dryRunRes.body.reassignments[0].replacementEducatorId).toBe(subEdu._id.toString());
+
+    // Verify DB version & sessions remained unchanged after dryRun
+    const afterPreview = await Timetable.findById(timetable._id).setOptions({ skipTenantScoping: true });
+    expect(afterPreview!.version).toBe(1);
+    expect(afterPreview!.sessions.every((s: any) => s.educatorId.toString() === absentEdu._id.toString())).toBe(true);
+
+    // Commit with dryRun: false
+    const commitRes = await request(app)
+      .post(`/api/timetables/${timetable._id}/disrupt`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        scenario: 'FACULTY_ABSENCE',
+        educatorId: absentEdu._id.toString(),
+        day: 1,
+        slot: 3,
+        dryRun: false,
+      });
+
+    expect(commitRes.status).toBe(200);
+    expect(commitRes.body.dryRun).toBe(false);
+    expect(commitRes.body.affectedCount).toBe(1);
+
+    const afterCommit = await Timetable.findById(timetable._id).setOptions({ skipTenantScoping: true });
+    expect(afterCommit!.version).toBe(2);
+    const slot0Session = afterCommit!.sessions.find((s: any) => s.slot === 0);
+    const slot2Session = afterCommit!.sessions.find((s: any) => s.slot === 2);
+    expect(slot0Session!.educatorId.toString()).toBe(absentEdu._id.toString());
+    expect(slot2Session!.educatorId.toString()).toBe(subEdu._id.toString());
+  });
+
+  it('prioritizes designated spare venues during VENUE_UNAVAILABLE including non-specialized backup for lectures', async () => {
+    const inst = await Institution.create({
+      name: 'Spare Venue Academy',
+      code: 'SVA',
+      slug: 'sva',
+    });
+    const user = await User.create({
+      institutionId: inst._id,
+      name: 'Admin',
+      email: 'admin@sva.edu',
+      passwordHash: 'dummy',
+      role: 'ADMIN',
+      emailVerified: true,
+    });
+    const dept = await Department.create({
+      institutionId: inst._id,
+      name: 'Computer Science',
+      code: 'CSE',
+    });
+    const prog = await Program.create({
+      institutionId: inst._id,
+      departmentId: dept._id,
+      name: 'B.Tech',
+      code: 'BT',
+      durationYears: 4,
+    });
+    const vtLecture = await VenueType.create({
+      institutionId: inst._id,
+      name: 'Lecture Hall',
+      code: 'LECTURE_HALL',
+      isSpecialized: false,
+    });
+    const vtSeminar = await VenueType.create({
+      institutionId: inst._id,
+      name: 'Seminar Backup Room',
+      code: 'SEMINAR_BACKUP',
+      isSpecialized: false,
+    });
+    const vtLab = await VenueType.create({
+      institutionId: inst._id,
+      name: 'Computer Lab',
+      code: 'COMP_LAB',
+      isSpecialized: true,
+    });
+
+    const primaryHall = await Venue.create({
+      institutionId: inst._id,
+      code: 'LH-101',
+      name: 'Main Lecture Hall',
+      building: 'Block A',
+      floor: 1,
+      capacity: 60,
+      venueTypeId: vtLecture._id,
+      isSpare: false,
+    });
+    // Another primary lecture hall (exact type, NOT spare)
+    await Venue.create({
+      institutionId: inst._id,
+      code: 'LH-102',
+      name: 'Secondary Primary Hall',
+      building: 'Block A',
+      floor: 1,
+      capacity: 60,
+      venueTypeId: vtLecture._id,
+      isSpare: false,
+    });
+    // Non-specialized spare venue (different venueTypeId, isSpare: true)
+    const spareHall = await Venue.create({
+      institutionId: inst._id,
+      code: 'SPARE-01',
+      name: 'Overflow Backup Hall',
+      building: 'Annex',
+      floor: 1,
+      capacity: 70,
+      venueTypeId: vtSeminar._id,
+      isSpare: true,
+    });
+
+    const primaryLab = await Venue.create({
+      institutionId: inst._id,
+      code: 'LAB-101',
+      name: 'Primary CS Lab',
+      building: 'Block B',
+      floor: 2,
+      capacity: 40,
+      venueTypeId: vtLab._id,
+      isSpare: false,
+    });
+    const spareLab = await Venue.create({
+      institutionId: inst._id,
+      code: 'LAB-SPARE',
+      name: 'Emergency Standby Lab',
+      building: 'Block B',
+      floor: 2,
+      capacity: 45,
+      venueTypeId: vtLab._id,
+      isSpare: true,
+    });
+
+    const cohort = await Cohort.create({
+      institutionId: inst._id,
+      departmentId: dept._id,
+      programId: prog._id,
+      code: 'CSE-A',
+      name: 'CSE Sec A',
+      academicYear: 2,
+      semester: 3,
+      section: 'A',
+      headcount: 50,
+      baseVenueId: primaryHall._id,
+    });
+    const lecCourse = await Course.create({
+      institutionId: inst._id,
+      departmentId: dept._id,
+      code: 'CS301',
+      name: 'Algorithms',
+      type: 'THEORY',
+      lectureHours: 3,
+      tutorialHours: 0,
+      practicalHours: 0,
+      requiredVenueTypeId: vtLecture._id,
+    });
+    const labCourse = await Course.create({
+      institutionId: inst._id,
+      departmentId: dept._id,
+      code: 'CS302',
+      name: 'Algorithms Lab',
+      type: 'LAB',
+      lectureHours: 0,
+      tutorialHours: 0,
+      practicalHours: 2,
+      requiredVenueTypeId: vtLab._id,
+    });
+    const edu = await Educator.create({
+      institutionId: inst._id,
+      employeeCode: 'EMP-1',
+      name: 'Prof. Ada',
+      email: 'ada@sva.edu',
+      departmentId: dept._id,
+      maxHoursPerDay: 4,
+      maxHoursPerWeek: 18,
+      qualifiedCourseIds: [lecCourse._id, labCourse._id],
+    });
+
+    const timetable = await Timetable.create({
+      institutionId: inst._id,
+      academicYear: '2026-2027',
+      term: 'ODD',
+      status: 'PUBLISHED',
+      version: 1,
+      sessions: [
+        {
+          courseId: lecCourse._id,
+          cohortId: cohort._id,
+          educatorId: edu._id,
+          venueId: primaryHall._id,
+          day: 3,
+          slot: 1,
+          duration: 1,
+          dayOfWeek: 3,
+          startSlotIndex: 1,
+          durationSlots: 1,
+          sessionType: 'LECTURE',
+        },
+        {
+          courseId: labCourse._id,
+          cohortId: cohort._id,
+          educatorId: edu._id,
+          venueId: primaryLab._id,
+          day: 3,
+          slot: 4,
+          duration: 2,
+          dayOfWeek: 3,
+          startSlotIndex: 4,
+          durationSlots: 2,
+          sessionType: 'PRACTICAL',
+        },
+      ],
+    });
+
+    const token = signAccessToken(
+      {
+        userId: user._id.toString(),
+        institutionId: inst._id.toString(),
+        role: 'ADMIN',
+      },
+      testConfig.JWT_ACCESS_SECRET
+    );
+
+    // 1. Lecture maintenance relocates to spare non-specialized backup hall before regular primary hall
+    const lecRes = await request(app)
+      .post(`/api/timetables/${timetable._id}/disrupt`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        scenario: 'VENUE_UNAVAILABLE',
+        venueId: primaryHall._id.toString(),
+        day: 3,
+        slot: 1,
+      });
+    expect(lecRes.status).toBe(200);
+    expect(lecRes.body.reassignedCount).toBe(1);
+    expect(lecRes.body.reassignments[0].replacementVenueId).toBe(spareHall._id.toString());
+    expect(lecRes.body.reassignments[0].replacementVenueIsSpare).toBe(true);
+
+    // 2. Practical maintenance cannot use non-specialized spareHall; relocates to matching spareLab
+    const labRes = await request(app)
+      .post(`/api/timetables/${timetable._id}/disrupt`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        scenario: 'VENUE_UNAVAILABLE',
+        venueId: primaryLab._id.toString(),
+        day: 3,
+        slot: 4,
+      });
+    expect(labRes.status).toBe(200);
+    expect(labRes.body.reassignedCount).toBe(1);
+    expect(labRes.body.reassignments[0].replacementVenueId).toBe(spareLab._id.toString());
+    expect(labRes.body.reassignments[0].replacementVenueIsSpare).toBe(true);
+  });
 });
+

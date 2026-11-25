@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { DoorOpen, Plus, Trash2, Upload, Loader2, Ban } from 'lucide-react';
+import { DoorOpen, Plus, Trash2, Upload, Loader2, Ban, Shield } from 'lucide-react';
 import { Button } from '../../ui/button';
 import {
   fetchVenueTypes,
   createVenueTypeApi,
   fetchVenues,
   createVenueApi,
+  updateVenueApi,
   deleteVenueApi,
 } from '../../../lib/api';
 import { useWizardAutosave } from '../../../hooks/useWizardAutosave';
@@ -32,6 +33,8 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
   const [showCsvModal, setShowCsvModal] = useState<boolean>(false);
   const [showAddType, setShowAddType] = useState<boolean>(false);
   const [showAddVenue, setShowAddVenue] = useState<boolean>(false);
+  const [togglingVenueId, setTogglingVenueId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Venue Type form
   const [newType, setNewType] = useState({ name: '', code: '', isSpecialized: false });
@@ -44,6 +47,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
     floor: number;
     capacity: number;
     venueTypeId: string;
+    isSpare: boolean;
     equipmentTags: string;
     unavailableSlots: Array<{ day: number; slot: number }>;
   }>({
@@ -53,6 +57,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
     floor: 1,
     capacity: 60,
     venueTypeId: '',
+    isSpare: false,
     equipmentTags: 'PROJECTOR, WHITEBOARD',
     unavailableSlots: [],
   });
@@ -92,12 +97,14 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
   useEffect(() => {
     const hasType = venueTypes.length >= 1;
     const hasVenue = venues.length >= 1;
+    const hasPrimaryVenue = venues.some((v) => !v.isSpare);
 
     let reason = '';
     if (!hasType) reason = 'Define at least one facility/venue type';
     else if (!hasVenue) reason = 'Add at least one classroom or specialized facility';
+    else if (!hasPrimaryVenue) reason = 'Designate at least one primary classroom or facility (spare venues cannot be the sole venue)';
 
-    const isValid = hasType && hasVenue;
+    const isValid = hasType && hasVenue && hasPrimaryVenue;
     onValidityChange?.(isValid, reason);
   }, [venueTypes, venues, onValidityChange]);
 
@@ -117,6 +124,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
   const handleAddVenue = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newVenue.code || !newVenue.name || !newVenue.venueTypeId || !newVenue.capacity) return;
+    setActionError(null);
     try {
       const tags = newVenue.equipmentTags
         .split(',')
@@ -130,6 +138,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
         floor: newVenue.floor,
         capacity: newVenue.capacity,
         venueTypeId: newVenue.venueTypeId,
+        isSpare: newVenue.isSpare,
         equipmentTags: tags,
         unavailableSlots: newVenue.unavailableSlots,
       });
@@ -138,12 +147,27 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
         ...p,
         code: '',
         name: '',
+        isSpare: false,
         unavailableSlots: [],
       }));
       setShowAddVenue(false);
       loadAll();
     } catch (err: any) {
-      alert(err.message || 'Failed to add venue');
+      setActionError(err.message || 'Failed to add venue');
+    }
+  };
+
+  const handleToggleSpare = async (venue: any) => {
+    const id = venue._id || venue.id;
+    setActionError(null);
+    setTogglingVenueId(id);
+    try {
+      await updateVenueApi(id, { isSpare: !venue.isSpare });
+      await loadAll();
+    } catch (err: any) {
+      setActionError(err.message || 'Failed to update venue spare designation');
+    } finally {
+      setTogglingVenueId(null);
     }
   };
 
@@ -282,25 +306,62 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
 
           {/* Section 2: Venues Inventory */}
           <div className="border border-hairline rounded-md bg-surface p-4 sm:p-5 space-y-4 shadow-xs">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <DoorOpen className="h-4 w-4 text-primary" aria-hidden="true" />
                 <h3 className="text-sm font-bold text-primary tracking-tight">
                   Venues & Facilities ({venues.length})
                 </h3>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono bg-elevated text-secondary border border-hairline">
+                  {venues.filter((v) => !v.isSpare).length} Primary
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/25">
+                  <Shield className="h-3 w-3" aria-hidden="true" />
+                  {venues.filter((v) => Boolean(v.isSpare)).length} Spare
+                </span>
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowAddVenue(!showAddVenue)}
-                disabled={venueTypes.length === 0}
-                className="h-auto p-0 text-xs font-semibold text-primary hover:text-muted hover:bg-transparent border-transparent flex items-center gap-1 disabled:opacity-40"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Add Venue</span>
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setActionError(null);
+                    setNewVenue((p) => ({ ...p, isSpare: false }));
+                    setShowAddVenue(!showAddVenue || newVenue.isSpare);
+                  }}
+                  disabled={venueTypes.length === 0}
+                  className="min-h-[44px] sm:min-h-[36px] px-2.5 text-xs font-semibold text-primary hover:text-muted hover:bg-elevated/40 border-transparent flex items-center gap-1 disabled:opacity-40"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Add Venue</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setActionError(null);
+                    setNewVenue((p) => ({ ...p, isSpare: true }));
+                    setShowAddVenue(true);
+                  }}
+                  disabled={venueTypes.length === 0}
+                  className="min-h-[44px] sm:min-h-[36px] px-2.5 text-xs font-semibold border-amber-500/30 text-amber-800 dark:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 flex items-center gap-1 disabled:opacity-40"
+                >
+                  <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Add Spare Venue</span>
+                </Button>
+              </div>
             </div>
+
+            {actionError && (
+              <div
+                role="alert"
+                className="p-3 rounded-md border border-red-500/30 bg-red-500/10 text-xs font-mono text-red-700 dark:text-red-300"
+              >
+                {actionError}
+              </div>
+            )}
 
             {/* Add Venue Modal / Card */}
             {showAddVenue && (
@@ -378,6 +439,26 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                       onChange={(e) => setNewVenue((p) => ({ ...p, equipmentTags: e.target.value }))}
                       className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
                     />
+                  </div>
+                </div>
+
+                {/* Spare / Overflow Venue Designation */}
+                <div className="rounded-md border border-hairline bg-surface p-3 flex items-start gap-3">
+                  <input
+                    id="venue-is-spare-checkbox"
+                    type="checkbox"
+                    checked={newVenue.isSpare}
+                    onChange={(e) => setNewVenue((p) => ({ ...p, isSpare: e.target.checked }))}
+                    className="mt-0.5 h-4 w-4 rounded border-hairline accent-amber-600 focus-visible:outline-2 focus-visible:outline-offset-2"
+                  />
+                  <div className="space-y-0.5">
+                    <label htmlFor="venue-is-spare-checkbox" className="text-xs font-semibold text-primary cursor-pointer flex items-center gap-1.5">
+                      <Shield className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                      <span>Designate as Spare / Overflow / Backup Venue</span>
+                    </label>
+                    <p className="text-[11px] text-muted leading-relaxed">
+                      Reserved under normal schedules and automatically prioritized when primary venues go under maintenance or overflow.
+                    </p>
                   </div>
                 </div>
 
@@ -474,6 +555,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                       <tr className="border-b border-hairline font-mono text-[11px] text-muted">
                         <th className="py-2 px-3">Code</th>
                         <th className="py-2 px-3">Venue Name</th>
+                        <th className="py-2 px-3">Role</th>
                         <th className="py-2 px-3">Building / Floor</th>
                         <th className="py-2 px-3">Capacity</th>
                         <th className="py-2 px-3">Equipment</th>
@@ -482,85 +564,128 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-hairline">
-                      {venues.map((v) => (
-                        <tr key={v._id || v.id} className="hover:bg-elevated/20">
-                          <td className="py-2.5 px-3 font-mono font-bold text-primary">{v.code}</td>
-                          <td className="py-2.5 px-3 font-medium text-secondary">{v.name}</td>
-                          <td className="py-2.5 px-3 text-muted">
-                            {v.building || 'Main'} • Fl {v.floor || 1}
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-primary">{v.capacity} Seats</td>
-                          <td className="py-2.5 px-3 text-muted">
-                            {(v.equipmentTags || []).join(', ') || 'Standard'}
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-xs">
-                            {v.unavailableSlots && v.unavailableSlots.length > 0 ? (
-                              <span className="text-red-600 dark:text-red-400">
-                                {v.unavailableSlots.length} slots
-                              </span>
-                            ) : (
-                              <span className="text-muted">None</span>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 text-right">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={async () => {
-                                await deleteVenueApi(v._id || v.id);
-                                loadAll();
-                              }}
-                              aria-label={`Delete venue ${v.code}`}
-                              className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent"
-                            >
-                              <Trash2 className="h-4 w-4" aria-hidden="true" />
-                            </Button>
-                          </td>
-                        </tr>
-                      ))}
+                      {venues.map((v) => {
+                        const venueId = v._id || v.id;
+                        const isToggling = togglingVenueId === venueId;
+                        const isSpare = Boolean(v.isSpare);
+                        return (
+                          <tr key={venueId} className="hover:bg-elevated/20">
+                            <td className="py-2.5 px-3 font-mono font-bold text-primary">{v.code}</td>
+                            <td className="py-2.5 px-3 font-medium text-secondary">{v.name}</td>
+                            <td className="py-2.5 px-3">
+                              <button
+                                type="button"
+                                disabled={isToggling}
+                                onClick={() => handleToggleSpare(v)}
+                                aria-pressed={isSpare}
+                                aria-label={`Toggle spare status for ${v.code} (currently ${isSpare ? 'Spare / Backup' : 'Primary'})`}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded text-[11px] font-mono font-semibold border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                                  isSpare
+                                    ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/25'
+                                    : 'bg-elevated text-secondary border-hairline hover:bg-elevated/80'
+                                }`}
+                              >
+                                {isSpare && <Shield className="h-3 w-3" aria-hidden="true" />}
+                                <span>{isToggling ? 'Updating...' : isSpare ? 'Spare / Backup' : 'Primary'}</span>
+                              </button>
+                            </td>
+                            <td className="py-2.5 px-3 text-muted">
+                              {v.building || 'Main'} • Fl {v.floor || 1}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-primary">{v.capacity} Seats</td>
+                            <td className="py-2.5 px-3 text-muted">
+                              {(v.equipmentTags || []).join(', ') || 'Standard'}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-xs">
+                              {v.unavailableSlots && v.unavailableSlots.length > 0 ? (
+                                <span className="text-red-600 dark:text-red-400">
+                                  {v.unavailableSlots.length} slots
+                                </span>
+                              ) : (
+                                <span className="text-muted">None</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-right">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={async () => {
+                                  await deleteVenueApi(venueId);
+                                  loadAll();
+                                }}
+                                aria-label={`Delete venue ${v.code}`}
+                                className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent min-h-[44px] min-w-[44px] inline-flex items-center justify-center"
+                              >
+                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
 
                 {/* Mobile Card Layout Fallback (<768px) */}
                 <div className="md:hidden space-y-2.5">
-                  {venues.map((v) => (
-                    <div
-                      key={v._id || v.id}
-                      className="p-3 rounded-lg border border-hairline bg-surface flex items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-primary bg-elevated px-1.5 py-0.5 rounded border border-hairline">
-                            {v.code}
-                          </span>
-                          <span className="font-medium text-secondary truncate">{v.name}</span>
-                        </div>
-                        <p className="text-[11px] text-muted font-mono">
-                          {v.building || 'Main'} • Fl {v.floor || 1} • {v.capacity} Seats
-                          {v.unavailableSlots && v.unavailableSlots.length > 0 && (
-                            <span className="text-red-600 dark:text-red-400 ml-2">
-                              ({v.unavailableSlots.length} blocked)
-                            </span>
-                          )}
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={async () => {
-                          await deleteVenueApi(v._id || v.id);
-                          loadAll();
-                        }}
-                        aria-label={`Delete venue ${v.code}`}
-                        className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
+                  {venues.map((v) => {
+                    const venueId = v._id || v.id;
+                    const isToggling = togglingVenueId === venueId;
+                    const isSpare = Boolean(v.isSpare);
+                    return (
+                      <div
+                        key={venueId}
+                        className="p-3 rounded-lg border border-hairline bg-surface flex items-center justify-between gap-3 text-xs"
                       >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </Button>
-                    </div>
-                  ))}
+                        <div className="space-y-1.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono font-bold text-primary bg-elevated px-1.5 py-0.5 rounded border border-hairline">
+                              {v.code}
+                            </span>
+                            <span className="font-medium text-secondary truncate">{v.name}</span>
+                            {isSpare && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+                                <Shield className="h-2.5 w-2.5" aria-hidden="true" />
+                                Spare / Backup
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-muted font-mono">
+                            {v.building || 'Main'} • Fl {v.floor || 1} • {v.capacity} Seats
+                            {v.unavailableSlots && v.unavailableSlots.length > 0 && (
+                              <span className="text-red-600 dark:text-red-400 ml-2">
+                                ({v.unavailableSlots.length} blocked)
+                              </span>
+                            )}
+                          </p>
+                          <button
+                            type="button"
+                            disabled={isToggling}
+                            onClick={() => handleToggleSpare(v)}
+                            aria-pressed={isSpare}
+                            aria-label={`Toggle spare status for ${v.code} (currently ${isSpare ? 'Spare / Backup' : 'Primary'})`}
+                            className="min-h-[44px] px-3 rounded border border-hairline bg-elevated/60 hover:bg-elevated text-xs font-mono font-semibold text-primary inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2"
+                          >
+                            {isToggling ? 'Updating...' : isSpare ? 'Set as Primary' : 'Mark as Spare'}
+                          </button>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={async () => {
+                            await deleteVenueApi(venueId);
+                            loadAll();
+                          }}
+                          aria-label={`Delete venue ${v.code}`}
+                          className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0 min-h-[44px] min-w-[44px]"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}

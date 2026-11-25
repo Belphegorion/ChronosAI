@@ -39,6 +39,7 @@ export const Step8Review: React.FC<Step8ReviewProps> = ({
     educators: 0,
     totalCapacityHours: 0,
     venues: 0,
+    spareVenues: 0,
     totalSeats: 0,
     courses: 0,
     offerings: 0,
@@ -65,6 +66,7 @@ export const Step8Review: React.FC<Step8ReviewProps> = ({
       const totalStudents = cohs.reduce((sum, c) => sum + (c.headcount || 0), 0);
       const totalCapacityHours = edus.reduce((sum, e) => sum + (e.maxHoursPerWeek || 18), 0);
       const totalSeats = vens.reduce((sum, v) => sum + (v.capacity || 0), 0);
+      const spareVenues = vens.filter((v) => Boolean(v.isSpare)).length;
       const totalRequiredSlots = offs.reduce(
         (sum, o) => sum + (o.sessionsPerWeek || 0) * (o.sessionDurationSlots || 1),
         0
@@ -76,6 +78,7 @@ export const Step8Review: React.FC<Step8ReviewProps> = ({
         educators: edus.length,
         totalCapacityHours,
         venues: vens.length,
+        spareVenues,
         totalSeats,
         courses: crss.length,
         offerings: offs.length,
@@ -164,7 +167,10 @@ export const Step8Review: React.FC<Step8ReviewProps> = ({
                 <span className="font-semibold">Venues</span>
               </div>
               <div className="font-mono text-xl font-bold text-primary">{counts.venues}</div>
-              <p className="text-[11px] text-muted font-mono">{counts.totalSeats} Total Seats</p>
+              <p className="text-[11px] text-muted font-mono">
+                {counts.totalSeats} Total Seats
+                {counts.spareVenues > 0 ? ` • ${counts.spareVenues} Spare` : ''}
+              </p>
             </div>
 
             {/* Courses / Offerings */}

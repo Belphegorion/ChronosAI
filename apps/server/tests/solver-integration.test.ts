@@ -343,11 +343,31 @@ describe('Timetable Solver Integration & Engine Tests (/api/timetables/*)', () =
     expect(payload.studentGroups[0].code).toBe('CSE-3A-G1');
     expect(payload.educators.length).toBe(2);
     expect(payload.venues.length).toBe(2);
+    expect(payload.venues.every((v) => v.isSpare === false)).toBe(true);
     expect(payload.courses.length).toBe(2);
     expect(payload.offerings.length).toBe(2);
     expect(payload.offerings[0].courseCode).toBe('CS301');
     expect(payload.offerings[0].courseName).toBe('Design & Analysis of Algorithms');
     expect(payload.solveOptions.timeLimitSeconds).toBe(25);
+
+    // Create a spare venue and verify SolveRequestBuilder propagates isSpare: true
+    const spare = await Venue.create({
+      institutionId: institutionA._id,
+      code: 'LH-SPARE',
+      name: 'Overflow Hall',
+      building: 'Annex',
+      floor: 1,
+      venueTypeId: vTypeLecture._id,
+      capacity: 80,
+      isSpare: true,
+    });
+    const updatedPayload = await buildSolveRequest(institutionA._id.toString(), {
+      academicYear: '2026-2027',
+      term: 'ODD',
+    });
+    const mappedSpare = updatedPayload.venues.find((v) => v.id === spare._id.toString());
+    expect(mappedSpare).toBeDefined();
+    expect(mappedSpare?.isSpare).toBe(true);
   });
 
   // -------------------------------------------------------------------------

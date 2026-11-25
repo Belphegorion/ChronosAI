@@ -104,6 +104,10 @@ describe('VenueSchema Validation', () => {
     const parsed = VenueSchema.parse(validVenue);
     expect(parsed.capacity).toBe(80);
     expect(parsed.code).toBe('LH-101');
+    expect(parsed.isSpare).toBe(false);
+
+    const spareVenue = VenueSchema.parse({ ...validVenue, code: 'LH-SPARE', isSpare: true });
+    expect(spareVenue.isSpare).toBe(true);
   });
 
   it('rejects negative capacity', () => {

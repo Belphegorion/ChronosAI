@@ -264,6 +264,7 @@ class SolverEngine:
         starts_by_offering_slot: Dict[Tuple[str, int, int], List[Any]] = {}
         units_by_educator_weekly: Dict[str, List[Tuple[int, Any]]] = {}
         units_by_educator_day: Dict[Tuple[str, int], List[Tuple[int, Any]]] = {}
+        spare_venue_vars: List[Any] = []
 
         for offering in self.payload.offerings:
             dur = offering.sessionDurationSlots
@@ -309,6 +310,8 @@ class SolverEngine:
                         x_var = model.NewBoolVar(var_name)
                         x_vars[(offering.id, k, venue.id, day, slot)] = x_var
                         unit_vars.append(x_var)
+                        if venue.isSpare:
+                            spare_venue_vars.append(x_var)
                         units_by_educator_weekly.setdefault(offering.educatorId, []).append((dur, x_var))
                         units_by_educator_day.setdefault((offering.educatorId, day), []).append((dur, x_var))
 
@@ -666,6 +669,10 @@ class SolverEngine:
                         gap = model.NewIntVar(0, self.slots_per_day, f"gap_{educator.id[:6]}_{day}")
                         model.Add(gap >= span - sum(all_x_for_day))
                         objective_terms.append(w_gaps * gap)
+
+        # 4. Reserve Spare / Overflow / Backup Venues (prefer primary venues unless overflow/maintenance)
+        if spare_venue_vars:
+            objective_terms.append(500 * sum(spare_venue_vars))
 
         if objective_terms:
             model.Minimize(sum(objective_terms))
