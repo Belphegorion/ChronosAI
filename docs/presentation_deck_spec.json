@@ -1,0 +1,65 @@
+{
+  "summary": {
+    "presentation_title": "ChronosAI: Autonomous Multi-Tenant Collegiate Timetable Operating System",
+    "institution": "Sagar Institute of Science, Technology and Research (SISTec-R), Ratibad, Bhopal",
+    "department": "Department of Computer Science & Engineering",
+    "academic_program": "Bachelor of Technology (B.Tech)",
+    "evaluation_stage": "Minor Project Defense & Review (Academic Year 2025–2026)",
+    "team_members": [
+      { "name": "Syed Adnan Hussaini", "role": "System Architecture & Solver Core" },
+      { "name": "Ayush Soni", "role": "Full-Stack & Tenancy Engine" },
+      { "name": "Raj Soni", "role": "Mathematical Modeling & Optimization" },
+      { "name": "Bhoomi Arya", "role": "Frontend Matrix & Vector Exporter" }
+    ],
+    "framework": "assertion-evidence",
+    "slide_dimensions": {
+      "aspect_ratio": "16:9",
+      "width_inches": 13.333,
+      "height_inches": 7.5
+    },
+    "layout_policy": {
+      "safe_margin_left": 0.8,
+      "safe_margin_right": 0.8,
+      "safe_margin_top": 0.45,
+      "content_bottom": 6.85,
+      "footer_top": 7.05
+    },
+    "design_context": {
+      "profile": "enterprise-academic-monotone",
+      "palette": {
+        "bg_dark": "#0A0F1D",
+        "card_dark": "#12192C",
+        "bg_light": "#F8FAFC",
+        "card_light": "#FFFFFF",
+        "accent_blue": "#2563EB",
+        "accent_cyan": "#0EA5E9",
+        "accent_emerald": "#10B981",
+        "accent_amber": "#F59E0B",
+        "accent_purple": "#7C3AED"
+      },
+      "typography": {
+        "heading_font": "Segoe UI",
+        "body_font": "Segoe UI",
+        "mono_font": "Consolas"
+      }
+    }
+  },
+  "slides": [
+    { "slide_number": 1, "id": "title_hero", "theme": "dark", "title": "CHRONOSAI", "type": "cover" },
+    { "slide_number": 2, "id": "exec_summary", "theme": "light", "title": "Automating the Academic Engine: From Manual Chaos to Mathematical Proof", "type": "executive_summary" },
+    { "slide_number": 3, "id": "problem_complexity", "theme": "light", "title": "The Collegiate Timetabling Crisis: Combinatorial Explosion", "type": "problem_statement" },
+    { "slide_number": 4, "id": "project_pillars", "theme": "light", "title": "Five Core Engineering Pillars of the ChronosAI Architecture", "type": "objectives" },
+    { "slide_number": 5, "id": "math_formulation", "theme": "light", "title": "Formal CP-SAT Invariant Equations & Boolean Decision Variables", "type": "math_model" },
+    { "slide_number": 6, "id": "system_architecture", "theme": "light", "title": "Tiered Monorepo Topology: Clean Separation of Concerns", "type": "architecture" },
+    { "slide_number": 7, "id": "deep_module_seams", "theme": "light", "title": "Deep Module Design: Maximum Behavior Behind Minimal Interfaces", "type": "codebase_design" },
+    { "slide_number": 8, "id": "multi_tenancy_security", "theme": "light", "title": "Logical Tenant Isolation & Hardened Institutional Security", "type": "security" },
+    { "slide_number": 9, "id": "onboarding_csv", "theme": "light", "title": "Streamlined Data Pipeline: 8-Step Wizard & Atomic CSV Ingestion", "type": "data_pipeline" },
+    { "slide_number": 10, "id": "dynamic_time_structure", "theme": "light", "title": "Arbitrary Period Durations & Non-Destructive Recalculation", "type": "feature_walkthrough" },
+    { "slide_number": 11, "id": "disruption_engine", "theme": "light", "title": "Self-Healing Schedules: Autonomous Faculty Disruption Recovery", "type": "feature_walkthrough" },
+    { "slide_number": 12, "id": "matrix_grid_hud", "theme": "light", "title": "Multi-Perspective Matrix Grid & Sub-5ms Real-Time Conflict Auditor", "type": "ui_walkthrough" },
+    { "slide_number": 13, "id": "publication_exports", "theme": "light", "title": "Publication-Grade A4 Vector PDF Wall Charts & ERP Feeds", "type": "official_artifacts" },
+    { "slide_number": 14, "id": "benchmarks_tests", "theme": "light", "title": "Empirical Solver Benchmarks & Automated Test Verification", "type": "benchmarks" },
+    { "slide_number": 15, "id": "comparative_analysis", "theme": "light", "title": "ChronosAI vs. Conventional Timetabling Solutions", "type": "comparison" },
+    { "slide_number": 16, "id": "conclusion_roadmap", "theme": "dark", "title": "Conclusion, Future Research Roadmap & Committee Defense", "type": "conclusion_qa" }
+  ]
+}

@@ -24,6 +24,9 @@ export interface Session {
   duration: number; // 1 for single period, 2 for contiguous 2-hr lab/lecture
   sessionType: SessionType;
   colorTheme?: string;
+  isOverridden?: boolean;
+  overrideReason?: string;
+  overrideDetails?: Record<string, any>;
 }
 
 export interface Cohort {

@@ -588,4 +588,66 @@ export async function disruptTimetableApi(
   });
 }
 
+// Manual Override for Restrictions
+export async function overrideSessionApi(
+  timetableId: string,
+  payload: {
+    sessionId: string;
+    day?: number;
+    slot?: number;
+    duration?: number;
+    educatorId?: string;
+    venueId?: string;
+    manualOverride?: boolean;
+    overrideReason?: string;
+    clearOverride?: boolean;
+  }
+) {
+  return request<{
+    message: string;
+    timetable: any;
+  }>(`/api/timetables/${timetableId}/override`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+// On-the-Fly Timetable Changes (Day-Specific / Live Class Adjustments)
+export async function onTheFlyAdjustmentApi(
+  timetableId: string,
+  payload: {
+    targetDay?: number;
+    actionType?: 'MOVE' | 'SWAP' | 'SUBSTITUTE' | 'VENUE_RELOCATION' | 'CUSTOM';
+    adjustments: Array<{
+      sessionId: string;
+      day?: number;
+      slot?: number;
+      duration?: number;
+      educatorId?: string;
+      venueId?: string;
+      isOverridden?: boolean;
+      overrideReason?: string;
+    }>;
+    manualOverride?: boolean;
+    overrideReason?: string;
+    note?: string;
+    dryRun?: boolean;
+  }
+) {
+  return request<{
+    success: boolean;
+    dryRun?: boolean;
+    hasClash?: boolean;
+    conflicts?: string[];
+    message: string;
+    actionType?: string;
+    adjustedCount?: number;
+    timetable: any;
+  }>(`/api/timetables/${timetableId}/on-the-fly-adjustments`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+
 

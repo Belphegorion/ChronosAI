@@ -17,6 +17,9 @@ export interface ITimetableSession {
   startSlotIndex?: number;
   durationSlots?: number;
   sessionType: 'LECTURE' | 'TUTORIAL' | 'PRACTICAL';
+  isOverridden?: boolean;
+  overrideReason?: string;
+  overrideDetails?: Record<string, any>;
 }
 
 export interface ITimetableMetrics {
@@ -112,6 +115,18 @@ const TimetableSessionSchema = new Schema<ITimetableSession>(
       type: String,
       enum: ['LECTURE', 'TUTORIAL', 'PRACTICAL'],
       default: 'LECTURE',
+    },
+    isOverridden: {
+      type: Boolean,
+      default: false,
+    },
+    overrideReason: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    overrideDetails: {
+      type: Schema.Types.Mixed,
     },
   },
   { _id: true }

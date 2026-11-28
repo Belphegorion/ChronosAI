@@ -34,8 +34,11 @@ import {
   fetchVenues,
   purgeDemoApi,
   disruptTimetableApi,
+  overrideSessionApi,
+  onTheFlyAdjustmentApi,
   ApiError,
 } from '../lib/api';
+import { OnTheFlyAdjustmentsModal, type OnTheFlyAdjustmentPayload } from '../components/OnTheFlyAdjustmentsModal';
 import {
   Sparkles,
   Calendar,
@@ -201,6 +204,10 @@ export const WorkspacePage: React.FC = () => {
   const [selectedMaintDay, setSelectedMaintDay] = useState<number | null>(null);
   const [maintSlot, setMaintSlot] = useState<number | null>(null);
 
+  // On-the-Fly Adjustments state
+  const [isOnTheFlyModalOpen, setIsOnTheFlyModalOpen] = useState(false);
+  const [onTheFlySelectedSession, setOnTheFlySelectedSession] = useState<Session | null>(null);
+
   const hasSchedule = timetables.length > 0 || sessions.length > 0;
 
   const mainContainerRef = useRef<HTMLDivElement>(null);
@@ -241,6 +248,9 @@ export const WorkspacePage: React.FC = () => {
         duration: Number(s.duration ?? s.durationSlots ?? 1),
         sessionType: s.sessionType || 'LECTURE',
         colorTheme: s.colorTheme,
+        isOverridden: Boolean(s.isOverridden),
+        overrideReason: s.overrideReason || '',
+        overrideDetails: s.overrideDetails,
       };
     });
   }, []);
@@ -1442,6 +1452,164 @@ export const WorkspacePage: React.FC = () => {
     });
   };
 
+  // Save Manual Override for Session
+  const handleSaveSessionOverride = async (
+    sessionId: string,
+    changes: Partial<Session> & { manualOverride?: boolean; overrideReason?: string; clearOverride?: boolean }
+  ) => {
+    const isOverride = changes.clearOverride ? false : (changes.manualOverride !== undefined ? changes.manualOverride : true);
+    const reason = changes.clearOverride ? '' : (changes.overrideReason || (isOverride ? 'Manual Administrator Override' : ''));
+
+    if (selectedTimetableId) {
+      try {
+        const res = await overrideSessionApi(selectedTimetableId, {
+          sessionId,
+          day: changes.day,
+          slot: changes.startSlot,
+          duration: changes.duration,
+          educatorId: changes.educatorId,
+          venueId: changes.venueId,
+          manualOverride: isOverride,
+          overrideReason: reason,
+          clearOverride: changes.clearOverride,
+        });
+        if (res.timetable) {
+          const mapped = mapTimetableSessions(res.timetable, cohorts);
+          setSessions(mapped);
+          setTimetables((prev) =>
+            prev.map((t) => ((t._id?.toString() || t.id) === selectedTimetableId ? res.timetable : t))
+          );
+        }
+      } catch (apiErr: any) {
+        console.warn('Backend override API failed; applying locally:', apiErr);
+        setSessions((prev) =>
+          prev.map((s) => {
+            if (s.id !== sessionId) return s;
+            const updatedEdu = availableEducators.find((e) => e.id === changes.educatorId || e.apiId === changes.educatorId);
+            const updatedVen = availableVenues.find((v) => v.id === changes.venueId || v.apiId === changes.venueId);
+            return {
+              ...s,
+              ...changes,
+              day: changes.day !== undefined ? changes.day : s.day,
+              startSlot: changes.startSlot !== undefined ? changes.startSlot : s.startSlot,
+              duration: changes.duration !== undefined ? changes.duration : s.duration,
+              educatorId: changes.educatorId || s.educatorId,
+              educatorName: updatedEdu ? updatedEdu.name : s.educatorName,
+              venueId: changes.venueId || s.venueId,
+              venueName: updatedVen ? updatedVen.name : s.venueName,
+              isOverridden: isOverride,
+              overrideReason: reason,
+            };
+          })
+        );
+      }
+    } else {
+      setSessions((prev) =>
+        prev.map((s) => {
+          if (s.id !== sessionId) return s;
+          const updatedEdu = availableEducators.find((e) => e.id === changes.educatorId || e.apiId === changes.educatorId);
+          const updatedVen = availableVenues.find((v) => v.id === changes.venueId || v.apiId === changes.venueId);
+          return {
+            ...s,
+            ...changes,
+            day: changes.day !== undefined ? changes.day : s.day,
+            startSlot: changes.startSlot !== undefined ? changes.startSlot : s.startSlot,
+            duration: changes.duration !== undefined ? changes.duration : s.duration,
+            educatorId: changes.educatorId || s.educatorId,
+            educatorName: updatedEdu ? updatedEdu.name : s.educatorName,
+            venueId: changes.venueId || s.venueId,
+            venueName: updatedVen ? updatedVen.name : s.venueName,
+            isOverridden: isOverride,
+            overrideReason: reason,
+          };
+        })
+      );
+    }
+
+    setNotification(
+      changes.clearOverride
+        ? 'Manual override cleared for session.'
+        : `Manual override applied: all hard & soft restrictions bypassed.`
+    );
+    setTimeout(() => setNotification(null), 4000);
+  };
+
+  // Apply On-the-Fly Day Adjustments
+  const handleApplyOnTheFlyAdjustments = async (payload: OnTheFlyAdjustmentPayload) => {
+    if (selectedTimetableId) {
+      try {
+        const res = await onTheFlyAdjustmentApi(selectedTimetableId, payload);
+        if (res.timetable) {
+          const mapped = mapTimetableSessions(res.timetable, cohorts);
+          setSessions(mapped);
+          setTimetables((prev) =>
+            prev.map((t) => ((t._id?.toString() || t.id) === selectedTimetableId ? res.timetable : t))
+          );
+        }
+      } catch (apiErr: any) {
+        console.warn('Backend on-the-fly adjustment API failed; applying locally:', apiErr);
+        setSessions((prev) => {
+          const map = new Map(prev.map((s) => [s.id, { ...s }]));
+          for (const adj of payload.adjustments) {
+            const target = map.get(adj.sessionId);
+            if (target) {
+              if (adj.day !== undefined) target.day = adj.day;
+              if (adj.slot !== undefined) target.startSlot = adj.slot;
+              if (adj.duration !== undefined) target.duration = adj.duration;
+              if (adj.educatorId) {
+                const edu = availableEducators.find((e) => e.id === adj.educatorId || e.apiId === adj.educatorId);
+                target.educatorId = adj.educatorId;
+                if (edu) target.educatorName = edu.name;
+              }
+              if (adj.venueId) {
+                const ven = availableVenues.find((v) => v.id === adj.venueId || v.apiId === adj.venueId);
+                target.venueId = adj.venueId;
+                if (ven) target.venueName = ven.name;
+              }
+              if (payload.manualOverride || adj.isOverridden) {
+                target.isOverridden = true;
+                target.overrideReason = payload.overrideReason || adj.overrideReason || 'Live on-the-fly adjustment';
+              }
+            }
+          }
+          return Array.from(map.values());
+        });
+      }
+    } else {
+      setSessions((prev) => {
+        const map = new Map(prev.map((s) => [s.id, { ...s }]));
+        for (const adj of payload.adjustments) {
+          const target = map.get(adj.sessionId);
+          if (target) {
+            if (adj.day !== undefined) target.day = adj.day;
+            if (adj.slot !== undefined) target.startSlot = adj.slot;
+            if (adj.duration !== undefined) target.duration = adj.duration;
+            if (adj.educatorId) {
+              const edu = availableEducators.find((e) => e.id === adj.educatorId || e.apiId === adj.educatorId);
+              target.educatorId = adj.educatorId;
+              if (edu) target.educatorName = edu.name;
+            }
+            if (adj.venueId) {
+              const ven = availableVenues.find((v) => v.id === adj.venueId || v.apiId === adj.venueId);
+              target.venueId = adj.venueId;
+              if (ven) target.venueName = ven.name;
+            }
+            if (payload.manualOverride || adj.isOverridden) {
+              target.isOverridden = true;
+              target.overrideReason = payload.overrideReason || adj.overrideReason || 'Live on-the-fly adjustment';
+            }
+          }
+        }
+        return Array.from(map.values());
+      });
+    }
+
+    setNotification(
+      `On-the-fly timetable adjustments (${payload.actionType}) applied successfully for Day ${payload.targetDay}.`
+    );
+    setTimeout(() => setNotification(null), 4000);
+  };
+
   return (
     <div className="min-h-screen bg-canvas text-primary flex flex-col transition-colors duration-150">
       {/* 0. Top Demo Sandbox Banner */}
@@ -2052,6 +2220,8 @@ export const WorkspacePage: React.FC = () => {
               sessions={sessions}
               auditReport={auditReport}
               timeConfig={institution?.timeConfig}
+              allEducators={availableEducators}
+              allVenues={availableVenues}
               highlightedSessionIds={
                 disruptionProposal
                   ? disruptionProposal.reassignments.map((r) => r.sessionId)
@@ -2059,6 +2229,11 @@ export const WorkspacePage: React.FC = () => {
               }
               onOpenTimeStructureModal={() => setIsTimeStructureModalOpen(true)}
               onUpdateSessionDuration={handleUpdateSessionDuration}
+              onOpenOnTheFlyModal={(sess) => {
+                setOnTheFlySelectedSession(sess || null);
+                setIsOnTheFlyModalOpen(true);
+              }}
+              onSaveSessionOverride={handleSaveSessionOverride}
             />
 
             {/* Class Roster & Direct Single Download Cards */}
@@ -2090,6 +2265,22 @@ export const WorkspacePage: React.FC = () => {
         timeConfig={institution?.timeConfig}
         onSave={handleSaveTimeConfig}
         sessions={sessions}
+      />
+
+      {/* On-The-Fly Class Adjustments Modal */}
+      <OnTheFlyAdjustmentsModal
+        isOpen={isOnTheFlyModalOpen}
+        onClose={() => {
+          setIsOnTheFlyModalOpen(false);
+          setOnTheFlySelectedSession(null);
+        }}
+        sessions={sessions}
+        cohorts={cohorts}
+        educators={availableEducators}
+        venues={availableVenues}
+        timeConfig={institution?.timeConfig}
+        initialSession={onTheFlySelectedSession}
+        onApply={handleApplyOnTheFlyAdjustments}
       />
 
       {/* Institutional Footer */}

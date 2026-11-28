@@ -13,6 +13,10 @@ import {
   X,
   Smartphone,
   Table as TableIcon,
+  Zap,
+  ShieldAlert,
+  Edit3,
+  RotateCcw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -42,8 +46,15 @@ interface TimetableGridProps {
   auditReport: ConflictAuditReport;
   timeConfig?: any;
   highlightedSessionIds?: string[];
+  allEducators?: Array<{ id: string; name: string; employeeCode?: string }>;
+  allVenues?: Array<{ id: string; name: string; code?: string; capacity?: number }>;
   onOpenTimeStructureModal?: () => void;
   onUpdateSessionDuration?: (sessionId: string, newDuration: number) => void;
+  onOpenOnTheFlyModal?: (session?: Session) => void;
+  onSaveSessionOverride?: (
+    sessionId: string,
+    changes: Partial<Session> & { manualOverride?: boolean; overrideReason?: string; clearOverride?: boolean }
+  ) => Promise<void>;
 }
 
 export const TimetableGrid: React.FC<TimetableGridProps> = ({
@@ -54,8 +65,12 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
   auditReport,
   timeConfig,
   highlightedSessionIds,
+  allEducators,
+  allVenues,
   onOpenTimeStructureModal,
   onUpdateSessionDuration,
+  onOpenOnTheFlyModal,
+  onSaveSessionOverride,
 }) => {
   // Dynamic Days from timeConfig
   const activeDays: Array<{ day: number; name: string; short: string }> = useMemo(() => {
@@ -201,9 +216,23 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
               Displaying all {cohorts.length} classes concurrently. Verifying zero cross-cohort educator and venue collisions.
             </p>
           </div>
-          <span className="font-mono text-xs text-muted">
-            Active Solver: <span className="text-primary font-bold">Google CP-SAT</span>
-          </span>
+          <div className="flex items-center space-x-2">
+            {onOpenOnTheFlyModal && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onOpenOnTheFlyModal()}
+                className="min-h-[36px] rounded-md border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 font-bold text-xs flex items-center space-x-1.5"
+              >
+                <Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                <span>On-The-Fly Changes</span>
+              </Button>
+            )}
+            <span className="font-mono text-xs text-muted">
+              Active Solver: <span className="text-primary font-bold">Google CP-SAT</span>
+            </span>
+          </div>
         </div>
 
         {cohorts.map((cohort) => (
@@ -244,6 +273,10 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
             auditReport={auditReport}
             gridSlots={gridSlots}
             timeConfig={timeConfig}
+            allEducators={allEducators || educators}
+            allVenues={allVenues || venues}
+            onOpenOnTheFlyModal={onOpenOnTheFlyModal}
+            onSaveSessionOverride={onSaveSessionOverride}
             onUpdateSessionDuration={handleUpdateDuration}
           />
         )}
@@ -274,22 +307,36 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center space-x-2">
-            <label htmlFor="educator-select" className="text-xs font-mono text-muted shrink-0">
-              Select Educator:
-            </label>
-            <select
-              id="educator-select"
-              value={effectiveEducatorId}
-              onChange={(e) => setSelectedEducatorId(e.target.value)}
-              className="min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none"
-            >
-              {educators.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name} ({e.id})
-                </option>
-              ))}
-            </select>
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenOnTheFlyModal && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onOpenOnTheFlyModal()}
+                className="min-h-[36px] rounded-md border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 font-bold text-xs flex items-center space-x-1.5"
+              >
+                <Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                <span>On-The-Fly Changes</span>
+              </Button>
+            )}
+            <div className="flex items-center space-x-2">
+              <label htmlFor="educator-select" className="text-xs font-mono text-muted shrink-0">
+                Select Educator:
+              </label>
+              <select
+                id="educator-select"
+                value={effectiveEducatorId}
+                onChange={(e) => setSelectedEducatorId(e.target.value)}
+                className="min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none"
+              >
+                {educators.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name} ({e.id})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 
@@ -315,6 +362,10 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
             auditReport={auditReport}
             gridSlots={gridSlots}
             timeConfig={timeConfig}
+            allEducators={allEducators || educators}
+            allVenues={allVenues || venues}
+            onOpenOnTheFlyModal={onOpenOnTheFlyModal}
+            onSaveSessionOverride={onSaveSessionOverride}
             onUpdateSessionDuration={handleUpdateDuration}
           />
         )}
@@ -345,22 +396,36 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center space-x-2">
-            <label htmlFor="venue-select" className="text-xs font-mono text-muted shrink-0">
-              Select Venue:
-            </label>
-            <select
-              id="venue-select"
-              value={effectiveVenueId}
-              onChange={(e) => setSelectedVenueId(e.target.value)}
-              className="min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none"
-            >
-              {venues.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenOnTheFlyModal && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onOpenOnTheFlyModal()}
+                className="min-h-[36px] rounded-md border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 font-bold text-xs flex items-center space-x-1.5"
+              >
+                <Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                <span>On-The-Fly Changes</span>
+              </Button>
+            )}
+            <div className="flex items-center space-x-2">
+              <label htmlFor="venue-select" className="text-xs font-mono text-muted shrink-0">
+                Select Venue:
+              </label>
+              <select
+                id="venue-select"
+                value={effectiveVenueId}
+                onChange={(e) => setSelectedVenueId(e.target.value)}
+                className="min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none"
+              >
+                {venues.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 
@@ -386,6 +451,10 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
             auditReport={auditReport}
             gridSlots={gridSlots}
             timeConfig={timeConfig}
+            allEducators={allEducators || educators}
+            allVenues={allVenues || venues}
+            onOpenOnTheFlyModal={onOpenOnTheFlyModal}
+            onSaveSessionOverride={onSaveSessionOverride}
             onUpdateSessionDuration={handleUpdateDuration}
           />
         )}
@@ -420,6 +489,18 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-secondary">
+          {onOpenOnTheFlyModal && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onOpenOnTheFlyModal()}
+              className="min-h-[36px] rounded-md border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 font-bold text-xs flex items-center space-x-1.5"
+            >
+              <Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              <span>On-The-Fly Changes</span>
+            </Button>
+          )}
           <div className="flex items-center space-x-1.5 bg-elevated px-2.5 py-1 rounded border border-hairline">
             <MapPin className="h-3.5 w-3.5 text-muted shrink-0" aria-hidden="true" />
             <span>Base Venue: {activeCohort.roomAnchor}</span>
@@ -515,6 +596,10 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
           auditReport={auditReport}
           gridSlots={gridSlots}
           timeConfig={timeConfig}
+          allEducators={allEducators || educators}
+          allVenues={allVenues || venues}
+          onOpenOnTheFlyModal={onOpenOnTheFlyModal}
+          onSaveSessionOverride={onSaveSessionOverride}
           onUpdateSessionDuration={handleUpdateDuration}
         />
       )}
@@ -753,7 +838,9 @@ const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
     <div
       onClick={() => onSelectSession(currentSession)}
       className={`tactile-button rounded-md border p-3.5 cursor-pointer shadow-xs transition-colors duration-150 ${
-        hasClash
+        currentSession.isOverridden
+          ? 'border-purple-500/60 bg-purple-500/10 text-purple-950 dark:text-purple-200 ring-1 ring-purple-500/40'
+          : hasClash
           ? 'border-red-500 bg-red-950/20 text-red-500 dark:text-red-400'
           : isHighlighted
           ? 'border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-2 ring-amber-500/50'
@@ -765,6 +852,11 @@ const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
           <span className="font-mono text-xs font-bold text-primary bg-elevated px-2 py-0.5 rounded border border-hairline">
             {currentSession.courseCode}
           </span>
+          {currentSession.isOverridden && (
+            <span className="rounded bg-purple-500/20 border border-purple-500/40 px-1.5 py-0.5 font-mono text-3xs font-bold text-purple-700 dark:text-purple-300">
+              MANUAL OVERRIDE
+            </span>
+          )}
           {isLab && (
             <span className="rounded bg-elevated border border-hairline px-1.5 py-0.5 font-mono text-3xs font-bold text-secondary">
               {isSecondHour ? 'LAB (HOUR 2/2)' : '2-HR LAB (HOUR 1/2)'}
@@ -773,7 +865,7 @@ const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
           {hasClash && (
             <span className="flex items-center text-3xs font-bold text-red-500 dark:text-red-400">
               <AlertOctagon className="h-3 w-3 mr-1 animate-pulse" aria-hidden="true" />
-              CONFLICT DETECTED
+              {currentSession.isOverridden ? 'OVERRIDDEN CLASH' : 'CONFLICT DETECTED'}
             </span>
           )}
           {!hasClash && isHighlighted && (
@@ -840,26 +932,38 @@ const GridCell: React.FC<GridCellProps> = ({
           <div
             onClick={() => onSelectSession(parentSession)}
             className={`flex flex-col items-center justify-center h-full min-h-[68px] rounded border border-dashed p-2 text-center cursor-pointer transition-colors ${
-              isParentHighlighted
+              parentSession.isOverridden
+                ? 'border-purple-500/60 bg-purple-500/10 text-purple-950 dark:text-purple-200 ring-1 ring-purple-500/40'
+                : isParentHighlighted
                 ? 'border-amber-500 bg-amber-500/10 hover:bg-amber-500/20 ring-1 ring-amber-500/50'
                 : 'border-hairline bg-elevated/40 hover:bg-elevated'
             }`}
           >
             <span
               className={`font-mono text-[10px] font-bold uppercase tracking-wider ${
-                isParentHighlighted ? 'text-amber-600 dark:text-amber-400' : 'text-primary'
+                parentSession.isOverridden
+                  ? 'text-purple-700 dark:text-purple-300'
+                  : isParentHighlighted
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-primary'
               }`}
             >
-              &uarr; {parentSession.courseCode} (Contiguous)
+              &uarr; {parentSession.courseCode} {parentSession.isOverridden ? '(OVERRIDDEN)' : '(Contiguous)'}
             </span>
             <span
               className={`text-[10px] ${
-                isParentHighlighted
+                parentSession.isOverridden
+                  ? 'text-purple-700/80 dark:text-purple-300/80 font-medium'
+                  : isParentHighlighted
                   ? 'text-amber-700/80 dark:text-amber-300/80 font-medium'
                   : 'text-muted'
               }`}
             >
-              {isParentHighlighted ? 'Disrupted 2-Hr Lab Block' : 'Hour 2 of 2-Hr Lab'}
+              {parentSession.isOverridden
+                ? 'Hour 2 of Overridden Lab'
+                : isParentHighlighted
+                ? 'Disrupted 2-Hr Lab Block'
+                : 'Hour 2 of 2-Hr Lab'}
             </span>
           </div>
         </td>
@@ -893,7 +997,9 @@ const GridCell: React.FC<GridCellProps> = ({
         }}
         aria-label={`${session.courseCode}: ${session.courseName}, taught by ${session.educatorName} in ${session.venueId}`}
         className={`tactile-button group relative flex flex-col justify-between rounded-md border p-2.5 transition-colors duration-150 cursor-pointer shadow-xs min-h-[68px] ${
-          hasClash
+          session.isOverridden
+            ? 'border-purple-500/60 bg-purple-500/10 text-purple-950 dark:text-purple-200 ring-1 ring-purple-500/40'
+            : hasClash
             ? 'border-red-500 bg-red-950/25 text-red-500 dark:text-red-400 shadow-[0_0_12px_rgba(239,68,68,0.2)]'
             : isHighlighted
             ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-2 ring-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.25)]'
@@ -904,6 +1010,11 @@ const GridCell: React.FC<GridCellProps> = ({
           <span className="font-mono text-xs font-bold text-primary group-hover:text-primary transition-colors">
             {session.courseCode}
           </span>
+          {session.isOverridden && (
+            <span className="rounded bg-purple-500/20 border border-purple-500/40 px-1 py-0.2 font-mono text-3xs font-bold text-purple-700 dark:text-purple-300">
+              MANUAL OVERRIDE
+            </span>
+          )}
           {session.duration > 1 && (
             <span className="rounded bg-elevated border border-hairline px-1 py-0.2 font-mono text-3xs font-bold text-secondary">
               2-HR LAB
@@ -912,7 +1023,7 @@ const GridCell: React.FC<GridCellProps> = ({
           {hasClash && (
             <span className="flex items-center text-3xs font-bold text-red-500 dark:text-red-400">
               <AlertOctagon className="h-3 w-3 mr-0.5 animate-pulse" aria-hidden="true" />
-              CONFLICT
+              {session.isOverridden ? 'OVERRIDDEN CLASH' : 'CONFLICT'}
             </span>
           )}
           {!hasClash && isHighlighted && (
@@ -947,7 +1058,14 @@ interface SessionDetailModalProps {
   auditReport: ConflictAuditReport;
   gridSlots?: GridSlot[];
   timeConfig?: any;
+  allEducators?: Array<{ id: string; name: string; employeeCode?: string }>;
+  allVenues?: Array<{ id: string; name: string; code?: string; capacity?: number }>;
   onUpdateSessionDuration?: (sessionId: string, newDuration: number) => void;
+  onOpenOnTheFlyModal?: (session?: Session) => void;
+  onSaveSessionOverride?: (
+    sessionId: string,
+    changes: Partial<Session> & { manualOverride?: boolean; overrideReason?: string; clearOverride?: boolean }
+  ) => Promise<void>;
 }
 
 const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
@@ -956,8 +1074,25 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
   auditReport,
   gridSlots,
   timeConfig,
+  allEducators = [],
+  allVenues = [],
   onUpdateSessionDuration,
+  onOpenOnTheFlyModal,
+  onSaveSessionOverride,
 }) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editDay, setEditDay] = useState<number>(session.day);
+  const [editSlot, setEditSlot] = useState<number>(session.startSlot);
+  const [editDuration, setEditDuration] = useState<number>(session.duration || 1);
+  const [editEducatorId, setEditEducatorId] = useState<string>(session.educatorId);
+  const [editVenueId, setEditVenueId] = useState<string>(session.venueId);
+  const [editManualOverride, setEditManualOverride] = useState<boolean>(
+    session.isOverridden !== undefined ? Boolean(session.isOverridden) : true
+  );
+  const [editOverrideReason, setEditOverrideReason] = useState<string>(session.overrideReason || '');
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
   const dayName = DAY_NAMES_LOOKUP[session.day]?.name || DAYS_OF_WEEK.find((d) => d.day === session.day)?.name || `Day ${session.day}`;
   
   const startSlotObj = gridSlots?.find((s) => s.index === session.startSlot);
@@ -975,16 +1110,65 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
   const totalDurationMinutes = dur * periodMinutes;
   const hasClash = auditReport.violations.some((v) => v.involvedSessionIds.includes(session.id));
 
+  const slotsCount = Number(timeConfig?.slotsPerDay) || 7;
+  const availableSlots = Array.from({ length: slotsCount }, (_, i) => ({
+    index: i,
+    label: `Period ${i + 1}`,
+  }));
+
+  const handleSaveOverride = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onSaveSessionOverride) return;
+
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      await onSaveSessionOverride(session.id, {
+        day: editDay,
+        startSlot: editSlot,
+        duration: editDuration,
+        educatorId: editEducatorId,
+        venueId: editVenueId,
+        manualOverride: editManualOverride,
+        overrideReason: editManualOverride ? editOverrideReason || 'Manual Administrator Override' : undefined,
+      });
+      setIsEditing(false);
+      onClose();
+    } catch (err: any) {
+      setSaveError(err?.message || 'Failed to apply session override');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleClearOverride = async () => {
+    if (!onSaveSessionOverride) return;
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      await onSaveSessionOverride(session.id, {
+        clearOverride: true,
+        manualOverride: false,
+        overrideReason: '',
+      });
+      onClose();
+    } catch (err: any) {
+      setSaveError(err?.message || 'Failed to clear override');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="session-inspector-title"
-      className="modal-overlay fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+      className="modal-overlay fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="bottom-sheet-enter sm:popover-enter relative w-full sm:max-w-md rounded-t-2xl sm:rounded-xl border border-hairline bg-surface p-5 sm:p-6 shadow-2xl"
+        className="bottom-sheet-enter sm:popover-enter relative w-full sm:max-w-lg rounded-t-2xl sm:rounded-xl border border-hairline bg-surface p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto"
         style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom, 0px))' }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -1001,6 +1185,11 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
             <span className="rounded bg-elevated px-2 py-0.5 font-mono text-[10px] text-muted uppercase">
               {session.sessionType}
             </span>
+            {session.isOverridden && (
+              <span className="rounded bg-purple-500/20 border border-purple-500/40 px-2 py-0.5 font-mono text-3xs font-bold text-purple-700 dark:text-purple-300">
+                MANUAL OVERRIDE
+              </span>
+            )}
           </div>
 
           <Button
@@ -1019,107 +1208,345 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
           {session.courseName}
         </h3>
 
-        <div className="space-y-2 rounded-md border border-hairline bg-subtle p-3 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-muted flex items-center">
-              <Calendar className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Day &amp; Time Window:
-            </span>
-            <span className="font-mono font-bold text-primary">{dayName} &bull; {slotWindow}</span>
-          </div>
-
-          {/* Dynamic Session Duration Control */}
-          <div className="flex items-center justify-between pt-1 border-t border-hairline">
-            <span className="text-muted flex items-center">
-              <Clock className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Duration:
-            </span>
-            <div className="flex items-center gap-2">
-              <span className="font-mono font-bold text-primary">
-                {dur} {dur === 1 ? 'Period' : 'Periods'} ({totalDurationMinutes}m)
-              </span>
-              {onUpdateSessionDuration && (
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon-xs"
-                    disabled={dur <= 1}
-                    onClick={() => onUpdateSessionDuration(session.id, Math.max(1, dur - 1))}
-                    aria-label="Decrease session duration"
-                    className="h-6 w-6 p-0 font-bold border-hairline"
-                  >
-                    -
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon-xs"
-                    disabled={dur >= 4}
-                    onClick={() => onUpdateSessionDuration(session.id, Math.min(4, dur + 1))}
-                    aria-label="Increase session duration"
-                    className="h-6 w-6 p-0 font-bold border-hairline"
-                  >
-                    +
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <span className="text-muted flex items-center">
-              <User className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Educator In-Charge:
-            </span>
-            <span className="font-semibold text-primary">{session.educatorName}</span>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <span className="text-muted flex items-center">
-              <MapPin className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Assigned Venue:
-            </span>
-            <span className="font-mono font-bold text-primary">{session.venueName}</span>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <span className="text-muted flex items-center">
-              <Layers className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Target Cohort:
-            </span>
-            <span className="font-mono text-primary">{session.cohortName}</span>
-          </div>
-
-          <div className="flex items-center justify-between pt-1 border-t border-hairline">
-            <span className="text-muted">Solver Boolean Decision:</span>
-            <span className="font-mono text-2xs text-secondary font-bold">X[s,v,t] = 1 (Fixed)</span>
-          </div>
-        </div>
-
-        {hasClash ? (
-          <div className="mt-3 rounded-md border border-red-500/40 bg-red-950/20 p-3 text-xs text-red-500 dark:text-red-400">
+        {/* Manual Override Status Banner */}
+        {session.isOverridden && (
+          <div className="mb-3 rounded-md border border-purple-500/40 bg-purple-500/15 p-3 text-xs text-purple-700 dark:text-purple-300">
             <div className="flex items-center space-x-1.5 font-bold mb-1">
-              <AlertOctagon className="h-4 w-4 text-red-500" aria-hidden="true" />
-              <span>Collision Flagged by Auditor</span>
+              <ShieldAlert className="h-4 w-4 text-purple-600 dark:text-purple-400" aria-hidden="true" />
+              <span>MANUAL OVERRIDE ACTIVE</span>
             </div>
             <p className="text-2xs">
-              This session violates an educator or venue allocation invariant. Re-run solver to clear.
+              This class was manually forced by an administrator, bypassing all hard and soft restrictions.
+              {session.overrideReason && (
+                <span className="block mt-1 font-mono font-medium text-purple-800 dark:text-purple-200">
+                  Reason: {session.overrideReason}
+                </span>
+              )}
             </p>
-          </div>
-        ) : (
-          <div className="mt-3 flex items-center space-x-2 text-xs text-secondary bg-elevated border border-hairline p-2.5 rounded-md">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
-            <span className="font-medium">100% Conflict-Free Invariant Satisfied</span>
           </div>
         )}
 
-        <div className="mt-4 flex justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            className="w-full sm:w-auto min-h-[40px] sm:min-h-[36px] rounded-md border border-hairline bg-elevated px-4 py-2 text-xs font-semibold text-primary hover:bg-subtle"
-          >
-            Dismiss
-          </Button>
-        </div>
+        {/* Normal Details View vs Edit Mode */}
+        {!isEditing ? (
+          <>
+            <div className="space-y-2 rounded-md border border-hairline bg-subtle p-3 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-muted flex items-center">
+                  <Calendar className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Day &amp; Time Window:
+                </span>
+                <span className="font-mono font-bold text-primary">{dayName} &bull; {slotWindow}</span>
+              </div>
+
+              {/* Dynamic Session Duration Control */}
+              <div className="flex items-center justify-between pt-1 border-t border-hairline">
+                <span className="text-muted flex items-center">
+                  <Clock className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Duration:
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono font-bold text-primary">
+                    {dur} {dur === 1 ? 'Period' : 'Periods'} ({totalDurationMinutes}m)
+                  </span>
+                  {onUpdateSessionDuration && (
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-xs"
+                        disabled={dur <= 1}
+                        onClick={() => onUpdateSessionDuration(session.id, Math.max(1, dur - 1))}
+                        aria-label="Decrease session duration"
+                        className="h-6 w-6 p-0 font-bold border-hairline"
+                      >
+                        -
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-xs"
+                        disabled={dur >= 4}
+                        onClick={() => onUpdateSessionDuration(session.id, Math.min(4, dur + 1))}
+                        aria-label="Increase session duration"
+                        className="h-6 w-6 p-0 font-bold border-hairline"
+                      >
+                        +
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-muted flex items-center">
+                  <User className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Educator In-Charge:
+                </span>
+                <span className="font-semibold text-primary">{session.educatorName}</span>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-muted flex items-center">
+                  <MapPin className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Assigned Venue:
+                </span>
+                <span className="font-mono font-bold text-primary">{session.venueName}</span>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-muted flex items-center">
+                  <Layers className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" /> Target Cohort:
+                </span>
+                <span className="font-mono text-primary">{session.cohortName}</span>
+              </div>
+
+              <div className="flex items-center justify-between pt-1 border-t border-hairline">
+                <span className="text-muted">Solver Boolean Decision:</span>
+                <span className="font-mono text-2xs text-secondary font-bold">
+                  {session.isOverridden ? 'X[s,v,t] = 1 (Manual Override)' : 'X[s,v,t] = 1 (Fixed)'}
+                </span>
+              </div>
+            </div>
+
+            {hasClash ? (
+              <div className="mt-3 rounded-md border border-red-500/40 bg-red-950/20 p-3 text-xs text-red-500 dark:text-red-400">
+                <div className="flex items-center space-x-1.5 font-bold mb-1">
+                  <AlertOctagon className="h-4 w-4 text-red-500" aria-hidden="true" />
+                  <span>Collision Flagged by Auditor</span>
+                </div>
+                <p className="text-2xs">
+                  {session.isOverridden
+                    ? 'This session conflicts with another class, but is permitted under active Manual Override.'
+                    : 'This session violates an educator or venue allocation invariant. Enable manual override to bypass or re-run solver.'}
+                </p>
+              </div>
+            ) : (
+              <div className="mt-3 flex items-center space-x-2 text-xs text-secondary bg-elevated border border-hairline p-2.5 rounded-md">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
+                <span className="font-medium">100% Conflict-Free Invariant Satisfied</span>
+              </div>
+            )}
+
+            {/* Quick Actions Footer */}
+            <div className="mt-4 pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {onSaveSessionOverride && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsEditing(true)}
+                    className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold flex items-center space-x-1 border-purple-500/30 text-purple-700 dark:text-purple-300 hover:bg-purple-500/10 focus-visible:ring-2 focus-visible:ring-purple-400"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Edit &amp; Override</span>
+                  </Button>
+                )}
+
+                {onOpenOnTheFlyModal && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      onClose();
+                      onOpenOnTheFlyModal(session);
+                    }}
+                    className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold flex items-center space-x-1 border-amber-500/30 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 focus-visible:ring-2 focus-visible:ring-amber-400"
+                  >
+                    <Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                    <span>On-The-Fly Day Adjust</span>
+                  </Button>
+                )}
+
+                {session.isOverridden && onSaveSessionOverride && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={isSaving}
+                    onClick={handleClearOverride}
+                    className="min-h-[44px] sm:min-h-[36px] text-xs text-muted hover:text-red-500 flex items-center space-x-1 focus-visible:ring-2 focus-visible:ring-red-400"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Clear Override</span>
+                  </Button>
+                )}
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onClose}
+                className="min-h-[44px] sm:min-h-[36px] rounded-md border border-hairline bg-elevated px-4 py-2 text-xs font-semibold text-primary hover:bg-subtle focus-visible:ring-2 focus-visible:ring-zinc-400"
+              >
+                Dismiss
+              </Button>
+            </div>
+          </>
+        ) : (
+          /* Inline Edit & Manual Override Form */
+          <form onSubmit={handleSaveOverride} className="space-y-3.5 text-xs">
+            {saveError && (
+              <div className="rounded-md border border-red-500/40 bg-red-950/20 p-2.5 text-2xs text-red-500 dark:text-red-400">
+                {saveError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label htmlFor="edit-day" className="font-semibold text-primary block mb-1">
+                  Day of Week:
+                </label>
+                <select
+                  id="edit-day"
+                  value={editDay}
+                  onChange={(e) => setEditDay(Number(e.target.value))}
+                  className="w-full min-h-[44px] sm:min-h-[36px] rounded-md border border-hairline bg-elevated px-2.5 py-1 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-500"
+                >
+                  {DAYS_OF_WEEK.map((d) => (
+                    <option key={d.day} value={d.day}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="edit-slot" className="font-semibold text-primary block mb-1">
+                  Timeslot:
+                </label>
+                <select
+                  id="edit-slot"
+                  value={editSlot}
+                  onChange={(e) => setEditSlot(Number(e.target.value))}
+                  className="w-full min-h-[44px] sm:min-h-[36px] rounded-md border border-hairline bg-elevated px-2.5 py-1 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-500"
+                >
+                  {availableSlots.map((s) => (
+                    <option key={s.index} value={s.index}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="edit-duration" className="font-semibold text-primary block mb-1">
+                  Duration:
+                </label>
+                <select
+                  id="edit-duration"
+                  value={editDuration}
+                  onChange={(e) => setEditDuration(Number(e.target.value))}
+                  className="w-full min-h-[44px] sm:min-h-[36px] rounded-md border border-hairline bg-elevated px-2.5 py-1 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-500"
+                >
+                  <option value={1}>1 Period</option>
+                  <option value={2}>2 Periods</option>
+                  <option value={3}>3 Periods</option>
+                  <option value={4}>4 Periods</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label htmlFor="edit-educator" className="font-semibold text-primary block mb-1">
+                  Educator:
+                </label>
+                <select
+                  id="edit-educator"
+                  value={editEducatorId}
+                  onChange={(e) => setEditEducatorId(e.target.value)}
+                  className="w-full min-h-[44px] sm:min-h-[36px] rounded-md border border-hairline bg-elevated px-2.5 py-1 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-500"
+                >
+                  {allEducators.length > 0 ? (
+                    allEducators.map((edu) => (
+                      <option key={edu.id} value={edu.id}>
+                        {edu.name}
+                      </option>
+                    ))
+                  ) : (
+                    <option value={session.educatorId}>{session.educatorName}</option>
+                  )}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="edit-venue" className="font-semibold text-primary block mb-1">
+                  Venue / Lab:
+                </label>
+                <select
+                  id="edit-venue"
+                  value={editVenueId}
+                  onChange={(e) => setEditVenueId(e.target.value)}
+                  className="w-full min-h-[44px] sm:min-h-[36px] rounded-md border border-hairline bg-elevated px-2.5 py-1 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-500"
+                >
+                  {allVenues.length > 0 ? (
+                    allVenues.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name}
+                      </option>
+                    ))
+                  ) : (
+                    <option value={session.venueId}>{session.venueName}</option>
+                  )}
+                </select>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-hairline bg-subtle p-3 space-y-2">
+              <label className="flex items-start space-x-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editManualOverride}
+                  onChange={(e) => setEditManualOverride(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-hairline text-purple-600 focus:ring-purple-500"
+                />
+                <div>
+                  <span className="font-bold text-primary flex items-center gap-1.5">
+                    <ShieldAlert className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" aria-hidden="true" />
+                    Manual Override (Bypass All Hard &amp; Soft Restrictions)
+                  </span>
+                  <p className="text-2xs text-muted mt-0.5">
+                    Saves this schedule update regardless of collisions, teacher workload caps, or room constraints.
+                  </p>
+                </div>
+              </label>
+
+              {editManualOverride && (
+                <div className="pt-1 pl-6">
+                  <label htmlFor="edit-override-reason" className="block text-2xs font-semibold text-secondary mb-1">
+                    Override Reason / Authority:
+                  </label>
+                  <input
+                    id="edit-override-reason"
+                    type="text"
+                    value={editOverrideReason}
+                    onChange={(e) => setEditOverrideReason(e.target.value)}
+                    placeholder="e.g. Dean emergency authorization, visiting professor"
+                    className="w-full min-h-[38px] rounded border border-hairline bg-surface px-2.5 py-1 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-hairline">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsEditing(false)}
+                className="text-xs min-h-[44px] sm:min-h-[36px]"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSaving}
+                className="text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white border-purple-600 min-h-[44px] sm:min-h-[36px]"
+              >
+                {isSaving ? 'Saving...' : 'Save Override'}
+              </Button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );

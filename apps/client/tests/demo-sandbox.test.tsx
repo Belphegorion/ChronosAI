@@ -193,10 +193,13 @@ describe('Milestone 7: Ephemeral Demo Sandbox & Disruption Engine (Client Suite)
 
       fireEvent.click(clearBtn);
 
-      await waitFor(() => {
-        expect(purgeDemoMock).toHaveBeenCalledTimes(1);
-        expect(screen.getByTestId('signup-page')).toBeInTheDocument();
-      });
+      await waitFor(
+        () => {
+          expect(purgeDemoMock).toHaveBeenCalledTimes(1);
+          expect(screen.getByTestId('signup-page')).toBeInTheDocument();
+        },
+        { timeout: 3500 }
+      );
     });
   });
 

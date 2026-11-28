@@ -1,6 +1,10 @@
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
-import type { EnvConfig } from '@chronosai/shared-types';
+import {
+  type EnvConfig,
+  SessionOverrideRequestSchema,
+  OnTheFlyAdjustmentRequestSchema,
+} from '@chronosai/shared-types';
 import { Timetable, Course, Educator, Venue, VenueType, Cohort, StudentGroup, User } from '../models/index.js';
 import { TenantContext } from '../tenancy/tenantContext.js';
 import { buildSolveRequest } from '../solver/solveRequestBuilder.js';
@@ -56,6 +60,9 @@ export async function populateTimetableDoc(timetable: any) {
       duration: s.duration ?? s.durationSlots ?? 1,
       day: s.day ?? s.dayOfWeek ?? 1,
       sessionType: s.sessionType || 'LECTURE',
+      isOverridden: Boolean(s.isOverridden),
+      overrideReason: s.overrideReason || '',
+      overrideDetails: s.overrideDetails,
     };
   });
 
@@ -799,6 +806,584 @@ export function createTimetableController(config: EnvConfig) {
         retainedPercentage,
         reassignments,
         unresolvedSessions: unresolved,
+        timetable: populated,
+      });
+    },
+
+    /**
+     * PATCH /api/timetables/:id/override
+     * Manual Override for All Restrictions (bypasses educator availability, room capacity,
+     * max teaching hours, break straddling, collision blocks, or HOD constraints).
+     */
+    overrideSession: async (req: Request, res: Response) => {
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      if (!id || !Types.ObjectId.isValid(id)) {
+        return res.status(400).json({
+          type: 'https://chronosai.internal/errors/bad-request',
+          title: 'Invalid Timetable ID',
+          status: 400,
+          detail: `ID '${id}' is not a valid ObjectId`,
+          instance: req.originalUrl,
+        });
+      }
+
+      const timetable = await Timetable.findById(id);
+      if (!timetable) {
+        return res.status(404).json({
+          type: 'https://chronosai.internal/errors/not-found',
+          title: 'Timetable Not Found',
+          status: 404,
+          detail: `Timetable '${id}' does not exist or belongs to another institution.`,
+          instance: req.originalUrl,
+        });
+      }
+
+      const parsed = SessionOverrideRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          type: 'https://chronosai.internal/errors/bad-request',
+          title: 'Invalid Override Request',
+          status: 400,
+          detail: parsed.error.issues.map((i) => i.message).join('; '),
+          errors: parsed.error.flatten(),
+          instance: req.originalUrl,
+        });
+      }
+
+      const {
+        sessionId,
+        day,
+        slot,
+        duration,
+        educatorId,
+        venueId,
+        manualOverride,
+        overrideReason,
+        clearOverride,
+      } = parsed.data;
+
+      const session = timetable.sessions.find(
+        (s: any) => (s._id?.toString() || s.id) === sessionId
+      );
+
+      if (!session) {
+        return res.status(404).json({
+          type: 'https://chronosai.internal/errors/not-found',
+          title: 'Session Not Found',
+          status: 404,
+          detail: `Session '${sessionId}' not found in timetable '${id}'`,
+          instance: req.originalUrl,
+        });
+      }
+
+      // Handle clearing manual override
+      if (clearOverride) {
+        session.isOverridden = false;
+        session.overrideReason = '';
+        timetable.markModified('sessions');
+        timetable.version = (timetable.version || 1) + 1;
+        await timetable.save();
+
+        await recordAuditLog({
+          institutionId: timetable.institutionId,
+          userId: req.user?.userId,
+          action: 'SESSION_OVERRIDE',
+          resourceType: 'Timetable',
+          resourceId: timetable._id.toString(),
+          diff: {
+            sessionId,
+            clearOverride: true,
+            version: timetable.version,
+          },
+          req,
+        });
+
+        const populated = await populateTimetableDoc(timetable);
+        return res.status(200).json({
+          message: 'Manual override cleared successfully',
+          timetable: populated,
+        });
+      }
+
+      const targetDay = day !== undefined ? Number(day) : (session.day ?? session.dayOfWeek ?? 1);
+      const targetSlot = slot !== undefined ? Number(slot) : (session.slot ?? session.startSlotIndex ?? 0);
+      const targetDuration = duration !== undefined ? Number(duration) : (session.duration ?? session.durationSlots ?? 1);
+
+      let targetEducator: any = null;
+      if (educatorId) {
+        if (Types.ObjectId.isValid(educatorId)) {
+          targetEducator = await Educator.findById(educatorId);
+        }
+        if (!targetEducator) {
+          targetEducator = await Educator.findOne({
+            $or: [{ employeeCode: educatorId }, { name: educatorId }],
+          });
+        }
+        if (!targetEducator) {
+          return res.status(404).json({
+            type: 'https://chronosai.internal/errors/not-found',
+            title: 'Educator Not Found',
+            status: 404,
+            detail: `Educator '${educatorId}' could not be found`,
+            instance: req.originalUrl,
+          });
+        }
+      }
+
+      let targetVenue: any = null;
+      if (venueId) {
+        if (Types.ObjectId.isValid(venueId)) {
+          targetVenue = await Venue.findById(venueId);
+        }
+        if (!targetVenue) {
+          targetVenue = await Venue.findOne({
+            $or: [{ code: venueId }, { name: venueId }],
+          });
+        }
+        if (!targetVenue) {
+          return res.status(404).json({
+            type: 'https://chronosai.internal/errors/not-found',
+            title: 'Venue Not Found',
+            status: 404,
+            detail: `Venue '${venueId}' could not be found`,
+            instance: req.originalUrl,
+          });
+        }
+      }
+
+      const effectiveEducatorId = targetEducator ? targetEducator._id : (session.educatorId?._id ?? session.educatorId);
+      const effectiveVenueId = targetVenue ? targetVenue._id : (session.venueId?._id ?? session.venueId);
+      const isOverrideEnabled = manualOverride !== undefined ? Boolean(manualOverride) : true;
+
+      // When manual override is NOT enabled, check for hard collisions
+      if (!isOverrideEnabled) {
+        const conflicts: string[] = [];
+
+        // 1. Educator collision
+        const educatorClash = timetable.sessions.some((other: any) => {
+          if ((other._id?.toString() || other.id) === sessionId) return false;
+          if (other.isOverridden) return false;
+          const otherEdu = (other.educatorId?._id ?? other.educatorId)?.toString();
+          if (otherEdu !== effectiveEducatorId.toString()) return false;
+          const oDay = other.day ?? other.dayOfWeek ?? 1;
+          if (oDay !== targetDay) return false;
+          const oSlot = other.slot ?? other.startSlotIndex ?? 0;
+          const oDur = other.duration ?? other.durationSlots ?? 1;
+          return targetSlot < oSlot + oDur && oSlot < targetSlot + targetDuration;
+        });
+        if (educatorClash) {
+          conflicts.push(`Educator has another assigned class on day ${targetDay} at slot ${targetSlot}`);
+        }
+
+        // 2. Venue collision
+        const venueClash = timetable.sessions.some((other: any) => {
+          if ((other._id?.toString() || other.id) === sessionId) return false;
+          if (other.isOverridden) return false;
+          const otherVen = (other.venueId?._id ?? other.venueId)?.toString();
+          if (otherVen !== effectiveVenueId.toString()) return false;
+          const oDay = other.day ?? other.dayOfWeek ?? 1;
+          if (oDay !== targetDay) return false;
+          const oSlot = other.slot ?? other.startSlotIndex ?? 0;
+          const oDur = other.duration ?? other.durationSlots ?? 1;
+          return targetSlot < oSlot + oDur && oSlot < targetSlot + targetDuration;
+        });
+        if (venueClash) {
+          conflicts.push(`Venue has another assigned class on day ${targetDay} at slot ${targetSlot}`);
+        }
+
+        // 3. Cohort collision
+        const sessionCohortId = (session.cohortId?._id ?? session.cohortId)?.toString();
+        const cohortClash = timetable.sessions.some((other: any) => {
+          if ((other._id?.toString() || other.id) === sessionId) return false;
+          if (other.isOverridden) return false;
+          const otherCoh = (other.cohortId?._id ?? other.cohortId)?.toString();
+          if (otherCoh !== sessionCohortId) return false;
+          const oDay = other.day ?? other.dayOfWeek ?? 1;
+          if (oDay !== targetDay) return false;
+          const oSlot = other.slot ?? other.startSlotIndex ?? 0;
+          const oDur = other.duration ?? other.durationSlots ?? 1;
+          return targetSlot < oSlot + oDur && oSlot < targetSlot + targetDuration;
+        });
+        if (cohortClash) {
+          conflicts.push(`Cohort has another concurrent class on day ${targetDay} at slot ${targetSlot}`);
+        }
+
+        if (conflicts.length > 0) {
+          return res.status(409).json({
+            type: 'https://chronosai.internal/errors/schedule-conflict',
+            title: 'Schedule Conflict Detected',
+            status: 409,
+            detail: `Cannot apply adjustment without manual override: ${conflicts.join('; ')}`,
+            conflicts,
+            instance: req.originalUrl,
+          });
+        }
+      }
+
+      // Apply adjustment (bypassing all restrictions if manual override is enabled)
+      session.day = targetDay;
+      session.dayOfWeek = targetDay;
+      session.slot = targetSlot;
+      session.startSlotIndex = targetSlot;
+      session.duration = targetDuration;
+      session.durationSlots = targetDuration;
+      if (targetEducator) {
+        session.educatorId = targetEducator._id;
+      }
+      if (targetVenue) {
+        session.venueId = targetVenue._id;
+      }
+      session.isOverridden = isOverrideEnabled;
+      session.overrideReason = overrideReason || (isOverrideEnabled ? 'Manual Administrator Override' : '');
+      session.overrideDetails = {
+        overriddenAt: new Date(),
+        overriddenBy: req.user?.userId,
+        day: targetDay,
+        slot: targetSlot,
+        duration: targetDuration,
+        manualOverride: isOverrideEnabled,
+      };
+
+      timetable.markModified('sessions');
+      timetable.version = (timetable.version || 1) + 1;
+      await timetable.save();
+
+      await recordAuditLog({
+        institutionId: timetable.institutionId,
+        userId: req.user?.userId,
+        action: 'SESSION_OVERRIDE',
+        resourceType: 'Timetable',
+        resourceId: timetable._id.toString(),
+        diff: {
+          sessionId,
+          type: 'MANUAL_RESTRICTION_OVERRIDE',
+          manualOverride: isOverrideEnabled,
+          overrideReason: session.overrideReason,
+          targetDay,
+          targetSlot,
+          targetDuration,
+          version: timetable.version,
+        },
+        req,
+      });
+
+      const populated = await populateTimetableDoc(timetable);
+      return res.status(200).json({
+        message: 'Session updated with manual override successfully',
+        timetable: populated,
+      });
+    },
+
+    /**
+     * POST /api/timetables/:id/on-the-fly-adjustments
+     * On-the-Fly Timetable Changes (Day-Specific / Live Class Adjustments).
+     * Supports moving, swapping, ad-hoc teacher substitution, or rescheduling.
+     */
+    adjustDay: async (req: Request, res: Response) => {
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      if (!id || !Types.ObjectId.isValid(id)) {
+        return res.status(400).json({
+          type: 'https://chronosai.internal/errors/bad-request',
+          title: 'Invalid Timetable ID',
+          status: 400,
+          detail: `ID '${id}' is not a valid ObjectId`,
+          instance: req.originalUrl,
+        });
+      }
+
+      const timetable = await Timetable.findById(id);
+      if (!timetable) {
+        return res.status(404).json({
+          type: 'https://chronosai.internal/errors/not-found',
+          title: 'Timetable Not Found',
+          status: 404,
+          detail: `Timetable '${id}' does not exist or belongs to another institution.`,
+          instance: req.originalUrl,
+        });
+      }
+
+      const parsed = OnTheFlyAdjustmentRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          type: 'https://chronosai.internal/errors/bad-request',
+          title: 'Invalid Adjustment Request',
+          status: 400,
+          detail: parsed.error.issues.map((i) => i.message).join('; '),
+          errors: parsed.error.flatten(),
+          instance: req.originalUrl,
+        });
+      }
+
+      const {
+        targetDay,
+        actionType = 'CUSTOM',
+        adjustments = [],
+        manualOverride = false,
+        overrideReason = '',
+        note = '',
+        dryRun = false,
+      } = parsed.data;
+
+      const isOverrideEnabled = Boolean(manualOverride);
+
+      // Handle SWAP action type specifically
+      if (actionType === 'SWAP') {
+        if (adjustments.length !== 2) {
+          return res.status(400).json({
+            type: 'https://chronosai.internal/errors/bad-request',
+            title: 'Invalid Swap Request',
+            status: 400,
+            detail: 'SWAP action requires exactly two sessions in adjustments array',
+            instance: req.originalUrl,
+          });
+        }
+
+        const idA = adjustments[0].sessionId;
+        const idB = adjustments[1].sessionId;
+        const sessA = timetable.sessions.find((s: any) => (s._id?.toString() || s.id) === idA);
+        const sessB = timetable.sessions.find((s: any) => (s._id?.toString() || s.id) === idB);
+
+        if (!sessA || !sessB) {
+          return res.status(404).json({
+            type: 'https://chronosai.internal/errors/not-found',
+            title: 'Session Not Found',
+            status: 404,
+            detail: 'One or both sessions to swap could not be found in timetable',
+            instance: req.originalUrl,
+          });
+        }
+
+        const aDay = sessA.day ?? sessA.dayOfWeek ?? 1;
+        const aSlot = sessA.slot ?? sessA.startSlotIndex ?? 0;
+
+        const bDay = sessB.day ?? sessB.dayOfWeek ?? 1;
+        const bSlot = sessB.slot ?? sessB.startSlotIndex ?? 0;
+
+        // Perform swap: swap slot and day, keep each session's own duration unless explicitly provided
+        sessA.day = bDay;
+        sessA.dayOfWeek = bDay;
+        sessA.slot = bSlot;
+        sessA.startSlotIndex = bSlot;
+        if (adjustments[0].duration !== undefined) {
+          sessA.duration = adjustments[0].duration;
+          sessA.durationSlots = adjustments[0].duration;
+        }
+
+        sessB.day = aDay;
+        sessB.dayOfWeek = aDay;
+        sessB.slot = aSlot;
+        sessB.startSlotIndex = aSlot;
+        if (adjustments[1].duration !== undefined) {
+          sessB.duration = adjustments[1].duration;
+          sessB.durationSlots = adjustments[1].duration;
+        }
+
+        if (isOverrideEnabled) {
+          sessA.isOverridden = true;
+          sessA.overrideReason = overrideReason || `On-the-fly class swap on Day ${targetDay || bDay}`;
+          sessB.isOverridden = true;
+          sessB.overrideReason = overrideReason || `On-the-fly class swap on Day ${targetDay || aDay}`;
+        }
+      } else {
+        // Individual session adjustments (MOVE, SUBSTITUTE, VENUE_RELOCATION, CUSTOM)
+        for (const adj of adjustments) {
+          const sess = timetable.sessions.find((s: any) => (s._id?.toString() || s.id) === adj.sessionId);
+          if (!sess) {
+            return res.status(404).json({
+              type: 'https://chronosai.internal/errors/not-found',
+              title: 'Session Not Found',
+              status: 404,
+              detail: `Session '${adj.sessionId}' not found in timetable`,
+              instance: req.originalUrl,
+            });
+          }
+
+          if (adj.day !== undefined) {
+            sess.day = Number(adj.day);
+            sess.dayOfWeek = Number(adj.day);
+          }
+          if (adj.slot !== undefined) {
+            sess.slot = Number(adj.slot);
+            sess.startSlotIndex = Number(adj.slot);
+          }
+          if (adj.duration !== undefined) {
+            sess.duration = Number(adj.duration);
+            sess.durationSlots = Number(adj.duration);
+          }
+
+          if (adj.educatorId) {
+            let edu: any = null;
+            if (Types.ObjectId.isValid(adj.educatorId)) {
+              edu = await Educator.findById(adj.educatorId);
+            }
+            if (!edu) {
+              edu = await Educator.findOne({
+                $or: [{ employeeCode: adj.educatorId }, { name: adj.educatorId }],
+              });
+            }
+            if (!edu) {
+              return res.status(404).json({
+                type: 'https://chronosai.internal/errors/not-found',
+                title: 'Educator Not Found',
+                status: 404,
+                detail: `Educator '${adj.educatorId}' could not be found`,
+                instance: req.originalUrl,
+              });
+            }
+            sess.educatorId = edu._id;
+          }
+
+          if (adj.venueId) {
+            let ven: any = null;
+            if (Types.ObjectId.isValid(adj.venueId)) {
+              ven = await Venue.findById(adj.venueId);
+            }
+            if (!ven) {
+              ven = await Venue.findOne({
+                $or: [{ code: adj.venueId }, { name: adj.venueId }],
+              });
+            }
+            if (!ven) {
+              return res.status(404).json({
+                type: 'https://chronosai.internal/errors/not-found',
+                title: 'Venue Not Found',
+                status: 404,
+                detail: `Venue '${adj.venueId}' could not be found`,
+                instance: req.originalUrl,
+              });
+            }
+            sess.venueId = ven._id;
+          }
+
+          if (isOverrideEnabled || adj.isOverridden) {
+            sess.isOverridden = true;
+            sess.overrideReason = overrideReason || adj.overrideReason || `On-the-fly ${actionType} adjustment on Day ${targetDay || sess.day}`;
+          }
+        }
+      }
+
+      // Check whether any clash exists among updated sessions (scoping to adjusted sessions)
+      const adjustedSessionIds = new Set(adjustments.map((a: any) => a.sessionId));
+      const collisions: string[] = [];
+      const checkedSessions = timetable.sessions;
+
+      for (let i = 0; i < checkedSessions.length; i++) {
+        const s1 = checkedSessions[i];
+        const s1Id = s1._id?.toString() || s1.id;
+        const s1Day = s1.day ?? s1.dayOfWeek ?? 1;
+        const s1Slot = s1.slot ?? s1.startSlotIndex ?? 0;
+        const s1Dur = s1.duration ?? s1.durationSlots ?? 1;
+        const s1Edu = (s1.educatorId?._id ?? s1.educatorId)?.toString();
+        const s1Ven = (s1.venueId?._id ?? s1.venueId)?.toString();
+        const s1Coh = (s1.cohortId?._id ?? s1.cohortId)?.toString();
+
+        for (let j = i + 1; j < checkedSessions.length; j++) {
+          const s2 = checkedSessions[j];
+          const s2Id = s2._id?.toString() || s2.id;
+
+          // Only evaluate collisions where at least one session is part of this adjustment
+          if (!adjustedSessionIds.has(s1Id) && !adjustedSessionIds.has(s2Id)) {
+            continue;
+          }
+
+          // If a collision involves a session that has an existing approved manual override and is not being adjusted, ignore it
+          if (s1.isOverridden && !adjustedSessionIds.has(s1Id)) {
+            continue;
+          }
+          if (s2.isOverridden && !adjustedSessionIds.has(s2Id)) {
+            continue;
+          }
+
+          const s2Day = s2.day ?? s2.dayOfWeek ?? 1;
+          if (s1Day !== s2Day) continue;
+
+          const s2Slot = s2.slot ?? s2.startSlotIndex ?? 0;
+          const s2Dur = s2.duration ?? s2.durationSlots ?? 1;
+          const overlap = s1Slot < s2Slot + s2Dur && s2Slot < s1Slot + s1Dur;
+          if (!overlap) continue;
+
+          const s2Edu = (s2.educatorId?._id ?? s2.educatorId)?.toString();
+          const s2Ven = (s2.venueId?._id ?? s2.venueId)?.toString();
+          const s2Coh = (s2.cohortId?._id ?? s2.cohortId)?.toString();
+
+          if (s1Edu === s2Edu) {
+            collisions.push(`Educator conflict at Day ${s1Day} Slot ${s1Slot}`);
+          }
+          if (s1Ven === s2Ven) {
+            collisions.push(`Venue conflict at Day ${s1Day} Slot ${s1Slot}`);
+          }
+          if (s1Coh === s2Coh) {
+            collisions.push(`Cohort conflict at Day ${s1Day} Slot ${s1Slot}`);
+          }
+        }
+      }
+
+      if (!isOverrideEnabled && collisions.length > 0) {
+        if (dryRun) {
+          return res.status(200).json({
+            success: false,
+            dryRun: true,
+            hasClash: true,
+            conflicts: collisions,
+            message: 'Collisions detected. Manual override required to bypass restrictions.',
+          });
+        }
+        return res.status(409).json({
+          type: 'https://chronosai.internal/errors/schedule-conflict',
+          title: 'Schedule Conflict Detected',
+          status: 409,
+          detail: `On-the-fly adjustment creates schedule conflicts: ${collisions.slice(0, 3).join('; ')}. Enable manual override to bypass.`,
+          conflicts: collisions,
+          instance: req.originalUrl,
+        });
+      }
+
+      if (dryRun) {
+        const preview = await populateTimetableDoc(timetable);
+        return res.status(200).json({
+          success: true,
+          dryRun: true,
+          hasClash: collisions.length > 0,
+          bypassedByOverride: isOverrideEnabled && collisions.length > 0,
+          conflicts: collisions,
+          message:
+            collisions.length > 0
+              ? 'On-the-fly adjustments preview has collisions but permitted under manual override'
+              : 'On-the-fly adjustments preview valid and conflict-free',
+          timetable: preview,
+          adjustedCount: adjustments.length,
+        });
+      }
+
+      timetable.markModified('sessions');
+      timetable.version = (timetable.version || 1) + 1;
+      await timetable.save();
+
+      await recordAuditLog({
+        institutionId: timetable.institutionId,
+        userId: req.user?.userId,
+        action: 'SESSION_OVERRIDE',
+        resourceType: 'Timetable',
+        resourceId: timetable._id.toString(),
+        diff: {
+          actionType,
+          targetDay,
+          adjustedCount: adjustments.length,
+          manualOverride: isOverrideEnabled,
+          overrideReason,
+          note,
+          version: timetable.version,
+        },
+        req,
+      });
+
+      const populated = await populateTimetableDoc(timetable);
+      return res.status(200).json({
+        success: true,
+        dryRun: false,
+        message: `On-the-fly timetable adjustments (${actionType}) applied successfully`,
+        actionType,
+        adjustedCount: adjustments.length,
         timetable: populated,
       });
     },

@@ -57,5 +57,21 @@ export function createTimetableRouter(config: EnvConfig): Router {
     asyncHandler(controller.disrupt)
   );
 
+  // PATCH /api/timetables/:id/override - Manual override for session restrictions (ADMIN or COORDINATOR)
+  router.patch(
+    '/:id/override',
+    auth,
+    requireRole('ADMIN', 'COORDINATOR'),
+    asyncHandler(controller.overrideSession)
+  );
+
+  // POST /api/timetables/:id/on-the-fly-adjustments - Day-specific live class adjustments (ADMIN or COORDINATOR)
+  router.post(
+    '/:id/on-the-fly-adjustments',
+    auth,
+    requireRole('ADMIN', 'COORDINATOR'),
+    asyncHandler(controller.adjustDay)
+  );
+
   return router;
 }

@@ -21,6 +21,9 @@ export const SessionSchema = z.object({
   durationSlots: z.number().int().min(1, 'Duration must be at least 1 slot').max(8),
   sessionType: SessionTypeSchema.default('LECTURE'),
   status: SessionStatusSchema.default('SCHEDULED'),
+  isOverridden: z.boolean().default(false).optional(),
+  overrideReason: z.string().optional(),
+  overrideDetails: z.record(z.any()).optional(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
 });
@@ -77,3 +80,48 @@ export const DisruptionRequestSchema = z.object({
   reason: z.string().optional(),
 });
 export type DisruptionRequest = z.infer<typeof DisruptionRequestSchema>;
+
+export const SessionOverrideRequestSchema = z.object({
+  sessionId: z.string().min(1, 'sessionId is required'),
+  day: z.number().int().min(1).max(7).optional(),
+  slot: z.number().int().min(0).max(15).optional(),
+  duration: z.number().int().min(1).max(8).optional(),
+  educatorId: z.string().optional(),
+  venueId: z.string().optional(),
+  manualOverride: z.boolean().default(true),
+  overrideReason: z.string().optional(),
+  clearOverride: z.boolean().optional(),
+});
+export type SessionOverrideRequest = z.infer<typeof SessionOverrideRequestSchema>;
+
+export const OnTheFlyAdjustmentTypeSchema = z.enum([
+  'MOVE',
+  'SWAP',
+  'SUBSTITUTE',
+  'VENUE_RELOCATION',
+  'CUSTOM',
+]);
+export type OnTheFlyAdjustmentType = z.infer<typeof OnTheFlyAdjustmentTypeSchema>;
+
+export const OnTheFlyAdjustmentItemSchema = z.object({
+  sessionId: z.string().min(1, 'sessionId is required'),
+  day: z.number().int().min(1).max(7).optional(),
+  slot: z.number().int().min(0).max(15).optional(),
+  duration: z.number().int().min(1).max(8).optional(),
+  educatorId: z.string().optional(),
+  venueId: z.string().optional(),
+  isOverridden: z.boolean().optional(),
+  overrideReason: z.string().optional(),
+});
+export type OnTheFlyAdjustmentItem = z.infer<typeof OnTheFlyAdjustmentItemSchema>;
+
+export const OnTheFlyAdjustmentRequestSchema = z.object({
+  targetDay: z.number().int().min(1).max(7).optional(),
+  actionType: OnTheFlyAdjustmentTypeSchema.default('CUSTOM'),
+  adjustments: z.array(OnTheFlyAdjustmentItemSchema).min(1, 'At least one adjustment is required'),
+  manualOverride: z.boolean().default(false),
+  overrideReason: z.string().optional(),
+  note: z.string().optional(),
+  dryRun: z.boolean().optional(),
+});
+export type OnTheFlyAdjustmentRequest = z.infer<typeof OnTheFlyAdjustmentRequestSchema>;
