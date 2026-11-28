@@ -347,6 +347,55 @@ describe('Manual Override & On-the-Fly Day Adjustments API Suite', () => {
       const clearedSess = clearRes.body.timetable.sessions.find((s: any) => s.id === sessionId);
       expect(clearedSess.isOverridden).toBe(false);
       expect(clearedSess.overrideReason).toBe('');
+      expect(clearedSess.overriddenRestrictions).toEqual([]);
+    });
+
+    it('rejects colliding session move when manualOverride is true but COLLISION_DOUBLE_BOOKING is not in overriddenRestrictions', async () => {
+      const sessionId = timetableA.sessions[0]._id.toString();
+
+      // Attempt to move Session 1 into Slot 1 (collision) with selective override excluding COLLISION_DOUBLE_BOOKING
+      const res = await request(app)
+        .patch(`/api/timetables/${timetableA._id}/override`)
+        .set('Authorization', `Bearer ${adminTokenA}`)
+        .send({
+          sessionId,
+          day: 1,
+          slot: 1, // Collides with Session 2
+          manualOverride: true,
+          overriddenRestrictions: ['VENUE_CAPACITY', 'EDUCATOR_WORKLOAD_AVAILABILITY'],
+          overrideReason: 'Selective override for capacity only',
+        });
+
+      expect(res.status).toBe(409);
+      expect(res.body.title).toBe('Schedule Conflict Detected');
+      expect(res.body.detail).toContain('without manual override for collisions');
+    });
+
+    it('successfully bypasses collision and stores granular restrictions when COLLISION_DOUBLE_BOOKING is included', async () => {
+      const sessionId = timetableA.sessions[0]._id.toString();
+
+      const res = await request(app)
+        .patch(`/api/timetables/${timetableA._id}/override`)
+        .set('Authorization', `Bearer ${adminTokenA}`)
+        .send({
+          sessionId,
+          day: 1,
+          slot: 1, // Collides with Session 2
+          manualOverride: true,
+          overriddenRestrictions: ['COLLISION_DOUBLE_BOOKING', 'VENUE_CAPACITY'],
+          overrideReason: 'Dean permitted double booking and capacity',
+        });
+
+      expect(res.status).toBe(200);
+      const updatedSess = res.body.timetable.sessions.find((s: any) => s.id === sessionId);
+      expect(updatedSess.isOverridden).toBe(true);
+      expect(updatedSess.overriddenRestrictions).toEqual(['COLLISION_DOUBLE_BOOKING', 'VENUE_CAPACITY']);
+
+      const logs = await TenantContext.run(instA._id.toString(), async () => {
+        return await AuditLog.find({ action: 'SESSION_OVERRIDE' });
+      });
+      const lastLog = logs[logs.length - 1];
+      expect(lastLog.diff?.overriddenRestrictions).toEqual(['COLLISION_DOUBLE_BOOKING', 'VENUE_CAPACITY']);
     });
 
     it('enforces IDOR security: Tenant B cannot override Tenant A session', async () => {

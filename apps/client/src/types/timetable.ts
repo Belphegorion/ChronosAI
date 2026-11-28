@@ -26,6 +26,7 @@ export interface Session {
   colorTheme?: string;
   isOverridden?: boolean;
   overrideReason?: string;
+  overriddenRestrictions?: string[];
   overrideDetails?: Record<string, any>;
 }
 

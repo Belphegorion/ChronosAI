@@ -2,6 +2,11 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Cohort, ConflictAuditReport, PerspectiveMode, Session } from '../types/timetable';
 import { DAYS_OF_WEEK, STANDARD_TIMESLOTS } from '../data/initialTimetableData';
 import {
+  OVERRIDABLE_RESTRICTIONS,
+  RESTRICTION_METADATA,
+  type OverridableRestriction,
+} from '@chronosai/shared-types';
+import {
   Clock,
   MapPin,
   User,
@@ -19,6 +24,16 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+
+export function getOverrideBadgeLabel(restrictions?: string[]): string {
+  if (!restrictions || restrictions.length === 0 || restrictions.length === OVERRIDABLE_RESTRICTIONS.length) {
+    return 'MANUAL OVERRIDE: ALL';
+  }
+  const badges = restrictions
+    .map((r) => RESTRICTION_METADATA[r as OverridableRestriction]?.badge || r)
+    .filter(Boolean);
+  return `MANUAL OVERRIDE: ${badges.join(', ')}`;
+}
 
 export interface GridSlot {
   index: number;
@@ -854,7 +869,7 @@ const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
           </span>
           {currentSession.isOverridden && (
             <span className="rounded bg-purple-500/20 border border-purple-500/40 px-1.5 py-0.5 font-mono text-3xs font-bold text-purple-700 dark:text-purple-300">
-              MANUAL OVERRIDE
+              {getOverrideBadgeLabel(currentSession.overriddenRestrictions)}
             </span>
           )}
           {isLab && (
@@ -1012,7 +1027,7 @@ const GridCell: React.FC<GridCellProps> = ({
           </span>
           {session.isOverridden && (
             <span className="rounded bg-purple-500/20 border border-purple-500/40 px-1 py-0.2 font-mono text-3xs font-bold text-purple-700 dark:text-purple-300">
-              MANUAL OVERRIDE
+              {getOverrideBadgeLabel(session.overriddenRestrictions)}
             </span>
           )}
           {session.duration > 1 && (
@@ -1064,7 +1079,12 @@ interface SessionDetailModalProps {
   onOpenOnTheFlyModal?: (session?: Session) => void;
   onSaveSessionOverride?: (
     sessionId: string,
-    changes: Partial<Session> & { manualOverride?: boolean; overrideReason?: string; clearOverride?: boolean }
+    changes: Partial<Session> & {
+      manualOverride?: boolean;
+      overrideReason?: string;
+      overriddenRestrictions?: string[];
+      clearOverride?: boolean;
+    }
   ) => Promise<void>;
 }
 
@@ -1090,6 +1110,11 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
     session.isOverridden !== undefined ? Boolean(session.isOverridden) : true
   );
   const [editOverrideReason, setEditOverrideReason] = useState<string>(session.overrideReason || '');
+  const [selectedRestrictions, setSelectedRestrictions] = useState<string[]>(
+    session.overriddenRestrictions && session.overriddenRestrictions.length > 0
+      ? session.overriddenRestrictions
+      : [...OVERRIDABLE_RESTRICTIONS]
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -1131,6 +1156,7 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
         venueId: editVenueId,
         manualOverride: editManualOverride,
         overrideReason: editManualOverride ? editOverrideReason || 'Manual Administrator Override' : undefined,
+        overriddenRestrictions: editManualOverride ? selectedRestrictions : [],
       });
       setIsEditing(false);
       onClose();
@@ -1210,10 +1236,17 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
 
         {/* Manual Override Status Banner */}
         {session.isOverridden && (
-          <div className="mb-3 rounded-md border border-purple-500/40 bg-purple-500/15 p-3 text-xs text-purple-700 dark:text-purple-300">
-            <div className="flex items-center space-x-1.5 font-bold mb-1">
-              <ShieldAlert className="h-4 w-4 text-purple-600 dark:text-purple-400" aria-hidden="true" />
-              <span>MANUAL OVERRIDE ACTIVE</span>
+          <div className="mb-3 rounded-md border border-purple-500/40 bg-purple-500/15 p-3 text-xs text-purple-700 dark:text-purple-300 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-1.5 font-bold">
+                <ShieldAlert className="h-4 w-4 text-purple-600 dark:text-purple-400" aria-hidden="true" />
+                <span>MANUAL OVERRIDE ACTIVE</span>
+              </div>
+              <span className="font-mono text-3xs font-semibold px-2 py-0.5 rounded bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/30">
+                {session.overriddenRestrictions && session.overriddenRestrictions.length === OVERRIDABLE_RESTRICTIONS.length
+                  ? 'ALL RESTRICTIONS BYPASSED'
+                  : `${session.overriddenRestrictions?.length || OVERRIDABLE_RESTRICTIONS.length} RESTRICTIONS BYPASSED`}
+              </span>
             </div>
             <p className="text-2xs">
               This class was manually forced by an administrator, bypassing all hard and soft restrictions.
@@ -1223,6 +1256,23 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                 </span>
               )}
             </p>
+            <div className="flex flex-wrap gap-1 pt-1">
+              {(session.overriddenRestrictions && session.overriddenRestrictions.length > 0
+                ? session.overriddenRestrictions
+                : OVERRIDABLE_RESTRICTIONS
+              ).map((rKey) => {
+                const meta = RESTRICTION_METADATA[rKey as OverridableRestriction];
+                return (
+                  <span
+                    key={rKey}
+                    className="inline-flex items-center px-1.5 py-0.5 rounded text-3xs font-mono font-bold bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/30"
+                    title={meta?.description || rKey}
+                  >
+                    {meta?.badge || rKey}
+                  </span>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -1491,7 +1541,7 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
               </div>
             </div>
 
-            <div className="rounded-lg border border-hairline bg-subtle p-3 space-y-2">
+            <div className="rounded-lg border border-hairline bg-subtle p-3 space-y-2.5">
               <label className="flex items-start space-x-2.5 cursor-pointer">
                 <input
                   type="checkbox"
@@ -1505,24 +1555,85 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                     Manual Override (Bypass All Hard &amp; Soft Restrictions)
                   </span>
                   <p className="text-2xs text-muted mt-0.5">
-                    Saves this schedule update regardless of collisions, teacher workload caps, or room constraints.
+                    Selectively choose which scheduling restrictions to override for this session.
                   </p>
                 </div>
               </label>
 
               {editManualOverride && (
-                <div className="pt-1 pl-6">
-                  <label htmlFor="edit-override-reason" className="block text-2xs font-semibold text-secondary mb-1">
-                    Override Reason / Authority:
-                  </label>
-                  <input
-                    id="edit-override-reason"
-                    type="text"
-                    value={editOverrideReason}
-                    onChange={(e) => setEditOverrideReason(e.target.value)}
-                    placeholder="e.g. Dean emergency authorization, visiting professor"
-                    className="w-full min-h-[38px] rounded border border-hairline bg-surface px-2.5 py-1 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
-                  />
+                <div className="pt-1 pl-6 space-y-2.5">
+                  <div>
+                    <label htmlFor="edit-override-reason" className="block text-2xs font-semibold text-secondary mb-1">
+                      Override Reason / Authority:
+                    </label>
+                    <input
+                      id="edit-override-reason"
+                      type="text"
+                      value={editOverrideReason}
+                      onChange={(e) => setEditOverrideReason(e.target.value)}
+                      placeholder="e.g. Dean emergency authorization, visiting professor"
+                      className="w-full min-h-[38px] rounded border border-hairline bg-surface px-2.5 py-1 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                    />
+                  </div>
+
+                  {/* Selective Restrictions Checklist */}
+                  <div className="space-y-1.5 pt-1 border-t border-hairline/60">
+                    <div className="flex items-center justify-between">
+                      <span className="text-2xs font-bold text-primary uppercase tracking-wider">
+                        Select Restrictions to Override:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (selectedRestrictions.length === OVERRIDABLE_RESTRICTIONS.length) {
+                            setSelectedRestrictions([]);
+                          } else {
+                            setSelectedRestrictions([...OVERRIDABLE_RESTRICTIONS]);
+                          }
+                        }}
+                        className="text-3xs font-semibold text-purple-600 dark:text-purple-400 hover:underline"
+                      >
+                        {selectedRestrictions.length === OVERRIDABLE_RESTRICTIONS.length ? 'Deselect All' : 'Select All (Override All)'}
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5 pt-1">
+                      {OVERRIDABLE_RESTRICTIONS.map((rKey) => {
+                        const meta = RESTRICTION_METADATA[rKey];
+                        const isChecked = selectedRestrictions.includes(rKey);
+                        return (
+                          <label
+                            key={rKey}
+                            className={`flex items-start gap-2 p-2 rounded border cursor-pointer transition-colors ${
+                              isChecked
+                                ? 'bg-purple-500/10 border-purple-500/40 text-purple-950 dark:text-purple-200'
+                                : 'bg-surface/50 border-hairline text-muted hover:border-strong'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => {
+                                setSelectedRestrictions((prev) =>
+                                  prev.includes(rKey) ? prev.filter((k) => k !== rKey) : [...prev, rKey]
+                                );
+                              }}
+                              className="mt-0.5 h-3.5 w-3.5 rounded border-hairline text-purple-600 focus:ring-purple-500"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-2xs font-bold">{meta.label}</span>
+                                <span className="font-mono text-3xs font-bold px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-700 dark:text-purple-300">
+                                  {meta.badge}
+                                </span>
+                              </div>
+                              <p className="text-3xs text-muted leading-tight mt-0.5">{meta.description}</p>
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

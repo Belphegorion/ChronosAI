@@ -250,6 +250,7 @@ export const WorkspacePage: React.FC = () => {
         colorTheme: s.colorTheme,
         isOverridden: Boolean(s.isOverridden),
         overrideReason: s.overrideReason || '',
+        overriddenRestrictions: Array.isArray(s.overriddenRestrictions) ? s.overriddenRestrictions : [],
         overrideDetails: s.overrideDetails,
       };
     });
@@ -1455,10 +1456,16 @@ export const WorkspacePage: React.FC = () => {
   // Save Manual Override for Session
   const handleSaveSessionOverride = async (
     sessionId: string,
-    changes: Partial<Session> & { manualOverride?: boolean; overrideReason?: string; clearOverride?: boolean }
+    changes: Partial<Session> & {
+      manualOverride?: boolean;
+      overrideReason?: string;
+      overriddenRestrictions?: string[];
+      clearOverride?: boolean;
+    }
   ) => {
     const isOverride = changes.clearOverride ? false : (changes.manualOverride !== undefined ? changes.manualOverride : true);
     const reason = changes.clearOverride ? '' : (changes.overrideReason || (isOverride ? 'Manual Administrator Override' : ''));
+    const restrictions = changes.clearOverride ? [] : (changes.overriddenRestrictions || []);
 
     if (selectedTimetableId) {
       try {
@@ -1471,6 +1478,7 @@ export const WorkspacePage: React.FC = () => {
           venueId: changes.venueId,
           manualOverride: isOverride,
           overrideReason: reason,
+          overriddenRestrictions: restrictions,
           clearOverride: changes.clearOverride,
         });
         if (res.timetable) {
@@ -1499,6 +1507,7 @@ export const WorkspacePage: React.FC = () => {
               venueName: updatedVen ? updatedVen.name : s.venueName,
               isOverridden: isOverride,
               overrideReason: reason,
+              overriddenRestrictions: restrictions,
             };
           })
         );
@@ -1521,6 +1530,7 @@ export const WorkspacePage: React.FC = () => {
             venueName: updatedVen ? updatedVen.name : s.venueName,
             isOverridden: isOverride,
             overrideReason: reason,
+            overriddenRestrictions: restrictions,
           };
         })
       );
@@ -1569,6 +1579,7 @@ export const WorkspacePage: React.FC = () => {
               if (payload.manualOverride || adj.isOverridden) {
                 target.isOverridden = true;
                 target.overrideReason = payload.overrideReason || adj.overrideReason || 'Live on-the-fly adjustment';
+                target.overriddenRestrictions = adj.overriddenRestrictions || payload.overriddenRestrictions || [];
               }
             }
           }

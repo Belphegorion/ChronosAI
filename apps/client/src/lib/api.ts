@@ -600,6 +600,7 @@ export async function overrideSessionApi(
     venueId?: string;
     manualOverride?: boolean;
     overrideReason?: string;
+    overriddenRestrictions?: string[];
     clearOverride?: boolean;
   }
 ) {
@@ -627,9 +628,11 @@ export async function onTheFlyAdjustmentApi(
       venueId?: string;
       isOverridden?: boolean;
       overrideReason?: string;
+      overriddenRestrictions?: string[];
     }>;
     manualOverride?: boolean;
     overrideReason?: string;
+    overriddenRestrictions?: string[];
     note?: string;
     dryRun?: boolean;
   }

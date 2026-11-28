@@ -62,6 +62,7 @@ export async function populateTimetableDoc(timetable: any) {
       sessionType: s.sessionType || 'LECTURE',
       isOverridden: Boolean(s.isOverridden),
       overrideReason: s.overrideReason || '',
+      overriddenRestrictions: s.overriddenRestrictions || [],
       overrideDetails: s.overrideDetails,
     };
   });
@@ -859,6 +860,7 @@ export function createTimetableController(config: EnvConfig) {
         venueId,
         manualOverride,
         overrideReason,
+        overriddenRestrictions,
         clearOverride,
       } = parsed.data;
 
@@ -880,6 +882,7 @@ export function createTimetableController(config: EnvConfig) {
       if (clearOverride) {
         session.isOverridden = false;
         session.overrideReason = '';
+        session.overriddenRestrictions = [];
         timetable.markModified('sessions');
         timetable.version = (timetable.version || 1) + 1;
         await timetable.save();
@@ -955,8 +958,15 @@ export function createTimetableController(config: EnvConfig) {
       const effectiveVenueId = targetVenue ? targetVenue._id : (session.venueId?._id ?? session.venueId);
       const isOverrideEnabled = manualOverride !== undefined ? Boolean(manualOverride) : true;
 
-      // When manual override is NOT enabled, check for hard collisions
-      if (!isOverrideEnabled) {
+      // Determine if collision double-booking restriction is bypassed
+      const bypassCollisions = isOverrideEnabled && (
+        !overriddenRestrictions ||
+        overriddenRestrictions.length === 0 ||
+        overriddenRestrictions.includes('COLLISION_DOUBLE_BOOKING')
+      );
+
+      // Check for hard collisions unless collision bypass is granted
+      if (!bypassCollisions) {
         const conflicts: string[] = [];
 
         // 1. Educator collision
@@ -1013,14 +1023,14 @@ export function createTimetableController(config: EnvConfig) {
             type: 'https://chronosai.internal/errors/schedule-conflict',
             title: 'Schedule Conflict Detected',
             status: 409,
-            detail: `Cannot apply adjustment without manual override: ${conflicts.join('; ')}`,
+            detail: `Cannot apply adjustment without manual override for collisions: ${conflicts.join('; ')}`,
             conflicts,
             instance: req.originalUrl,
           });
         }
       }
 
-      // Apply adjustment (bypassing all restrictions if manual override is enabled)
+      // Apply adjustment (bypassing specified restrictions)
       session.day = targetDay;
       session.dayOfWeek = targetDay;
       session.slot = targetSlot;
@@ -1035,6 +1045,18 @@ export function createTimetableController(config: EnvConfig) {
       }
       session.isOverridden = isOverrideEnabled;
       session.overrideReason = overrideReason || (isOverrideEnabled ? 'Manual Administrator Override' : '');
+      const resolvedRestrictions = isOverrideEnabled
+        ? (overriddenRestrictions && overriddenRestrictions.length > 0
+            ? overriddenRestrictions
+            : [
+                'COLLISION_DOUBLE_BOOKING',
+                'VENUE_CAPACITY',
+                'EDUCATOR_WORKLOAD_AVAILABILITY',
+                'BREAK_RESTRICTIONS',
+                'HOD_CONSTRAINTS',
+              ])
+        : [];
+      session.overriddenRestrictions = resolvedRestrictions;
       session.overrideDetails = {
         overriddenAt: new Date(),
         overriddenBy: req.user?.userId,
@@ -1042,6 +1064,7 @@ export function createTimetableController(config: EnvConfig) {
         slot: targetSlot,
         duration: targetDuration,
         manualOverride: isOverrideEnabled,
+        overriddenRestrictions: resolvedRestrictions,
       };
 
       timetable.markModified('sessions');
@@ -1059,6 +1082,7 @@ export function createTimetableController(config: EnvConfig) {
           type: 'MANUAL_RESTRICTION_OVERRIDE',
           manualOverride: isOverrideEnabled,
           overrideReason: session.overrideReason,
+          overriddenRestrictions: resolvedRestrictions,
           targetDay,
           targetSlot,
           targetDuration,
@@ -1120,6 +1144,7 @@ export function createTimetableController(config: EnvConfig) {
         adjustments = [],
         manualOverride = false,
         overrideReason = '',
+        overriddenRestrictions,
         note = '',
         dryRun = false,
       } = parsed.data;
@@ -1258,6 +1283,13 @@ export function createTimetableController(config: EnvConfig) {
           if (isOverrideEnabled || adj.isOverridden) {
             sess.isOverridden = true;
             sess.overrideReason = overrideReason || adj.overrideReason || `On-the-fly ${actionType} adjustment on Day ${targetDay || sess.day}`;
+            sess.overriddenRestrictions = adj.overriddenRestrictions || overriddenRestrictions || [
+              'COLLISION_DOUBLE_BOOKING',
+              'VENUE_CAPACITY',
+              'EDUCATOR_WORKLOAD_AVAILABILITY',
+              'BREAK_RESTRICTIONS',
+              'HOD_CONSTRAINTS',
+            ];
           }
         }
       }
@@ -1318,7 +1350,14 @@ export function createTimetableController(config: EnvConfig) {
         }
       }
 
-      if (!isOverrideEnabled && collisions.length > 0) {
+      // Check whether collisions are allowed by granular override
+      const bypassCollisions = isOverrideEnabled && (
+        !overriddenRestrictions ||
+        overriddenRestrictions.length === 0 ||
+        overriddenRestrictions.includes('COLLISION_DOUBLE_BOOKING')
+      );
+
+      if (!bypassCollisions && collisions.length > 0) {
         if (dryRun) {
           return res.status(200).json({
             success: false,
@@ -1332,7 +1371,7 @@ export function createTimetableController(config: EnvConfig) {
           type: 'https://chronosai.internal/errors/schedule-conflict',
           title: 'Schedule Conflict Detected',
           status: 409,
-          detail: `On-the-fly adjustment creates schedule conflicts: ${collisions.slice(0, 3).join('; ')}. Enable manual override to bypass.`,
+          detail: `On-the-fly adjustment creates schedule conflicts: ${collisions.slice(0, 3).join('; ')}. Enable manual override for collisions to bypass.`,
           conflicts: collisions,
           instance: req.originalUrl,
         });
@@ -1344,7 +1383,7 @@ export function createTimetableController(config: EnvConfig) {
           success: true,
           dryRun: true,
           hasClash: collisions.length > 0,
-          bypassedByOverride: isOverrideEnabled && collisions.length > 0,
+          bypassedByOverride: bypassCollisions && collisions.length > 0,
           conflicts: collisions,
           message:
             collisions.length > 0
@@ -1371,6 +1410,7 @@ export function createTimetableController(config: EnvConfig) {
           adjustedCount: adjustments.length,
           manualOverride: isOverrideEnabled,
           overrideReason,
+          overriddenRestrictions,
           note,
           version: timetable.version,
         },

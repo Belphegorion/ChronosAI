@@ -3,6 +3,10 @@ import { Cohort, ConflictAuditReport, Session } from '../types/timetable';
 import { DAYS_OF_WEEK } from '../data/initialTimetableData';
 import { auditSchedule } from '../lib/conflictAuditor';
 import {
+  OVERRIDABLE_RESTRICTIONS,
+  RESTRICTION_METADATA,
+} from '@chronosai/shared-types';
+import {
   Zap,
   X,
   ArrowRightLeft,
@@ -30,9 +34,11 @@ export interface OnTheFlyAdjustmentPayload {
     venueId?: string;
     isOverridden?: boolean;
     overrideReason?: string;
+    overriddenRestrictions?: string[];
   }>;
   manualOverride: boolean;
   overrideReason?: string;
+  overriddenRestrictions?: string[];
   note?: string;
 }
 
@@ -86,6 +92,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
   // Manual Override states
   const [manualOverride, setManualOverride] = useState<boolean>(false);
   const [overrideReason, setOverrideReason] = useState<string>('');
+  const [selectedRestrictions, setSelectedRestrictions] = useState<string[]>([...OVERRIDABLE_RESTRICTIONS]);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   // Staged multi-class adjustments queue for this day
@@ -170,6 +177,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
           startSlot: targetSlot,
           isOverridden: manualOverride,
           overrideReason: manualOverride ? overrideReason || 'Live on-the-fly reschedule' : s.overrideReason,
+          overriddenRestrictions: manualOverride ? selectedRestrictions : s.overriddenRestrictions,
         };
       }
 
@@ -182,6 +190,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
             duration: activeSession1.duration, // Retain own duration
             isOverridden: manualOverride,
             overrideReason: manualOverride ? overrideReason || 'Live class swap' : s.overrideReason,
+            overriddenRestrictions: manualOverride ? selectedRestrictions : s.overriddenRestrictions,
           };
         }
         if (s.id === activeSession2.id) {
@@ -192,6 +201,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
             duration: activeSession2.duration, // Retain own duration
             isOverridden: manualOverride,
             overrideReason: manualOverride ? overrideReason || 'Live class swap' : s.overrideReason,
+            overriddenRestrictions: manualOverride ? selectedRestrictions : s.overriddenRestrictions,
           };
         }
       }
@@ -204,6 +214,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
           educatorName: subEdu?.name || substituteEducatorId,
           isOverridden: manualOverride,
           overrideReason: manualOverride ? overrideReason || 'Live educator substitution' : s.overrideReason,
+          overriddenRestrictions: manualOverride ? selectedRestrictions : s.overriddenRestrictions,
         };
       }
 
@@ -215,6 +226,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
           venueName: newVen?.name || relocateVenueId,
           isOverridden: manualOverride,
           overrideReason: manualOverride ? overrideReason || 'Live venue relocation' : s.overrideReason,
+          overriddenRestrictions: manualOverride ? selectedRestrictions : s.overriddenRestrictions,
         };
       }
 
@@ -231,6 +243,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
     relocateVenueId,
     manualOverride,
     overrideReason,
+    selectedRestrictions,
     educators,
     venues,
   ]);
@@ -266,6 +279,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
           duration: activeSession1.duration,
           isOverridden: manualOverride,
           overrideReason: manualOverride ? overrideReason || 'On-the-fly class reschedule' : undefined,
+          overriddenRestrictions: manualOverride ? selectedRestrictions : undefined,
         },
       ];
     } else if (actionType === 'SWAP' && activeSession2) {
@@ -277,6 +291,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
           duration: activeSession1.duration, // Preserve own duration
           isOverridden: manualOverride,
           overrideReason: manualOverride ? overrideReason || 'On-the-fly class swap' : undefined,
+          overriddenRestrictions: manualOverride ? selectedRestrictions : undefined,
         },
         {
           sessionId: activeSession2.id,
@@ -285,6 +300,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
           duration: activeSession2.duration, // Preserve own duration
           isOverridden: manualOverride,
           overrideReason: manualOverride ? overrideReason || 'On-the-fly class swap' : undefined,
+          overriddenRestrictions: manualOverride ? selectedRestrictions : undefined,
         },
       ];
     } else if (actionType === 'SUBSTITUTE') {
@@ -294,6 +310,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
           educatorId: substituteEducatorId,
           isOverridden: manualOverride,
           overrideReason: manualOverride ? overrideReason || 'Ad-hoc substitute teacher' : undefined,
+          overriddenRestrictions: manualOverride ? selectedRestrictions : undefined,
         },
       ];
     } else if (actionType === 'VENUE_RELOCATION') {
@@ -303,6 +320,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
           venueId: relocateVenueId,
           isOverridden: manualOverride,
           overrideReason: manualOverride ? overrideReason || 'Ad-hoc venue relocation' : undefined,
+          overriddenRestrictions: manualOverride ? selectedRestrictions : undefined,
         },
       ];
     }
@@ -383,6 +401,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
         adjustments: finalAdjustments,
         manualOverride,
         overrideReason: manualOverride ? overrideReason || 'Live on-the-fly timetable adjustment' : undefined,
+        overriddenRestrictions: manualOverride ? selectedRestrictions : undefined,
       });
       onClose();
     } finally {
@@ -802,7 +821,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
             )}
 
             {/* Manual Override Control */}
-            <div className="pt-2 border-t border-hairline space-y-2">
+            <div className="pt-2 border-t border-hairline space-y-2.5">
               <label className="flex items-start space-x-2.5 cursor-pointer">
                 <input
                   type="checkbox"
@@ -816,24 +835,85 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
                     Manual Override (Bypass All Hard &amp; Soft Restrictions)
                   </span>
                   <p className="text-2xs text-muted mt-0.5">
-                    Bypasses educator availability, room capacity, max teaching hours, break straddling, collision blocks, and HOD constraints.
+                    Selectively check which restrictions to bypass for these on-the-fly class adjustments.
                   </p>
                 </div>
               </label>
 
               {manualOverride && (
-                <div className="pt-1.5 pl-6">
-                  <label htmlFor="override-reason-input" className="block text-2xs font-semibold text-secondary mb-1">
-                    Override Justification / Reason:
-                  </label>
-                  <input
-                    id="override-reason-input"
-                    type="text"
-                    value={overrideReason}
-                    onChange={(e) => setOverrideReason(e.target.value)}
-                    placeholder="e.g. Authorized by Academic Dean for emergency substitution"
-                    className="w-full min-h-[38px] rounded border border-hairline bg-surface px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
-                  />
+                <div className="pt-1.5 pl-6 space-y-2.5">
+                  <div>
+                    <label htmlFor="override-reason-input" className="block text-2xs font-semibold text-secondary mb-1">
+                      Override Justification / Reason:
+                    </label>
+                    <input
+                      id="override-reason-input"
+                      type="text"
+                      value={overrideReason}
+                      onChange={(e) => setOverrideReason(e.target.value)}
+                      placeholder="e.g. Authorized by Academic Dean for emergency substitution"
+                      className="w-full min-h-[38px] rounded border border-hairline bg-surface px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                    />
+                  </div>
+
+                  {/* Selective Restrictions Checklist */}
+                  <div className="space-y-1.5 pt-1 border-t border-hairline/60">
+                    <div className="flex items-center justify-between">
+                      <span className="text-2xs font-bold text-primary uppercase tracking-wider">
+                        Select Restrictions to Override:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (selectedRestrictions.length === OVERRIDABLE_RESTRICTIONS.length) {
+                            setSelectedRestrictions([]);
+                          } else {
+                            setSelectedRestrictions([...OVERRIDABLE_RESTRICTIONS]);
+                          }
+                        }}
+                        className="text-3xs font-semibold text-purple-600 dark:text-purple-400 hover:underline"
+                      >
+                        {selectedRestrictions.length === OVERRIDABLE_RESTRICTIONS.length ? 'Deselect All' : 'Select All (Override All)'}
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5 pt-1">
+                      {OVERRIDABLE_RESTRICTIONS.map((rKey) => {
+                        const meta = RESTRICTION_METADATA[rKey];
+                        const isChecked = selectedRestrictions.includes(rKey);
+                        return (
+                          <label
+                            key={rKey}
+                            className={`flex items-start gap-2 p-2 rounded border cursor-pointer transition-colors ${
+                              isChecked
+                                ? 'bg-purple-500/10 border-purple-500/40 text-purple-950 dark:text-purple-200'
+                                : 'bg-surface/50 border-hairline text-muted hover:border-strong'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => {
+                                setSelectedRestrictions((prev) =>
+                                  prev.includes(rKey) ? prev.filter((k) => k !== rKey) : [...prev, rKey]
+                                );
+                              }}
+                              className="mt-0.5 h-3.5 w-3.5 rounded border-hairline text-purple-600 focus:ring-purple-500"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-2xs font-bold">{meta.label}</span>
+                                <span className="font-mono text-3xs font-bold px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-700 dark:text-purple-300">
+                                  {meta.badge}
+                                </span>
+                              </div>
+                              <p className="text-3xs text-muted leading-tight mt-0.5">{meta.description}</p>
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

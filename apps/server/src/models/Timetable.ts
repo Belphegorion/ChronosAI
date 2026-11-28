@@ -19,6 +19,7 @@ export interface ITimetableSession {
   sessionType: 'LECTURE' | 'TUTORIAL' | 'PRACTICAL';
   isOverridden?: boolean;
   overrideReason?: string;
+  overriddenRestrictions?: string[];
   overrideDetails?: Record<string, any>;
 }
 
@@ -124,6 +125,10 @@ const TimetableSessionSchema = new Schema<ITimetableSession>(
       type: String,
       trim: true,
       default: '',
+    },
+    overriddenRestrictions: {
+      type: [String],
+      default: [],
     },
     overrideDetails: {
       type: Schema.Types.Mixed,

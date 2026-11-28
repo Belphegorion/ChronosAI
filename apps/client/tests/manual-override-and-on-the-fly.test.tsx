@@ -168,6 +168,57 @@ describe('Manual Override & On-The-Fly Class Adjustments Client Suite', () => {
       });
     });
 
+    it('allows selectively choosing specific restrictions to override in SessionDetailModal', async () => {
+      const mockSaveOverride = vi.fn().mockResolvedValue(undefined);
+
+      render(
+        <TimetableGrid
+          perspective="COHORT"
+          activeCohort={mockCohort}
+          cohorts={[mockCohort]}
+          sessions={mockSessions}
+          auditReport={mockAuditReport}
+          allEducators={mockEducators}
+          allVenues={mockVenues}
+          onSaveSessionOverride={mockSaveOverride}
+        />
+      );
+
+      // Open sess-2 editor
+      fireEvent.click(screen.getByLabelText(/CS302: Database Systems/i));
+      fireEvent.click(screen.getByText(/Edit & Override/i));
+
+      // Enable manual override
+      const overrideCheckbox = screen.getByLabelText(/Manual Override \(Bypass All Hard & Soft Restrictions\)/i);
+      fireEvent.click(overrideCheckbox);
+
+      // Verify restriction selection header and options appear
+      expect(screen.getByText(/Select Restrictions to Override:/i)).toBeInTheDocument();
+      expect(screen.getByText(/Venue Seating Capacity Limits/i)).toBeInTheDocument();
+      expect(screen.getByText(/Campus Break & Recess Boundaries/i)).toBeInTheDocument();
+
+      // Test "Deselect All" button
+      const toggleAllBtn = screen.getByText(/Deselect All/i);
+      fireEvent.click(toggleAllBtn);
+
+      // Re-check only Venue Capacity
+      const capacityCheckbox = screen.getByLabelText(/Venue Seating Capacity Limits/i);
+      fireEvent.click(capacityCheckbox);
+
+      // Save Override
+      fireEvent.click(screen.getByText(/Save Override/i));
+
+      await waitFor(() => {
+        expect(mockSaveOverride).toHaveBeenCalledWith(
+          'sess-2',
+          expect.objectContaining({
+            manualOverride: true,
+            overriddenRestrictions: ['VENUE_CAPACITY'],
+          })
+        );
+      });
+    });
+
     it('supports clearing manual override via Clear Override button', async () => {
       const mockSaveOverride = vi.fn().mockResolvedValue(undefined);
 
