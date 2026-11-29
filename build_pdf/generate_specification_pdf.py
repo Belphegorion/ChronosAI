@@ -1,5 +1,5 @@
 """
-ChronosAI — AI College Timetable & Disruption Management System
+ChronosAI - AI College Timetable & Disruption Management System
 Comprehensive Technical Architecture & Engineering Specification Generator
 Outputs:
   1. build_pdf/specification.html (Standalone styled document)
@@ -14,7 +14,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>ChronosAI — Enterprise Academic Timetable & Disruption Management Architecture</title>
+  <title>ChronosAI - Enterprise Academic Timetable & Disruption Management Architecture</title>
   <style>
     @page {
       size: A4;
@@ -389,7 +389,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
   </p>
   <ul>
     <li><strong>Symbolic Deterministic Backbone</strong>: Google OR-Tools CP-SAT (Constraint Programming over Boolean Satisfiability) serves as the infallible mathematical solver, proving feasibility, enforcing 100% zero-clash hard constraints, and minimizing soft penalties.</li>
-    <li><strong>Neuro-Conversational Agent Layer</strong>: A Large Language Model (Gemini 1.5/2.0) acts as an institutional concierge—parsing colloquial faculty preferences, translating natural language departmental policies into formal solver constraints, explaining trade-offs, and autonomously resolving daily disruptions through minimal-perturbation substitution graphs.</li>
+    <li><strong>Neuro-Conversational Agent Layer</strong>: A Large Language Model (Gemini 1.5/2.0) acts as an institutional concierge: parsing colloquial faculty preferences, translating natural language departmental policies into formal solver constraints, explaining trade-offs, and autonomously resolving daily disruptions through minimal-perturbation substitution graphs.</li>
   </ul>
 
   <div class="callout">
@@ -403,7 +403,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
   <div class="page-break"></div>
   <h1>2. Ubiquitous Language & Domain Model</h1>
   <p>
-    Ambiguity in terminology is the single largest root cause of collegiate scheduling errors. The colloquial term <em>"class"</em> is disastrously overloaded in higher education—frequently referring interchangeably to a physical room, a syllabus curriculum, a student cohort, or a 50-minute scheduled period. To eliminate this ambiguity, ChronosAI establishes a strict domain glossary.
+    Ambiguity in terminology is the single largest root cause of collegiate scheduling errors. The colloquial term <em>"class"</em> is disastrously overloaded in higher education: frequently referring interchangeably to a physical room, a syllabus curriculum, a student cohort, or a 50-minute scheduled period. To eliminate this ambiguity, ChronosAI establishes a strict domain glossary.
   </p>
 
   <table>
@@ -499,7 +499,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
 
   <h2>3.1 The Computational Complexity of University Timetabling</h2>
   <p>
-    The University Course Timetabling Problem (UCTP), formalized in international benchmark competitions (ITC 2007 Curriculum-Based Course Timetabling and ITC 2019 Complex Student Sectioning), is proven to be <strong>NP-hard</strong>. Given \( S \) sessions, \( E \) educators, \( V \) venues, and \( T \) timeslots, the naive search space is bounded by \( O((V \times T)^S) \). For a typical college with 400 weekly sessions, 40 rooms, and 40 timeslots, the search space equals \( 1600^{400} \approx 10^{1281} \)—vastly exceeding the number of atoms in the observable universe (\( 10^{80} \)).
+    The University Course Timetabling Problem (UCTP), formalized in international benchmark competitions (ITC 2007 Curriculum-Based Course Timetabling and ITC 2019 Complex Student Sectioning), is proven to be <strong>NP-hard</strong>. Given \( S \) sessions, \( E \) educators, \( V \) venues, and \( T \) timeslots, the naive search space is bounded by \( O((V \times T)^S) \). For a typical college with 400 weekly sessions, 40 rooms, and 40 timeslots, the search space equals \( 1600^{400} \approx 10^{1281} \) (vastly exceeding the number of atoms in the observable universe (\( 10^{80} \))).
   </p>
 
   <h2>3.2 Comparative Evaluation of Algorithmic Paradigms</h2>
@@ -744,7 +744,7 @@ project-v1/
   </p>
   <ul>
     <li>It cannot read an email from a professor stating: <em>"My child has surgery on Tuesday morning, please swap my classes with Thursday."</em></li>
-    <li>When a schedule is mathematically infeasible, it simply outputs <code>INFEASIBLE</code>—providing no intuitive guidance on which specific room capacity or teacher shortage caused the failure.</li>
+    <li>When a schedule is mathematically infeasible, it simply outputs <code>INFEASIBLE</code> (providing no intuitive guidance on which specific room capacity or teacher shortage caused the failure).</li>
     <li>When an emergency absence occurs on a Wednesday morning, re-running the entire solver from scratch could reshuffle all 400 classes across the campus, infuriating thousands of students and faculty.</li>
   </ul>
 
@@ -957,7 +957,7 @@ export const DynamicHODRule = model<IDynamicHODRule>('DynamicHODRule', DynamicHO
 
     <div class="grid-cell grid-time">13:00 - 14:00</div>
     <div class="grid-cell" style="grid-column: span 5; background:#F4F4F5; text-align:center; font-weight:700; color:#71717A;">
-      — LUNCH BREAK & CAMPUS TRANSIT RECESS (Zero Classes Allowed) —
+      [LUNCH BREAK & CAMPUS TRANSIT RECESS (Zero Classes Allowed)]
     </div>
   </div>
 

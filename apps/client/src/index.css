@@ -2,6 +2,10 @@
 
 @theme {
   --font-heading: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-subtle: var(--bg-subtle);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-primary: var(--primary);
@@ -198,6 +202,13 @@
 .bg-elevated { background-color: var(--bg-elevated); }
 .bg-subtle { background-color: var(--bg-subtle); }
 .border-hairline { border-color: var(--border-hairline); }
+.border-strong { border-color: var(--border-strong); }
+.text-canvas { color: var(--bg-canvas); }
+.text-surface { color: var(--bg-surface); }
+.text-primary { color: var(--text-primary); }
+.text-secondary { color: var(--text-secondary); }
+.text-muted { color: var(--text-muted); }
+.text-faint { color: var(--text-faint); }
 .border-strong { border-color: var(--border-strong); }
 .text-primary { color: var(--text-primary); }
 .text-secondary { color: var(--text-secondary); }

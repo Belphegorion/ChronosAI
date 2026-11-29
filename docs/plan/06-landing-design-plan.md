@@ -1,4 +1,4 @@
-# 06. Landing Page Design Plan & Motion Choreography
+﻿# 06. Landing Page Design Plan & Motion Choreography
 
 **Status**: SPECIFICATION  
 **Route**: `/` (Public Root)  
@@ -18,13 +18,13 @@ SIGNATURE_MOVE: Live-DOM-Solver-Resolution # Hero mini-grid resolves a red doubl
 ```
 
 ### The Feeling Curve & Editorial Peak
-- **Beat 1: The Crisis (Hero)** — Immediate recognition of university administrative exhaustion.
-- **Beat 2: The Proof (Proof Strip)** — Cold mathematical certitude ($0\text{ clashes}$, $<8\text{s solve}$).
-- **Beat 3: The Order (How It Works)** — Asymmetric, unhurried 4-step setup progression.
-- **Beat 4: The Peak (The Neuro-Symbolic Showcase)** — Plain-English HOD intent compiling live into SAT clauses.
-- **Beat 5: The Relief (Disruption Recovery)** — Zero-perturbation emergency substitution visual.
-- **Beat 6: The Standard (Export Section)** — Vector A4 landscape wall charts ready for official Dean signatures.
-- **Beat 7: The Resolution (FAQ & Close)** — Crisp answers and confident single action (`Start free`).
+- **Beat 1: The Crisis (Hero)** - Immediate recognition of university administrative exhaustion.
+- **Beat 2: The Proof (Proof Strip)** - Cold mathematical certitude ($0\text{ clashes}$, $<8\text{s solve}$).
+- **Beat 3: The Order (How It Works)** - Asymmetric, unhurried 4-step setup progression.
+- **Beat 4: The Peak (The Neuro-Symbolic Showcase)** - Plain-English HOD intent compiling live into SAT clauses.
+- **Beat 5: The Relief (Disruption Recovery)** - Zero-perturbation emergency substitution visual.
+- **Beat 6: The Standard (Export Section)** - Vector A4 landscape wall charts ready for official Dean signatures.
+- **Beat 7: The Resolution (FAQ & Close)** - Crisp answers and confident single action (`Start free`).
 
 ---
 
@@ -52,7 +52,7 @@ SIGNATURE_MOVE: Live-DOM-Solver-Resolution # Hero mini-grid resolves a red doubl
   - **Action Group**:
     - Primary CTA: `Start free setup` $\to$ `/signup` (tactile button with arrow icon, min $44\text{px}$ touch target).
     - Secondary CTA: `Explore live demo` $\to$ Ephemeral demo sandbox trigger.
-- **Right Column (Signature Move — Real DOM Mini-Grid Simulation)**:
+- **Right Column (Signature Move - Real DOM Mini-Grid Simulation)**:
   - A compact $3 \times 3$ interactive timetable grid rendered in real DOM (`<div>` table cells, no video or canvas bloat).
   - **Choreography (GSAP Loop)**:
     - Step 1: Cell shows a red double-booking clash (`Prof. Rao: CS301 in LH-101 vs CS304 in LH-102`).
@@ -65,19 +65,19 @@ SIGNATURE_MOVE: Live-DOM-Solver-Resolution # Hero mini-grid resolves a red doubl
 ### 2.2 Proof Strip: Institutional Monospace Telemetry
 - **Layout**: Single-row horizontal metric ticker (`border-y border-hairline bg-surface/50 py-3`).
 - **Telemetry Cells**:
-  1. `[ 0 DOUBLE-BOOKINGS ]` — Mathematical invariant guaranteed across all faculty.
-  2. `[ < 8s SOLVE TIME ]` — Sub-second satisfiability pruning via Google CP-SAT.
-  3. `[ A4 WALL CHARTS ]` — Publication-ready vector PDFs with official letterhead.
-  4. `[ EXCEL & CSV BOM ]` — Instant UTF-8 spreadsheet syndication.
+  1. `[ 0 DOUBLE-BOOKINGS ]` - Mathematical invariant guaranteed across all faculty.
+  2. `[ < 8s SOLVE TIME ]` - Sub-second satisfiability pruning via Google CP-SAT.
+  3. `[ A4 WALL CHARTS ]` - Publication-ready vector PDFs with official letterhead.
+  4. `[ EXCEL & CSV BOM ]` - Instant UTF-8 spreadsheet syndication.
 
 ---
 
 ### 2.3 How It Works: The 4 Asymmetric Steps
 - **Layout**: 4-part horizontal progression cards with non-repeating layouts (avoiding 4-equal card slop):
-  - **Step 01 — Define Academic Time Grid**: Days, slot durations (30/45/50/60m), and break boundaries.
-  - **Step 02 — Batch Curricular Ingestion**: Upload faculty, rooms, courses, and cohort sections via CSV or visual table.
-  - **Step 03 — Parameterized CP-SAT Optimization**: Solve millions of Boolean variables in seconds.
-  - **Step 04 — Publish & Print Vector Wall Charts**: Distribute verified schedules across campus noticeboards and SIS portals.
+  - **Step 01 - Define Academic Time Grid**: Days, slot durations (30/45/50/60m), and break boundaries.
+  - **Step 02 - Batch Curricular Ingestion**: Upload faculty, rooms, courses, and cohort sections via CSV or visual table.
+  - **Step 03 - Parameterized CP-SAT Optimization**: Solve millions of Boolean variables in seconds.
+  - **Step 04 - Publish & Print Vector Wall Charts**: Distribute verified schedules across campus noticeboards and SIS portals.
 
 ---
 

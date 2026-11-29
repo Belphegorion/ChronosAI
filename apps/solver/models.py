@@ -1,5 +1,5 @@
 """
-ChronosAI — Parameterized Solver Pydantic Models
+ChronosAI - Parameterized Solver Pydantic Models
 Type schemas for the Google OR-Tools CP-SAT discrete optimization microservice.
 """
 

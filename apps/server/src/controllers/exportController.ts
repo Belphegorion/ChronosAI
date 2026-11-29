@@ -235,7 +235,19 @@ export function createExportController(_config: EnvConfig) {
         const dept = cohort.departmentId ? departmentMap.get(cohort.departmentId.toString()) : null;
         const deptName = dept?.name || 'Department of Engineering';
 
-        // 1. Institutional Letterhead
+        // 1. Institutional Letterhead & Logo Support
+        if (institution.logoUrl && typeof institution.logoUrl === 'string') {
+          try {
+            if (institution.logoUrl.startsWith('data:image/')) {
+              const base64Data = institution.logoUrl.replace(/^data:image\/\w+;base64,/, '');
+              const logoBuffer = Buffer.from(base64Data, 'base64');
+              doc.image(logoBuffer, leftMargin + 4, 18, { fit: [36, 36] });
+            }
+          } catch {
+            // Gracefully ignore invalid or non-raster logo data
+          }
+        }
+
         doc
           .fontSize(14)
           .font('Helvetica-Bold')
@@ -882,6 +894,7 @@ export function createExportController(_config: EnvConfig) {
           id: institution._id.toString(),
           name: institution.name,
           code: institution.code,
+          logoUrl: institution.logoUrl,
           academicYear: timetable.academicYear,
           term: timetable.term,
           timeConfig: institution.timeConfig,

@@ -97,7 +97,7 @@ describe('Route Guards Matrix', () => {
       isAuthenticated: true,
     });
     // In /app, Telemetry HUD or Workspace is rendered
-    expect(screen.getByText(/100% (conflict|clash)-free proven/i)).toBeInTheDocument();
+    expect(screen.getByText(/autonomous academic timetable os/i)).toBeInTheDocument();
   });
 
   it('redirects authenticated user from "/login" to "/onboarding" when onboarding is in progress', () => {
@@ -129,7 +129,7 @@ describe('Route Guards Matrix', () => {
       institution: mockInstitutionComplete,
       isAuthenticated: true,
     });
-    expect(screen.getByText(/100% (conflict|clash)-free proven/i)).toBeInTheDocument();
+    expect(screen.getByText(/autonomous academic timetable os/i)).toBeInTheDocument();
   });
 
   it('redirects unauthenticated user from "/onboarding" to "/login"', () => {
@@ -143,7 +143,7 @@ describe('Route Guards Matrix', () => {
       institution: mockInstitutionComplete,
       isAuthenticated: true,
     });
-    expect(screen.getByText(/100% (conflict|clash)-free proven/i)).toBeInTheDocument();
+    expect(screen.getByText(/autonomous academic timetable os/i)).toBeInTheDocument();
   });
 
   it('blocks non-ADMIN role from entering "/app/settings" with 403 or access restriction', () => {

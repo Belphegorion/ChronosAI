@@ -30,6 +30,7 @@ interface MultiClassExportBarProps {
   timetableId?: string;
   timeConfig?: any;
   institutionName?: string;
+  logoUrl?: string;
 }
 
 export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
@@ -42,6 +43,7 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
   timetableId,
   timeConfig,
   institutionName,
+  logoUrl,
 }) => {
   const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
   const modalContentRef = useRef<HTMLDivElement>(null);
@@ -65,7 +67,7 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
           'Timetable_WallCharts.pdf'
         );
       } else {
-        downloadAllClassesPrintable(cohorts, sessions, timeConfig, institutionName);
+        downloadAllClassesPrintable(cohorts, sessions, timeConfig, institutionName, logoUrl);
       }
       showNotice(`Generated printable vector wall charts for all ${cohorts.length} cohorts!`);
     } catch (err: any) {

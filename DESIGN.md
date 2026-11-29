@@ -1,4 +1,4 @@
-# ChronosAI — Design System Architecture Specification
+# ChronosAI - Design System Architecture Specification
 **Document**: `DESIGN.md`  
 **Application**: ChronosAI Autonomous Collegiate Timetable & Disruption Operating System  
 **Surface**: Administrative Workspace, Master Schedule Matrix, & Multi-Class Wall Chart Export Center  

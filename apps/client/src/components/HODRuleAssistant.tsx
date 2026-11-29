@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { DynamicHODRule } from '../types/timetable';
-import { Bot, ToggleLeft, ToggleRight, Sparkles, Send, CheckCircle2 } from 'lucide-react';
+import { Bot, ToggleLeft, ToggleRight, Sparkles, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface HODRuleAssistantProps {
   rules: DynamicHODRule[];
   onToggleRule: (ruleId: string) => void;
-  onAddRulePrompt: (promptText: string) => void;
+  onAddRulePrompt: (promptText: string) => void | Promise<void>;
+  onReSolve?: () => void;
+  isSolving?: boolean;
+  error?: string | null;
   quickPrompts?: string[];
 }
 
@@ -20,21 +23,31 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
   rules,
   onToggleRule,
   onAddRulePrompt,
+  onReSolve,
+  isSolving = false,
+  error,
   quickPrompts,
 }) => {
   const [promptInput, setPromptInput] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const activeQuickPrompts = quickPrompts && quickPrompts.length > 0 ? quickPrompts : DEFAULT_QUICK_PROMPTS;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!promptInput.trim()) return;
+    if (!promptInput.trim() || isSolving) return;
 
-    onAddRulePrompt(promptInput);
-    setFeedback(`AI Assistant Parsed & Injected: "${promptInput}". Verified with CP-SAT solver!`);
+    const text = promptInput.trim();
     setPromptInput('');
+    setFeedback(`Processing and re-solving: "${text}"...`);
 
-    setTimeout(() => setFeedback(null), 5000);
+    try {
+      await onAddRulePrompt(text);
+      setFeedback(`Constraint resolved and applied: "${text}". Verified with CP-SAT solver!`);
+    } catch (err: any) {
+      setFeedback(null);
+    }
+
+    setTimeout(() => setFeedback(null), 6000);
   };
 
   const handleApplyQuickPrompt = (prompt: string) => {
@@ -63,8 +76,25 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
             </div>
           </div>
 
-          <div className="font-mono text-xs text-muted">
-            Active Rules: <span className="text-primary font-bold">{rules.filter((r) => r.active).length}</span> / {rules.length}
+          <div className="flex items-center space-x-3 font-mono text-xs text-muted">
+            <span>
+              Active Rules: <span className="text-primary font-bold">{rules.filter((r) => r.active).length}</span> / {rules.length}
+            </span>
+            {onReSolve && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onReSolve}
+                disabled={isSolving}
+                loading={isSolving}
+                aria-label="Resolve constraints: Re-solve timetable with active HOD rules"
+                className="min-h-[36px] px-3 text-xs font-semibold flex items-center space-x-1 border-hairline bg-elevated hover:bg-surface text-primary"
+              >
+                <RefreshCw className={`h-3 w-3 ${isSolving ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>{isSolving ? 'Resolving...' : 'Resolve'}</span>
+              </Button>
+            )}
           </div>
         </div>
 
@@ -82,16 +112,18 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
               value={promptInput}
               onChange={(e) => setPromptInput(e.target.value)}
               placeholder="e.g., 'Schedule 2-hr Lab block on Thursday and protect faculty morning slots'..."
-              className="w-full min-w-0 rounded-lg border border-hairline bg-elevated py-3.5 sm:py-3 pl-10 pr-24 text-xs sm:text-sm text-primary placeholder-muted focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none font-sans"
+              className="w-full min-w-0 rounded-lg border border-hairline bg-elevated py-3.5 sm:py-3 pl-10 pr-28 text-xs sm:text-sm text-primary placeholder-muted focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none font-sans"
             />
             <Button
               type="submit"
               size="sm"
-              aria-label="Inject rule into CP-SAT solver"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[44px] sm:min-h-[36px] bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 font-bold hover:opacity-90 flex items-center space-x-1"
+              disabled={isSolving || !promptInput.trim()}
+              loading={isSolving}
+              aria-label="Add constraint: Inject rule into CP-SAT solver and re-solve schedule"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[44px] sm:min-h-[36px] bg-primary text-primary-foreground font-bold hover:bg-primary/90 flex items-center space-x-1"
             >
-              <span>Inject</span>
-              <Send className="h-3 w-3" aria-hidden="true" />
+              <span>{isSolving ? 'Adding...' : 'Add Rule'}</span>
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
             </Button>
           </div>
 
@@ -120,6 +152,16 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
             >
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
               <span className="font-semibold">{feedback}</span>
+            </div>
+          )}
+
+          {error && (
+            <div
+              role="alert"
+              className="mt-2.5 flex items-center space-x-2 text-xs text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/30 p-2.5 rounded-md font-semibold"
+            >
+              <AlertTriangle className="h-4 w-4 shrink-0 text-red-500" aria-hidden="true" />
+              <span>{error}</span>
             </div>
           )}
         </form>

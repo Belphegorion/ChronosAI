@@ -63,13 +63,15 @@ export interface ConflictAuditReport {
 export interface DynamicHODRule {
   id: string;
   title: string;
-  ruleType: 'CONTIGUOUS_BLOCK' | 'TEMPORAL_BLACKOUT' | 'WEEKLY_QUOTA' | 'DAILY_DISPERSION';
+  ruleType: 'CONTIGUOUS_BLOCK' | 'TEMPORAL_BLACKOUT' | 'WEEKLY_QUOTA' | 'DAILY_DISPERSION' | 'PREFERRED_TIMESLOT';
   description: string;
   courseCode: string;
   targetDay?: number;
+  targetSlot?: number;
   targetValue?: number;
   active: boolean;
   isHard: boolean;
+  weight?: number;
 }
 
 export type PerspectiveMode = 'COHORT' | 'EDUCATOR' | 'VENUE' | 'MASTER';

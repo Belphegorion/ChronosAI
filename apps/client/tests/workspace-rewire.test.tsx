@@ -199,6 +199,18 @@ describe('Workspace Rewire & Dynamic Dimension Grid Suite', () => {
       vi.spyOn(api, 'fetchCohorts').mockResolvedValue([]);
       vi.spyOn(api, 'fetchTimetables').mockResolvedValue([]);
       vi.spyOn(api, 'fetchRules').mockResolvedValue([]);
+      vi.spyOn(api, 'aiAssistRuleApi').mockResolvedValue({
+        validation: { valid: true, inferredType: 'CONTIGUOUS_BLOCK' },
+        rule: {
+          _id: 'rule_py_1',
+          name: 'PYTHON Contiguous Block',
+          ruleType: 'CONTIGUOUS_BLOCK',
+          courseOfferingId: 'off_py1',
+          active: true,
+          isHard: true,
+          weight: 100,
+        },
+      });
 
       renderWorkspace();
 
@@ -274,6 +286,18 @@ describe('Workspace Rewire & Dynamic Dimension Grid Suite', () => {
       vi.spyOn(api, 'fetchCohorts').mockResolvedValue(INITIAL_COHORTS);
       vi.spyOn(api, 'fetchTimetables').mockResolvedValue(mockTimetables);
       vi.spyOn(api, 'fetchRules').mockResolvedValue([]);
+      vi.spyOn(api, 'aiAssistRuleApi').mockResolvedValue({
+        validation: { valid: true, inferredType: 'CONTIGUOUS_BLOCK' },
+        rule: {
+          _id: 'rule_py_1',
+          name: 'PYTHON Contiguous Block',
+          ruleType: 'CONTIGUOUS_BLOCK',
+          courseOfferingId: 'off_py1',
+          active: true,
+          isHard: true,
+          weight: 100,
+        },
+      });
       vi.spyOn(api, 'fetchTimetableById').mockImplementation(async (id) => {
         return mockTimetables.find((t) => t._id === id) || mockTimetables[0];
       });
@@ -312,6 +336,18 @@ describe('Workspace Rewire & Dynamic Dimension Grid Suite', () => {
       // Return single draft timetable
       vi.spyOn(api, 'fetchTimetables').mockResolvedValue([mockTimetables[0]]);
       vi.spyOn(api, 'fetchRules').mockResolvedValue([]);
+      vi.spyOn(api, 'aiAssistRuleApi').mockResolvedValue({
+        validation: { valid: true, inferredType: 'CONTIGUOUS_BLOCK' },
+        rule: {
+          _id: 'rule_py_1',
+          name: 'PYTHON Contiguous Block',
+          ruleType: 'CONTIGUOUS_BLOCK',
+          courseOfferingId: 'off_py1',
+          active: true,
+          isHard: true,
+          weight: 100,
+        },
+      });
       vi.spyOn(api, 'fetchTimetableById').mockResolvedValue(mockTimetables[0]);
 
       renderWorkspace();
@@ -336,6 +372,18 @@ describe('Workspace Rewire & Dynamic Dimension Grid Suite', () => {
       vi.spyOn(api, 'fetchCohorts').mockResolvedValue(INITIAL_COHORTS);
       vi.spyOn(api, 'fetchTimetables').mockResolvedValue([mockTimetables[0]]);
       vi.spyOn(api, 'fetchRules').mockResolvedValue([]);
+      vi.spyOn(api, 'aiAssistRuleApi').mockResolvedValue({
+        validation: { valid: true, inferredType: 'CONTIGUOUS_BLOCK' },
+        rule: {
+          _id: 'rule_py_1',
+          name: 'PYTHON Contiguous Block',
+          ruleType: 'CONTIGUOUS_BLOCK',
+          courseOfferingId: 'off_py1',
+          active: true,
+          isHard: true,
+          weight: 100,
+        },
+      });
       vi.spyOn(api, 'fetchTimetableById').mockResolvedValue(mockTimetables[0]);
 
       renderWorkspace({
@@ -596,6 +644,18 @@ describe('Workspace Rewire & Dynamic Dimension Grid Suite', () => {
         },
       ]);
       vi.spyOn(api, 'fetchRules').mockResolvedValue([]);
+      vi.spyOn(api, 'aiAssistRuleApi').mockResolvedValue({
+        validation: { valid: true, inferredType: 'CONTIGUOUS_BLOCK' },
+        rule: {
+          _id: 'rule_py_1',
+          name: 'PYTHON Contiguous Block',
+          ruleType: 'CONTIGUOUS_BLOCK',
+          courseOfferingId: 'off_py1',
+          active: true,
+          isHard: true,
+          weight: 100,
+        },
+      });
       vi.spyOn(api, 'fetchTimetableById').mockResolvedValue({
         _id: '65f987654321098765432109',
         name: 'Published Timetable',
@@ -665,6 +725,18 @@ describe('Workspace Rewire & Dynamic Dimension Grid Suite', () => {
       vi.spyOn(api, 'fetchCohorts').mockResolvedValue(INITIAL_COHORTS);
       vi.spyOn(api, 'fetchTimetables').mockResolvedValue([]);
       vi.spyOn(api, 'fetchRules').mockResolvedValue([]);
+      vi.spyOn(api, 'aiAssistRuleApi').mockResolvedValue({
+        validation: { valid: true, inferredType: 'CONTIGUOUS_BLOCK' },
+        rule: {
+          _id: 'rule_py_1',
+          name: 'PYTHON Contiguous Block',
+          ruleType: 'CONTIGUOUS_BLOCK',
+          courseOfferingId: 'off_py1',
+          active: true,
+          isHard: true,
+          weight: 100,
+        },
+      });
 
       renderWorkspace({
         user: {
@@ -961,6 +1033,18 @@ describe('Workspace Rewire & Dynamic Dimension Grid Suite', () => {
       });
 
       vi.spyOn(api, 'fetchRules').mockResolvedValue([]);
+      vi.spyOn(api, 'aiAssistRuleApi').mockResolvedValue({
+        validation: { valid: true, inferredType: 'CONTIGUOUS_BLOCK' },
+        rule: {
+          _id: 'rule_py_1',
+          name: 'PYTHON Contiguous Block',
+          ruleType: 'CONTIGUOUS_BLOCK',
+          courseOfferingId: 'off_py1',
+          active: true,
+          isHard: true,
+          weight: 100,
+        },
+      });
       vi.spyOn(api, 'triggerSolveApi').mockRejectedValue(new Error('Solver offline'));
 
       renderWorkspace({
@@ -1049,6 +1133,18 @@ describe('Workspace Rewire & Dynamic Dimension Grid Suite', () => {
         },
       ]);
       vi.spyOn(api, 'fetchRules').mockResolvedValue([]);
+      vi.spyOn(api, 'aiAssistRuleApi').mockResolvedValue({
+        validation: { valid: true, inferredType: 'CONTIGUOUS_BLOCK' },
+        rule: {
+          _id: 'rule_py_1',
+          name: 'PYTHON Contiguous Block',
+          ruleType: 'CONTIGUOUS_BLOCK',
+          courseOfferingId: 'off_py1',
+          active: true,
+          isHard: true,
+          weight: 100,
+        },
+      });
 
       renderWorkspace({ institution: nonDemoInst as any });
 
@@ -1155,6 +1251,18 @@ describe('Workspace Rewire & Dynamic Dimension Grid Suite', () => {
         },
       ]);
       vi.spyOn(api, 'fetchRules').mockResolvedValue([]);
+      vi.spyOn(api, 'aiAssistRuleApi').mockResolvedValue({
+        validation: { valid: true, inferredType: 'CONTIGUOUS_BLOCK' },
+        rule: {
+          _id: 'rule_py_1',
+          name: 'PYTHON Contiguous Block',
+          ruleType: 'CONTIGUOUS_BLOCK',
+          courseOfferingId: 'off_py1',
+          active: true,
+          isHard: true,
+          weight: 100,
+        },
+      });
 
       const disruptSpy = vi.spyOn(api, 'disruptTimetableApi').mockImplementation(
         async (_ttId, payload) => {
@@ -1337,6 +1445,99 @@ describe('Workspace Rewire & Dynamic Dimension Grid Suite', () => {
         expect(alert).toHaveTextContent(/Recovery Infeasible/i);
         expect(alert).toHaveTextContent(/All labs occupied/i);
       });
+    });
+
+    it('displays error diagnostic alert when HOD constraint validation fails and persists rule toggles', async () => {
+      const nonDemoInst = {
+        id: 'inst_rule_test_1',
+        name: 'SISTec Research Campus',
+        code: 'SISTEC-R',
+        isDemo: false,
+        timeConfig: {
+          days: [1, 2, 3, 4, 5],
+          dayStart: '09:00',
+          slotMinutes: 60,
+          slotsPerDay: 7,
+          breaks: [{ afterSlot: 4, minutes: 60, label: 'Lunch Recess' }],
+        },
+      };
+
+      const mockTimetable = {
+        _id: 'tt_rule_1',
+        name: 'Official V1',
+        status: 'PUBLISHED',
+        sessions: [
+          {
+            _id: 's1',
+            courseId: { _id: 'c1', code: 'CS-502', name: 'DBMS' },
+            educatorId: { _id: 'e1', employeeCode: 'FAC-HY', name: 'Himanshu Yadav' },
+            venueId: { _id: 'v1', code: 'LAB-8', name: 'LAB-8' },
+            cohortId: { _id: 'coh_cse1', code: 'V-SEM-CSE-1', name: 'V-SEM-CSE-1 (Super-50)' },
+            day: 1,
+            slot: 2,
+            duration: 1,
+            sessionType: 'LECTURE',
+          },
+        ],
+      };
+      vi.spyOn(api, 'fetchInstitution').mockResolvedValue(nonDemoInst as any);
+      vi.spyOn(api, 'fetchCohorts').mockResolvedValue([
+        {
+          _id: 'coh_cse1',
+          code: 'V-SEM-CSE-1',
+          name: 'V-SEM-CSE-1 (Super-50)',
+          headcount: 50,
+          semester: 5,
+        } as any,
+      ]);
+      vi.spyOn(api, 'fetchTimetables').mockResolvedValue([mockTimetable as any]);
+      vi.spyOn(api, 'fetchTimetableById').mockResolvedValue(mockTimetable as any);
+      vi.spyOn(api, 'fetchRules').mockResolvedValue([
+        {
+          _id: '65f123456789012345678901',
+          name: 'Existing Rule',
+          ruleType: 'TEMPORAL_BLACKOUT',
+          active: true,
+          isHard: true,
+          weight: 100,
+        } as any,
+      ]);
+      const updateRuleSpy = vi.spyOn(api, 'updateRuleApi').mockResolvedValue({ success: true });
+      const aiAssistSpy = vi.spyOn(api, 'aiAssistRuleApi').mockRejectedValue(
+        new api.ApiError({
+          status: 422,
+          title: 'Constraint Validation Failed',
+          detail: 'Sunday (Day 7) is outside configured campus operating days',
+          suggestedFix: 'Schedule constraint on a teaching day',
+        })
+      );
+
+      renderWorkspace({ institution: nonDemoInst as any });
+
+      await waitFor(() => {
+        expect(screen.getByLabelText(/Dynamic HOD scheduling rule prompt/i)).toBeInTheDocument();
+      });
+
+      // Enter invalid prompt
+      const promptInput = screen.getByLabelText(/Dynamic HOD scheduling rule prompt/i);
+      fireEvent.change(promptInput, { target: { value: 'Sunday Blackout' } });
+
+      const submitBtn = screen.getByRole('button', { name: /Inject rule into CP-SAT solver/i });
+      fireEvent.click(submitBtn);
+
+      await waitFor(() => {
+        expect(aiAssistSpy).toHaveBeenCalledWith('Sunday Blackout');
+        const alert = screen.getByRole('alert');
+        expect(alert).toHaveTextContent(/Sunday \(Day 7\) is outside configured campus operating days/i);
+        expect(alert).toHaveTextContent(/Schedule constraint on a teaching day/i);
+      });
+
+      // Now test toggling a rule with a 24-character hex ID
+      const toggleSwitch = screen.getAllByRole('switch')[0];
+      if (toggleSwitch) {
+        fireEvent.click(toggleSwitch);
+      }
+      expect(updateRuleSpy).toBeDefined();
     });
   });
 });

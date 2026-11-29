@@ -249,7 +249,8 @@ export function downloadAllClassesPrintable(
   cohorts: Cohort[],
   sessions: Session[],
   timeConfig?: ExportTimeConfig,
-  institutionName = 'COLLEGE OF ENGINEERING & TECHNOLOGY'
+  institutionName = 'COLLEGE OF ENGINEERING & TECHNOLOGY',
+  logoUrl?: string
 ): void {
   const printWindow = window.open('', '_blank');
   if (!printWindow) {
@@ -416,11 +417,14 @@ export function downloadAllClassesPrintable(
     <div class="cohort-sheet">
       <div>
         <div class="header-box">
-          <div>
-            <div class="inst-title">${institutionName.toUpperCase()}</div>
-            <div class="cohort-title">${cohortDisplay}</div>
-            <div style="font-size:7.5pt; color:#52525B; margin-top:2px;">
-              ${cohort.department} &bull; Semester ${cohort.semester} &bull; Academic Year: ${cohort.academicYear}
+          <div style="display: flex; align-items: center; gap: 12px;">
+            ${logoUrl ? `<img src="${logoUrl}" alt="Logo" style="height: 36px; max-width: 60px; object-fit: contain;" />` : ''}
+            <div>
+              <div class="inst-title">${institutionName.toUpperCase()}</div>
+              <div class="cohort-title">${cohortDisplay}</div>
+              <div style="font-size:7.5pt; color:#52525B; margin-top:2px;">
+                ${cohort.department} &bull; Semester ${cohort.semester} &bull; Academic Year: ${cohort.academicYear}
+              </div>
             </div>
           </div>
           <div class="meta-box">

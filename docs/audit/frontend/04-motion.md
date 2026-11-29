@@ -1,4 +1,4 @@
-# ChronosAI Frontend Audit — Deliverable 04: Motion & Micro-Interaction Engineering
+﻿# ChronosAI Frontend Audit - Deliverable 04: Motion & Micro-Interaction Engineering
 
 > **Audit Baseline**: `DESIGN.md` §6 (Motion Invariants), `/emil-design-eng`, `/review-animations`  
 > **Evaluation Posture**: Default to flagging; approval is earned through mathematical and perceptual correctness.
@@ -32,10 +32,10 @@ Every transition, CSS animation, GSAP timeline, and scroll interaction across `a
 - **Violations Identified**: Four components (`ClassSummaryCards.tsx:68`, `HODRuleAssistant.tsx:136`, `MultiClassExportBar.tsx:281, 316, 351, 386`) utilize Tailwind's unbounded `transition-all`. In Tailwind v4, `transition-all` animates `all` properties including `padding`, `border-width`, and `box-shadow`, causing continuous style recalculations and compositing layer invalidation during scrolling and hover.
 
 ### 2.2 Duration Budget Verification
-- **Press feedback**: Measured at **120ms** (Budget: 100–160ms) — **PASS**.
-- **Small UI transitions**: Measured at **150ms** (Budget: 150–250ms) — **PASS**.
-- **Bottom Sheets & Modals**: Measured at **200ms / 260ms** (Budget: $\le 300\text{ms}$) — **PASS**.
-- **Hero Simulation Step**: Measured at **450ms** with 2000ms pause (Budget: $\le 500\text{ms}$ for marketing explanation) — **PASS**.
+- **Press feedback**: Measured at **120ms** (Budget: 100–160ms) - **PASS**.
+- **Small UI transitions**: Measured at **150ms** (Budget: 150–250ms) - **PASS**.
+- **Bottom Sheets & Modals**: Measured at **200ms / 260ms** (Budget: $\le 300\text{ms}$) - **PASS**.
+- **Hero Simulation Step**: Measured at **450ms** with 2000ms pause (Budget: $\le 500\text{ms}$ for marketing explanation) - **PASS**.
 
 ### 2.3 Physical Correctness & Origins
 - **Zero-Scale Ban**: Verified. Neither modals nor tooltips animate from `scale(0)`. All enter from `scale(0.96)` with opacity, respecting Emil Kowalski's core rule: *Nothing in the real world appears from nothing*.

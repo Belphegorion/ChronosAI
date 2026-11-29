@@ -62,6 +62,8 @@ export const SettingsPage: React.FC = () => {
   const [institution, setInstitution] = useState<any>(authInstitution || {});
   const [instName, setInstName] = useState(authInstitution?.name || '');
   const [instCode, setInstCode] = useState(authInstitution?.code || '');
+  const [logoUrl, setLogoUrl] = useState(authInstitution?.logoUrl || '');
+  const [logoError, setLogoError] = useState<string | null>(null);
   const [academicYear, setAcademicYear] = useState('2025-2026');
   const [term, setTerm] = useState('Semester 1');
   const [timezone, setTimezone] = useState('UTC+05:30 (Asia/Kolkata)');
@@ -156,6 +158,7 @@ export const SettingsPage: React.FC = () => {
           setInstitution(inst);
           setInstName(inst.name || '');
           setInstCode(inst.code || '');
+          setLogoUrl(inst.logoUrl || '');
           setAcademicYear(inst.academicYear || '2025-2026');
           setTerm(inst.term || 'Semester 1');
           setTimezone(inst.timezone || 'UTC+05:30 (Asia/Kolkata)');
@@ -285,6 +288,41 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
+  // Logo Handlers
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setLogoError(null);
+
+    const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml'];
+    if (!validTypes.includes(file.type)) {
+      setLogoError('Only PNG, JPG, or SVG image files are supported.');
+      return;
+    }
+
+    const maxBytes = 2 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      setLogoError('File size exceeds the 2MB limit. Please upload a smaller image.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      setLogoUrl(result);
+    };
+    reader.onerror = () => {
+      setLogoError('Failed to read image file.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveLogo = () => {
+    setLogoUrl('');
+    setLogoError(null);
+  };
+
   // Save Profile Details
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -299,6 +337,7 @@ export const SettingsPage: React.FC = () => {
         term,
         timezone,
         address,
+        logoUrl,
       });
       setInstitution(updated);
       if (updateInstitution) {
@@ -516,7 +555,7 @@ export const SettingsPage: React.FC = () => {
                 className={`min-h-[38px] sm:min-h-[34px] inline-flex items-center space-x-2 rounded-md px-3.5 py-1.5 text-xs whitespace-nowrap transition-all ${
                   isSelected
                     ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
-                    : 'text-muted hover:text-primary font-medium border-transparent'
+                    : 'text-secondary hover:text-primary font-semibold border-transparent'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0 text-secondary" aria-hidden="true" />
@@ -629,6 +668,55 @@ export const SettingsPage: React.FC = () => {
                   </div>
 
                   <div>
+                    <label className="block text-xs font-semibold text-secondary mb-1">
+                      Official College Logo
+                    </label>
+                    <p className="text-[11px] text-muted mb-2">
+                      Upload PNG, JPG, or SVG (Max 2MB). Displayed on timetable header and official PDF wall charts.
+                    </p>
+                    <div className="flex items-center gap-4">
+                      <div className="h-16 w-16 rounded-lg border border-hairline bg-elevated flex items-center justify-center overflow-hidden shrink-0">
+                        {logoUrl ? (
+                          <img src={logoUrl} alt="College Logo Preview" className="h-full w-full object-contain p-1" />
+                        ) : (
+                          <Building className="h-7 w-7 text-muted" aria-hidden="true" />
+                        )}
+                      </div>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <label
+                            htmlFor="logo-file-input"
+                            className="cursor-pointer inline-flex items-center justify-center rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary hover:bg-surface transition-colors"
+                          >
+                            {logoUrl ? 'Change Logo' : 'Upload Logo'}
+                          </label>
+                          <input
+                            id="logo-file-input"
+                            type="file"
+                            accept="image/png,image/jpeg,image/jpg,image/svg+xml"
+                            onChange={handleLogoUpload}
+                            className="sr-only"
+                          />
+                          {logoUrl && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={handleRemoveLogo}
+                              className="text-xs text-red-600 dark:text-red-400 hover:text-red-700 hover:bg-red-500/10 px-2.5 py-1"
+                            >
+                              Remove Logo
+                            </Button>
+                          )}
+                        </div>
+                        {logoError && (
+                          <p className="text-xs text-red-600 dark:text-red-400 font-medium">{logoError}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
                     <label htmlFor="address" className="block text-xs font-semibold text-secondary mb-1">
                       Campus Address / Location
                     </label>
@@ -647,7 +735,7 @@ export const SettingsPage: React.FC = () => {
                       type="submit"
                       loading={isSaving}
                       size="sm"
-                      className="inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-canvas hover:opacity-90 transition-opacity shadow-sm"
+                      className="inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:opacity-90 transition-opacity shadow-sm"
                     >
                       <Save className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{isSaving ? 'Saving Changes...' : 'Save Profile Changes'}</span>
@@ -680,7 +768,7 @@ export const SettingsPage: React.FC = () => {
                       onClick={handleSaveTimeStructure}
                       loading={isSaving}
                       size="sm"
-                      className="self-start sm:self-auto inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-canvas hover:opacity-90 transition-opacity shadow-sm"
+                      className="self-start sm:self-auto inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:opacity-90 transition-opacity shadow-sm"
                     >
                       <Save className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{isSaving ? 'Saving Grid...' : 'Save Time Structure'}</span>
@@ -717,7 +805,11 @@ export const SettingsPage: React.FC = () => {
                             variant={slotMinutes === mins ? 'default' : 'outline'}
                             size="xs"
                             onClick={() => setSlotMinutes(mins)}
-                            className="px-2 py-0.5 text-xs font-mono h-auto"
+                            className={`px-2 py-0.5 text-xs font-mono h-auto ${
+                              slotMinutes === mins
+                                ? 'bg-primary text-primary-foreground font-bold'
+                                : 'text-secondary hover:text-primary bg-elevated border-hairline'
+                            }`}
                           >
                             {mins}m
                           </Button>
@@ -769,8 +861,8 @@ export const SettingsPage: React.FC = () => {
                             aria-pressed={isActive}
                             className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                               isActive
-                                ? 'border-primary bg-primary text-canvas shadow-xs'
-                                : 'border-hairline bg-elevated text-muted hover:text-primary hover:border-strong'
+                                ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                                : 'border-hairline bg-elevated text-secondary hover:text-primary hover:border-strong'
                             }`}
                           >
                             <span>{d.label}</span>
@@ -845,7 +937,7 @@ export const SettingsPage: React.FC = () => {
                             size="icon-xs"
                             onClick={() => handleRemoveBreak(idx)}
                             aria-label={`Remove ${b.label}`}
-                            className="p-1.5 rounded hover:bg-surface text-muted hover:text-red-500 transition-colors border-transparent"
+                            className="p-1.5 rounded hover:bg-surface text-secondary hover:text-red-600 dark:hover:text-red-400 transition-colors border-transparent"
                           >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </Button>
@@ -1221,7 +1313,7 @@ export const SettingsPage: React.FC = () => {
                                   disabled={!venueId}
                                   onClick={() => handleDeleteSettingsVenue(v)}
                                   aria-label={`Delete venue ${v.code}`}
-                                  className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent min-h-[44px] min-w-[44px] inline-flex items-center justify-center"
+                                  className="text-secondary hover:text-red-600 hover:bg-red-500/10 border-transparent min-h-[44px] min-w-[44px] inline-flex items-center justify-center"
                                 >
                                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                                 </Button>
@@ -1408,7 +1500,7 @@ export const SettingsPage: React.FC = () => {
                         type="submit"
                         loading={isSaving}
                         size="sm"
-                        className="inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-canvas hover:opacity-90 transition-opacity shadow-sm"
+                        className="inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:opacity-90 transition-opacity shadow-sm"
                       >
                         <MailPlus className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{isSaving ? 'Dispatching Invitation...' : 'Send Invitation'}</span>

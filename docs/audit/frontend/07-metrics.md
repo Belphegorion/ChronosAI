@@ -1,9 +1,9 @@
-# Quantitative Metrics & Compliance Scorecard — ChronosAI Frontend
+﻿# Quantitative Metrics & Compliance Scorecard - ChronosAI Frontend
 
 > **Audit Document**: `docs/audit/frontend/07-metrics.md`  
 > **Scope**: Empirical performance, accessibility, ergonomics, and code quality benchmarks across `apps/client`  
 > **Testing Environment**: Chromium 133 / Node 24 / Playwright on Windows 11 (Vite dev server `:5174`)  
-> **Evaluation Mode**: AUDIT ONLY — Pure measurement without source modifications.
+> **Evaluation Mode**: AUDIT ONLY - Pure measurement without source modifications.
 
 ---
 

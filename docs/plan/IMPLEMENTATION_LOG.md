@@ -1,4 +1,4 @@
-# ChronosAI Implementation Log
+﻿# ChronosAI Implementation Log
 
 This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementation, milestone by milestone, against `docs/plan/*` and `docs/plan/10-adr/*`.
 
@@ -35,7 +35,7 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
   - `docker compose config`: Green (valid configuration).
   - `npm run ci`: 100% green pass end-to-end.
 - **Deviations from Plan**: None.
-- **Next Milestone**: Milestone 1 — Tenancy + Auth (backend).
+- **Next Milestone**: Milestone 1 - Tenancy + Auth (backend).
 
 ---
 
@@ -84,7 +84,7 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
   - `npm run build`: Green (all packages compiled cleanly).
   - `npm run ci`: 100% green pass end-to-end.
 - **Deviations from Plan**: None.
-- **Next Milestone**: Milestone 2 — Landing + Auth UI (frontend).
+- **Next Milestone**: Milestone 2 - Landing + Auth UI (frontend).
 
 ---
 
@@ -139,7 +139,7 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
   - `npm run build`: Green (dist assets: 154.25 kB gzipped JS, 8.48 kB CSS, meeting < 160 kB budget with zero chunk warnings).
   - `npm run ci`: 100% green pass end-to-end.
 - **Deviations from Plan**: None.
-- **Next Milestone**: Milestone 3 — Academic Data APIs (`apps/server`) / Parameterized Solver Microservice (`apps/solver`).
+- **Next Milestone**: Milestone 3 - Academic Data APIs (`apps/server`) / Parameterized Solver Microservice (`apps/solver`).
 
 ---
 
@@ -214,7 +214,7 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
   - `npm test`: Green (158/158 tests passing: 23 in shared-types, 42 in client, 91 in server, 2 in solver).
   - `npm run build`: Green (all packages compiled cleanly).
 - **Deviations from Plan**: None.
-- **Next Milestone**: Milestone 4 — Solver Parameterisation & Timetable Engine (`apps/solver` and `apps/server`).
+- **Next Milestone**: Milestone 4 - Solver Parameterisation & Timetable Engine (`apps/solver` and `apps/server`).
 
 ---
 
@@ -282,7 +282,7 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
   - `npm run build`: Green (all packages compiled cleanly).
   - `npm run ci`: 100% green pass end-to-end.
 - **Deviations from Plan**: None.
-- **Next Milestone**: Milestone 5 — Onboarding Wizard & CSV Ingestion (`apps/client`).
+- **Next Milestone**: Milestone 5 - Onboarding Wizard & CSV Ingestion (`apps/client`).
 
 ---
 
@@ -339,7 +339,7 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
   - `npm test`: Green (216/216 tests passing: 23 in shared-types, 79 in client, 101 in server, 13 in solver).
   - `npm run build`: Green (all packages compiled cleanly: shared-types, server, and client Vite bundle).
 - **Deviations from Plan**: None.
-- **Next Milestone**: Milestone 6 — Timetable Workspace & Interactive Schedule Matrix (`apps/client`).
+- **Next Milestone**: Milestone 6 - Timetable Workspace & Interactive Schedule Matrix (`apps/client`).
 
 ---
 
@@ -390,7 +390,7 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
   - `npm test`: Green (237/237 tests passing: 23 in shared-types, 90 in client, 114 in server, 13 in solver).
   - `npm run build`: Green (all packages compiled cleanly: shared-types, server, and client Vite bundle).
 - **Deviations from Plan**: None.
-- **Next Milestone**: Milestone 7 — Ephemeral Demo Sandbox & Disruption Engine.
+- **Next Milestone**: Milestone 7 - Ephemeral Demo Sandbox & Disruption Engine.
 
 ---
 
@@ -434,7 +434,7 @@ This log tracks the progress of the ChronosAI v2 Multi-Tenant SaaS implementatio
     - `npm test`: Green (233/233 tests passing across monorepo: 95 in client, 125 in server, 13 in solver).
     - `npm run build`: Green (all packages compiled cleanly: shared-types, server, client Vite bundle).
 - **Deviations from Plan**: None.
-- **Next Milestone**: Milestone 8 — Hardening, Containerization & Release.
+- **Next Milestone**: Milestone 8 - Hardening, Containerization & Release.
 
 ---
 

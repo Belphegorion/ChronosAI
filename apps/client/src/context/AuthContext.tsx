@@ -17,6 +17,7 @@ export interface InstitutionSummary {
   name: string;
   code: string;
   slug?: string;
+  logoUrl?: string;
   isDemo?: boolean;
   expiresAt?: string | Date;
   onboarding?: {

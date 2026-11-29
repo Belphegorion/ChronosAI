@@ -1,5 +1,5 @@
 """
-ChronosAI — Parameterized CP-SAT Timetable Solver Engine
+ChronosAI - Parameterized CP-SAT Timetable Solver Engine
 Google OR-Tools CP-SAT discrete optimization engine without any hardcoded matrix dimensions.
 Enforces dynamic grids, break intervals, room continuity, elective baskets, student group exclusivity,
 educator availability, venue capacity, HOD rules, and extracts Minimal Unsatisfiable Subsets (MUS).
@@ -508,26 +508,50 @@ class SolverEngine:
 
             if rule.ruleType == "TEMPORAL_BLACKOUT":
                 target_day = rule.targetDay
+                target_slot = getattr(rule, "targetSlot", None)
                 blackout_vars = []
                 if target_day is not None and target_day in self.days:
                     target_offering = rule.offeringId or rule.courseOfferingId
                     target_educator = rule.educatorId
 
                     if target_offering and target_offering in self.offering_map:
-                        for slot in range(self.slots_per_day):
+                        slots_to_check = [target_slot] if (target_slot is not None and 0 <= target_slot < self.slots_per_day) else range(self.slots_per_day)
+                        for slot in slots_to_check:
                             blackout_vars.extend(
                                 starts_by_offering_slot.get((target_offering, target_day, slot), [])
                             )
                     elif target_educator:
                         for (off_id, k, v_id, d, p), var in x_vars.items():
                             if d == target_day and self.offering_map[off_id].educatorId == target_educator:
-                                blackout_vars.append(var)
+                                if target_slot is None or p == target_slot:
+                                    blackout_vars.append(var)
 
                 if blackout_vars:
                     if rule.isHard:
                         model.Add(sum(blackout_vars) == 0).OnlyEnforceIf(a_rule)
                     else:
                         objective_terms.append(penalty * sum(blackout_vars))
+
+            elif rule.ruleType == "PREFERRED_TIMESLOT":
+                target_day = rule.targetDay
+                target_slot = getattr(rule, "targetSlot", None)
+                pref_matches = []
+                if target_day is not None and target_day in self.days and target_slot is not None:
+                    target_offering = rule.offeringId or rule.courseOfferingId
+                    target_educator = rule.educatorId
+                    if target_offering and target_offering in self.offering_map:
+                        pref_matches.extend(
+                            starts_by_offering_slot.get((target_offering, target_day, target_slot), [])
+                        )
+                    elif target_educator:
+                        for (off_id, k, v_id, d, p), var in x_vars.items():
+                            if d == target_day and p == target_slot and self.offering_map[off_id].educatorId == target_educator:
+                                pref_matches.append(var)
+                if pref_matches:
+                    if rule.isHard:
+                        model.Add(sum(pref_matches) >= 1).OnlyEnforceIf(a_rule)
+                    else:
+                        objective_terms.append(-penalty * sum(pref_matches))
 
             elif rule.ruleType == "DAILY_DISPERSION":
                 max_per_day = rule.quotaCount or rule.targetDuration or 1

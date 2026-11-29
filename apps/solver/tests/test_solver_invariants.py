@@ -1,5 +1,5 @@
 """
-ChronosAI — Solver Invariants & Mathematical Constraint Tests
+ChronosAI - Solver Invariants & Mathematical Constraint Tests
 Verifies dynamic time configuration parameterization, break straddling prohibition,
 elective basket synchronization, student group exclusivity, and Minimal Unsatisfiable Subset (MUS) extraction.
 """

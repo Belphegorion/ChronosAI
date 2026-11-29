@@ -1,9 +1,9 @@
-# Component Consistency Audit — ChronosAI Frontend
+﻿# Component Consistency Audit - ChronosAI Frontend
 
 > **Audit Document**: `docs/audit/frontend/05-component-consistency.md`  
 > **Target Scope**: All UI components across Landing, Auth, Onboarding Wizard (Steps 1–8), Workspace, Export Center, and Settings  
 > **Authority**: `DESIGN.md` §5 (Typography Scale & Layout Mechanics), §6 (Mobile Motion & Responsive Architecture), `GLOSSARY.md`  
-> **Evaluation Mode**: AUDIT ONLY — Evidence-based measurement of UI fragmentation and canonical component recommendations.
+> **Evaluation Mode**: AUDIT ONLY - Evidence-based measurement of UI fragmentation and canonical component recommendations.
 
 ---
 

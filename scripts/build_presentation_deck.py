@@ -942,7 +942,7 @@ def build_slide_8_multi_tenancy_security(prs):
     bg = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, prs.slide_width, prs.slide_height)
     set_shape_flat(bg, BG_LIGHT)
     
-    add_header(slide, "07. Core Feature 01 — Tenancy & Security",
+    add_header(slide, "07. Core Feature 01 - Tenancy & Security",
                "Logical Tenant Isolation & Hardened Institutional Security",
                "Zero data bleed across collegiate institutions backed by cryptographic authentication and OWASP Top 10 compliance.")
     add_footer(slide, 8)
@@ -1034,7 +1034,7 @@ def build_slide_9_onboarding_csv(prs):
     bg = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, prs.slide_width, prs.slide_height)
     set_shape_flat(bg, BG_LIGHT)
     
-    add_header(slide, "08. Core Feature 02 — Setup & Ingestion",
+    add_header(slide, "08. Core Feature 02 - Setup & Ingestion",
                "Streamlined Data Pipeline: 8-Step Wizard & Atomic CSV Ingestion",
                "Transforming complex collegiate configuration into an error-resilient, guided progressive workflow.")
     add_footer(slide, 9)
@@ -1124,7 +1124,7 @@ def build_slide_10_dynamic_time_structure(prs):
     bg = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, prs.slide_width, prs.slide_height)
     set_shape_flat(bg, BG_LIGHT)
     
-    add_header(slide, "09. Core Feature 03 — Time Flexibility",
+    add_header(slide, "09. Core Feature 03 - Time Flexibility",
                "Arbitrary Period Durations & Non-Destructive Recalculation",
                "Supporting any collegiate calendar: from 50m lectures to 180m specialized laboratories with non-destructive timing shifts.")
     add_footer(slide, 10)
@@ -1196,7 +1196,7 @@ def build_slide_11_disruption_engine(prs):
     bg = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, prs.slide_width, prs.slide_height)
     set_shape_flat(bg, BG_LIGHT)
     
-    add_header(slide, "10. Core Feature 04 — Autonomous Disruption",
+    add_header(slide, "10. Core Feature 04 - Autonomous Disruption",
                "Self-Healing Schedules: Autonomous Faculty Disruption Recovery",
                "Resolving unexpected faculty medical leave and venue closures while preserving ≥ 97.4% of the existing timetable.")
     add_footer(slide, 11)
@@ -1289,7 +1289,7 @@ def build_slide_12_matrix_grid_hud(prs):
     bg = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, prs.slide_width, prs.slide_height)
     set_shape_flat(bg, BG_LIGHT)
     
-    add_header(slide, "11. Core Feature 05 — Mission Control",
+    add_header(slide, "11. Core Feature 05 - Mission Control",
                "Multi-Perspective Matrix Grid & Sub-5ms Real-Time Conflict Auditor",
                "Interactive high-density administrative workspace with instant visual clash detection and multi-perspective views.")
     add_footer(slide, 12)
@@ -1358,7 +1358,7 @@ def build_slide_13_publication_exports(prs):
     bg = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, prs.slide_width, prs.slide_height)
     set_shape_flat(bg, BG_LIGHT)
     
-    add_header(slide, "12. Core Feature 06 — Official Artifacts",
+    add_header(slide, "12. Core Feature 06 - Official Artifacts",
                "Publication-Grade A4 Vector PDF Wall Charts & ERP Feeds",
                "Bridging algorithmic scheduling with collegiate physical notice boards and institutional accreditation standards.")
     add_footer(slide, 13)

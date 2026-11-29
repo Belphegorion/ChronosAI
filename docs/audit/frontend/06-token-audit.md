@@ -1,9 +1,9 @@
-# Token Audit & Sprawl Analysis — ChronosAI Frontend
+﻿# Token Audit & Sprawl Analysis - ChronosAI Frontend
 
 > **Audit Document**: `docs/audit/frontend/06-token-audit.md`  
 > **Target Scope**: CSS variables, Tailwind configuration, hardcoded values, arbitrary bracket classes across `apps/client/src`  
 > **Authority**: `DESIGN.md` §4 (Color Token Architecture), §5 (Typography Scale), `GLOSSARY.md`  
-> **Evaluation Mode**: AUDIT ONLY — Empirical inventory of token alignment, arbitrary values, and consolidation proposals.
+> **Evaluation Mode**: AUDIT ONLY - Empirical inventory of token alignment, arbitrary values, and consolidation proposals.
 
 ---
 
@@ -52,7 +52,7 @@ A line-by-line comparison between the architectural specification in `DESIGN.md`
 
 A scan across all TS and TSX files in `apps/client/src/` identified 30 hardcoded hex colors:
 
-### 3.1 PDF & Vector Canvas Export (`lib/exportEngine.ts`) — 26 Occurrences
+### 3.1 PDF & Vector Canvas Export (`lib/exportEngine.ts`) - 26 Occurrences
 ```ts
 // apps/client/src/lib/exportEngine.ts
 // PDFMake cannot resolve CSS variables var(--...), requiring literal color codes.
@@ -63,7 +63,7 @@ const colors = ["#09090B", "#FFFFFF", "#E4E4E7", "#2563EB", "#52525B",
 ```
 - **Architectural Solution**: Define an exported constant object `PDF_EXPORT_PALETTE` at the top of `lib/exportEngine.ts` mapping semantic role names (`CANVAS_BG`, `BORDER_GRID`, `TEXT_MAIN`, etc.) to hex strings, guaranteeing single-source maintenance.
 
-### 3.2 Workspace Page (`pages/WorkspacePage.tsx`) — 4 Occurrences
+### 3.2 Workspace Page (`pages/WorkspacePage.tsx`) - 4 Occurrences
 - Lines 725, 740: Inline styles or SVG fill attributes containing `#FFFFFF`, `#09090B`, `#FAFAFA`, `#18181B`.
 - **Architectural Solution**: Replace with Tailwind utility classes `fill-primary`, `fill-canvas`, `text-primary`.
 

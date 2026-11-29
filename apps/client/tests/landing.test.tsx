@@ -42,7 +42,7 @@ describe('Landing Page Specification & Motion Suite', () => {
     renderLanding();
     const h1 = screen.getByRole('heading', { level: 1 });
     expect(h1).toHaveTextContent(/zero-(clash|conflict) timetables for any university/i);
-    expect(h1.textContent).not.toContain('—'); // zero em-dash rule
+    expect(h1.textContent).not.toContain('\u2014'); // zero em-dash rule
   });
 
   it('renders the monospace telemetry proof strip with 4 key metrics', () => {

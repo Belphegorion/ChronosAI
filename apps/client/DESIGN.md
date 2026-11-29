@@ -1,4 +1,4 @@
-# ChronosAI — Finalized Architectural Zinc/Slate Monotone Design System
+# ChronosAI - Finalized Architectural Zinc/Slate Monotone Design System
 **Document**: `DESIGN.md`  
 **Application**: ChronosAI Autonomous Collegiate Timetable & Disruption Operating System  
 **Surface**: Administrative Workspace, Master Schedule Matrix, & Multi-Class Wall Chart Export Center  
@@ -41,7 +41,7 @@ VISUAL_DENSITY: 6       # Tactical data cockpit: High-information density with g
 | **Coloring** | **Generic Rainbow Badges** (blue, cyan, purple, teal, emerald tags scattered on subjects/classes) | **100% Monochrome Foundation**: All classes, subjects, rooms, and faculty render in pure monochrome typographic hierarchy (bold monospace code + muted labels). |
 | **Coloring** | **AI-Purple & Blue Button Glows** (neon borders, saturated shadows, gradient hero meshes) | **Zero Decorative Color**: Buttons are high-contrast monochrome (`zinc-900` on light mode, `zinc-100` on dark mode). Color is banned for decoration. |
 | **Contrast** | **Harsh OLED #000000 Contrast** (harsh pure black against blinding pure white causes visual eye fatigue) | **Soft Architectural Zinc/Slate**: Deep calm zincs (`#121215` canvas, `#18181B` surface) and soft paper white (`#FAFAFA`). |
-| **Typography** | **The Em-Dash (`—` and `–`)** (banned outright across all headlines, pills, copy, and badges per `/taste-skill` Section 9.G) | **Strict Hyphen-Only (`-`)**: Date/number ranges use standard hyphen `-`. Sentences use periods or commas. |
+| **Typography** | **The Em-Dash** (banned outright across all headlines, pills, copy, and badges per `/taste-skill` Section 9.G) | **Strict Hyphen-Only (`-`)**: Date/number ranges use standard hyphen `-`. Sentences use periods or commas. |
 | **Typography** | **Eyebrows above every heading** (templated uppercase tracking micro-labels) | **Headings speak for themselves**: Dropped superfluous eyebrow clutter. |
 | **Interaction** | **Ungated Mobile Hover** (hover states that stick on finger tap) | **Pointer Gating**: Hover effects gated strictly behind `@media (hover: hover) and (pointer: fine)`. |
 | **Ergonomics** | **Tiny Tap Targets** (< 40px icon buttons on mobile screens) | **Mandatory 44×44px minimum touch targets** on mobile touchscreens via extended hit-slops and padding. |
@@ -55,14 +55,14 @@ VISUAL_DENSITY: 6       # Tactical data cockpit: High-information density with g
 ### The Core Law
 > **The UI is 100% monochrome. Color is permitted ONLY to communicate critical operational states.**
 
-1. **Crimson Red (`#EF4444` / `#DC2626`) — Hard Invariant Violations**:
+1. **Crimson Red (`#EF4444` / `#DC2626`): Hard Invariant Violations**:
    - Educator double-booking (faculty scheduled in two cohorts concurrently).
    - Venue collision (two classes assigned to the same room).
    - Applied as a sharp 1px border, 8-12% translucent background, and high-contrast red alert text.
-2. **Amber (`#F59E0B` / `#D97706`) — Soft Constraint Warnings**:
+2. **Amber (`#F59E0B` / `#D97706`): Soft Constraint Warnings**:
    - Room capacity exceeding 90% threshold.
    - Non-contiguous lab alert when a double-hour practical is fragmented.
-3. **Subtle Emerald Beacon (`#10B981`) — Solver Status Verification**:
+3. **Subtle Emerald Beacon (`#10B981`): Solver Status Verification**:
    - Isolated 8px micro-dot in the header verifying `100% CLASH-FREE PROVEN`. Zero colored backgrounds.
 
 ---
@@ -198,4 +198,4 @@ VISUAL_DENSITY: 6       # Tactical data cockpit: High-information density with g
 - [x] Responsive table with `role="region"` and `tabindex="0"`.
 - [x] Modal dialog with `overscroll-behavior: contain` preventing background scroll chaining.
 - [x] Zero `transition: all` across the entire style hierarchy.
-- [x] Zero em-dash characters (`—` and `–`) in visible typography.
+- [x] Zero em-dash characters in visible typography.

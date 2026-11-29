@@ -355,8 +355,48 @@ export async function createRuleApi(data: {
   });
 }
 
+export async function updateRuleApi(
+  id: string,
+  updates: Partial<{
+    name: string;
+    active: boolean;
+    isHard: boolean;
+    weight: number;
+    targetDay: number;
+    targetSlot: number;
+    targetDuration: number;
+    quotaCount: number;
+  }>
+) {
+  return request<any>(`/api/rules/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(updates),
+  });
+}
+
 export async function deleteRuleApi(id: string) {
   return request<void>(`/api/rules/${id}`, { method: 'DELETE' });
+}
+
+export async function aiAssistRuleApi(prompt: string) {
+  return request<{
+    validation: {
+      valid: boolean;
+      reason?: string;
+      suggestedFix?: string | null;
+      inferredType?: string;
+      inferredName?: string;
+      matchedEducatorId?: string;
+      matchedOfferingId?: string;
+      targetDay?: number;
+      targetSlot?: number;
+      isHard?: boolean;
+    };
+    rule?: any;
+  }>('/api/academic/rules/ai-assist', {
+    method: 'POST',
+    body: JSON.stringify({ prompt }),
+  });
 }
 
 // CSV Ingestion

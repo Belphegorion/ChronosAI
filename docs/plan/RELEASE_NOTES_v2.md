@@ -1,4 +1,4 @@
-# ChronosAI v2.0.0 Release Notes — Multi-Tenant University SaaS Architecture
+﻿# ChronosAI v2.0.0 Release Notes - Multi-Tenant University SaaS Architecture
 
 **Release Date**: November 20, 2026  
 **Codename**: Titan Horizon  

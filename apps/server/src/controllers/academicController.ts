@@ -20,6 +20,7 @@ import {
   validateSlotIndices,
 } from '../utils/timeConfigValidator.js';
 import { recordAuditLog } from '../utils/auditLogger.js';
+import { validateAndTranslateConstraint } from '../services/aiConstraintService.js';
 import {
   DepartmentSchema,
   ProgramSchema,
@@ -1727,6 +1728,72 @@ export const deleteRule = async (req: Request, res: Response) => {
 
   await item.deleteOne();
   res.status(200).json({ success: true, deletedId: req.params.id });
+};
+
+export const aiAssistRule = async (req: Request, res: Response) => {
+  const institutionId = req.user?.institutionId;
+  if (!institutionId) {
+    res.status(400).json({
+      type: 'https://chronosai.internal/errors/missing-tenant',
+      title: 'Missing Institution Context',
+      status: 400,
+      detail: 'No institution ID found in session',
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const { prompt, departmentId } = req.body;
+  if (!prompt || typeof prompt !== 'string') {
+    res.status(400).json({
+      type: 'https://chronosai.internal/errors/bad-request',
+      title: 'Missing Prompt',
+      status: 400,
+      detail: 'A natural language prompt string is required',
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const result = await validateAndTranslateConstraint(
+    prompt,
+    institutionId,
+    departmentId || req.user?.departmentId
+  );
+
+  if (!result.validation.valid) {
+    const isConflict = Boolean(result.validation.isContradiction);
+    const status = isConflict ? 409 : 422;
+    res.status(status).json({
+      type: isConflict
+        ? 'https://chronosai.internal/errors/constraint-contradiction'
+        : 'https://chronosai.internal/errors/constraint-validation-failed',
+      title: isConflict ? 'Constraint Contradiction Detected' : 'Constraint Validation Failed',
+      status,
+      detail: result.validation.reason,
+      suggestedFix: result.validation.suggestedFix,
+      validation: result.validation,
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  await recordAuditLog({
+    institutionId,
+    userId: req.user?.userId,
+    action: 'RULE_CREATED',
+    resourceType: 'DynamicHODRule',
+    resourceId: result.createdRule?._id?.toString(),
+    diff: {
+      ruleType: result.ruleSpec?.ruleType,
+      name: result.ruleSpec?.name,
+      prompt,
+      isAiAssisted: true,
+    },
+    req,
+  });
+
+  res.status(201).json(result);
 };
 
 export const getInstitution = async (req: Request, res: Response) => {

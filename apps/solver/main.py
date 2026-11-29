@@ -1,5 +1,5 @@
 """
-ChronosAI — Parameterized CP-SAT Timetable Solver Microservice
+ChronosAI - Parameterized CP-SAT Timetable Solver Microservice
 FastAPI microservice executing Google OR-Tools CP-SAT discrete optimization.
 """
 

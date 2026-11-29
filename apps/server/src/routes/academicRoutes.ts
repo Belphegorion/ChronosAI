@@ -91,6 +91,8 @@ export function createAcademicRouter(config: EnvConfig): Router {
   router.get('/rules', auth, readAccess, asyncHandler(academicCtrl.getRules));
   router.get('/rules/:id', auth, readAccess, asyncHandler(academicCtrl.getRuleById));
   router.post('/rules', auth, writeAccess, deptScope, asyncHandler(academicCtrl.createRule));
+  router.post('/rules/ai-assist', auth, writeAccess, asyncHandler(academicCtrl.aiAssistRule));
+  router.post('/academic/rules/ai-assist', auth, writeAccess, asyncHandler(academicCtrl.aiAssistRule));
   router.put('/rules/:id', auth, writeAccess, deptScope, asyncHandler(academicCtrl.updateRule));
   router.delete('/rules/:id', auth, writeAccess, deptScope, asyncHandler(academicCtrl.deleteRule));
 

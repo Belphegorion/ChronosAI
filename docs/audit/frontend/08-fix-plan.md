@@ -1,8 +1,8 @@
-# Frontend Fix & Remediation Plan — ChronosAI
+﻿# Frontend Fix & Remediation Plan - ChronosAI
 
 > **Audit Document**: `docs/audit/frontend/08-fix-plan.md`  
 > **Target Scope**: Prioritized, sequenced remediation plan resolving all findings from `01-readability.md` through `07-metrics.md`  
-> **Status**: PROPOSED — Awaiting explicit user approval (`"approved, fix"`) before modifying any source code.  
+> **Status**: PROPOSED - Awaiting explicit user approval (`"approved, fix"`) before modifying any source code.  
 > **Governing Standards**: `DESIGN.md`, `GLOSSARY.md`, `/karpathy-guidelines`, WCAG 2.1 AA
 
 ---
@@ -26,7 +26,7 @@ The 28 findings identified during the comprehensive audit are organized into **f
 
 ---
 
-## 2. Batch 1: Critical Platform & Architectural Fixes (P0/P1 — Immediate)
+## 2. Batch 1: Critical Platform & Architectural Fixes (P0/P1 - Immediate)
 
 ### Task 1.1: Configure Express API Proxy in Vite Dev Server
 - **Finding ID**: `A-001`
@@ -96,7 +96,7 @@ The 28 findings identified during the comprehensive audit are organized into **f
 
 ---
 
-## 3. Batch 2: Accessibility & Readability Overhaul (P1/P2 — Core Compliance)
+## 3. Batch 2: Accessibility & Readability Overhaul (P1/P2 - Core Compliance)
 
 ### Task 2.1: Resolve Color Contrast Failures on Micro-Metadata
 - **Finding ID**: `R-001`
@@ -174,7 +174,7 @@ The 28 findings identified during the comprehensive audit are organized into **f
 
 ---
 
-## 4. Batch 3: Mobile Ergonomics & Motion Polish (P1/P2 — Interactive Craft)
+## 4. Batch 3: Mobile Ergonomics & Motion Polish (P1/P2 - Interactive Craft)
 
 ### Task 3.1: Enforce Minimum 44×44px Touch Targets on Mobile
 - **Finding ID**: `RES-003`
@@ -250,7 +250,7 @@ The 28 findings identified during the comprehensive audit are organized into **f
 
 ---
 
-## 5. Batch 4: Design Craft, Anti-Slop & Token Discipline (P2/P3 — Polish)
+## 5. Batch 4: Design Craft, Anti-Slop & Token Discipline (P2/P3 - Polish)
 
 ### Task 4.1: Redesign Landing Page Proof Strip & FAQ Accordion
 - **Finding ID**: `LOK-001`

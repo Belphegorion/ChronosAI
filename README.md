@@ -1,4 +1,4 @@
-# ChronosAI — Multi-Tenant Autonomous Academic Timetable & Disruption Management SaaS
+# ChronosAI - Multi-Tenant Autonomous Academic Timetable & Disruption Management SaaS
 
 [![Node.js 22](https://img.shields.io/badge/Node.js-22.0+-green.svg?logo=nodedotjs)](https://nodejs.org)
 [![React 19](https://img.shields.io/badge/React-19.0-blue.svg?logo=react)](https://react.dev)
@@ -265,5 +265,5 @@ Refer to **[`docs/operations/backup-restore.md`](./docs/operations/backup-restor
 
 ## 9. License & Credits
 
-Academic Minor Project — Designed and engineered for institutional academic operations excellence.  
+Academic Minor Project: Designed and engineered for institutional academic operations excellence.  
 All rights reserved © 2026 ChronosAI Team.

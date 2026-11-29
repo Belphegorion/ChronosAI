@@ -1,8 +1,6 @@
 import React from 'react';
 import { Cohort, Session } from '../types/timetable';
-import { GraduationCap, MapPin, Users, BookOpen, FileSpreadsheet, Eye } from 'lucide-react';
-import { downloadSingleCohortCsv } from '../lib/exportEngine';
-import { downloadExportBlob } from '../lib/api';
+import { GraduationCap, MapPin, Users, BookOpen, Eye } from 'lucide-react';
 import { SpotlightCard } from './ui/SpotlightCard';
 import { Button } from '@/components/ui/button';
 
@@ -11,9 +9,7 @@ interface ClassSummaryCardsProps {
   sessions: Session[];
   activeCohortId: string;
   onSelectCohort: (id: string) => void;
-  timetableId?: string;
   academicYear?: string;
-  timeConfig?: any;
 }
 
 export const ClassSummaryCards: React.FC<ClassSummaryCardsProps> = ({
@@ -21,25 +17,8 @@ export const ClassSummaryCards: React.FC<ClassSummaryCardsProps> = ({
   sessions,
   activeCohortId,
   onSelectCohort,
-  timetableId,
   academicYear,
-  timeConfig,
 }) => {
-  const handleDownloadCohortCsv = async (cohort: Cohort) => {
-    try {
-      if (timetableId && cohort.id) {
-        await downloadExportBlob(
-          `/api/exports/csv/cohort/${cohort.id}?timetableId=${timetableId}`,
-          `Timetable_${cohort.code}.csv`
-        );
-      } else {
-        downloadSingleCohortCsv(cohort, sessions, timeConfig);
-      }
-    } catch {
-      downloadSingleCohortCsv(cohort, sessions, timeConfig);
-    }
-  };
-
   return (
     <section aria-label="Class Roster and Distribution Cards" className="no-print mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-3">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-3 border-b border-hairline pb-2 gap-1.5">
@@ -51,7 +30,7 @@ export const ClassSummaryCards: React.FC<ClassSummaryCardsProps> = ({
             </span>
           </h3>
           <p className="text-[10px] sm:text-xs text-muted">
-            Direct individual class schedule inspection and CSV download per academic division.
+            Direct individual class schedule inspection and cohort roster statistics.
           </p>
         </div>
         <span className="font-mono text-[11px] text-muted hidden sm:inline shrink-0">
@@ -115,21 +94,10 @@ export const ClassSummaryCards: React.FC<ClassSummaryCardsProps> = ({
                   size="sm"
                   onClick={() => onSelectCohort(cohort.id)}
                   aria-label={`View schedule for ${cohort.code}`}
-                  className="flex-1 min-h-[44px] sm:min-h-[36px] text-xs"
+                  className="flex-1 min-h-[44px] sm:min-h-[36px] text-xs font-semibold"
                 >
                   <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{isSelected ? 'Active Grid' : 'View Schedule'}</span>
-                </Button>
-
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => handleDownloadCohortCsv(cohort)}
-                  aria-label={`Download CSV spreadsheet for ${cohort.code}`}
-                  title="Download Class CSV"
-                  className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px]"
-                >
-                  <FileSpreadsheet className="h-4 w-4 text-muted" aria-hidden="true" />
                 </Button>
               </div>
             </SpotlightCard>

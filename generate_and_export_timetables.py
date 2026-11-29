@@ -1,5 +1,5 @@
 """
-ChronosAI — Multi-Class Timetable Generator & Batch Exporter
+ChronosAI - Multi-Class Timetable Generator & Batch Exporter
 Autonomous Academic Scheduling & Vector PDF / CSV / JSON Multi-Class Exporter
 
 This module generates conflict-free schedules across multiple academic classes (cohorts)
@@ -214,7 +214,7 @@ def generate_multi_class_html(output_html_path):
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>ChronosAI — Multi-Class Institutional Timetable Wall Charts</title>
+  <title>ChronosAI - Multi-Class Institutional Timetable Wall Charts</title>
   <style>
     @page {
       size: A4 landscape;
@@ -489,7 +489,7 @@ def export_vector_pdf(html_path, output_pdf_path):
 
 def run_multi_class_batch_export():
     print("=" * 70)
-    print(" ChronosAI — Multi-Class Timetable Generator & Batch Exporter")
+    print(" ChronosAI - Multi-Class Timetable Generator & Batch Exporter")
     print("=" * 70)
 
     # Step 1: Verification

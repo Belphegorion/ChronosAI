@@ -1,4 +1,4 @@
-# ChronosAI — MERN + Vite + TypeScript Build & Engineering Blueprint
+# ChronosAI - MERN + Vite + TypeScript Build & Engineering Blueprint
 
 > **Enterprise Academic Timetable & Disruption Management Platform**  
 > Architecture: MERN (MongoDB, Express, React, Node) + Vite + TypeScript + Google OR-Tools CP-SAT Solver Microservice  

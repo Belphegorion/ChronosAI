@@ -1,4 +1,4 @@
-# ADR 0003: Onboarding Wizard Autosave & State Recovery Architecture
+﻿# ADR 0003: Onboarding Wizard Autosave & State Recovery Architecture
 
 **Status**: ACCEPTED  
 **Date**: 2026-11-19  
@@ -50,7 +50,7 @@ We choose **Option 3: Debounced Server-Side Autosave with LocalStorage Fail-Safe
 2. **Visual Status Indicator**: An unobtrusive, accessible status pill in the wizard header displays:
    - `SAVING...` (subtle pulse while network request is active).
    - `ALL CHANGES SAVED` (calm monochrome text).
-   - `OFFLINE — SAVED LOCALLY` (if server request fails; automatically retries upon reconnection).
+   - `OFFLINE - SAVED LOCALLY` (if server request fails; automatically retries upon reconnection).
 3. **Draft Schema Separation**: Draft entries are stored in a flexible schema (`draftData`) so partial or incomplete rows (e.g. an educator without an email yet) can be saved without violating final relational invariants.
 
 ---

@@ -20,10 +20,8 @@ import { auditSchedule } from '../lib/conflictAuditor';
 import { initLenis, destroyLenis } from '../lib/lenisScroll';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
-import { TimeStructureModal, TimeConfigData } from '../components/TimeStructureModal';
 import {
   fetchInstitution,
-  updateInstitutionApi,
   fetchCohorts,
   fetchTimetables,
   fetchTimetableById,
@@ -37,6 +35,8 @@ import {
   overrideSessionApi,
   onTheFlyAdjustmentApi,
   revertTimetableApi,
+  aiAssistRuleApi,
+  updateRuleApi,
   ApiError,
 } from '../lib/api';
 import { OnTheFlyAdjustmentsModal, type OnTheFlyAdjustmentPayload } from '../components/OnTheFlyAdjustmentsModal';
@@ -178,7 +178,7 @@ function hasPopulatedSessionRefs(timetableDoc: any): boolean {
 }
 
 export const WorkspacePage: React.FC = () => {
-  const { user, institution: authInstitution, purgeDemo, updateInstitution } = useAuth();
+  const { user, institution: authInstitution, purgeDemo } = useAuth();
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
 
@@ -194,7 +194,7 @@ export const WorkspacePage: React.FC = () => {
   const [isPublishing, setIsPublishing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
-  const [isTimeStructureModalOpen, setIsTimeStructureModalOpen] = useState(false);
+  const [hodAssistantError, setHodAssistantError] = useState<string | null>(null);
   const [notification, setNotification] = useState<string | null>(null);
 
   // Demo Sandbox & Disruption Engine states
@@ -957,28 +957,97 @@ export const WorkspacePage: React.FC = () => {
     }
   };
 
-  const handleToggleRule = (ruleId: string) => {
+  const handleToggleRule = async (ruleId: string) => {
+    const target = hodRules.find((r) => r.id === ruleId);
+    if (!target) return;
+    const nextActive = !target.active;
+
     setHodRules((prev) =>
-      prev.map((r) => (r.id === ruleId ? { ...r, active: !r.active } : r))
+      prev.map((r) => (r.id === ruleId ? { ...r, active: nextActive } : r))
     );
+
+    // If persistent MongoDB ID, sync active state with server
+    if (/^[0-9a-fA-F]{24}$/.test(ruleId)) {
+      try {
+        await updateRuleApi(ruleId, { active: nextActive });
+      } catch (err: any) {
+        console.warn('Failed to persist rule active state:', err);
+      }
+    }
   };
 
-  const handleAddRulePrompt = (promptText: string) => {
-    const matchedCourse = sessions.find((s) =>
-      promptText.toUpperCase().includes(s.courseCode.toUpperCase())
-    )?.courseCode;
-    const defaultCourseCode = matchedCourse || sessions[0]?.courseCode || 'CS304';
-
-    const newRule: DynamicHODRule = {
-      id: `rule-${Date.now()}`,
-      title: 'Dynamic HOD Policy',
-      ruleType: 'CONTIGUOUS_BLOCK',
-      description: promptText,
-      courseCode: defaultCourseCode,
-      active: true,
-      isHard: true,
-    };
-    setHodRules((prev) => [newRule, ...prev]);
+  const handleAddRulePrompt = async (promptText: string) => {
+    setHodAssistantError(null);
+    try {
+      const res = await aiAssistRuleApi(promptText);
+      if (res && res.validation && res.validation.valid === false) {
+        const msg = res.validation.reason || 'Constraint is invalid or conflicting with timetable settings.';
+        const fix = res.validation.suggestedFix ? ` (Fix: ${res.validation.suggestedFix})` : '';
+        setHodAssistantError(`${msg}${fix}`);
+        return;
+      }
+      if (res && res.rule) {
+        const created = res.rule;
+        const newRule: DynamicHODRule = {
+          id: created._id || created.id || `rule-${Date.now()}`,
+          title: created.name || 'Dynamic HOD Policy',
+          ruleType: created.ruleType,
+          description: promptText,
+          courseCode: created.offeringId || created.courseOfferingId || 'CS304',
+          active: created.active ?? true,
+          isHard: created.isHard ?? true,
+          weight: created.weight || 100,
+          targetDay: created.targetDay,
+          targetSlot: created.targetSlot,
+        };
+        setHodRules((prev) => [newRule, ...prev]);
+      } else {
+        const matchedCourse = sessions.find((s) =>
+          promptText.toUpperCase().includes(s.courseCode.toUpperCase())
+        )?.courseCode;
+        const defaultCourseCode = matchedCourse || sessions[0]?.courseCode || 'CS304';
+        const newRule: DynamicHODRule = {
+          id: `rule-${Date.now()}`,
+          title: 'Dynamic HOD Policy',
+          ruleType: 'CONTIGUOUS_BLOCK',
+          description: promptText,
+          courseCode: defaultCourseCode,
+          active: true,
+          isHard: true,
+        };
+        setHodRules((prev) => [newRule, ...prev]);
+      }
+      // Re-solve timetable with updated constraint
+      await handleReSolve();
+    } catch (err: any) {
+      if (err instanceof ApiError || err?.problem) {
+        const problem = err.problem || err;
+        const detailMsg = problem.detail || problem.title || err.message;
+        const fix = problem.suggestedFix ? ` (Fix: ${problem.suggestedFix})` : '';
+        setHodAssistantError(`${detailMsg}${fix}`);
+        return;
+      }
+      if (!isDemoMode) {
+        setHodAssistantError(err?.message || 'Failed to validate constraint.');
+        return;
+      }
+      // Demo offline fallback only when server unreachable
+      const matchedCourse = sessions.find((s) =>
+        promptText.toUpperCase().includes(s.courseCode.toUpperCase())
+      )?.courseCode;
+      const defaultCourseCode = matchedCourse || sessions[0]?.courseCode || 'CS304';
+      const newRule: DynamicHODRule = {
+        id: `rule-${Date.now()}`,
+        title: 'Dynamic HOD Policy',
+        ruleType: 'CONTIGUOUS_BLOCK',
+        description: promptText,
+        courseCode: defaultCourseCode,
+        active: true,
+        isHard: true,
+      };
+      setHodRules((prev) => [newRule, ...prev]);
+      await handleReSolve();
+    }
   };
 
   const isDemoMode = Boolean(
@@ -1505,22 +1574,6 @@ export const WorkspacePage: React.FC = () => {
     setTimeout(() => setNotification(null), 3000);
   };
 
-  // Save updated schedule timings
-  const handleSaveTimeConfig = async (newConfig: TimeConfigData) => {
-    pushUndoState('Schedule Time Grid Update', sessions);
-    try {
-      const updated = await updateInstitutionApi({ timeConfig: newConfig });
-      setInstitution(updated);
-      if (updateInstitution) {
-        updateInstitution(updated);
-      }
-      setNotification(`Schedule time structure updated: Periods set to ${newConfig.slotMinutes}m starting at ${newConfig.dayStart}.`);
-      setTimeout(() => setNotification(null), 4000);
-    } catch (err: any) {
-      setNotification(`Failed to save timings: ${err?.problem?.detail || err?.message || 'Unknown error'}`);
-    }
-  };
-
   // Adjust duration for a specific session
   const handleUpdateSessionDuration = (sessionId: string, newDuration: number) => {
     const target = sessions.find((s) => s.id === sessionId);
@@ -1764,12 +1817,10 @@ export const WorkspacePage: React.FC = () => {
       <Navbar
         onReSolve={handleReSolve}
         onOpenExportModal={() => setIsExportModalOpen(true)}
-        onOpenTimeStructureModal={() => setIsTimeStructureModalOpen(true)}
         onUndo={handleUndo}
         canUndo={undoHistory.length > 0}
         undoLabel={undoHistory[0]?.actionName}
         isSolving={isSolving}
-        hasClash={auditReport.hasClash}
         theme={theme}
         onToggleTheme={setTheme}
         institution={institution}
@@ -2345,6 +2396,7 @@ export const WorkspacePage: React.FC = () => {
               timetableId={selectedTimetableId || undefined}
               timeConfig={institution?.timeConfig}
               institutionName={institution?.name}
+              logoUrl={institution?.logoUrl}
             />
 
             {/* Perspective Switcher & Cohort Selector */}
@@ -2371,7 +2423,6 @@ export const WorkspacePage: React.FC = () => {
                   ? disruptionProposal.reassignments.map((r) => r.sessionId)
                   : undefined
               }
-              onOpenTimeStructureModal={() => setIsTimeStructureModalOpen(true)}
               onUpdateSessionDuration={handleUpdateSessionDuration}
               onOpenOnTheFlyModal={(sess) => {
                 setOnTheFlySelectedSession(sess || null);
@@ -2380,15 +2431,13 @@ export const WorkspacePage: React.FC = () => {
               onSaveSessionOverride={handleSaveSessionOverride}
             />
 
-            {/* Class Roster & Direct Single Download Cards */}
+            {/* Class Roster & Cohort Distribution Cards */}
             <ClassSummaryCards
               cohorts={cohorts}
               sessions={sessions}
               activeCohortId={activeCohortId}
               onSelectCohort={setActiveCohortId}
-              timetableId={selectedTimetableId || undefined}
               academicYear={institution?.academicYear}
-              timeConfig={institution?.timeConfig}
             />
 
             {/* Dynamic HOD Rule Assistant */}
@@ -2396,20 +2445,14 @@ export const WorkspacePage: React.FC = () => {
               rules={hodRules}
               onToggleRule={handleToggleRule}
               onAddRulePrompt={handleAddRulePrompt}
+              onReSolve={handleReSolve}
+              isSolving={isSolving}
+              error={hodAssistantError}
               quickPrompts={hodQuickPrompts}
             />
           </>
         )}
       </main>
-
-      {/* Schedule Timing & Period Duration Modal */}
-      <TimeStructureModal
-        isOpen={isTimeStructureModalOpen}
-        onClose={() => setIsTimeStructureModalOpen(false)}
-        timeConfig={institution?.timeConfig}
-        onSave={handleSaveTimeConfig}
-        sessions={sessions}
-      />
 
       {/* On-The-Fly Class Adjustments Modal */}
       <OnTheFlyAdjustmentsModal

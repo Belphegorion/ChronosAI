@@ -1,9 +1,9 @@
-# ChronosAI Frontend UI/UX Comprehensive Audit Summary
+﻿# ChronosAI Frontend UI/UX Comprehensive Audit Summary
 
 > **Audit Document**: `docs/audit/frontend/00-summary.md`  
 > **Application**: ChronosAI Autonomous Collegiate Timetable & Disruption Operating System  
 > **Audited Surface**: Landing Page, Authentication Screens, 8-Step Onboarding Wizard, Workspace Cockpit, Export Center, Settings  
-> **Mode**: AUDIT ONLY — Pure measurement and verification. No source files modified in this pass.  
+> **Mode**: AUDIT ONLY - Pure measurement and verification. No source files modified in this pass.  
 > **Date**: 2026-11-20  
 > **Evaluated Against**: `DESIGN.md`, `GLOSSARY.md`, WCAG 2.1 AA, `/impeccable`, `/taste-skill`, `/emil-design-eng`, `/modern-web-guidance`
 
@@ -41,7 +41,7 @@
 
 ## 2. Launch Recommendation: Conditional Launch Gate
 
-### Decision: ⛔ NO-GO for Public / Mobile Release — ⚠️ CONDITIONAL GO for Internal Desktop Review
+### Decision: ⛔ NO-GO for Public / Mobile Release - ⚠️ CONDITIONAL GO for Internal Desktop Review
 
 **Detailed Gate Evaluation**:
 1. **Public Mobile Launch (⛔ NO-GO)**: The application cannot be released to faculty or administrators on mobile devices in its current state. Severe horizontal overflow on the Navbar (+77px), 215 sub-44px touch targets, iOS Safari auto-zooming inputs (<16px), and squashed raw tables in the Onboarding Wizard create unacceptable friction on smartphones.

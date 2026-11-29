@@ -1,4 +1,4 @@
-# ChronosAI Frontend Audit — Deliverable 01: Readability & Accessibility
+﻿# ChronosAI Frontend Audit - Deliverable 01: Readability & Accessibility
 
 > **Audit Baseline**: `DESIGN.md` (Tokens, Type Scale, Mobile Invariants), `GLOSSARY.md` (UI Terminology)  
 > **Skills Applied**: `/impeccable`, `/modern-web-guidance`, `/taste-skill`, `/emil-design-eng`, `/review-animations`, `/high-end-visual-design`  
@@ -112,9 +112,9 @@ An automated DOM and AST scan of all user-facing strings against `GLOSSARY.md` d
 
 ### 5.1 Landmark Structure & Document Hierarchy
 - **Single `<h1>` Invariant**:
-  - `LandingPage.tsx`: Single `<h1>` (`"Zero-clash timetables for any university."`) — **PASS**.
-  - `LoginPage.tsx`: Single `<h1>` (`"Sign in to ChronosAI"`) — **PASS**.
-  - `SignupPage.tsx`: Single `<h1>` (`"Create university workspace"`) — **PASS**.
+  - `LandingPage.tsx`: Single `<h1>` (`"Zero-clash timetables for any university."`) - **PASS**.
+  - `LoginPage.tsx`: Single `<h1>` (`"Sign in to ChronosAI"`) - **PASS**.
+  - `SignupPage.tsx`: Single `<h1>` (`"Create university workspace"`) - **PASS**.
   - `WorkspacePage.tsx`: **FAIL (P1)**. The Workspace Page lacks a prominent `<h1>` tag; it jumps straight to `<h2>` headers in the HUD and perspective sections.
   - `OnboardingPage.tsx`: Steps use `<h2>` without a preceding page-level `<h1>` landmark.
 
@@ -137,7 +137,7 @@ Where: apps/client/src/pages/WorkspacePage.tsx:706 | Screen: Workspace (Empty St
 Evidence: screenshot workspace-cohort-view-dark-mobile-375.png; line 706 has no top-level H1 landmark
 Problem: Document hierarchy jumps straight to H2 without a single H1 landmark on the page.
 Impact: Screen reader users cannot identify the primary document purpose; fails WCAG 2.1 1.3.1 (A).
-Recommendation: Add a visually-hidden or prominent H1 "ChronosAI Academic Workspace — Master Schedule Management" above the telemetry HUD.
+Recommendation: Add a visually-hidden or prominent H1 "ChronosAI Academic Workspace - Master Schedule Management" above the telemetry HUD.
 Spec reference: DESIGN.md §5
 ```
 

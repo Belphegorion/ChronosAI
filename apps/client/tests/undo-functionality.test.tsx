@@ -34,12 +34,10 @@ describe('Undo Functionality Suite', () => {
             <Navbar
               onReSolve={vi.fn()}
               onOpenExportModal={vi.fn()}
-              onOpenTimeStructureModal={vi.fn()}
               onUndo={onUndo}
               canUndo={true}
               undoLabel="Educator Absence (Dr. Vikram Kapoor)"
               isSolving={false}
-              hasClash={false}
               theme="dark"
               onToggleTheme={vi.fn()}
             />
@@ -60,11 +58,9 @@ describe('Undo Functionality Suite', () => {
             <Navbar
               onReSolve={vi.fn()}
               onOpenExportModal={vi.fn()}
-              onOpenTimeStructureModal={vi.fn()}
               onUndo={vi.fn()}
               canUndo={false}
               isSolving={false}
-              hasClash={false}
               theme="dark"
               onToggleTheme={vi.fn()}
             />

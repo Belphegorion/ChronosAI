@@ -47,7 +47,7 @@ export const InstitutionSchema = z.object({
     .min(2, 'Slug must be at least 2 characters')
     .max(100)
     .regex(/^[a-z0-9-]+$/, 'Slug must be lowercase alphanumeric with hyphens'),
-  logoUrl: z.string().url('Invalid logo URL').optional().or(z.literal('')),
+  logoUrl: z.string().max(3000000).optional().or(z.literal('')),
   address: z.string().max(250).optional(),
   timezone: z.string().min(1).default('Asia/Kolkata'),
   academicYear: z.string().min(4).max(20).default('2026-2027'),

@@ -1,4 +1,4 @@
-# 08. Risk Register & Mitigation Strategies
+﻿# 08. Risk Register & Mitigation Strategies
 
 **Status**: SPECIFICATION  
 **Scope**: Multi-Tenant SaaS Security, Reliability, Performance, and Operational Risks  
@@ -28,9 +28,9 @@
 - **Threat Vector**: A malicious user or compromised account belonging to University A requests `/api/timetables/673f...` belonging to University B.
 - **Root Cause**: Controller omitting `{ institutionId: req.user.institutionId }` in a Mongoose query.
 - **Mitigations**:
-  1. *Layer 1 — Mongoose Repository Plugin*: Global pre-hook automatically injects `{ institutionId: AsyncLocalStorage.get('tenantId') }` into every find, update, and delete query.
-  2. *Layer 2 — Compound Index Scoping*: All documents are indexed by `institutionId` first. Queries without an institutionId fail database optimization.
-  3. *Layer 3 — Automated IDOR Test Suite*: Pre-commit integration test creates two tenants (Tenant A and Tenant B) and asserts that Tenant A's tokens receive `404 Not Found` or `403 Forbidden` across 100% of API endpoints when requesting Tenant B's entity IDs.
+  1. *Layer 1 - Mongoose Repository Plugin*: Global pre-hook automatically injects `{ institutionId: AsyncLocalStorage.get('tenantId') }` into every find, update, and delete query.
+  2. *Layer 2 - Compound Index Scoping*: All documents are indexed by `institutionId` first. Queries without an institutionId fail database optimization.
+  3. *Layer 3 - Automated IDOR Test Suite*: Pre-commit integration test creates two tenants (Tenant A and Tenant B) and asserts that Tenant A's tokens receive `404 Not Found` or `403 Forbidden` across 100% of API endpoints when requesting Tenant B's entity IDs.
 
 ---
 

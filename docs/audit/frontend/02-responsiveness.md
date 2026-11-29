@@ -1,4 +1,4 @@
-# ChronosAI Frontend Audit — Deliverable 02: Responsiveness & Mobile Ergonomics
+﻿# ChronosAI Frontend Audit - Deliverable 02: Responsiveness & Mobile Ergonomics
 
 > **Audit Baseline**: `DESIGN.md` §6 (Mobile Motion & Responsive Architecture), `GLOSSARY.md`  
 > **Skills Applied**: `/modern-web-guidance`, `/emil-design-eng`, `/taste-skill`, `/impeccable`  
