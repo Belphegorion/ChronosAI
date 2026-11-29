@@ -9,7 +9,7 @@ export interface CountUpProps {
 }
 
 /**
- * CountUp — Lightweight animated counter inspired by React Bits.
+ * CountUp - Lightweight animated counter inspired by React Bits.
  * Uses requestAnimationFrame with ease-out cubic curve.
  * Automatically falls back to immediate value if prefers-reduced-motion is active.
  */

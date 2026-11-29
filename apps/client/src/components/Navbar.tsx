@@ -77,9 +77,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="no-print sticky top-0 z-40 w-full border-b border-hairline bg-surface/95 backdrop-blur-md transition-colors duration-150">
-      <div className="mx-auto flex flex-wrap sm:flex-nowrap min-h-[56px] sm:min-h-[64px] max-w-7xl items-center justify-between gap-x-2 gap-y-2 px-3 sm:px-6 lg:px-8 py-2 w-full min-w-0">
+      <div className="mx-auto flex flex-wrap lg:flex-nowrap min-h-[56px] sm:min-h-[64px] max-w-7xl items-center justify-between gap-x-2 gap-y-2 px-3 sm:px-6 lg:px-8 py-2 w-full min-w-0">
         {/* Brand and Mission Control Identity */}
-        <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-[200px] sm:min-w-0 flex-1 sm:flex-initial shrink pr-2">
+        <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0 flex-1 lg:flex-initial shrink pr-2">
           <Link
             to="/app"
             aria-label="ChronosAI Timetable Mission Control"
@@ -159,9 +159,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Header Actions & Theme Toggle */}
-        <div className="flex w-full sm:w-auto items-center justify-between sm:justify-end gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center overflow-x-auto no-scrollbar gap-1 sm:gap-2 w-full lg:w-auto shrink-0 min-w-0 py-0.5 justify-between lg:justify-end">
           {/* Mobile Status Beacon */}
-          <div className="lg:hidden flex items-center pr-0.5" title={hasClash ? 'Conflict Detected' : '100% Conflict-Free'}>
+          <div className="lg:hidden flex items-center pr-0.5 shrink-0" title={hasClash ? 'Conflict Detected' : '100% Conflict-Free'}>
             <span
               className={`h-2.5 w-2.5 rounded-full ${
                 hasClash ? 'bg-red-500 animate-pulse' : 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]'
@@ -181,7 +181,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
             aria-label={`Toggle theme: currently ${theme}. Click to switch.`}
             title={`Current theme: ${theme}. Click to switch.`}
-            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px]"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] shrink-0"
           >
             {theme === 'light' && <Sun className="h-4 w-4 text-amber-500" aria-hidden="true" />}
             {theme === 'dark' && <Moon className="h-4 w-4 text-zinc-300" aria-hidden="true" />}
@@ -197,12 +197,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               disabled={!canUndo}
               aria-label={canUndo ? `Undo ${undoLabel || 'last action'} (Ctrl+Z)` : 'Nothing to undo'}
               title={canUndo ? `Undo ${undoLabel || 'last action'} (Ctrl+Z)` : 'Nothing to undo'}
-              className={`min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 px-2.5 sm:px-3 text-xs transition-colors ${
+              className={`min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 px-2.5 sm:px-3 text-xs transition-colors shrink-0 ${
                 canUndo ? 'text-primary font-semibold border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20' : 'text-muted'
               }`}
             >
               <RotateCcw className={`h-3.5 w-3.5 ${canUndo ? 'text-amber-600 dark:text-amber-400' : 'text-muted'}`} aria-hidden="true" />
-              <span className="hidden sm:inline">Undo</span>
+              <span className="hidden md:inline">Undo</span>
             </Button>
           )}
 
@@ -213,10 +213,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               size="sm"
               onClick={onOpenTimeStructureModal}
               aria-label="Timing & Periods: Adjust schedule timing and period duration"
-              className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 px-2.5 sm:px-3 text-xs"
+              className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 px-2.5 sm:px-3 text-xs shrink-0"
             >
               <Clock className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
-              <span className="hidden sm:inline">Timing &amp; Periods</span>
+              <span className="hidden lg:inline">Timing &amp; Periods</span>
             </Button>
           )}
 
@@ -227,13 +227,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={onReSolve}
             disabled={isSolving}
             aria-label="Re-Solve: Re-solve schedule using Google OR-Tools CP-SAT"
-            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 px-2.5 sm:px-3 text-xs"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 px-2.5 sm:px-3 text-xs shrink-0"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 text-secondary ${isSolving ? 'animate-spin' : ''}`}
               aria-hidden="true"
             />
-            <span className="hidden sm:inline">{isSolving ? 'Solving...' : 'Re-Solve'}</span>
+            <span className="hidden md:inline">{isSolving ? 'Solving...' : 'Re-Solve'}</span>
           </Button>
 
           {/* Export Timetables Primary CTA */}
@@ -242,11 +242,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             size="sm"
             onClick={onOpenExportModal}
             aria-label="Export Timetables: Open Multi-Class Timetable Export Center"
-            className="min-h-[44px] sm:min-h-[36px] px-3 sm:px-4 text-xs font-semibold"
+            className="min-h-[44px] sm:min-h-[36px] px-3 sm:px-4 text-xs font-semibold shrink-0"
           >
             <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="font-semibold whitespace-nowrap">Export</span>
-            <span className="hidden sm:inline font-semibold">Timetables</span>
+            <span className="hidden lg:inline font-semibold">Timetables</span>
           </Button>
 
           {/* User Profile & Menu Badge */}
@@ -263,7 +263,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="h-5 w-5 rounded-full bg-zinc-800 text-zinc-100 dark:bg-zinc-200 dark:text-zinc-900 flex items-center justify-center font-bold text-[10px] shrink-0">
                   {user.name ? user.name.slice(0, 1).toUpperCase() : 'U'}
                 </div>
-                <span className="hidden sm:inline truncate max-w-[100px]">{user.name || user.email}</span>
+                <span className="hidden lg:inline truncate max-w-[120px]">{user.name || user.email}</span>
                 <span className="hidden sm:inline rounded bg-canvas border border-hairline px-1.5 py-0.5 font-mono text-[9px] font-bold text-secondary uppercase">
                   {user.role}
                 </span>

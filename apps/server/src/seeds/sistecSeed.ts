@@ -690,7 +690,7 @@ export async function seedSistecShowcase(options?: {
     });
 
     // 12. Course Offerings (34 offerings = 72 weekly period-hours across CSE-1 & CSE-2)
-    // --- V-SEM-CSE-1 (Super-50) — 36 hrs/wk ---
+    // --- V-SEM-CSE-1 (Super-50) - 36 hrs/wk ---
     const off1_CRT = await CourseOffering.create({
       institutionId,
       courseId: crsCRTV._id,
@@ -863,7 +863,7 @@ export async function seedSistecShowcase(options?: {
       pinnedVenueId: vLab8._id,
     });
 
-    // --- V-SEM-CSE-2 — 36 hrs/wk ---
+    // --- V-SEM-CSE-2 - 36 hrs/wk ---
     const off2_CommNA = await CourseOffering.create({
       institutionId,
       courseId: crsComm._id,
@@ -1094,7 +1094,7 @@ export async function seedSistecShowcase(options?: {
       sessionType: 'LECTURE' | 'TUTORIAL' | 'PRACTICAL';
     }> = [
       // =====================================================
-      // V-SEM-CSE-1 (Super-50) — Base Venue: LAB-8 (30 sessions = 36 hrs)
+      // V-SEM-CSE-1 (Super-50) - Base Venue: LAB-8 (30 sessions = 36 hrs)
       // =====================================================
       // Monday (day 1)
       { courseOfferingId: off1_CRT._id, courseId: crsCRTV._id, cohortId: cohortCSE1._id, educatorId: eduAnkit._id, venueId: vLab8._id, day: 1, slot: 0, duration: 1, sessionType: 'LECTURE' },
@@ -1139,7 +1139,7 @@ export async function seedSistecShowcase(options?: {
       { courseOfferingId: off1_MinorProj._id, courseId: crsMinorProj._id, cohortId: cohortCSE1._id, educatorId: eduHimanshu._id, venueId: vLab8._id, day: 6, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
 
       // =====================================================
-      // V-SEM-CSE-2 — Base Venue: Room No-212, Labs: Lab-7, Lab-6 (30 sessions = 36 hrs)
+      // V-SEM-CSE-2 - Base Venue: Room No-212, Labs: Lab-7, Lab-6 (30 sessions = 36 hrs)
       // =====================================================
       // Monday (day 1)
       { courseOfferingId: off2_CommNA._id, courseId: crsComm._id, cohortId: cohortCSE2._id, educatorId: eduNeeta._id, venueId: vRoom212._id, day: 1, slot: 0, duration: 1, sessionType: 'LECTURE' },

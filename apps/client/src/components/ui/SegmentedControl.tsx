@@ -18,7 +18,7 @@ export interface SegmentedControlProps<T extends string = string> {
 }
 
 /**
- * SegmentedControl — Adapted from OriginKit charcoal-shuttle pattern.
+ * SegmentedControl - Adapted from OriginKit charcoal-shuttle pattern.
  * High-precision segmented pill switcher on a recessed elevated track with tactile press responses.
  */
 export function SegmentedControl<T extends string = string>({

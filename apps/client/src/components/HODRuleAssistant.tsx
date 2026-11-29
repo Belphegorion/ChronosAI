@@ -105,7 +105,7 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={() => handleApplyQuickPrompt(qp)}
-                className="min-h-[44px] sm:min-h-[30px] rounded border border-hairline bg-elevated px-2.5 py-1 text-xs sm:text-[11px] text-secondary hover:border-strong hover:text-primary transition-colors inline-flex items-center"
+                className="min-h-[44px] sm:min-h-[30px] rounded border border-hairline bg-elevated px-2.5 py-1.5 text-xs sm:text-[11px] text-secondary hover:border-strong hover:text-primary transition-colors inline-flex items-center whitespace-normal text-left h-auto"
               >
                 + {qp}
               </Button>
@@ -157,8 +157,8 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
                 )}
               </div>
 
-              <div className="mt-1.5 text-xs font-semibold text-primary">{rule.title}</div>
-              <p className="mt-1 text-[11px] text-muted line-clamp-2">{rule.description}</p>
+              <div className="mt-1.5 text-xs font-semibold text-primary break-words leading-snug">{rule.title}</div>
+              <p className="mt-1 text-[11px] text-muted break-words leading-relaxed">{rule.description}</p>
 
               <div className="mt-2.5 flex items-center justify-between pt-2 border-t border-hairline text-[10px] font-mono">
                 <span className="text-secondary font-bold">{rule.courseCode}</span>

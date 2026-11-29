@@ -360,7 +360,7 @@ export function createExportController(_config: EnvConfig) {
             .font('Helvetica-Bold')
             .fontSize(6.5)
             .fillColor('#4B5563')
-            .text(`— ${String(b.label).toUpperCase()} (${b.minutes} MINS) —`, leftMargin, currentY + 3, {
+            .text(`- ${String(b.label).toUpperCase()} (${b.minutes} MINS) -`, leftMargin, currentY + 3, {
               width: contentWidth,
               align: 'center',
             });
@@ -567,7 +567,7 @@ export function createExportController(_config: EnvConfig) {
               .font('Helvetica-Bold')
               .fontSize(slotWindows.length > 9 ? 6 : 7)
               .fillColor('#4B5563')
-              .text(`— ${String(b.label).toUpperCase()} (${b.minutes} MINS) —`, leftMargin, currentY + (slotWindows.length > 9 ? 2.5 : 4), {
+              .text(`- ${String(b.label).toUpperCase()} (${b.minutes} MINS) -`, leftMargin, currentY + (slotWindows.length > 9 ? 2.5 : 4), {
                 width: contentWidth,
                 align: 'center',
               });

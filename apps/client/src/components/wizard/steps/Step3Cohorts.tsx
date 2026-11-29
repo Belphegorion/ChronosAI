@@ -369,7 +369,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                         <tr key={dept._id || dept.id} className="hover:bg-elevated/20">
                           <td className="py-2.5 px-3 font-mono font-bold text-primary">{dept.code}</td>
                           <td className="py-2.5 px-3 font-medium text-secondary">{dept.name}</td>
-                          <td className="py-2.5 px-3 text-muted">{dept.hodName || '—'}</td>
+                          <td className="py-2.5 px-3 text-muted">{dept.hodName || '-'}</td>
                           <td className="py-2.5 px-3 text-right">
                             <Button
                               type="button"
@@ -406,7 +406,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                           <span className="font-medium text-secondary truncate">{dept.name}</span>
                         </div>
                         <p className="text-[11px] text-muted font-mono">
-                          HOD: {dept.hodName || '—'}
+                          HOD: {dept.hodName || '-'}
                         </p>
                       </div>
                       <Button

@@ -144,7 +144,7 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
                   {cohorts.length} Cohorts Loaded
                 </span>
               </div>
-              <p className="text-[10px] sm:text-xs text-muted line-clamp-1">
+              <p className="text-[10px] sm:text-xs text-muted break-words leading-relaxed">
                 Download conflict-free schedules for all cohorts in publication vector PDF or Excel formats.
               </p>
             </div>

@@ -75,22 +75,22 @@ export const ClassSummaryCards: React.FC<ClassSummaryCardsProps> = ({
                   : 'border-hairline bg-surface hover:border-strong'
               }`}
             >
-              <div className="flex items-start justify-between">
-                <div>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
                   <span className="rounded bg-elevated border border-hairline px-2 py-0.5 font-mono text-xs font-bold text-primary">
                     {cohort.code}
                   </span>
-                  <h4 className="mt-1.5 text-xs font-bold text-primary line-clamp-1">{cohort.name}</h4>
+                  <h4 className="mt-1.5 text-xs font-bold text-primary break-words min-w-0 leading-snug">{cohort.name}</h4>
                 </div>
                 <GraduationCap className="h-4 w-4 text-muted shrink-0" aria-hidden="true" />
               </div>
 
               <div className="mt-3 space-y-1.5 text-xs text-muted">
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center shrink-0">
                     <MapPin className="h-3.5 w-3.5 mr-1 text-muted shrink-0" aria-hidden="true" /> Base Venue:
                   </span>
-                  <span className="font-mono font-semibold text-primary">{cohort.roomAnchor}</span>
+                  <span className="font-mono font-semibold text-primary break-words text-right min-w-0">{cohort.roomAnchor}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="flex items-center">

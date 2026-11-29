@@ -53,6 +53,89 @@ const DAY_NAMES_LOOKUP: Record<number, { name: string; short: string }> = {
   7: { name: 'Sunday', short: 'Sun' },
 };
 
+interface ResponsiveViewControlsProps {
+  mobileViewMode: 'STREAM' | 'TABLE';
+  setMobileViewMode: (mode: 'STREAM' | 'TABLE') => void;
+  selectedMobileDay: number;
+  setSelectedMobileDay: (day: number) => void;
+  activeDays: Array<{ day: number; name: string; short: string }>;
+}
+
+const ResponsiveViewControls: React.FC<ResponsiveViewControlsProps> = ({
+  mobileViewMode,
+  setMobileViewMode,
+  selectedMobileDay,
+  setSelectedMobileDay,
+  activeDays,
+}) => {
+  return (
+    <div className="md:hidden space-y-2 mb-3 w-full min-w-0">
+      {/* Mobile View Mode Switcher (< md) */}
+      <div className="flex items-center justify-between bg-surface border border-hairline rounded-lg p-1.5 min-w-0">
+        <span className="text-[11px] font-mono text-muted pl-2 font-semibold uppercase">View Mode:</span>
+        <div className="inline-flex rounded-md bg-elevated p-0.5 border border-hairline shrink-0">
+          <Button
+            type="button"
+            variant={mobileViewMode === 'STREAM' ? 'secondary' : 'ghost'}
+            size="sm"
+            onClick={() => setMobileViewMode('STREAM')}
+            className={`min-h-[44px] px-3 py-1 text-xs rounded flex items-center space-x-1 transition-colors ${
+              mobileViewMode === 'STREAM'
+                ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
+                : 'text-muted font-medium border-transparent'
+            }`}
+          >
+            <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Day Stream</span>
+          </Button>
+          <Button
+            type="button"
+            variant={mobileViewMode === 'TABLE' ? 'secondary' : 'ghost'}
+            size="sm"
+            onClick={() => setMobileViewMode('TABLE')}
+            className={`min-h-[44px] px-3 py-1 text-xs rounded flex items-center space-x-1 transition-colors ${
+              mobileViewMode === 'TABLE'
+                ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
+                : 'text-muted font-medium border-transparent'
+            }`}
+          >
+            <TableIcon className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Full Matrix</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Mobile Day Switcher (when in STREAM mode) */}
+      {mobileViewMode === 'STREAM' && (
+        <div className="flex items-center overflow-x-auto no-scrollbar gap-1.5 py-1 overscroll-x-contain">
+          {activeDays.map((d) => {
+            const isSelected = d.day === selectedMobileDay;
+            return (
+              <Button
+                key={d.day}
+                type="button"
+                variant={isSelected ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setSelectedMobileDay(d.day)}
+                aria-pressed={isSelected}
+                aria-label={`View schedule for ${d.name} (Day ${d.day})`}
+                className={`flex-1 min-w-[50px] min-h-[44px] rounded-md text-center py-1.5 px-2 transition-colors flex flex-col items-center justify-center ${
+                  isSelected
+                    ? 'border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-200 dark:bg-zinc-100 dark:text-zinc-950 font-bold shadow-xs'
+                    : 'border-hairline bg-elevated text-muted font-medium hover:border-strong'
+                }`}
+              >
+                <span className="text-xs font-bold">{d.short}</span>
+                <span className="text-[10px] opacity-75 font-normal">Day {d.day}</span>
+              </Button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
+
 interface TimetableGridProps {
   perspective: PerspectiveMode;
   activeCohort: Cohort;
@@ -96,7 +179,10 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
         short: DAY_NAMES_LOOKUP[d]?.short || `D${d}`,
       }));
     }
-    return DAYS_OF_WEEK;
+    return DAYS_OF_WEEK.map((d) => ({
+      ...d,
+      short: DAY_NAMES_LOOKUP[d.day]?.short || d.short,
+    }));
   }, [timeConfig?.days]);
 
   // Dynamic Slots and Breaks from timeConfig
@@ -250,6 +336,14 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
           </div>
         </div>
 
+        <ResponsiveViewControls
+          mobileViewMode={mobileViewMode}
+          setMobileViewMode={setMobileViewMode}
+          selectedMobileDay={selectedMobileDay}
+          setSelectedMobileDay={setSelectedMobileDay}
+          activeDays={activeDays}
+        />
+
         {cohorts.map((cohort) => (
           <div key={cohort.id} className="rounded-xl border border-hairline bg-surface p-3 sm:p-4 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-3 border-b border-hairline pb-2 gap-1.5">
@@ -355,6 +449,14 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
           </div>
         </div>
 
+        <ResponsiveViewControls
+          mobileViewMode={mobileViewMode}
+          setMobileViewMode={setMobileViewMode}
+          selectedMobileDay={selectedMobileDay}
+          setSelectedMobileDay={setSelectedMobileDay}
+          activeDays={activeDays}
+        />
+
         <SingleCohortGrid
           cohort={activeCohort}
           sessions={educatorSessions}
@@ -444,6 +546,14 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
           </div>
         </div>
 
+        <ResponsiveViewControls
+          mobileViewMode={mobileViewMode}
+          setMobileViewMode={setMobileViewMode}
+          selectedMobileDay={selectedMobileDay}
+          setSelectedMobileDay={setSelectedMobileDay}
+          activeDays={activeDays}
+        />
+
         <SingleCohortGrid
           cohort={activeCohort}
           sessions={venueSessions}
@@ -527,66 +637,14 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
         </div>
       </div>
 
-      {/* Mobile View Mode Switcher (< md) */}
-      <div className="md:hidden mb-3 flex items-center justify-between bg-surface border border-hairline rounded-lg p-1.5">
-        <span className="text-[11px] font-mono text-muted pl-2 font-semibold uppercase">View Mode:</span>
-        <div className="inline-flex rounded-md bg-elevated p-0.5 border border-hairline">
-          <Button
-            type="button"
-            variant={mobileViewMode === 'STREAM' ? 'secondary' : 'ghost'}
-            size="sm"
-            onClick={() => setMobileViewMode('STREAM')}
-            className={`min-h-[44px] sm:min-h-[36px] px-3 py-1 text-xs rounded flex items-center space-x-1 transition-colors ${
-              mobileViewMode === 'STREAM'
-                ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
-                : 'text-muted font-medium border-transparent'
-            }`}
-          >
-            <Smartphone className="h-3 w-3" aria-hidden="true" />
-            <span>Day Stream</span>
-          </Button>
-          <Button
-            type="button"
-            variant={mobileViewMode === 'TABLE' ? 'secondary' : 'ghost'}
-            size="sm"
-            onClick={() => setMobileViewMode('TABLE')}
-            className={`min-h-[44px] sm:min-h-[36px] px-3 py-1 text-xs rounded flex items-center space-x-1 transition-colors ${
-              mobileViewMode === 'TABLE'
-                ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
-                : 'text-muted font-medium border-transparent'
-            }`}
-          >
-            <TableIcon className="h-3 w-3" aria-hidden="true" />
-            <span>Full Matrix</span>
-          </Button>
-        </div>
-      </div>
-
-      {/* Mobile Day Switcher (when in STREAM mode) */}
-      {mobileViewMode === 'STREAM' && (
-        <div className="md:hidden mb-3 flex items-center overflow-x-auto no-scrollbar gap-1.5 py-1">
-          {activeDays.map((d) => {
-            const isSelected = d.day === selectedMobileDay;
-            return (
-              <Button
-                key={d.day}
-                type="button"
-                variant={isSelected ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setSelectedMobileDay(d.day)}
-                className={`flex-1 min-h-[44px] rounded-md text-center py-1.5 px-2 transition-colors flex flex-col items-center justify-center ${
-                  isSelected
-                    ? 'border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-200 dark:bg-zinc-100 dark:text-zinc-950 font-bold shadow-xs'
-                    : 'border-hairline bg-elevated text-muted font-medium'
-                }`}
-              >
-                <div className="text-xs">{d.short}</div>
-                <div className="text-3xs opacity-75">{d.name.slice(0, 3)}</div>
-              </Button>
-            );
-          })}
-        </div>
-      )}
+      {/* Responsive View Controls for Mobile (Stream vs Matrix) */}
+      <ResponsiveViewControls
+        mobileViewMode={mobileViewMode}
+        setMobileViewMode={setMobileViewMode}
+        selectedMobileDay={selectedMobileDay}
+        setSelectedMobileDay={setSelectedMobileDay}
+        activeDays={activeDays}
+      />
 
       {/* Primary Timetable Component */}
       <SingleCohortGrid
@@ -674,7 +732,7 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
             {slot.isBreakAfter && slot.breakInfo && (
               <div className="rounded-lg border border-hairline bg-subtle p-2 sm:p-2.5 text-center flex items-center justify-center space-x-1.5 sm:space-x-2 text-[10px] sm:text-xs font-mono text-muted">
                 <Utensils className="h-3.5 w-3.5 text-muted shrink-0" aria-hidden="true" />
-                <span className="truncate">{slot.breakInfo.timeRange} &bull; {slot.breakInfo.label.toUpperCase()}</span>
+                <span className="break-words">{slot.breakInfo.timeRange} &bull; {slot.breakInfo.label.toUpperCase()}</span>
               </div>
             )}
           </React.Fragment>
@@ -688,26 +746,26 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
         aria-label="Weekly Academic Timetable Matrix"
         className={`${
           mobileViewMode === 'STREAM' ? 'hidden md:block' : 'block'
-        } overflow-x-auto max-w-full rounded-lg border border-hairline bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600`}
+        } overflow-auto max-h-[min(680px,78vh)] max-w-full rounded-lg border border-hairline bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 overscroll-contain`}
       >
-        <table className="w-full border-collapse text-left min-w-[700px]">
+        <table className="w-full border-separate border-spacing-0 text-left min-w-[720px] sm:min-w-[800px] md:min-w-[900px]">
           {/* Table Header: Days of the Week */}
-          <thead>
+          <thead className="sticky top-0 z-20 bg-elevated">
             <tr className="border-b border-hairline bg-elevated">
-              <th className="sticky left-0 z-20 w-28 sm:w-32 p-2 text-center font-mono text-xs font-bold uppercase tracking-wider text-muted border-r border-hairline bg-elevated">
+              <th className="sticky left-0 top-0 z-30 w-32 sm:w-36 min-w-[128px] sm:min-w-[144px] p-2 text-center font-mono text-xs font-bold uppercase tracking-wider text-muted border-r border-b border-hairline bg-elevated shadow-[2px_2px_4px_-1px_rgba(0,0,0,0.08)] dark:shadow-[2px_2px_6px_-1px_rgba(0,0,0,0.35)]">
                 {onOpenTimeStructureModal ? (
                   <button
                     type="button"
                     onClick={onOpenTimeStructureModal}
                     title="Timeslot: Click to adjust period timing and duration"
                     aria-label="Timeslot: Click to adjust period timing and duration"
-                    className="flex min-h-[36px] w-full items-center justify-center space-x-1.5 px-2 py-1 rounded hover:bg-surface/60 hover:text-primary transition-colors cursor-pointer group"
+                    className="flex min-h-[44px] sm:min-h-[36px] w-full items-center justify-center space-x-1.5 px-2 py-1 rounded hover:bg-surface/60 hover:text-primary transition-colors cursor-pointer group"
                   >
                     <Clock className="h-3.5 w-3.5 text-secondary group-hover:text-primary transition-colors" aria-hidden="true" />
                     <span className="group-hover:underline">Timeslot</span>
                   </button>
                 ) : (
-                  <div className="flex items-center justify-center space-x-1.5">
+                  <div className="flex min-h-[44px] sm:min-h-[36px] items-center justify-center space-x-1.5">
                     <Clock className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
                     <span>Timeslot</span>
                   </div>
@@ -716,7 +774,7 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
               {activeDays.map((d) => (
                 <th
                   key={d.day}
-                  className="p-3 text-center text-xs font-bold uppercase tracking-wider text-primary border-r border-hairline last:border-r-0"
+                  className="sticky top-0 z-20 p-3 text-center text-xs font-bold uppercase tracking-wider text-primary border-r border-b border-hairline last:border-r-0 min-w-[150px] sm:min-w-[170px] md:min-w-[185px] bg-elevated shadow-[0_2px_4px_-1px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_6px_-1px_rgba(0,0,0,0.25)]"
                 >
                   <div>{d.name}</div>
                   <div className="font-mono text-[10px] font-normal text-muted">{d.short}</div>
@@ -730,17 +788,17 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
             {gridSlots.map((slot) => (
               <React.Fragment key={slot.index}>
                 <tr className="hover:bg-elevated/40 transition-colors">
-                  <td className="sticky left-0 z-10 p-2.5 text-center font-mono text-xs text-muted border-r border-hairline bg-surface">
+                  <td className="sticky left-0 z-10 w-32 sm:w-36 min-w-[128px] sm:min-w-[144px] p-2.5 text-center font-mono text-xs text-muted border-r border-b border-hairline bg-surface shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)] dark:shadow-[2px_0_6px_-1px_rgba(0,0,0,0.3)]">
                     {onOpenTimeStructureModal ? (
                       <button
                         type="button"
                         onClick={onOpenTimeStructureModal}
                         title={`Click to adjust timing for ${slot.name}`}
                         aria-label={`${slot.label} ${slot.name}: Click to adjust timing for ${slot.name}`}
-                        className="w-full text-center hover:bg-elevated/60 p-1 rounded transition-colors cursor-pointer group"
+                        className="w-full min-h-[44px] sm:min-h-[36px] text-center hover:bg-elevated/60 p-1 rounded transition-colors cursor-pointer group flex flex-col items-center justify-center"
                       >
-                        <div className="font-bold text-primary group-hover:text-primary">{slot.label}</div>
-                        <div className="text-[10px] text-muted uppercase flex items-center justify-center gap-1">
+                        <div className="font-bold text-primary group-hover:text-primary whitespace-nowrap">{slot.label}</div>
+                        <div className="text-[10px] text-muted uppercase flex items-center justify-center gap-1 mt-0.5">
                           <span>{slot.name}</span>
                           {timeConfig?.slotMinutes && (
                             <span className="text-[9px] font-normal px-1 rounded bg-elevated border border-hairline">
@@ -750,9 +808,9 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
                         </div>
                       </button>
                     ) : (
-                      <>
-                        <div className="font-bold text-primary">{slot.label}</div>
-                        <div className="text-[10px] text-muted uppercase flex items-center justify-center gap-1">
+                      <div className="flex flex-col items-center justify-center min-h-[44px] sm:min-h-[36px]">
+                        <div className="font-bold text-primary whitespace-nowrap">{slot.label}</div>
+                        <div className="text-[10px] text-muted uppercase flex items-center justify-center gap-1 mt-0.5">
                           <span>{slot.name}</span>
                           {timeConfig?.slotMinutes && (
                             <span className="text-[9px] font-normal px-1 rounded bg-elevated border border-hairline">
@@ -760,7 +818,7 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
                             </span>
                           )}
                         </div>
-                      </>
+                      </div>
                     )}
                   </td>
                   {activeDays.map((d) => (
@@ -778,15 +836,15 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
 
                 {slot.isBreakAfter && slot.breakInfo && (
                   <tr className="bg-subtle border-y-2 border-hairline">
-                    <td className="sticky left-0 z-10 p-2 text-center font-mono text-[11px] font-semibold text-muted border-r border-hairline bg-subtle">
+                    <td className="sticky left-0 z-10 w-32 sm:w-36 min-w-[128px] sm:min-w-[144px] p-2 text-center font-mono text-[11px] font-semibold text-muted border-r border-b border-hairline bg-subtle shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)] dark:shadow-[2px_0_6px_-1px_rgba(0,0,0,0.3)]">
                       {slot.breakInfo.timeRange}
                     </td>
                     <td
                       colSpan={activeDays.length}
-                      className="p-2 text-center text-xs font-mono font-medium tracking-wide text-muted bg-subtle"
+                      className="p-2 text-center text-xs font-mono font-medium tracking-wide text-muted bg-subtle border-b border-hairline"
                     >
                       <div className="flex items-center justify-center space-x-2">
-                        <Utensils className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                        <Utensils className="h-3.5 w-3.5 text-muted shrink-0" aria-hidden="true" />
                         <span>{slot.breakInfo.label.toUpperCase()} ({slot.breakInfo.minutes} MINS)</span>
                       </div>
                     </td>
@@ -833,9 +891,9 @@ const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
 
   if (!currentSession) {
     return (
-      <div className="flex items-center justify-between rounded-md border border-hairline bg-surface p-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-hairline bg-surface p-3 text-xs min-h-[44px]">
         <div className="flex items-center space-x-2 font-mono text-2xs text-muted">
-          <Clock className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+          <Clock className="h-3.5 w-3.5 text-muted shrink-0" aria-hidden="true" />
           <span>{slot.label}</span>
           <span className="text-3xs uppercase tracking-wider text-muted">Slot {slot.index + 1}</span>
         </div>
@@ -853,7 +911,15 @@ const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
   return (
     <div
       onClick={() => onSelectSession(currentSession)}
-      className={`tactile-button rounded-md border p-3.5 cursor-pointer shadow-xs transition-colors duration-150 ${
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          onSelectSession(currentSession);
+        }
+      }}
+      aria-label={`Day stream slot ${slot.index + 1}: ${currentSession.courseCode} ${currentSession.courseName}`}
+      className={`tactile-button rounded-md border p-3.5 cursor-pointer shadow-xs transition-colors duration-150 min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 ${
         currentSession.isOverridden
           ? 'border-purple-500/60 bg-purple-500/10 text-purple-950 dark:text-purple-200 ring-1 ring-purple-500/40'
           : hasClash
@@ -863,9 +929,9 @@ const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
           : 'border-hairline bg-surface hover:border-strong hover:bg-elevated'
       }`}
     >
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-2">
-          <span className="font-mono text-xs font-bold text-primary bg-elevated px-2 py-0.5 rounded border border-hairline">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span className="font-mono text-xs font-bold text-primary bg-elevated px-2 py-0.5 rounded border border-hairline shrink-0">
             {currentSession.courseCode}
           </span>
           {currentSession.isOverridden && (
@@ -880,33 +946,33 @@ const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
           )}
           {hasClash && (
             <span className="flex items-center text-3xs font-bold text-red-500 dark:text-red-400">
-              <AlertOctagon className="h-3 w-3 mr-1 animate-pulse" aria-hidden="true" />
+              <AlertOctagon className="h-3 w-3 mr-1 animate-pulse shrink-0" aria-hidden="true" />
               {currentSession.isOverridden ? 'OVERRIDDEN CLASH' : 'CONFLICT DETECTED'}
             </span>
           )}
           {!hasClash && isHighlighted && (
             <span className="flex items-center text-[10px] font-bold text-amber-600 dark:text-amber-400 font-mono">
-              <AlertOctagon className="h-3 w-3 mr-1 animate-pulse" aria-hidden="true" />
+              <AlertOctagon className="h-3 w-3 mr-1 animate-pulse shrink-0" aria-hidden="true" />
               DISRUPTED
             </span>
           )}
         </div>
-        <div className="font-mono text-[11px] text-muted flex items-center space-x-1">
-          <Clock className="h-3 w-3" aria-hidden="true" />
+        <div className="font-mono text-[11px] text-muted flex items-center space-x-1 shrink-0 ml-auto">
+          <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span>{slot.label}</span>
         </div>
       </div>
 
-      <div className="mt-2 text-sm font-semibold text-primary">
+      <div className="mt-2 text-sm font-semibold text-primary break-words leading-snug">
         {currentSession.courseName}
       </div>
 
-      <div className="mt-2.5 flex items-center justify-between pt-2 border-t border-hairline text-xs">
-        <span className="text-secondary flex items-center">
-          <User className="h-3 w-3 mr-1 text-muted" aria-hidden="true" />
-          {currentSession.educatorName}
+      <div className="mt-2.5 flex items-center justify-between gap-2 pt-2 border-t border-hairline text-xs">
+        <span className="text-secondary flex items-center min-w-0 break-words">
+          <User className="h-3 w-3 mr-1 text-muted shrink-0" aria-hidden="true" />
+          <span className="break-words">{currentSession.educatorName}</span>
         </span>
-        <span className="font-mono text-[11px] font-bold text-primary bg-elevated px-2 py-0.5 rounded border border-hairline">
+        <span className="font-mono text-[11px] font-bold text-primary bg-elevated px-2 py-0.5 rounded border border-hairline shrink-0">
           {currentSession.venueId}
         </span>
       </div>
@@ -944,10 +1010,18 @@ const GridCell: React.FC<GridCellProps> = ({
     if (parentSession) {
       const isParentHighlighted = highlightedSessionIds?.includes(parentSession.id);
       return (
-        <td className="p-2 border-r border-hairline last:border-r-0 bg-elevated/20 align-top">
+        <td className="p-2 border-r border-b border-hairline last:border-r-0 bg-elevated/20 align-top min-w-[150px] sm:min-w-[170px] md:min-w-[185px]">
           <div
             onClick={() => onSelectSession(parentSession)}
-            className={`flex flex-col items-center justify-center h-full min-h-[68px] rounded border border-dashed p-2 text-center cursor-pointer transition-colors ${
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                onSelectSession(parentSession);
+              }
+            }}
+            aria-label={`${parentSession.courseCode}: ${parentSession.courseName} (Contiguous Lab Hour 2)`}
+            className={`tactile-button flex flex-col items-center justify-center h-full min-h-[76px] rounded border border-dashed p-2 text-center cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 ${
               parentSession.isOverridden
                 ? 'border-purple-500/60 bg-purple-500/10 text-purple-950 dark:text-purple-200 ring-1 ring-purple-500/40'
                 : isParentHighlighted
@@ -956,7 +1030,7 @@ const GridCell: React.FC<GridCellProps> = ({
             }`}
           >
             <span
-              className={`font-mono text-[10px] font-bold uppercase tracking-wider ${
+              className={`font-mono text-[10px] font-bold uppercase tracking-wider break-words ${
                 parentSession.isOverridden
                   ? 'text-purple-700 dark:text-purple-300'
                   : isParentHighlighted
@@ -967,7 +1041,7 @@ const GridCell: React.FC<GridCellProps> = ({
               &uarr; {parentSession.courseCode} {parentSession.isOverridden ? '(OVERRIDDEN)' : '(Contiguous)'}
             </span>
             <span
-              className={`text-[10px] ${
+              className={`text-[10px] break-words ${
                 parentSession.isOverridden
                   ? 'text-purple-700/80 dark:text-purple-300/80 font-medium'
                   : isParentHighlighted
@@ -987,8 +1061,8 @@ const GridCell: React.FC<GridCellProps> = ({
     }
 
     return (
-      <td className="p-2 border-r border-hairline last:border-r-0 align-top min-w-[140px] sm:min-w-[160px] min-h-[68px]">
-        <div className="flex h-full min-h-[68px] items-center justify-center rounded border border-transparent hover:border-hairline hover:bg-elevated/50 transition-colors">
+      <td className="p-2 border-r border-b border-hairline last:border-r-0 align-top min-w-[150px] sm:min-w-[170px] md:min-w-[185px]">
+        <div className="flex h-full min-h-[76px] items-center justify-center rounded border border-transparent hover:border-hairline hover:bg-elevated/50 transition-colors">
           <span className="font-mono text-[11px] text-muted opacity-40">-</span>
         </div>
       </td>
@@ -1001,7 +1075,7 @@ const GridCell: React.FC<GridCellProps> = ({
   const isHighlighted = highlightedSessionIds?.includes(session.id);
 
   return (
-    <td className="p-2 border-r border-hairline last:border-r-0 align-top min-w-[140px] sm:min-w-[160px]">
+    <td className="p-2 border-r border-b border-hairline last:border-r-0 align-top min-w-[150px] sm:min-w-[170px] md:min-w-[185px]">
       <div
         onClick={() => onSelectSession(session)}
         role="button"
@@ -1012,7 +1086,7 @@ const GridCell: React.FC<GridCellProps> = ({
           }
         }}
         aria-label={`${session.courseCode}: ${session.courseName}, taught by ${session.educatorName} in ${session.venueId}`}
-        className={`tactile-button group relative flex flex-col justify-between rounded-md border p-2.5 transition-colors duration-150 cursor-pointer shadow-xs min-h-[68px] ${
+        className={`tactile-button group relative flex flex-col justify-between rounded-md border p-2.5 transition-colors duration-150 cursor-pointer shadow-xs min-h-[76px] ${
           session.isOverridden
             ? 'border-purple-500/60 bg-purple-500/10 text-purple-950 dark:text-purple-200 ring-1 ring-purple-500/40'
             : hasClash
@@ -1022,7 +1096,7 @@ const GridCell: React.FC<GridCellProps> = ({
             : 'border-hairline bg-surface hover:border-strong hover:bg-elevated'
         }`}
       >
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-1">
           <span className="font-mono text-xs font-bold text-primary group-hover:text-primary transition-colors">
             {session.courseCode}
           </span>
@@ -1050,13 +1124,15 @@ const GridCell: React.FC<GridCellProps> = ({
           )}
         </div>
 
-        <div className="mt-1 text-xs font-medium text-secondary line-clamp-2 leading-snug">
+        <div className="mt-1 text-xs font-medium text-secondary break-words leading-snug">
           {session.courseName}
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between pt-1 border-t border-hairline text-[11px]">
-          <span className="text-muted truncate max-w-[95px]">{session.educatorName}</span>
-          <span className="rounded bg-elevated border border-hairline px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
+        <div className="mt-2.5 flex items-center justify-between gap-1.5 pt-1 border-t border-hairline text-[11px] leading-tight">
+          <span className="text-muted font-medium break-words min-w-0" title={session.educatorName}>
+            {session.educatorName}
+          </span>
+          <span className="shrink-0 rounded bg-elevated border border-hairline px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
             {session.venueId}
           </span>
         </div>

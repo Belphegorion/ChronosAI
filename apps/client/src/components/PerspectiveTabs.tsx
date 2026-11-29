@@ -25,7 +25,7 @@ export const PerspectiveTabs: React.FC<PerspectiveTabsProps> = ({
         <div
           role="tablist"
           aria-label="Schedule perspectives"
-          className="no-scrollbar flex items-center overflow-x-auto rounded-lg border border-hairline bg-elevated p-1 w-full sm:w-auto min-w-0 gap-0.5"
+          className="no-scrollbar flex items-center overflow-x-auto rounded-lg border border-hairline bg-elevated p-1 w-full sm:w-auto min-w-0 gap-0.5 overscroll-x-contain"
         >
           <Button
             type="button"
@@ -98,7 +98,7 @@ export const PerspectiveTabs: React.FC<PerspectiveTabsProps> = ({
 
         {/* Cohort Selector Pills (When in Cohort mode) */}
         {perspective === 'COHORT' && (
-          <div className="no-scrollbar flex items-center overflow-x-auto gap-1.5 py-0.5 w-full sm:w-auto min-w-0">
+          <div className="no-scrollbar flex items-center overflow-x-auto gap-1.5 py-0.5 w-full sm:w-auto min-w-0 overscroll-x-contain">
             <span className="font-mono text-xs text-muted mr-1 hidden lg:inline shrink-0">Active Cohort:</span>
             {cohorts.map((cohort) => {
               const isSelected = cohort.id === activeCohortId;

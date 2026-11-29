@@ -6,7 +6,7 @@ export interface SpotlightCardProps extends React.HTMLAttributes<HTMLDivElement>
 }
 
 /**
- * SpotlightCard — Adapted from React Bits with mandatory Pointer Capability Gating.
+ * SpotlightCard - Adapted from React Bits with mandatory Pointer Capability Gating.
  * Evaluates `window.matchMedia('(hover: hover) and (pointer: fine)')`.
  * Skips pointer tracking and forces spotlight opacity to 0 on touchscreens.
  */

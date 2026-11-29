@@ -392,7 +392,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                       <tr key={edu._id || edu.id} className="hover:bg-elevated/20">
                         <td className="py-2.5 px-3 font-mono font-bold text-primary">{edu.employeeCode}</td>
                         <td className="py-2.5 px-3 font-medium text-secondary">{edu.name}</td>
-                        <td className="py-2.5 px-3 text-muted">{edu.email || '—'}</td>
+                        <td className="py-2.5 px-3 text-muted">{edu.email || '-'}</td>
                         <td className="py-2.5 px-3 font-mono text-primary">
                           {edu.maxHoursPerDay}h/d • {edu.maxHoursPerWeek}h/wk
                         </td>

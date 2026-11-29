@@ -268,7 +268,7 @@ export function downloadAllClassesPrintable(
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>ChronosAI — Multi-Class Institutional Timetable Wall Charts</title>
+  <title>ChronosAI - Multi-Class Institutional Timetable Wall Charts</title>
   <style>
     @page {
       size: A4 landscape;

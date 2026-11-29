@@ -159,7 +159,7 @@ function buildPeriodOptions(timeConfig?: any): Array<{ index: number; label: str
     const endStr = fmt(currentMins);
     options.push({
       index: s - 1,
-      label: `P${s} (${startStr}–${endStr})`,
+      label: `P${s} (${startStr}-${endStr})`,
     });
     const matchedBreak = breaks.find((b: any) => Number(b.afterSlot) === s);
     if (matchedBreak && Number(matchedBreak.minutes) > 0) {
@@ -1777,7 +1777,7 @@ export const WorkspacePage: React.FC = () => {
       />
 
       {/* Main Interactive Workspace */}
-      <main id="main-content" tabIndex={-1} ref={mainContainerRef} className="flex-1 pb-16 w-full max-w-full overflow-x-hidden">
+      <main id="main-content" tabIndex={-1} ref={mainContainerRef} className="flex-1 pb-16 w-full max-w-full min-w-0">
         <h1 className="sr-only">ChronosAI Collegiate Timetable &amp; Disruption Operating System</h1>
         {/* Dynamic Notification Banner */}
         {notification && (
@@ -1789,7 +1789,7 @@ export const WorkspacePage: React.FC = () => {
             >
               <div className="flex items-center space-x-2 min-w-0">
                 <Sparkles className="h-4 w-4 shrink-0 text-muted animate-spin" aria-hidden="true" />
-                <span className="font-semibold font-mono text-primary truncate">{notification}</span>
+                <span className="font-semibold font-mono text-primary break-words min-w-0 leading-normal">{notification}</span>
               </div>
               {undoHistory.length > 0 && (
                 <div className="flex items-center space-x-2 shrink-0">
@@ -2077,14 +2077,16 @@ export const WorkspacePage: React.FC = () => {
                     size="sm"
                     onClick={() => handleSimulateDisruption('FACULTY_ABSENCE')}
                     disabled={isDisrupting}
-                    className="w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center space-x-2 rounded-md border border-hairline bg-surface px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-elevated hover:border-strong transition-colors"
+                    className="w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-hairline bg-surface px-3.5 py-2 text-xs font-semibold text-primary hover:bg-elevated hover:border-strong transition-colors whitespace-normal text-center sm:text-left h-auto"
                   >
                     <UserX className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
-                    <span>Simulate Educator Absence</span>
-                    <span className="font-mono text-3xs text-muted">
-                      ({selectedEducatorLabel}, {DAY_SHORT_NAMES[absenceDay] || `D${absenceDay}`}
-                      {absenceSlot !== null ? `, P${absenceSlot + 1}` : ''})
-                    </span>
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 text-left min-w-0">
+                      <span>Simulate Educator Absence</span>
+                      <span className="font-mono text-3xs text-muted">
+                        ({selectedEducatorLabel}, {DAY_SHORT_NAMES[absenceDay] || `D${absenceDay}`}
+                        {absenceSlot !== null ? `, P${absenceSlot + 1}` : ''})
+                      </span>
+                    </div>
                   </Button>
                 </div>
 
@@ -2186,14 +2188,16 @@ export const WorkspacePage: React.FC = () => {
                       size="sm"
                       onClick={() => handleSimulateDisruption('VENUE_UNAVAILABLE')}
                       disabled={isDisrupting}
-                      className="w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center space-x-2 rounded-md border border-hairline bg-surface px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-elevated hover:border-strong transition-colors"
+                      className="w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-hairline bg-surface px-3.5 py-2 text-xs font-semibold text-primary hover:bg-elevated hover:border-strong transition-colors whitespace-normal text-center sm:text-left h-auto"
                     >
                       <Wrench className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
-                      <span>Simulate Venue Maintenance</span>
-                      <span className="font-mono text-3xs text-muted">
-                        ({selectedVenueLabel}, {DAY_SHORT_NAMES[maintDay] || `D${maintDay}`}
-                        {maintSlot !== null ? `, P${maintSlot + 1}` : ''})
-                      </span>
+                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 text-left min-w-0">
+                        <span>Simulate Venue Maintenance</span>
+                        <span className="font-mono text-3xs text-muted">
+                          ({selectedVenueLabel}, {DAY_SHORT_NAMES[maintDay] || `D${maintDay}`}
+                          {maintSlot !== null ? `, P${maintSlot + 1}` : ''})
+                        </span>
+                      </div>
                     </Button>
 
                     {(disruptionProposal || disruptionError) && (

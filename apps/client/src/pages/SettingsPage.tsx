@@ -927,7 +927,7 @@ export const SettingsPage: React.FC = () => {
                             <td className="py-2 px-3 text-secondary">{c.name}</td>
                             <td className="py-2 px-3 font-mono text-muted">Sem {c.semester || 1}</td>
                             <td className="py-2 px-3 font-mono text-secondary">{c.headcount || 60} students</td>
-                            <td className="py-2 px-3 text-muted">{c.advisorName || '—'}</td>
+                            <td className="py-2 px-3 text-muted">{c.advisorName || '-'}</td>
                           </tr>
                         ))}
                         {cohorts.length === 0 && (

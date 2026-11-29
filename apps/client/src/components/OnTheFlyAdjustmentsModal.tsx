@@ -432,7 +432,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
           <optgroup label="Other Days">
             {otherMatches.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.courseCode}: {s.courseName} — Day {s.day} (P{s.startSlot + 1}, {s.educatorName})
+                {s.courseCode}: {s.courseName} - Day {s.day} (P{s.startSlot + 1}, {s.educatorName})
               </option>
             ))}
           </optgroup>
