@@ -167,7 +167,7 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
               variant="outline"
               size="sm"
               onClick={handleDownloadMasterCsv}
-              aria-label="Download Master Excel CSV for all classes"
+              aria-label="Master Excel (CSV): Download Master Excel CSV for all classes"
               className="min-h-[44px] sm:min-h-[36px] px-3.5 py-2 text-xs font-semibold"
             >
               <FileSpreadsheet className="h-4 w-4 text-secondary" aria-hidden="true" />
@@ -178,7 +178,7 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
               variant="outline"
               size="sm"
               onClick={handleDownloadCurrentCsv}
-              aria-label={`Download CSV for active cohort ${activeCohort.code}`}
+              aria-label={`${activeCohort.code} Only: Download CSV for active cohort ${activeCohort.code}`}
               className="min-h-[44px] sm:min-h-[36px] px-3 py-2 text-xs font-medium text-secondary"
             >
               <FileText className="h-4 w-4 text-muted" aria-hidden="true" />

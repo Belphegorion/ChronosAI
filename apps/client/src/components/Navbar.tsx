@@ -15,6 +15,7 @@ import {
   ChevronDown,
   Sliders,
   Clock,
+  RotateCcw,
 } from 'lucide-react';
 import { ThemeMode } from '../App';
 import { useAuth } from '../context/AuthContext';
@@ -25,6 +26,9 @@ interface NavbarProps {
   onReSolve: () => void;
   onOpenExportModal: () => void;
   onOpenTimeStructureModal?: () => void;
+  onUndo?: () => void;
+  canUndo?: boolean;
+  undoLabel?: string;
   isSolving: boolean;
   hasClash: boolean;
   theme: ThemeMode;
@@ -37,6 +41,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   onReSolve,
   onOpenExportModal,
   onOpenTimeStructureModal,
+  onUndo,
+  canUndo = false,
+  undoLabel,
   isSolving,
   hasClash,
   theme,
@@ -181,13 +188,31 @@ export const Navbar: React.FC<NavbarProps> = ({
             {theme === 'system' && <Monitor className="h-4 w-4 text-secondary" aria-hidden="true" />}
           </Button>
 
+          {/* Undo Action Button */}
+          {onUndo && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onUndo}
+              disabled={!canUndo}
+              aria-label={canUndo ? `Undo ${undoLabel || 'last action'} (Ctrl+Z)` : 'Nothing to undo'}
+              title={canUndo ? `Undo ${undoLabel || 'last action'} (Ctrl+Z)` : 'Nothing to undo'}
+              className={`min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 px-2.5 sm:px-3 text-xs transition-colors ${
+                canUndo ? 'text-primary font-semibold border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20' : 'text-muted'
+              }`}
+            >
+              <RotateCcw className={`h-3.5 w-3.5 ${canUndo ? 'text-amber-600 dark:text-amber-400' : 'text-muted'}`} aria-hidden="true" />
+              <span className="hidden sm:inline">Undo</span>
+            </Button>
+          )}
+
           {/* Timing & Periods Quick Adjust Button */}
           {onOpenTimeStructureModal && (
             <Button
               variant="outline"
               size="sm"
               onClick={onOpenTimeStructureModal}
-              aria-label="Adjust schedule timing and period duration"
+              aria-label="Timing & Periods: Adjust schedule timing and period duration"
               className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 px-2.5 sm:px-3 text-xs"
             >
               <Clock className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
@@ -201,7 +226,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             size="sm"
             onClick={onReSolve}
             disabled={isSolving}
-            aria-label="Re-solve schedule using Google OR-Tools CP-SAT"
+            aria-label="Re-Solve: Re-solve schedule using Google OR-Tools CP-SAT"
             className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 px-2.5 sm:px-3 text-xs"
           >
             <RefreshCw
@@ -216,7 +241,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             variant="default"
             size="sm"
             onClick={onOpenExportModal}
-            aria-label="Open Multi-Class Timetable Export Center"
+            aria-label="Export Timetables: Open Multi-Class Timetable Export Center"
             className="min-h-[44px] sm:min-h-[36px] px-3 sm:px-4 text-xs font-semibold"
           >
             <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -231,7 +256,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                aria-label="Open user profile menu"
+                aria-label={`User Profile: ${user.name || user.email || 'Account'}`}
                 aria-expanded={isUserMenuOpen}
                 className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 items-center space-x-1.5 rounded-md border border-hairline bg-elevated px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-subtle shrink-0"
               >

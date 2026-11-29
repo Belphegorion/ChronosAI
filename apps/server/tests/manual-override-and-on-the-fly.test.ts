@@ -691,4 +691,85 @@ describe('Manual Override & On-the-Fly Day Adjustments API Suite', () => {
       expect(res.body.detail).toMatch(/exactly two sessions/i);
     });
   });
+
+  describe('POST /api/timetables/:id/revert (Undo Calculations & Disruption Reversion)', () => {
+    it('successfully reverts timetable sessions to previous snapshot and records audit log', async () => {
+      // 1. Snapshot original sessions
+      const originalSessions = timetableA.sessions.map((s: any) => ({
+        ...s.toObject(),
+        _id: s._id.toString(),
+      }));
+
+      // 2. Modify timetable via disrupt or on-the-fly
+      const sessAId = timetableA.sessions[0]._id.toString();
+      await request(app)
+        .post(`/api/timetables/${timetableA._id}/on-the-fly-adjustments`)
+        .set('Authorization', `Bearer ${adminTokenA}`)
+        .send({
+          targetDay: 1,
+          actionType: 'MOVE',
+          adjustments: [{ sessionId: sessAId, day: 2, slot: 3 }],
+        });
+
+      // 3. Revert to original snapshot
+      const res = await request(app)
+        .post(`/api/timetables/${timetableA._id}/revert`)
+        .set('Authorization', `Bearer ${adminTokenA}`)
+        .send({
+          sessions: originalSessions,
+          actionName: 'Educator Absence Recovery (Undo)',
+          reason: 'Teacher leave canceled by department head',
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.message).toMatch(/successfully reverted/i);
+
+      // Verify session 1 is back on day 1 slot 0
+      const restored = res.body.timetable.sessions.find((s: any) => s.id === sessAId);
+      expect(restored.day).toBe(1);
+      expect(restored.startSlot).toBe(0);
+
+      // Verify audit log entry
+      const logs = await TenantContext.run(instA._id.toString(), async () => {
+        return await AuditLog.find({ action: 'SESSION_OVERRIDE' });
+      });
+      expect(logs.length).toBeGreaterThan(0);
+      const revertLog = logs.find((l: any) => l.diff?.revertedAction);
+      expect(revertLog).toBeDefined();
+      expect(revertLog?.diff?.revertedAction).toBe('Educator Absence Recovery (Undo)');
+    });
+
+    it('rejects revert request when sessions array is missing or empty', async () => {
+      const res = await request(app)
+        .post(`/api/timetables/${timetableA._id}/revert`)
+        .set('Authorization', `Bearer ${adminTokenA}`)
+        .send({
+          sessions: [],
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.detail).toMatch(/sessions array is required/i);
+    });
+
+    it('enforces IDOR security: Tenant B cannot revert Tenant A timetable', async () => {
+      const res = await request(app)
+        .post(`/api/timetables/${timetableA._id}/revert`)
+        .set('Authorization', `Bearer ${adminTokenB}`)
+        .send({
+          sessions: [
+            {
+              courseId: courseA._id.toString(),
+              educatorId: educatorA._id.toString(),
+              venueId: venueA._id.toString(),
+              cohortId: cohortA._id.toString(),
+              day: 1,
+              slot: 0,
+            },
+          ],
+        });
+
+      expect(res.status).toBe(404);
+    });
+  });
 });

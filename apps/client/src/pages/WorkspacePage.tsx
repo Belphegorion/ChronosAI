@@ -36,6 +36,7 @@ import {
   disruptTimetableApi,
   overrideSessionApi,
   onTheFlyAdjustmentApi,
+  revertTimetableApi,
   ApiError,
 } from '../lib/api';
 import { OnTheFlyAdjustmentsModal, type OnTheFlyAdjustmentPayload } from '../components/OnTheFlyAdjustmentsModal';
@@ -99,6 +100,13 @@ interface DisruptionProposal {
     reason?: string;
   }>;
   newSessions: Session[];
+}
+
+export interface ScheduleHistoryEntry {
+  id: string;
+  actionName: string;
+  timestamp: Date;
+  sessions: Session[];
 }
 
 const DAY_SHORT_NAMES: Record<number, string> = {
@@ -208,6 +216,69 @@ export const WorkspacePage: React.FC = () => {
   const [isOnTheFlyModalOpen, setIsOnTheFlyModalOpen] = useState(false);
   const [onTheFlySelectedSession, setOnTheFlySelectedSession] = useState<Session | null>(null);
 
+  // Reversible History & Undo State
+  const [undoHistory, setUndoHistory] = useState<ScheduleHistoryEntry[]>([]);
+
+  const pushUndoState = useCallback((actionName: string, previousSessions?: Session[]) => {
+    const snapshot = previousSessions || sessions;
+    setUndoHistory((prev) => [
+      {
+        id: `undo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        actionName,
+        timestamp: new Date(),
+        sessions: snapshot.map((s) => ({ ...s })),
+      },
+      ...prev.slice(0, 19),
+    ]);
+  }, [sessions]);
+
+  const handleUndo = useCallback(async () => {
+    if (undoHistory.length === 0) return;
+    const [lastEntry, ...remainingHistory] = undoHistory;
+    setUndoHistory(remainingHistory);
+
+    const restoredSessions = lastEntry.sessions;
+    setSessions(restoredSessions);
+
+    if (selectedTimetableId) {
+      try {
+        await revertTimetableApi(selectedTimetableId, {
+          sessions: restoredSessions,
+          actionName: `Undo: ${lastEntry.actionName}`,
+          revertedAction: lastEntry.actionName,
+        });
+      } catch (err) {
+        console.warn('Backend revert failed, preserved local undo state:', err);
+      }
+    }
+
+    setNotification(`Undid: ${lastEntry.actionName}. Schedule restored.`);
+  }, [undoHistory, selectedTimetableId]);
+
+  // Keyboard shortcut Ctrl+Z / Cmd+Z for undo
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z') && !e.shiftKey) {
+        const target = e.target as HTMLElement;
+        if (
+          target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable)
+        ) {
+          return;
+        }
+        if (undoHistory.length > 0) {
+          e.preventDefault();
+          handleUndo();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [undoHistory, handleUndo]);
+
   const hasSchedule = timetables.length > 0 || sessions.length > 0;
 
   const mainContainerRef = useRef<HTMLDivElement>(null);
@@ -252,6 +323,10 @@ export const WorkspacePage: React.FC = () => {
         overrideReason: s.overrideReason || '',
         overriddenRestrictions: Array.isArray(s.overriddenRestrictions) ? s.overriddenRestrictions : [],
         overrideDetails: s.overrideDetails,
+        rawCourseId: s.rawCourseId || s.courseId?._id?.toString() || s.courseId?.toString(),
+        rawEducatorId: s.rawEducatorId || s.educatorId?._id?.toString() || s.educatorId?.toString(),
+        rawVenueId: s.rawVenueId || s.venueId?._id?.toString() || s.venueId?.toString(),
+        rawCohortId: s.rawCohortId || s.cohortId?._id?.toString() || s.cohortId?.toString(),
       };
     });
   }, []);
@@ -1373,6 +1448,13 @@ export const WorkspacePage: React.FC = () => {
     setDisruptionError(null);
     let committedSessions = disruptionProposal.newSessions;
 
+    // Snapshot pre-disruption state for full rollback/undo
+    const scenarioName =
+      disruptionProposal.scenario === 'FACULTY_ABSENCE'
+        ? `Educator Absence (${disruptionProposal.targetName})`
+        : `Venue Maintenance (${disruptionProposal.targetName})`;
+    pushUndoState(scenarioName, sessions);
+
     try {
       if (selectedTimetableId && disruptionProposal.affectedCount > 0) {
         try {
@@ -1425,6 +1507,7 @@ export const WorkspacePage: React.FC = () => {
 
   // Save updated schedule timings
   const handleSaveTimeConfig = async (newConfig: TimeConfigData) => {
+    pushUndoState('Schedule Time Grid Update', sessions);
     try {
       const updated = await updateInstitutionApi({ timeConfig: newConfig });
       setInstitution(updated);
@@ -1440,6 +1523,8 @@ export const WorkspacePage: React.FC = () => {
 
   // Adjust duration for a specific session
   const handleUpdateSessionDuration = (sessionId: string, newDuration: number) => {
+    const target = sessions.find((s) => s.id === sessionId);
+    pushUndoState(`Session Duration (${target?.courseCode || 'Session'} -> ${newDuration} periods)`, sessions);
     setSessions((prev) => {
       const updated = prev.map((s) => (s.id === sessionId ? { ...s, duration: newDuration } : s));
       const newAudit = auditSchedule(updated, institution?.timeConfig);
@@ -1466,6 +1551,14 @@ export const WorkspacePage: React.FC = () => {
     const isOverride = changes.clearOverride ? false : (changes.manualOverride !== undefined ? changes.manualOverride : true);
     const reason = changes.clearOverride ? '' : (changes.overrideReason || (isOverride ? 'Manual Administrator Override' : ''));
     const restrictions = changes.clearOverride ? [] : (changes.overriddenRestrictions || []);
+
+    const targetSession = sessions.find((s) => s.id === sessionId);
+    pushUndoState(
+      changes.clearOverride
+        ? `Clear Override (${targetSession?.courseCode || 'Session'})`
+        : `Manual Override (${targetSession?.courseCode || 'Session'})`,
+      sessions
+    );
 
     if (selectedTimetableId) {
       try {
@@ -1546,6 +1639,7 @@ export const WorkspacePage: React.FC = () => {
 
   // Apply On-the-Fly Day Adjustments
   const handleApplyOnTheFlyAdjustments = async (payload: OnTheFlyAdjustmentPayload) => {
+    pushUndoState(`Live Day Adjustments (${payload.actionType || 'Class Update'})`, sessions);
     if (selectedTimetableId) {
       try {
         const res = await onTheFlyAdjustmentApi(selectedTimetableId, payload);
@@ -1671,6 +1765,9 @@ export const WorkspacePage: React.FC = () => {
         onReSolve={handleReSolve}
         onOpenExportModal={() => setIsExportModalOpen(true)}
         onOpenTimeStructureModal={() => setIsTimeStructureModalOpen(true)}
+        onUndo={handleUndo}
+        canUndo={undoHistory.length > 0}
+        undoLabel={undoHistory[0]?.actionName}
         isSolving={isSolving}
         hasClash={auditReport.hasClash}
         theme={theme}
@@ -1688,10 +1785,27 @@ export const WorkspacePage: React.FC = () => {
             <div
               role="status"
               aria-live="polite"
-              className="flex items-center space-x-2 rounded-lg border border-hairline bg-surface px-3.5 py-2.5 text-xs text-secondary shadow-sm"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-lg border border-hairline bg-surface px-3.5 py-2.5 text-xs text-secondary shadow-sm"
             >
-              <Sparkles className="h-4 w-4 shrink-0 text-muted animate-spin" aria-hidden="true" />
-              <span className="font-semibold font-mono text-primary">{notification}</span>
+              <div className="flex items-center space-x-2 min-w-0">
+                <Sparkles className="h-4 w-4 shrink-0 text-muted animate-spin" aria-hidden="true" />
+                <span className="font-semibold font-mono text-primary truncate">{notification}</span>
+              </div>
+              {undoHistory.length > 0 && (
+                <div className="flex items-center space-x-2 shrink-0">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleUndo}
+                    className="inline-flex min-h-[36px] items-center space-x-1.5 rounded-md border border-hairline bg-elevated px-2.5 py-1 text-2xs font-semibold text-primary hover:bg-surface hover:border-strong transition-colors shadow-xs"
+                    aria-label={`Undo ${undoHistory[0]?.actionName || 'last change'}`}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                    <span>Undo</span>
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1825,9 +1939,9 @@ export const WorkspacePage: React.FC = () => {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-hairline pb-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <Zap className="h-4 w-4 text-amber-500 shrink-0" aria-hidden="true" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-primary font-mono">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-primary font-mono">
                     Disruption Simulation Engine
-                  </h3>
+                  </h2>
                   <span className="rounded bg-elevated border border-hairline px-2 py-0.5 font-mono text-3xs text-muted font-bold">
                     Invariant ≥ 97% Retained
                   </span>
@@ -1846,9 +1960,24 @@ export const WorkspacePage: React.FC = () => {
                     </span>
                   </span>
                 </div>
-                <p className="text-2xs text-muted">
-                  Pick any educator or venue, day, and optional period to preview zero-clash recovery or spare relocation.
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-2xs text-muted">
+                    Pick any educator or venue, day, and optional period to preview zero-clash recovery or spare relocation.
+                  </p>
+                  {undoHistory.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleUndo}
+                      className="inline-flex min-h-[36px] items-center space-x-1.5 rounded-md border border-hairline bg-elevated px-2.5 py-1 text-2xs font-semibold text-primary hover:bg-surface hover:border-strong transition-colors shadow-xs"
+                      aria-label={`Undo ${undoHistory[0]?.actionName || 'last change'}`}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                      <span>Undo: {undoHistory[0]?.actionName}</span>
+                    </Button>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -1992,7 +2121,7 @@ export const WorkspacePage: React.FC = () => {
                         {availableVenues.map((v) => (
                           <option key={v.id} value={v.id}>
                             {v.code || v.name}
-                            {v.name && v.code && v.name !== v.code ? ` — ${v.name}` : ''}
+                            {v.name && v.code && v.name !== v.code ? ` - ${v.name}` : ''}
                             {v.isSpare ? ' [SPARE]' : ''}
                           </option>
                         ))}

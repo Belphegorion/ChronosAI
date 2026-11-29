@@ -28,6 +28,10 @@ export interface Session {
   overrideReason?: string;
   overriddenRestrictions?: string[];
   overrideDetails?: Record<string, any>;
+  rawCourseId?: string;
+  rawEducatorId?: string;
+  rawVenueId?: string;
+  rawCohortId?: string;
 }
 
 export interface Cohort {

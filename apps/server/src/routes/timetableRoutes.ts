@@ -73,5 +73,13 @@ export function createTimetableRouter(config: EnvConfig): Router {
     asyncHandler(controller.adjustDay)
   );
 
+  // POST /api/timetables/:id/revert - Reverts timetable sessions / undoes calculations (ADMIN or COORDINATOR)
+  router.post(
+    '/:id/revert',
+    auth,
+    requireRole('ADMIN', 'COORDINATOR'),
+    asyncHandler(controller.revert)
+  );
+
   return router;
 }

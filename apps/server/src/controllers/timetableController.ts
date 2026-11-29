@@ -1427,5 +1427,138 @@ export function createTimetableController(config: EnvConfig) {
         timetable: populated,
       });
     },
+
+    /**
+     * POST /api/timetables/:id/revert
+     * Reverts timetable sessions to a previous snapshot, undoing teacher leaves, disruptions, or manual adjustments.
+     */
+    revert: async (req: Request, res: Response) => {
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      if (!id || !Types.ObjectId.isValid(id)) {
+        return res.status(400).json({
+          type: 'https://chronosai.internal/errors/bad-request',
+          title: 'Invalid Timetable ID',
+          status: 400,
+          detail: `ID '${id}' is not a valid ObjectId`,
+          instance: req.originalUrl,
+        });
+      }
+
+      const timetable = await Timetable.findById(id);
+      if (!timetable) {
+        return res.status(404).json({
+          type: 'https://chronosai.internal/errors/not-found',
+          title: 'Timetable Not Found',
+          status: 404,
+          detail: `Timetable '${id}' does not exist or belongs to another institution.`,
+          instance: req.originalUrl,
+        });
+      }
+
+      const { sessions, actionName, reason } = req.body || {};
+      if (!Array.isArray(sessions) || sessions.length === 0) {
+        return res.status(400).json({
+          type: 'https://chronosai.internal/errors/bad-request',
+          title: 'Missing Sessions to Revert',
+          status: 400,
+          detail: 'sessions array is required to revert timetable schedule state',
+          instance: req.originalUrl,
+        });
+      }
+
+      // Build maps of existing sessions and lookup tables
+      const existingSessionMap = new Map(
+        timetable.sessions.map((s: any) => [s._id.toString(), s])
+      );
+
+      const resolvedSessions = [];
+      for (const s of sessions) {
+        const sId = s._id?.toString() || s.id?.toString();
+        const existing = sId ? existingSessionMap.get(sId) : null;
+
+        // Resolve courseId
+        let cId = s.rawCourseId || s.courseId?._id || s.courseId;
+        if ((!cId || !Types.ObjectId.isValid(cId)) && existing) {
+          cId = existing.courseId;
+        }
+
+        // Resolve cohortId
+        let cohId = s.rawCohortId || s.cohortId?._id || s.cohortId;
+        if ((!cohId || !Types.ObjectId.isValid(cohId)) && existing) {
+          cohId = existing.cohortId;
+        }
+
+        // Resolve educatorId
+        let eduId = s.rawEducatorId || s.educatorId?._id || s.educatorId;
+        if (eduId && !Types.ObjectId.isValid(eduId)) {
+          const eduDoc = await Educator.findOne({
+            institutionId: timetable.institutionId,
+            $or: [{ employeeCode: eduId }, { name: eduId }, { name: s.educatorName }],
+          });
+          if (eduDoc) eduId = eduDoc._id;
+          else if (existing) eduId = existing.educatorId;
+        } else if (!eduId && existing) {
+          eduId = existing.educatorId;
+        }
+
+        // Resolve venueId
+        let venId = s.rawVenueId || s.venueId?._id || s.venueId;
+        if (venId && !Types.ObjectId.isValid(venId)) {
+          const venDoc = await Venue.findOne({
+            institutionId: timetable.institutionId,
+            $or: [{ code: venId }, { name: venId }, { name: s.venueName }],
+          });
+          if (venDoc) venId = venDoc._id;
+          else if (existing) venId = existing.venueId;
+        } else if (!venId && existing) {
+          venId = existing.venueId;
+        }
+
+        resolvedSessions.push({
+          _id: sId && Types.ObjectId.isValid(sId) ? new Types.ObjectId(sId) : (existing ? existing._id : new Types.ObjectId()),
+          courseId: cId ? (Types.ObjectId.isValid(cId) ? new Types.ObjectId(cId) : cId) : undefined,
+          cohortId: cohId ? (Types.ObjectId.isValid(cohId) ? new Types.ObjectId(cohId) : cohId) : undefined,
+          educatorId: eduId ? (Types.ObjectId.isValid(eduId) ? new Types.ObjectId(eduId) : eduId) : undefined,
+          venueId: venId ? (Types.ObjectId.isValid(venId) ? new Types.ObjectId(venId) : venId) : undefined,
+          day: Number(s.day ?? s.dayOfWeek ?? (existing ? existing.day : 1)),
+          slot: Number(s.slot ?? s.startSlot ?? s.startSlotIndex ?? (existing ? existing.slot : 0)),
+          duration: Number(s.duration ?? s.durationSlots ?? (existing ? existing.duration : 1)),
+          sessionType: s.sessionType || (existing ? existing.sessionType : 'LECTURE'),
+          status: s.status || (existing ? existing.status : 'SCHEDULED'),
+          isOverridden: Boolean(s.isOverridden),
+          overrideReason: s.overrideReason || '',
+          overriddenRestrictions: s.overriddenRestrictions || [],
+          overrideDetails: s.overrideDetails,
+        });
+      }
+
+      timetable.sessions = resolvedSessions as any;
+
+      timetable.markModified('sessions');
+      timetable.version = (timetable.version || 1) + 1;
+      await timetable.save();
+
+      await recordAuditLog({
+        institutionId: timetable.institutionId,
+        userId: req.user?.userId,
+        action: 'SESSION_OVERRIDE',
+        resourceType: 'Timetable',
+        resourceId: timetable._id.toString(),
+        diff: {
+          revertedAction: actionName || 'Calculation / Disruption Reversion',
+          reason: reason || 'User requested undo of applied calculations',
+          version: timetable.version,
+          sessionCount: timetable.sessions.length,
+        },
+        req,
+      });
+
+      const populated = await populateTimetableDoc(timetable);
+      return res.status(200).json({
+        success: true,
+        message: `Timetable successfully reverted: ${actionName || 'Undo calculation'}`,
+        timetable: populated,
+      });
+    },
   };
 }

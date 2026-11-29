@@ -652,5 +652,25 @@ export async function onTheFlyAdjustmentApi(
   });
 }
 
+// Revert Timetable Sessions / Undo Applied Calculations
+export async function revertTimetableApi(
+  timetableId: string,
+  payload: {
+    sessions: any[];
+    actionName?: string;
+    revertedAction?: string;
+    reason?: string;
+  }
+) {
+  return request<{
+    success: boolean;
+    message: string;
+    timetable: any;
+  }>(`/api/timetables/${timetableId}/revert`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 
 

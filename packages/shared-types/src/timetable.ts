@@ -169,3 +169,11 @@ export const OnTheFlyAdjustmentRequestSchema = z.object({
   dryRun: z.boolean().optional(),
 });
 export type OnTheFlyAdjustmentRequest = z.infer<typeof OnTheFlyAdjustmentRequestSchema>;
+
+export const RevertTimetableRequestSchema = z.object({
+  sessions: z.array(z.any()).min(1, 'At least one session is required to revert schedule'),
+  actionName: z.string().optional(),
+  revertedAction: z.string().optional(),
+  reason: z.string().optional(),
+});
+export type RevertTimetableRequest = z.infer<typeof RevertTimetableRequestSchema>;

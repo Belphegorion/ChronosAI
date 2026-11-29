@@ -699,7 +699,8 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
                   <button
                     type="button"
                     onClick={onOpenTimeStructureModal}
-                    title="Click to adjust period timing and duration"
+                    title="Timeslot: Click to adjust period timing and duration"
+                    aria-label="Timeslot: Click to adjust period timing and duration"
                     className="flex min-h-[36px] w-full items-center justify-center space-x-1.5 px-2 py-1 rounded hover:bg-surface/60 hover:text-primary transition-colors cursor-pointer group"
                   >
                     <Clock className="h-3.5 w-3.5 text-secondary group-hover:text-primary transition-colors" aria-hidden="true" />
@@ -735,7 +736,7 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
                         type="button"
                         onClick={onOpenTimeStructureModal}
                         title={`Click to adjust timing for ${slot.name}`}
-                        aria-label={`Click to adjust timing for ${slot.name}`}
+                        aria-label={`${slot.label} ${slot.name}: Click to adjust timing for ${slot.name}`}
                         className="w-full text-center hover:bg-elevated/60 p-1 rounded transition-colors cursor-pointer group"
                       >
                         <div className="font-bold text-primary group-hover:text-primary">{slot.label}</div>
