@@ -14,7 +14,7 @@ import {
   Layers,
   Zap,
 } from 'lucide-react';
-import { SpotlightCard, AccordionItem, Hero01, Button, ScrollReveal, ScrollExpand } from '../components/ui';
+import { SpotlightCard, AccordionItem, Hero01, Button, ScrollReveal } from '../components/ui';
 import { BrandLogo } from '../components/BrandLogo';
 
 export const LandingPage: React.FC = () => {
@@ -166,56 +166,6 @@ export const LandingPage: React.FC = () => {
                 </div>
                 <p className="text-3xs text-muted font-sans mt-1">Instant SIS &amp; ERP syndication</p>
               </SpotlightCard>
-            </div>
-          </div>
-        </section>
-
-        {/* 2.25 Scroll-Driven Master Schedule Showcase (ScrollExpand) */}
-        <section aria-label="Interactive Master Schedule Matrix" className="border-b border-hairline bg-surface/30 py-10 sm:py-16 overflow-hidden">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 mb-6 sm:mb-8 text-center">
-            <span className="font-mono text-xs uppercase text-muted tracking-wider">[ INTERACTIVE SCHEDULE MATRIX ]</span>
-            <ScrollReveal
-              as="h2"
-              effect="rise"
-              mode="enter"
-              duration={0.7}
-              containerClassName="mt-1"
-              textClassName="text-2xl sm:text-3xl font-bold tracking-tight text-primary font-heading"
-            >
-              Autonomous Multi-Cohort Matrix
-            </ScrollReveal>
-            <p className="text-secondary text-xs sm:text-sm mt-2 max-w-xl mx-auto">
-              Scroll down to expand the multi-department master schedule into high-resolution vector focus.
-            </p>
-          </div>
-
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="relative w-full h-[460px] sm:h-[540px] md:h-[600px] rounded-xl border border-hairline overflow-hidden shadow-lg bg-surface">
-              <ScrollExpand
-                src="/timetable-preview.jpg"
-                alt="ChronosAI Collegiate Timetable Matrix"
-                title="Zero-Conflict Master Matrix"
-                scrollHint="Scroll to expand timetable matrix"
-                startWidth={58}
-                startHeight={70}
-                startRadius={16}
-                endRadius={0}
-                overlayScrim={0.35}
-                useWindowScroll={true}
-              >
-                <div className="space-y-3 max-w-md mx-auto text-white p-4 rounded-xl bg-black/40 backdrop-blur-md border border-white/10">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-xs font-mono font-bold text-emerald-300">
-                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                    100% Mathematically Verified
-                  </span>
-                  <h3 className="text-xl sm:text-2xl font-bold font-heading tracking-tight">
-                    Provably Optimal Multi-Class Schedules
-                  </h3>
-                  <p className="text-xs text-white/85 font-sans leading-relaxed">
-                    Zero teacher double-bookings, zero venue collisions, and continuous laboratory blocks proven with Google OR-Tools CP-SAT.
-                  </p>
-                </div>
-              </ScrollExpand>
             </div>
           </div>
         </section>
