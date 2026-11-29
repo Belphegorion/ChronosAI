@@ -83,11 +83,12 @@ describe('Timetable Responsive Layout and Zero Clipping Suite', () => {
       expect(th.className).toContain('top-0');
     });
 
-    // Table wrapper scroll containment
+    // Table wrapper scroll containment with natural responsive overflow
     const tableWrapper = container.querySelector('[role="region"][aria-label="Weekly Academic Timetable Matrix"]');
     expect(tableWrapper).not.toBeNull();
     expect(tableWrapper?.className).toContain('overflow-auto');
     expect(tableWrapper?.className).toContain('max-h-[');
+    expect(tableWrapper?.hasAttribute('data-lenis-prevent-horizontal')).toBe(true);
 
     // Sticky body timeslot cells
     const stickyTds = container.querySelectorAll('td.sticky');
@@ -239,6 +240,33 @@ describe('Timetable Responsive Layout and Zero Clipping Suite', () => {
     expect(desc).not.toBeNull();
     expect(desc?.className).not.toContain('line-clamp');
     expect(desc?.className).toContain('break-words');
+  });
+
+  it('enforces natural responsive scroll containment without artificial max-height clamping', () => {
+    const { container } = render(
+      <TimetableGrid
+        perspective="COHORT"
+        activeCohort={INITIAL_COHORTS[0]}
+        cohorts={INITIAL_COHORTS}
+        sessions={[testSession]}
+        auditReport={auditReport}
+      />
+    );
+
+    const matrixWrapper = container.querySelector('[role="region"][aria-label="Weekly Academic Timetable Matrix"]');
+    expect(matrixWrapper).not.toBeNull();
+    // Must use overflow-auto to scroll when screen is insufficient
+    expect(matrixWrapper?.className).toContain('overflow-auto');
+    expect(matrixWrapper?.className).toContain('max-h-[');
+    // Must contain data-lenis-prevent-horizontal to preserve smooth trackpad swipe without hijacking wheel
+    expect(matrixWrapper?.hasAttribute('data-lenis-prevent-horizontal')).toBe(true);
+
+    // Clicking session opens modal with data-lenis-prevent
+    const sessionCards = screen.getAllByRole('button', { name: /CS304/i });
+    fireEvent.click(sessionCards[0]);
+
+    const modalContent = container.querySelector('[role="dialog"] [data-lenis-prevent]');
+    expect(modalContent).not.toBeNull();
   });
 
   it('ensures ZERO em-dashes exist across all rendered TimetableGrid output', () => {

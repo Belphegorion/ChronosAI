@@ -744,9 +744,10 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
         tabIndex={0}
         role="region"
         aria-label="Weekly Academic Timetable Matrix"
+        data-lenis-prevent-horizontal
         className={`${
           mobileViewMode === 'STREAM' ? 'hidden md:block' : 'block'
-        } overflow-auto max-h-[min(680px,78vh)] max-w-full rounded-lg border border-hairline bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 overscroll-contain`}
+        } overflow-auto max-h-[min(900px,calc(100dvh-5rem))] max-w-full rounded-lg border border-hairline bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 overscroll-x-contain`}
       >
         <table className="w-full border-separate border-spacing-0 text-left min-w-[720px] sm:min-w-[800px] md:min-w-[900px]">
           {/* Table Header: Days of the Week */}
@@ -1271,6 +1272,7 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
       onClick={onClose}
     >
       <div
+        data-lenis-prevent
         className="bottom-sheet-enter sm:popover-enter relative w-full sm:max-w-lg rounded-t-2xl sm:rounded-xl border border-hairline bg-surface p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto"
         style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom, 0px))' }}
         onClick={(e) => e.stopPropagation()}

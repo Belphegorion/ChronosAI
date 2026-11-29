@@ -218,6 +218,7 @@ export const TimeStructureModal: React.FC<TimeStructureModalProps> = ({
       onClick={onClose}
     >
       <div
+        data-lenis-prevent
         className="relative w-full max-w-3xl rounded-2xl border border-hairline bg-surface p-5 sm:p-7 shadow-2xl space-y-6 my-auto text-primary"
         onClick={(e) => e.stopPropagation()}
       >

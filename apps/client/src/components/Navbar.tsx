@@ -159,7 +159,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Header Actions & Theme Toggle */}
-        <div className="flex items-center overflow-x-auto no-scrollbar gap-1 sm:gap-2 w-full lg:w-auto shrink-0 min-w-0 py-0.5 justify-between lg:justify-end">
+        <div className="flex items-center overflow-x-auto no-scrollbar gap-1 sm:gap-1.5 w-full lg:w-auto shrink-0 min-w-0 py-0.5 justify-start sm:justify-end overscroll-x-contain">
           {/* Mobile Status Beacon */}
           <div className="lg:hidden flex items-center pr-0.5 shrink-0" title={hasClash ? 'Conflict Detected' : '100% Conflict-Free'}>
             <span

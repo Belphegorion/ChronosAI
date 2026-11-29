@@ -215,6 +215,7 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
         >
           <div
             ref={modalContentRef}
+            data-lenis-prevent
             className="bottom-sheet-enter sm:popover-enter relative w-full sm:max-w-xl rounded-t-2xl sm:rounded-xl border border-hairline bg-surface p-5 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto"
             style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom, 0px))' }}
           >

@@ -18,6 +18,16 @@ export function initLenis(): Lenis | null {
     duration: 1.2,
     easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
     smoothWheel: true,
+    allowNestedScroll: true,
+    prevent: (node) => {
+      const el = node instanceof HTMLElement ? node : null;
+      if (!el) return false;
+      return Boolean(
+        el.hasAttribute?.('data-lenis-prevent') ||
+        el.hasAttribute?.('data-lenis-prevent-wheel') ||
+        (el.closest && el.closest('[data-lenis-prevent], [data-lenis-prevent-wheel]'))
+      );
+    },
   });
 
   function raf(time: number) {
