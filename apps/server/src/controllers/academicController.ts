@@ -1869,6 +1869,118 @@ export const getInstitution = async (req: Request, res: Response) => {
   res.status(200).json(institution);
 };
 
+export function validateAndSanitizeLogoUrl(logoUrl: unknown): { valid: boolean; error?: string } {
+  if (logoUrl === null || logoUrl === '' || logoUrl === undefined) {
+    return { valid: true };
+  }
+  if (typeof logoUrl !== 'string') {
+    return { valid: false, error: 'Logo must be a string URL or data URI.' };
+  }
+  const trimmed = logoUrl.trim();
+  if (trimmed.length > 3_000_000) {
+    return { valid: false, error: 'Logo payload exceeds maximum size limit of 2MB.' };
+  }
+
+  // Web URL: https:// or http://
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      new URL(trimmed);
+      return { valid: true };
+    } catch {
+      return { valid: false, error: 'Malformed logo URL.' };
+    }
+  }
+
+  // Data URI: data:image/<type>;base64,...
+  const match = trimmed.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+  if (!match) {
+    return {
+      valid: false,
+      error: 'Logo data URI must be a valid base64-encoded image (PNG, JPEG, WebP, or SVG).',
+    };
+  }
+
+  const [, subType, base64Payload] = match;
+  let buffer: Buffer;
+  try {
+    buffer = Buffer.from(base64Payload, 'base64');
+  } catch {
+    return { valid: false, error: 'Invalid base64 encoding in logo payload.' };
+  }
+
+  if (buffer.length > 2 * 1024 * 1024) {
+    return { valid: false, error: 'Decoded logo image exceeds 2MB limit.' };
+  }
+
+  const lowerSubType = subType.toLowerCase();
+
+  // PNG Magic Bytes: 89 50 4E 47
+  if (lowerSubType === 'png') {
+    if (
+      buffer.length < 8 ||
+      buffer[0] !== 0x89 ||
+      buffer[1] !== 0x50 ||
+      buffer[2] !== 0x4e ||
+      buffer[3] !== 0x47
+    ) {
+      return { valid: false, error: 'Corrupt or invalid PNG image header.' };
+    }
+    return { valid: true };
+  }
+
+  // JPEG Magic Bytes: FF D8 FF
+  if (lowerSubType === 'jpeg' || lowerSubType === 'jpg') {
+    if (buffer.length < 4 || buffer[0] !== 0xff || buffer[1] !== 0xd8 || buffer[2] !== 0xff) {
+      return { valid: false, error: 'Corrupt or invalid JPEG image header.' };
+    }
+    return { valid: true };
+  }
+
+  // WebP: RIFF ... WEBP
+  if (lowerSubType === 'webp') {
+    if (
+      buffer.length < 12 ||
+      buffer.toString('ascii', 0, 4) !== 'RIFF' ||
+      buffer.toString('ascii', 8, 12) !== 'WEBP'
+    ) {
+      return { valid: false, error: 'Corrupt or invalid WebP image header.' };
+    }
+    return { valid: true };
+  }
+
+  // SVG Sanitization against XSS
+  if (lowerSubType === 'svg+xml' || lowerSubType === 'svg') {
+    const svgText = buffer.toString('utf8');
+    if (!svgText.includes('<svg')) {
+      return { valid: false, error: 'Corrupt or invalid SVG structure (missing <svg element).' };
+    }
+    const maliciousPatterns = [
+      /<script\b/i,
+      /javascript:/i,
+      /\bon[a-z]+\s*=/i,
+      /<foreignObject\b/i,
+      /<!ENTITY/i,
+      /<iframe\b/i,
+      /<embed\b/i,
+      /<object\b/i,
+    ];
+    for (const pat of maliciousPatterns) {
+      if (pat.test(svgText)) {
+        return {
+          valid: false,
+          error: 'Security violation: SVG logo contains prohibited script or executable vector.',
+        };
+      }
+    }
+    return { valid: true };
+  }
+
+  return {
+    valid: false,
+    error: `Unsupported image format '${subType}'. Supported formats: PNG, JPEG, WebP, SVG.`,
+  };
+}
+
 export const updateInstitution = async (req: Request, res: Response) => {
   const institutionId = req.user?.institutionId;
   if (!institutionId) {
@@ -1909,7 +2021,20 @@ export const updateInstitution = async (req: Request, res: Response) => {
 
   if (name !== undefined) institution.name = name;
   if (code !== undefined) institution.code = code;
-  if (logoUrl !== undefined) institution.logoUrl = logoUrl;
+  if (logoUrl !== undefined) {
+    const logoValidation = validateAndSanitizeLogoUrl(logoUrl);
+    if (!logoValidation.valid) {
+      res.status(400).json({
+        type: 'https://chronosai.internal/errors/invalid-logo',
+        title: 'Invalid Logo',
+        status: 400,
+        detail: logoValidation.error || 'Invalid logo image provided.',
+        instance: req.originalUrl,
+      });
+      return;
+    }
+    institution.logoUrl = typeof logoUrl === 'string' && logoUrl.trim().length > 0 ? logoUrl.trim() : undefined;
+  }
   if (address !== undefined) institution.address = address;
   if (timezone !== undefined) institution.timezone = timezone;
   if (academicYear !== undefined) institution.academicYear = academicYear;

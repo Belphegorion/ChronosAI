@@ -2,6 +2,8 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
+import compression from 'compression';
+import mongoose from 'mongoose';
 import type { EnvConfig } from '@chronosai/shared-types';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createAcademicRouter } from './routes/academicRoutes.js';
@@ -62,8 +64,12 @@ export function createApp(
     next();
   });
 
+  // Trust proxy for secure cookies and accurate IP rate limiting behind reverse proxies
+  app.set('trust proxy', 1);
+
   // Security Middleware
   app.use(helmet());
+  app.use(compression());
   app.use(
     cors({
       origin: config.CLIENT_URL,
@@ -80,28 +86,71 @@ export function createApp(
 
   const startTime = Date.now();
 
-  // Health Endpoint
-  app.get('/health', (_req: Request, res: Response) => {
-    res.status(200).json({
-      status: 'healthy',
+  // Health & Readiness Endpoint
+  app.get('/health', async (req: Request, res: Response) => {
+    const mongoState = mongoose.connection.readyState;
+    const mongoStatus =
+      mongoState === 1 ? 'connected' : mongoState === 2 ? 'connecting' : 'disconnected';
+
+    let solverStatus = 'unprobed';
+    if (req.query.ready === 'true' || req.query.deep === 'true') {
+      try {
+        const solverUrl = config.SOLVER_URL || 'http://localhost:8000';
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 2000);
+        const resp = await fetch(`${solverUrl}/health`, { signal: controller.signal }).catch(
+          () => null
+        );
+        clearTimeout(timeout);
+        solverStatus = resp && resp.ok ? 'connected' : 'unreachable';
+      } catch {
+        solverStatus = 'unreachable';
+      }
+    }
+
+    const isReady = mongoState === 1 || config.NODE_ENV === 'test';
+    const statusCode = req.query.ready === 'true' && !isReady ? 503 : 200;
+
+    res.status(statusCode).json({
+      status: isReady ? 'healthy' : 'degraded',
       uptimeSeconds: Math.floor((Date.now() - startTime) / 1000),
       timestamp: new Date().toISOString(),
       version: '2.0.0',
       environment: config.NODE_ENV,
       services: {
         server: 'healthy',
+        database: mongoStatus,
+        solver: solverStatus,
       },
     });
   });
 
-  // API Routes
-  app.use('/api/auth', createAuthRouter(config, rateLimitOptions));
-  app.use('/api/onboarding', createOnboardingRouter(config));
-  app.use('/api/import', createImportRouter(config, rateLimitOptions));
-  app.use('/api/timetables', createTimetableRouter(config));
-  app.use('/api/exports', createExportRouter(config));
-  app.use('/api/demo', createDemoRouter(config));
-  app.use('/api', createAcademicRouter(config));
+  // API Routers
+  const authRouter = createAuthRouter(config, rateLimitOptions);
+  const onboardingRouter = createOnboardingRouter(config);
+  const importRouter = createImportRouter(config, rateLimitOptions);
+  const timetableRouter = createTimetableRouter(config);
+  const exportRouter = createExportRouter(config);
+  const demoRouter = createDemoRouter(config);
+  const academicRouter = createAcademicRouter(config);
+
+  // Canonical Versioned API Routes (v1)
+  app.use('/api/v1/auth', authRouter);
+  app.use('/api/v1/onboarding', onboardingRouter);
+  app.use('/api/v1/import', importRouter);
+  app.use('/api/v1/timetables', timetableRouter);
+  app.use('/api/v1/exports', exportRouter);
+  app.use('/api/v1/demo', demoRouter);
+  app.use('/api/v1', academicRouter);
+
+  // Backward-compatible unversioned API aliases
+  app.use('/api/auth', authRouter);
+  app.use('/api/onboarding', onboardingRouter);
+  app.use('/api/import', importRouter);
+  app.use('/api/timetables', timetableRouter);
+  app.use('/api/exports', exportRouter);
+  app.use('/api/demo', demoRouter);
+  app.use('/api', academicRouter);
 
   // Root Endpoint
   app.get('/', (_req: Request, res: Response) => {

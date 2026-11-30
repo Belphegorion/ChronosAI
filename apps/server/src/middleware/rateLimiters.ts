@@ -1,4 +1,4 @@
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import rateLimit from 'express-rate-limit';
 import type { EnvConfig } from '@chronosai/shared-types';
 
 export interface RateLimiterOptions {

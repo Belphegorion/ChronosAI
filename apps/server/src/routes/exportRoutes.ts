@@ -16,8 +16,16 @@ export function createExportRouter(config: EnvConfig): Router {
   // GET /api/exports/csv/master?timetableId=:id
   router.get('/csv/master', auth, exportAccess, asyncHandler(controller.exportMasterCsv));
 
+  // GET /api/exports/excel/master?timetableId=:id & /xlsx/master
+  router.get('/excel/master', auth, exportAccess, asyncHandler(controller.exportMasterExcel));
+  router.get('/xlsx/master', auth, exportAccess, asyncHandler(controller.exportMasterExcel));
+
   // GET /api/exports/csv/cohort/:cohortId?timetableId=:id
   router.get('/csv/cohort/:cohortId', auth, exportAccess, asyncHandler(controller.exportCohortCsv));
+
+  // GET /api/exports/excel/cohort/:cohortId?timetableId=:id & /xlsx/cohort/:cohortId
+  router.get('/excel/cohort/:cohortId', auth, exportAccess, asyncHandler(controller.exportCohortExcel));
+  router.get('/xlsx/cohort/:cohortId', auth, exportAccess, asyncHandler(controller.exportCohortExcel));
 
   // GET /api/exports/json?timetableId=:id
   router.get('/json', auth, exportAccess, asyncHandler(controller.exportJson));

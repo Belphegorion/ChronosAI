@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
 import PDFDocument from 'pdfkit';
+import ExcelJS from 'exceljs';
 import {
   DEFAULT_TIME_CONFIG,
   cloneDefaultTimeConfig,
@@ -83,8 +84,12 @@ export function getDayName(dayNumber: number): string {
   return names[dayNumber] || `Day ${dayNumber}`;
 }
 
-function csvEscape(val: any): string {
-  const s = String(val ?? '');
+export function csvEscape(val: any): string {
+  let s = String(val ?? '');
+  // Neutralize CSV formula injection (CWE-1236)
+  if (/^[\s]*[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`;
+  }
   return `"${s.replace(/"/g, '""')}"`;
 }
 
@@ -852,6 +857,327 @@ export function createExportController(_config: EnvConfig) {
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
       return res.status(200).send('\uFEFF' + rows.join('\r\n'));
+    },
+
+    /**
+     * GET /api/exports/excel/master?timetableId=:id (also /xlsx/master)
+     * Generates and streams structured multi-column .xlsx master schedule.
+     */
+    exportMasterExcel: async (req: Request, res: Response) => {
+      const timetableId = req.query.timetableId as string;
+      if (!timetableId || !Types.ObjectId.isValid(timetableId)) {
+        return res.status(400).json({
+          type: 'https://chronosai.internal/errors/bad-request',
+          title: 'Invalid or Missing Timetable ID',
+          status: 400,
+          detail: 'timetableId query parameter is required and must be a valid ObjectId',
+          instance: req.originalUrl,
+        });
+      }
+
+      const data = await resolveExportData(timetableId, req.user!.institutionId);
+      if (!data) {
+        return res.status(404).json({
+          type: 'https://chronosai.internal/errors/not-found',
+          title: 'Timetable Not Found',
+          status: 404,
+          detail: `Timetable '${timetableId}' was not found for this institution.`,
+          instance: req.originalUrl,
+        });
+      }
+
+      const { timetable, institution, populatedSessions } = data;
+      const slotWindows = computeSlotTimeWindows(institution.timeConfig);
+      const slotMap = new Map(slotWindows.map((w) => [w.slotIndex, w]));
+
+      const sorted = [...populatedSessions].sort((a, b) => {
+        if (a.cohortCode !== b.cohortCode) return a.cohortCode.localeCompare(b.cohortCode);
+        if (a.day !== b.day) return a.day - b.day;
+        return a.slot - b.slot;
+      });
+
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = 'ChronosAI Timetable Generator';
+      workbook.created = new Date();
+
+      const worksheet = workbook.addWorksheet('Master Timetable', {
+        views: [{ state: 'frozen', ySplit: 2 }],
+      });
+
+      // Title row
+      worksheet.mergeCells('A1:J1');
+      const titleCell = worksheet.getCell('A1');
+      titleCell.value = `${(institution.name || 'INSTITUTION').toUpperCase()} - MASTER TIMETABLE (${timetable.academicYear} ${timetable.term})`;
+      titleCell.font = { name: 'Arial', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+      titleCell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FF1E293B' },
+      };
+      titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+      worksheet.getRow(1).height = 32;
+
+      // Header row
+      const headers = [
+        'Cohort Code',
+        'Cohort Name',
+        'Day',
+        'Period',
+        'Start Time',
+        'End Time',
+        'Course Code',
+        'Course Name',
+        'Educator',
+        'Venue',
+      ];
+      worksheet.getRow(2).values = headers;
+      worksheet.getRow(2).height = 24;
+
+      const headerRow = worksheet.getRow(2);
+      headerRow.eachCell((cell) => {
+        cell.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: 'FF2563EB' },
+        };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        cell.border = {
+          top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          bottom: { style: 'medium', color: { argb: 'FF1D4ED8' } },
+          right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        };
+      });
+
+      const safeVal = (v: any) => {
+        const str = String(v ?? '');
+        return /^[\s]*[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      };
+
+      for (const s of sorted) {
+        const startWin = slotMap.get(s.slot);
+        const endWin = slotMap.get(s.slot + s.duration - 1) || startWin;
+        const periodStr = startWin ? String(startWin.periodNumber) : String(s.slot + 1);
+        const startStr = startWin?.startTime || '09:00';
+        const endStr = endWin?.endTime || '10:00';
+
+        const row = worksheet.addRow([
+          safeVal(s.cohortCode),
+          safeVal(s.cohortName),
+          safeVal(getDayName(s.day)),
+          safeVal(periodStr),
+          safeVal(startStr),
+          safeVal(endStr),
+          safeVal(s.courseCode),
+          safeVal(s.courseName),
+          safeVal(s.educatorName),
+          safeVal(s.venueCode),
+        ]);
+
+        row.eachCell((cell) => {
+          cell.font = { name: 'Arial', size: 10 };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          };
+        });
+      }
+
+      worksheet.columns.forEach((column) => {
+        let maxLen = 12;
+        column.eachCell?.({ includeEmpty: false }, (cell, rowNum) => {
+          if (rowNum > 1) {
+            const len = String(cell.value || '').length;
+            if (len > maxLen) maxLen = len;
+          }
+        });
+        column.width = Math.min(42, maxLen + 3);
+      });
+
+      const instCode = (institution.code || 'INST').toUpperCase();
+      const filename = `${instCode}_Master_Timetable_${timetable.academicYear.replace(/[^a-zA-Z0-9-]/g, '_')}_${timetable.term}.xlsx`;
+
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+
+      await workbook.xlsx.write(res);
+      res.end();
+    },
+
+    /**
+     * GET /api/exports/excel/cohort/:cohortId?timetableId=:id (also /xlsx/cohort/:cohortId)
+     * Generates and streams targeted single-cohort .xlsx spreadsheet.
+     */
+    exportCohortExcel: async (req: Request, res: Response) => {
+      const timetableId = req.query.timetableId as string;
+      const cohortId = Array.isArray(req.params.cohortId) ? req.params.cohortId[0] : req.params.cohortId;
+
+      if (!timetableId || !Types.ObjectId.isValid(timetableId)) {
+        return res.status(400).json({
+          type: 'https://chronosai.internal/errors/bad-request',
+          title: 'Invalid or Missing Timetable ID',
+          status: 400,
+          detail: 'timetableId query parameter is required and must be a valid ObjectId',
+          instance: req.originalUrl,
+        });
+      }
+
+      if (!cohortId || !Types.ObjectId.isValid(cohortId)) {
+        return res.status(400).json({
+          type: 'https://chronosai.internal/errors/bad-request',
+          title: 'Invalid Cohort ID',
+          status: 400,
+          detail: 'cohortId route parameter must be a valid ObjectId',
+          instance: req.originalUrl,
+        });
+      }
+
+      const data = await resolveExportData(timetableId, req.user!.institutionId);
+      if (!data) {
+        return res.status(404).json({
+          type: 'https://chronosai.internal/errors/not-found',
+          title: 'Timetable Not Found',
+          status: 404,
+          detail: `Timetable '${timetableId}' was not found for this institution.`,
+          instance: req.originalUrl,
+        });
+      }
+
+      const { timetable, institution, cohorts, populatedSessions } = data;
+      const targetCohort = cohorts.find((c) => c._id.toString() === cohortId);
+      if (!targetCohort) {
+        return res.status(404).json({
+          type: 'https://chronosai.internal/errors/not-found',
+          title: 'Cohort Not Found',
+          status: 404,
+          detail: `Cohort '${cohortId}' does not belong to this institution.`,
+          instance: req.originalUrl,
+        });
+      }
+
+      const cohortSessions = populatedSessions
+        .filter((s) => s.cohortId === cohortId)
+        .sort((a, b) => {
+          if (a.day !== b.day) return a.day - b.day;
+          return a.slot - b.slot;
+        });
+
+      const slotWindows = computeSlotTimeWindows(institution.timeConfig);
+      const slotMap = new Map(slotWindows.map((w) => [w.slotIndex, w]));
+
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = 'ChronosAI Timetable Generator';
+      workbook.created = new Date();
+
+      const sheetName = (targetCohort.code || 'Cohort').slice(0, 31);
+      const worksheet = workbook.addWorksheet(sheetName, {
+        views: [{ state: 'frozen', ySplit: 2 }],
+      });
+
+      worksheet.mergeCells('A1:H1');
+      const titleCell = worksheet.getCell('A1');
+      titleCell.value = `${(institution.name || 'INSTITUTION').toUpperCase()} - ${targetCohort.name} (${targetCohort.code}) - ${timetable.academicYear}`;
+      titleCell.font = { name: 'Arial', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+      titleCell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FF1E293B' },
+      };
+      titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+      worksheet.getRow(1).height = 30;
+
+      const headers = [
+        'Day',
+        'Period',
+        'Start Time',
+        'End Time',
+        'Course Code',
+        'Course Name',
+        'Educator',
+        'Venue',
+      ];
+      worksheet.getRow(2).values = headers;
+      worksheet.getRow(2).height = 24;
+
+      const headerRow = worksheet.getRow(2);
+      headerRow.eachCell((cell) => {
+        cell.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: 'FF2563EB' },
+        };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        cell.border = {
+          top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          bottom: { style: 'medium', color: { argb: 'FF1D4ED8' } },
+          right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        };
+      });
+
+      const safeVal = (v: any) => {
+        const str = String(v ?? '');
+        return /^[\s]*[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      };
+
+      for (const s of cohortSessions) {
+        const startWin = slotMap.get(s.slot);
+        const endWin = slotMap.get(s.slot + s.duration - 1) || startWin;
+        const periodStr = startWin ? String(startWin.periodNumber) : String(s.slot + 1);
+        const startStr = startWin?.startTime || '09:00';
+        const endStr = endWin?.endTime || '10:00';
+
+        const row = worksheet.addRow([
+          safeVal(getDayName(s.day)),
+          safeVal(periodStr),
+          safeVal(startStr),
+          safeVal(endStr),
+          safeVal(s.courseCode),
+          safeVal(s.courseName),
+          safeVal(s.educatorName),
+          safeVal(s.venueCode),
+        ]);
+
+        row.eachCell((cell) => {
+          cell.font = { name: 'Arial', size: 10 };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          };
+        });
+      }
+
+      worksheet.columns.forEach((column) => {
+        let maxLen = 12;
+        column.eachCell?.({ includeEmpty: false }, (cell, rowNum) => {
+          if (rowNum > 1) {
+            const len = String(cell.value || '').length;
+            if (len > maxLen) maxLen = len;
+          }
+        });
+        column.width = Math.min(42, maxLen + 3);
+      });
+
+      const instCode = (institution.code || 'INST').toUpperCase();
+      const filename = `${instCode}_Timetable_${targetCohort.code}_${timetable.academicYear.replace(/[^a-zA-Z0-9-]/g, '_')}.xlsx`;
+
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+
+      await workbook.xlsx.write(res);
+      res.end();
     },
 
     /**

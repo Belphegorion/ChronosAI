@@ -140,6 +140,7 @@ export function createAuthController(config: EnvConfig) {
 
         // 5. Hash password and create root ADMIN User
         const passwordHash = await hashPassword(password);
+        const rawVerificationToken = generateSecureToken(32);
         const user = new User({
           institutionId: institution._id,
           email,
@@ -147,6 +148,8 @@ export function createAuthController(config: EnvConfig) {
           name,
           role: 'ADMIN' as const,
           emailVerified: false,
+          emailVerificationToken: hashToken(rawVerificationToken),
+          emailVerificationExpires: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
         });
 
         await user.save(session ? { session } : undefined);
@@ -157,6 +160,7 @@ export function createAuthController(config: EnvConfig) {
             userId: user._id.toString(),
             institutionId: institution._id.toString(),
             role: 'ADMIN',
+            emailVerified: user.emailVerified,
           },
           config.JWT_ACCESS_SECRET
         );
@@ -199,6 +203,7 @@ export function createAuthController(config: EnvConfig) {
               status: institution.onboarding.status,
             },
           },
+          ...(!isProduction ? { debugVerificationToken: rawVerificationToken } : {}),
         });
       } catch (err) {
         if (useTransaction && session) {
@@ -274,6 +279,7 @@ export function createAuthController(config: EnvConfig) {
             institutionId: user.institutionId.toString(),
             role: user.role,
             departmentId: user.departmentId?.toString(),
+            emailVerified: user.emailVerified,
           },
           config.JWT_ACCESS_SECRET
         );
@@ -438,6 +444,7 @@ export function createAuthController(config: EnvConfig) {
             institutionId: user.institutionId.toString(),
             role: user.role,
             departmentId: user.departmentId?.toString(),
+            emailVerified: user.emailVerified,
           },
           config.JWT_ACCESS_SECRET
         );

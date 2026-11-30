@@ -490,8 +490,94 @@ describe('Multi-Class Export Endpoints (/api/exports/*)', () => {
         .expect(401);
 
       await request(app)
+        .get(`/api/exports/excel/master?timetableId=${timetableA._id}`)
+        .expect(401);
+
+      await request(app)
         .get(`/api/exports/json?timetableId=${timetableA._id}`)
         .expect(401);
+    });
+  });
+
+  describe('Excel (.xlsx) Exports & CSV Formula Injection Neutralization', () => {
+    it('generates and streams valid .xlsx master spreadsheet with headers and formatting', async () => {
+      const res = await request(app)
+        .get(`/api/v1/exports/excel/master?timetableId=${timetableA._id}`)
+        .set('Cookie', [`accessToken=${tokenAdminA}`])
+        .buffer(true)
+        .parse((response, callback) => {
+          const chunks: Buffer[] = [];
+          response.on('data', (c) => chunks.push(Buffer.from(c)));
+          response.on('end', () => callback(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+
+      expect(res.headers['content-type']).toBe(
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
+      expect(res.headers['content-disposition']).toContain('.xlsx');
+      expect(Buffer.isBuffer(res.body)).toBe(true);
+      expect(res.body.length).toBeGreaterThan(1000);
+      // Verify ZIP/OOXML magic bytes for .xlsx (PK\x03\x04)
+      expect(res.body[0]).toBe(0x50);
+      expect(res.body[1]).toBe(0x4b);
+      expect(res.body[2]).toBe(0x03);
+      expect(res.body[3]).toBe(0x04);
+    });
+
+    it('generates and streams valid .xlsx single-cohort spreadsheet', async () => {
+      const res = await request(app)
+        .get(`/api/v1/exports/excel/cohort/${cohortA1._id}?timetableId=${timetableA._id}`)
+        .set('Cookie', [`accessToken=${tokenAdminA}`])
+        .buffer(true)
+        .parse((response, callback) => {
+          const chunks: Buffer[] = [];
+          response.on('data', (c) => chunks.push(Buffer.from(c)));
+          response.on('end', () => callback(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+
+      expect(res.headers['content-type']).toBe(
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
+      expect(res.headers['content-disposition']).toContain(`${cohortA1.code}_2026-2027.xlsx`);
+      expect(Buffer.isBuffer(res.body)).toBe(true);
+      expect(res.body.length).toBeGreaterThan(1000);
+    });
+
+    it('neutralizes CSV formula injection characters (=, +, -, @) in cell values', async () => {
+      // Create a course with formula injection characters in name
+      const dangerousCourse = await Course.create({
+        institutionId: institutionA._id,
+        departmentId: cohortA1.departmentId,
+        code: 'CS999',
+        name: '=cmd|\' /C calc\'!A0',
+        type: 'THEORY',
+        lectureHours: 3,
+        tutorialHours: 0,
+        practicalHours: 0,
+        requiredVenueTypeId: venueLH101.venueTypeId,
+      });
+
+      timetableA.sessions.push({
+        courseId: dangerousCourse._id,
+        educatorId: educatorRao._id,
+        venueId: venueLH101._id,
+        cohortId: cohortA1._id,
+        day: 2,
+        slot: 1,
+        duration: 1,
+      });
+      await timetableA.save();
+
+      const res = await request(app)
+        .get(`/api/v1/exports/csv/master?timetableId=${timetableA._id}`)
+        .set('Cookie', [`accessToken=${tokenAdminA}`])
+        .expect(200);
+
+      const csvContent = res.text;
+      // Formula must be prepended with single-quote to prevent execution
+      expect(csvContent).toContain("\"'=cmd|' /C calc'!A0\"");
     });
   });
 });

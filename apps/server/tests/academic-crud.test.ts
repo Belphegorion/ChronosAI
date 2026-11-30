@@ -778,6 +778,44 @@ describe('Academic CRUD & Tenant Isolation (/api/*)', () => {
       expect(step2BadRes.status).toBe(422);
       expect(step2BadRes.body.title).toBe('Invalid Time Configuration');
     });
+
+    it('validates logo upload magic bytes and rejects XSS vectors in SVG', async () => {
+      // 1. Valid PNG with 89 50 4E 47 magic bytes
+      const validPngBase64 = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]).toString('base64');
+      const validRes = await request(app)
+        .patch('/api/v1/institution')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          logoUrl: `data:image/png;base64,${validPngBase64}`,
+        });
+      expect(validRes.status).toBe(200);
+      expect(validRes.body.logoUrl).toContain('data:image/png;base64,');
+
+      // 2. Corrupt PNG (fake text payload)
+      const corruptPngBase64 = Buffer.from('this is not a real png file').toString('base64');
+      const corruptRes = await request(app)
+        .patch('/api/v1/institution')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          logoUrl: `data:image/png;base64,${corruptPngBase64}`,
+        });
+      expect(corruptRes.status).toBe(400);
+      expect(corruptRes.body.title).toBe('Invalid Logo');
+      expect(corruptRes.body.detail).toContain('Corrupt or invalid PNG');
+
+      // 3. SVG with XSS script injection
+      const xssSvg = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert("xss")</script><circle cx="50" cy="50" r="40"/></svg>';
+      const xssSvgBase64 = Buffer.from(xssSvg).toString('base64');
+      const xssRes = await request(app)
+        .patch('/api/v1/institution')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          logoUrl: `data:image/svg+xml;base64,${xssSvgBase64}`,
+        });
+      expect(xssRes.status).toBe(400);
+      expect(xssRes.body.title).toBe('Invalid Logo');
+      expect(xssRes.body.detail).toContain('Security violation');
+    });
   });
 });
 

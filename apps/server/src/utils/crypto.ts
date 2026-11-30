@@ -71,28 +71,20 @@ export function setAuthCookies(
     httpOnly: true,
     secure: isProduction,
     sameSite: 'strict',
-    path: '/api/auth/refresh',
+    path: '/',
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
   });
 }
 
 export function clearAuthCookies(res: Response, isProduction: boolean = false): void {
-  res.clearCookie('accessToken', {
-    path: '/',
+  const common = {
     httpOnly: true,
-    sameSite: 'strict',
+    sameSite: 'strict' as const,
     secure: isProduction,
-  });
-  res.clearCookie('jwt', {
-    path: '/',
-    httpOnly: true,
-    sameSite: 'strict',
-    secure: isProduction,
-  });
-  res.clearCookie('refreshToken', {
-    path: '/api/auth/refresh',
-    httpOnly: true,
-    sameSite: 'strict',
-    secure: isProduction,
-  });
+  };
+  res.clearCookie('accessToken', { ...common, path: '/' });
+  res.clearCookie('jwt', { ...common, path: '/' });
+  res.clearCookie('refreshToken', { ...common, path: '/' });
+  res.clearCookie('refreshToken', { ...common, path: '/api/auth/refresh' });
+  res.clearCookie('refreshToken', { ...common, path: '/api/v1/auth/refresh' });
 }
