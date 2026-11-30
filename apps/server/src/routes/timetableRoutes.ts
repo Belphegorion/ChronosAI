@@ -17,6 +17,42 @@ export function createTimetableRouter(config: EnvConfig): Router {
     asyncHandler(controller.solve)
   );
 
+  // Asynchronous Solver Job Endpoints (registered BEFORE /:id wildcard)
+  router.post(
+    '/jobs',
+    auth,
+    requireRole('ADMIN', 'COORDINATOR', 'HOD'),
+    asyncHandler(controller.enqueueJob)
+  );
+
+  router.get(
+    '/jobs',
+    auth,
+    requireRole('ADMIN', 'COORDINATOR', 'HOD'),
+    asyncHandler(controller.listJobs)
+  );
+
+  router.get(
+    '/jobs/:jobId',
+    auth,
+    requireRole('ADMIN', 'COORDINATOR', 'HOD'),
+    asyncHandler(controller.getJobStatus)
+  );
+
+  router.get(
+    '/jobs/:jobId/stream',
+    auth,
+    requireRole('ADMIN', 'COORDINATOR', 'HOD'),
+    asyncHandler(controller.streamJob)
+  );
+
+  router.post(
+    '/jobs/:jobId/cancel',
+    auth,
+    requireRole('ADMIN', 'COORDINATOR', 'HOD'),
+    asyncHandler(controller.cancelJob)
+  );
+
   // GET /api/timetables - Lists all timetables for active tenant
   router.get(
     '/',

@@ -91,3 +91,19 @@ Key bottleneck diagnosis: timeouts at `realistic_college` and `large_stress` are
 | Realistic Incremental vs Full Re-Solve (15s cap) | Full re-solve baseline | `11,111.31 ms` (`4,466.09 ms` 1st) | `2,680.0` | N/A | `OPTIMAL` (Inc) | `2,187.51 ms` (`1,221.83 ms` 1st) | `2,780.0` | `0.0%` | N/A | **5.08x faster**, **187/190 (98.4%)** sessions retained |
 
 - Unit tests: `python -m unittest discover -s apps/solver/tests` -> **22/22 passed in 1.03s** (up from 15/15 in 12.31s).
+
+
+## Phase 2.2: Asynchronous Solve Job Queue, Idempotency, Result Caching, and SSE
+
+### Changes Applied (`apps/server/src/services/solverJobService.ts`, `timetableSolverAdapter.ts`, `solveRequestBuilder.ts`, `timetableController.ts`, `timetableRoutes.ts`, `apps/client/src/lib/api.ts`, `SolverExecutionModal.tsx`)
+- Offloaded timetable solves onto a bounded async job worker pool (`POST /api/timetables/jobs`, `GET /api/timetables/jobs`, `GET /api/timetables/jobs/:jobId`, `POST /api/timetables/jobs/:jobId/cancel`, `GET /api/timetables/jobs/:jobId/stream`, plus opt-in `async=true` / `Prefer: respond-async` on `/solve`).
+- Added idempotency deduplication (`idempotencyKey` / `Idempotency-Key` header) backed by the `SolverJob` unique partial index.
+- Added deterministic SHA-256 `inputHash` result caching against `GenerationRun` + active `Timetable` (verified hit returns `200 OK`, `cacheHit: true`, skipping solver execution; `bypassCache: true` forces fresh solve).
+- Added global (`SOLVER_MAX_CONCURRENT_JOBS`) and per-tenant (`SOLVER_MAX_TENANT_CONCURRENT`, `SOLVER_MAX_TENANT_QUEUED` returning HTTP `429`) concurrency limits, cooperative cancellation forwarding to Python `/jobs/:id/cancel`, startup recovery of interrupted `RUNNING`/`QUEUED` jobs (`recoverInterruptedSolverJobs`), and clean shutdown draining (`shutdownSolverJobs`).
+- Added warm-start and incremental fixed-session loading in `buildSolveRequest` when `parentTimetableId` is provided.
+- Updated frontend `triggerSolveApi` and `SolverExecutionModal` to enqueue idempotent async jobs, show live progress, and expose job cancellation while keeping existing contracts backward-compatible.
+
+### Verification
+- `apps/server/tests/solver-jobs.test.ts` (6 tests: async execution off request thread, double-click idempotency dedup, SHA-256 cache hit + bypass, cooperative cancellation, RFC 7807 MUS error persistence, RBAC + cross-tenant isolation + HTTP 429 queue cap, SSE streaming) -> **6/6 passed**.
+- `apps/server/tests/solver-integration.test.ts` -> **10/10 passed**.
+- `apps/client/tests/onboarding-wizard.test.tsx` & `workspace-rewire.test.tsx` -> **36/36 passed**.

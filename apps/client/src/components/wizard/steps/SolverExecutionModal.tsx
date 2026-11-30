@@ -11,7 +11,7 @@ import {
   Layers,
   X,
 } from 'lucide-react';
-import { triggerSolveApi, completeOnboardingApi, ApiError } from '../../../lib/api';
+import { triggerSolveApi, cancelSolveJobApi, completeOnboardingApi, ApiError } from '../../../lib/api';
 import { Button } from '@/components/ui/button';
 
 export type SolverStage = 'IDLE' | 'QUEUED' | 'SOLVING' | 'OPTIMAL_PROVEN' | 'INFEASIBLE' | 'ERROR';
@@ -49,6 +49,8 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
   } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isFinalizing, setIsFinalizing] = useState<boolean>(false);
+  const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  const [jobProgress, setJobProgress] = useState<number>(0);
 
   const startTimeRef = useRef<number>(Date.now());
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -60,6 +62,8 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
       setMetrics(null);
       setMusReport(null);
       setErrorMessage(null);
+      setActiveJobId(null);
+      setJobProgress(0);
       if (timerRef.current) clearInterval(timerRef.current);
       return;
     }
@@ -68,22 +72,33 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
     startTimeRef.current = Date.now();
     setStage('QUEUED');
     setElapsedMs(0);
+    setJobProgress(5);
+    setActiveJobId(null);
 
     timerRef.current = setInterval(() => {
       setElapsedMs(Date.now() - startTimeRef.current);
     }, 100);
 
-    // Transition to SOLVING after 400ms simulate queue dispatch
+    // Transition to SOLVING after short queue dispatch
     const queueTimeout = setTimeout(async () => {
       setStage('SOLVING');
       try {
-        const response = await triggerSolveApi({
-          academicYear,
-          term,
-          softConstraintWeights: softWeights,
-        });
+        const response = await triggerSolveApi(
+          {
+            academicYear,
+            term,
+            softConstraintWeights: softWeights,
+          },
+          (job) => {
+            setActiveJobId(job.jobId);
+            setJobProgress(job.progress || 15);
+            if (job.status === 'QUEUED') setStage('QUEUED');
+            else if (job.status === 'RUNNING') setStage('SOLVING');
+          }
+        );
 
         if (timerRef.current) clearInterval(timerRef.current);
+        setJobProgress(100);
         setStage('OPTIMAL_PROVEN');
         setMetrics(response.solverMetrics);
       } catch (err: any) {
@@ -266,11 +281,31 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
 
         {/* Active Stage Body */}
         {(stage === 'QUEUED' || stage === 'SOLVING') && (
-          <div className="py-8 flex flex-col items-center justify-center space-y-3 text-center">
+          <div className="py-6 flex flex-col items-center justify-center space-y-3 text-center">
             <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
             <p className="text-xs font-medium text-secondary">
               Evaluating SAT assumptions, venue capacities, and educator gap objectives...
             </p>
+            <div className="w-full max-w-xs h-1.5 rounded-full bg-elevated overflow-hidden">
+              <div
+                className="h-full bg-primary transition-all duration-300"
+                style={{ width: `${Math.max(5, Math.min(100, jobProgress))}%` }}
+              />
+            </div>
+            {activeJobId && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  void cancelSolveJobApi(activeJobId).catch(() => undefined);
+                  onClose();
+                }}
+                className="text-xs"
+              >
+                Cancel Solve Job
+              </Button>
+            )}
           </div>
         )}
 

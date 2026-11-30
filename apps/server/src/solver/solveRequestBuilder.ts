@@ -15,6 +15,7 @@ import {
   CourseOffering,
   ElectiveBasket,
   DynamicHODRule,
+  TimetableSlot,
 } from '../models/index.js';
 
 import { TenantContext } from '../tenancy/tenantContext.js';
@@ -26,6 +27,11 @@ export interface BuildSolveRequestOptions {
   timeLimitSeconds?: number;
   searchWorkers?: number;
   randomSeed?: number;
+  relativeGapLimit?: number;
+  incrementalMode?: boolean;
+  stabilityWeight?: number;
+  parentTimetableId?: string;
+  fixedOfferingIds?: string[];
   softConstraintWeights?: {
     minimizeEducatorGaps?: number;
     balanceDailyLoad?: number;
@@ -156,6 +162,55 @@ export async function buildSolveRequest(
     weight: r.weight ?? 100,
   }));
 
+  // Optional warm-start and incremental fixed sessions from a parent timetable
+  let warmStartSessions: SolveRequestPayload['warmStartSessions'];
+  let fixedSessions: SolveRequestPayload['fixedSessions'];
+  if (options.parentTimetableId && Types.ObjectId.isValid(options.parentTimetableId)) {
+    const activeOfferingIds = new Set(offerings.map((o) => o.id));
+    const activeVenueIds = new Set(venues.map((v) => v.id));
+    const activeDays = new Set<number>(timeConfig.days || [1, 2, 3, 4, 5]);
+    const maxSlots = Number(timeConfig.slotsPerDay) || 7;
+
+    const parentSlots = await TimetableSlot.find({
+      timetableId: new Types.ObjectId(options.parentTimetableId),
+      status: { $ne: 'CANCELLED' },
+    })
+      .select({
+        courseOfferingId: 1,
+        venueId: 1,
+        dayOfWeek: 1,
+        startSlotIndex: 1,
+        durationSlots: 1,
+      })
+      .lean();
+
+    const mappedHints = parentSlots
+      .map((s: any) => ({
+        courseOfferingId: s.courseOfferingId ? String(s.courseOfferingId) : '',
+        venueId: s.venueId ? String(s.venueId) : undefined,
+        dayOfWeek: Number(s.dayOfWeek),
+        startSlotIndex: Number(s.startSlotIndex),
+        durationSlots: Number(s.durationSlots || 1),
+      }))
+      .filter(
+        (h) =>
+          h.courseOfferingId &&
+          activeOfferingIds.has(h.courseOfferingId) &&
+          (!h.venueId || activeVenueIds.has(h.venueId)) &&
+          activeDays.has(h.dayOfWeek) &&
+          h.startSlotIndex >= 0 &&
+          h.startSlotIndex + (h.durationSlots || 1) <= maxSlots
+      );
+
+    if (mappedHints.length > 0) {
+      warmStartSessions = mappedHints;
+      if (options.incrementalMode && options.fixedOfferingIds && options.fixedOfferingIds.length > 0) {
+        const fixSet = new Set(options.fixedOfferingIds);
+        fixedSessions = mappedHints.filter((h) => fixSet.has(h.courseOfferingId));
+      }
+    }
+  }
+
   const payload: SolveRequestPayload = {
     institutionId,
     timetableId,
@@ -182,7 +237,12 @@ export async function buildSolveRequest(
       timeLimitSeconds: options.timeLimitSeconds ?? 30,
       searchWorkers: options.searchWorkers ?? 4,
       randomSeed: options.randomSeed ?? 42,
+      ...(options.relativeGapLimit !== undefined ? { relativeGapLimit: options.relativeGapLimit } : {}),
+      ...(options.incrementalMode !== undefined ? { incrementalMode: options.incrementalMode } : {}),
+      ...(options.stabilityWeight !== undefined ? { stabilityWeight: options.stabilityWeight } : {}),
     },
+    ...(warmStartSessions ? { warmStartSessions } : {}),
+    ...(fixedSessions && fixedSessions.length > 0 ? { fixedSessions } : {}),
   };
 
     // Validate output strictly against schema

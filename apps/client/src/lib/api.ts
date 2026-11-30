@@ -445,26 +445,166 @@ export async function importCSVApi(
   return data;
 }
 
-// Solver Trigger
-export async function triggerSolveApi(options?: {
+// Solver Trigger & Async Job Queue
+export interface SolveJobState {
+  jobId: string;
+  status: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED' | 'TIMED_OUT';
+  progress: number;
+  phase: string;
+  cacheHit?: boolean;
+  deduplicated?: boolean;
+  timetableId?: string;
+  generationRunId?: string;
+  timetable?: any;
+  error?: {
+    type?: string;
+    title?: string;
+    status?: number;
+    detail?: string;
+    musExplanation?: string;
+    conflictingRuleIds?: string[];
+  };
+}
+
+export async function enqueueSolveJobApi(options?: {
   academicYear?: string;
   term?: string;
   timeLimitSeconds?: number;
+  searchWorkers?: number;
+  randomSeed?: number;
+  relativeGapLimit?: number;
+  incrementalMode?: boolean;
+  stabilityWeight?: number;
+  parentTimetableId?: string;
+  fixedOfferingIds?: string[];
   softConstraintWeights?: Record<string, number>;
+  idempotencyKey?: string;
+  bypassCache?: boolean;
 }) {
-  return request<{
-    message: string;
-    timetable: any;
-    solverMetrics: {
-      status: string;
-      solveTimeMs: number;
-      objectiveValue: number;
-      gapPercent: number;
-    };
-  }>('/api/timetables/solve', {
+  return request<SolveJobState>('/api/timetables/jobs', {
     method: 'POST',
     body: JSON.stringify(options || {}),
   });
+}
+
+export async function getSolveJobApi(jobId: string) {
+  return request<SolveJobState>(`/api/timetables/jobs/${encodeURIComponent(jobId)}`);
+}
+
+export async function cancelSolveJobApi(jobId: string) {
+  return request<SolveJobState>(`/api/timetables/jobs/${encodeURIComponent(jobId)}/cancel`, {
+    method: 'POST',
+  });
+}
+
+export async function listSolveJobsApi(limit = 20) {
+  return request<SolveJobState[]>(`/api/timetables/jobs?limit=${limit}`);
+}
+
+export async function triggerSolveApi(
+  options?: {
+    academicYear?: string;
+    term?: string;
+    timeLimitSeconds?: number;
+    searchWorkers?: number;
+    randomSeed?: number;
+    incrementalMode?: boolean;
+    parentTimetableId?: string;
+    fixedOfferingIds?: string[];
+    softConstraintWeights?: Record<string, number>;
+    idempotencyKey?: string;
+    bypassCache?: boolean;
+  },
+  onProgress?: (state: SolveJobState) => void
+) {
+  const idempotencyKey =
+    options?.idempotencyKey ||
+    (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `solve-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
+
+  try {
+    let job = await enqueueSolveJobApi({
+      ...(options || {}),
+      idempotencyKey,
+    });
+    onProgress?.(job);
+
+    const maxWaitMs = ((options?.timeLimitSeconds ?? 30) + 35) * 1000;
+    const startMs = Date.now();
+
+    while (job.status === 'QUEUED' || job.status === 'RUNNING') {
+      if (Date.now() - startMs > maxWaitMs) {
+        await cancelSolveJobApi(job.jobId).catch(() => undefined);
+        throw new ApiError({
+          type: 'https://chronosai.internal/errors/solver-timeout',
+          title: 'Solver Gateway Timeout',
+          status: 504,
+          detail: 'Solver job polling timed out.',
+        });
+      }
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      job = await getSolveJobApi(job.jobId);
+      onProgress?.(job);
+    }
+
+    if (job.status === 'SUCCEEDED') {
+      const timetable =
+        job.timetable ||
+        (job.timetableId ? await fetchTimetableById(job.timetableId) : null);
+      return {
+        message: job.cacheHit
+          ? 'Timetable retrieved instantly from deterministic solver cache'
+          : 'Timetable solved and draft saved successfully',
+        timetable,
+        jobId: job.jobId,
+        cacheHit: job.cacheHit,
+        solverMetrics: timetable?.metrics || {
+          status: 'FEASIBLE',
+          solveTimeMs: 0,
+          objectiveValue: 0,
+          gapPercent: 0,
+        },
+      };
+    }
+
+    if (job.status === 'CANCELLED') {
+      throw new ApiError({
+        type: 'https://chronosai.internal/errors/job-cancelled',
+        title: 'Solver Job Cancelled',
+        status: 499,
+        detail: job.error?.detail || 'Solver job was cancelled.',
+      });
+    }
+
+    const errStatus = job.error?.status || (job.status === 'TIMED_OUT' ? 504 : 500);
+    throw new ApiError({
+      type: job.error?.type || 'https://chronosai.internal/errors/solver-failed',
+      title: job.error?.title || 'Solver Job Failed',
+      status: errStatus,
+      detail: job.error?.musExplanation || job.error?.detail || 'Solver execution failed.',
+      musExplanation: job.error?.musExplanation,
+      conflictingRuleIds: job.error?.conflictingRuleIds,
+    });
+  } catch (err: any) {
+    // Graceful fallback only if remote gateway does not yet mount /jobs (HTTP 404/405)
+    if (err instanceof ApiError && (err.status === 404 || err.status === 405)) {
+      return request<{
+        message: string;
+        timetable: any;
+        solverMetrics: {
+          status: string;
+          solveTimeMs: number;
+          objectiveValue: number;
+          gapPercent: number;
+        };
+      }>('/api/timetables/solve', {
+        method: 'POST',
+        body: JSON.stringify(options || {}),
+      });
+    }
+    throw err;
+  }
 }
 
 // Institution Endpoints

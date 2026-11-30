@@ -205,6 +205,30 @@ export async function solveAndPersistTimetable(
     throw err;
   }
 
+  return persistSolveResult(payload, result, options);
+}
+
+/**
+ * Persists a completed SolveResult into Timetable, TimetableSlot, and GenerationRun records,
+ * throwing typed domain errors if INFEASIBLE or TIMEOUT/FAILED.
+ */
+export async function persistSolveResult(
+  payload: SolveRequestPayload,
+  result: SolveResult,
+  options: SolvePersistOptions = {}
+): Promise<{ timetable: ITimetableDocument; result: SolveResult; generationRunId: string }> {
+  const inputHash = computeSolvePayloadHash(payload);
+  const entityCountsSnapshot = buildEntityCountsSnapshot(payload);
+  const solverParams = {
+    timeLimitSeconds: payload.solveOptions?.timeLimitSeconds,
+    searchWorkers: payload.solveOptions?.searchWorkers,
+    randomSeed: payload.solveOptions?.randomSeed,
+    relativeGapLimit: (payload.solveOptions as any)?.relativeGapLimit,
+    softConstraintWeights: payload.softConstraintWeights as Record<string, number> | undefined,
+    warmStartTimetableId: options.parentTimetableId,
+    incrementalMode: Boolean((payload as any).fixedSessions?.length),
+  };
+
   if (result.status === 'INFEASIBLE') {
     const explanation =
       result.musExplanation ||
@@ -245,10 +269,12 @@ export async function solveAndPersistTimetable(
     throw new SolverInfeasibleError(explanation, conflictingIds);
   }
 
-  if (result.status === 'TIMEOUT') {
-    const timeoutMsg =
+  if (result.status !== 'OPTIMAL' && result.status !== 'FEASIBLE') {
+    const errMsg =
       result.musExplanation ||
-      'Solver reached the configured time limit without finding a feasible timetable.';
+      (result.status === 'TIMEOUT'
+        ? 'Solver reached the configured time limit without finding a feasible timetable.'
+        : `Solver exited with status ${result.status} without finding a feasible timetable.`);
     await TenantContext.run(payload.institutionId, async () => {
       await GenerationRun.create({
         institutionId: new Types.ObjectId(payload.institutionId),
@@ -264,20 +290,23 @@ export async function solveAndPersistTimetable(
         academicYear: payload.academicYear,
         term: payload.term,
         inputHash,
-        status: 'TIMEOUT',
+        status: (result.status === 'TIMEOUT' ? 'TIMEOUT' : 'FAILED') as GenerationRunStatus,
         timeConfigSnapshot: payload.timeConfig,
         constraintsSnapshot: payload.hodRules || [],
         entityCountsSnapshot,
         solverParams,
         metrics: {
           solveTimeMs: result.solveTimeMs,
-          musExplanation: timeoutMsg,
+          musExplanation: errMsg,
         },
         cacheHit: Boolean(options.cacheHit),
         completedAt: new Date(),
       });
     }).catch(() => undefined);
-    throw new SolverTimeoutError(timeoutMsg);
+    if (result.status === 'TIMEOUT') {
+      throw new SolverTimeoutError(errMsg);
+    }
+    throw new SolverConnectionError(errMsg);
   }
 
   // Create offering lookup to ensure courseId and elective status are mapped cleanly

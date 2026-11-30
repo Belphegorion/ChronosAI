@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import { validateEnv } from '@chronosai/shared-types';
 import { createApp } from './app.js';
 import { connectDatabase, disconnectDatabase } from './db/connection.js';
+import { recoverInterruptedSolverJobs, shutdownSolverJobs } from './services/solverJobService.js';
 
 // Load .env from the working directory, then fill missing values from the monorepo root.
 dotenv.config();
@@ -17,6 +18,11 @@ const config = validateEnv(process.env);
 await connectDatabase(config.MONGODB_URI, config);
 console.log(`[ChronosAI Database] Connected to MongoDB at ${config.MONGODB_URI.replace(/\/\/[^@]+@/, '//***@')}`);
 
+const recoveredCount = await recoverInterruptedSolverJobs();
+if (recoveredCount > 0) {
+  console.log(`[ChronosAI SolverQueue] Marked ${recoveredCount} interrupted solver job(s) from previous instance`);
+}
+
 const app = createApp(config);
 
 const server = app.listen(config.PORT, () => {
@@ -24,10 +30,21 @@ const server = app.listen(config.PORT, () => {
   console.log(`[ChronosAI Gateway] Health check available at http://localhost:${config.PORT}/health`);
 });
 
+let shuttingDown = false;
 const shutdown = async () => {
-  console.log('[ChronosAI Gateway] Shutdown signal received: closing connections');
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log('[ChronosAI Gateway] Shutdown signal received: draining active requests and jobs');
+  const forceExitTimer = setTimeout(() => {
+    console.error('[ChronosAI Gateway] Force exiting after shutdown timeout');
+    process.exit(1);
+  }, 10_000);
+  forceExitTimer.unref?.();
+
+  await shutdownSolverJobs();
   server.close(async () => {
     await disconnectDatabase();
+    clearTimeout(forceExitTimer);
     console.log('[ChronosAI Gateway] HTTP server and MongoDB connection closed');
     process.exit(0);
   });

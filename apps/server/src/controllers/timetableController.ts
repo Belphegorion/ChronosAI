@@ -25,6 +25,14 @@ import {
   SolverConnectionError,
   SolverTimeoutError,
 } from '../solver/timetableSolverAdapter.js';
+import {
+  enqueueSolveJob,
+  getSolveJobById,
+  listSolveJobs,
+  cancelSolveJob,
+  subscribeSolveJobEvents,
+  JobQueueLimitError,
+} from '../services/solverJobService.js';
 import { recordAuditLog } from '../utils/auditLogger.js';
 
 async function syncSlotsForTimetable(timetable: any) {
@@ -116,8 +124,76 @@ export function createTimetableController(config: EnvConfig) {
         term,
         timeLimitSeconds,
         searchWorkers,
+        randomSeed,
+        relativeGapLimit,
+        incrementalMode,
+        stabilityWeight,
+        parentTimetableId,
+        fixedOfferingIds,
         softConstraintWeights,
+        async: asyncFlag,
+        idempotencyKey,
+        bypassCache,
       } = req.body || {};
+
+      // Support opt-in asynchronous execution via POST /solve?async=true or Prefer: respond-async
+      const preferHeader = String(req.headers.prefer || '').toLowerCase();
+      if (asyncFlag === true || req.query.async === 'true' || preferHeader.includes('respond-async')) {
+        try {
+          const headerKey = req.headers['idempotency-key'];
+          const effectiveKey =
+            typeof idempotencyKey === 'string' && idempotencyKey.trim()
+              ? idempotencyKey.trim()
+              : typeof headerKey === 'string' && headerKey.trim()
+              ? headerKey.trim()
+              : undefined;
+
+          const { job, deduplicated, cacheHit } = await enqueueSolveJob({
+            institutionId,
+            userId: req.user?.userId,
+            academicYear,
+            term,
+            timeLimitSeconds: timeLimitSeconds ? Number(timeLimitSeconds) : undefined,
+            searchWorkers: searchWorkers ? Number(searchWorkers) : undefined,
+            randomSeed: randomSeed !== undefined ? Number(randomSeed) : undefined,
+            relativeGapLimit: relativeGapLimit !== undefined ? Number(relativeGapLimit) : undefined,
+            incrementalMode: Boolean(incrementalMode),
+            stabilityWeight: stabilityWeight !== undefined ? Number(stabilityWeight) : undefined,
+            parentTimetableId,
+            fixedOfferingIds: Array.isArray(fixedOfferingIds) ? fixedOfferingIds : undefined,
+            softConstraintWeights,
+            idempotencyKey: effectiveKey,
+            bypassCache: Boolean(bypassCache),
+            solverUrl: config.SOLVER_URL,
+            ipAddress: req.ip,
+            userAgent: req.get('user-agent'),
+          });
+
+          const statusCode = job.status === 'SUCCEEDED' ? 200 : 202;
+          return res.status(statusCode).json({
+            jobId: job.jobId,
+            status: job.status,
+            progress: job.progress,
+            phase: job.phase,
+            cacheHit,
+            deduplicated,
+            timetableId: job.timetableId ? String(job.timetableId) : undefined,
+            generationRunId: job.generationRunId ? String(job.generationRunId) : undefined,
+            error: job.error,
+          });
+        } catch (err: any) {
+          if (err instanceof JobQueueLimitError) {
+            return res.status(429).json({
+              type: 'https://chronosai.internal/errors/queue-limit',
+              title: 'Solver Queue Capacity Reached',
+              status: 429,
+              detail: err.message,
+              instance: req.originalUrl,
+            });
+          }
+          throw err;
+        }
+      }
 
       try {
         const payload = await buildSolveRequest(institutionId, {
@@ -125,13 +201,19 @@ export function createTimetableController(config: EnvConfig) {
           term,
           timeLimitSeconds: timeLimitSeconds ? Number(timeLimitSeconds) : undefined,
           searchWorkers: searchWorkers ? Number(searchWorkers) : undefined,
+          randomSeed: randomSeed !== undefined ? Number(randomSeed) : undefined,
+          relativeGapLimit: relativeGapLimit !== undefined ? Number(relativeGapLimit) : undefined,
+          incrementalMode: Boolean(incrementalMode),
+          stabilityWeight: stabilityWeight !== undefined ? Number(stabilityWeight) : undefined,
+          parentTimetableId,
+          fixedOfferingIds: Array.isArray(fixedOfferingIds) ? fixedOfferingIds : undefined,
           softConstraintWeights,
         });
 
         const { timetable, result, generationRunId } = await solveAndPersistTimetable(
           payload,
           config.SOLVER_URL,
-          { triggeredBy: req.user?.userId }
+          { triggeredBy: req.user?.userId, parentTimetableId }
         );
         const populatedTimetable = await populateTimetableDoc(timetable);
 
@@ -191,6 +273,317 @@ export function createTimetableController(config: EnvConfig) {
 
         throw err;
       }
+    },
+
+    /**
+     * POST /api/timetables/jobs
+     * Enqueues a background timetable optimization job with idempotency, result caching,
+     * and bounded concurrency.
+     */
+    enqueueJob: async (req: Request, res: Response) => {
+      const institutionId = req.user?.institutionId || TenantContext.getTenantId();
+      if (!institutionId) {
+        return res.status(400).json({
+          type: 'https://chronosai.internal/errors/missing-tenant',
+          title: 'Tenant Context Missing',
+          status: 400,
+          detail: 'No institution context found in request.',
+          instance: req.originalUrl,
+        });
+      }
+
+      const {
+        academicYear,
+        term,
+        timeLimitSeconds,
+        searchWorkers,
+        randomSeed,
+        relativeGapLimit,
+        incrementalMode,
+        stabilityWeight,
+        parentTimetableId,
+        fixedOfferingIds,
+        softConstraintWeights,
+        idempotencyKey,
+        bypassCache,
+      } = req.body || {};
+
+      const headerKey = req.headers['idempotency-key'];
+      const effectiveKey =
+        typeof idempotencyKey === 'string' && idempotencyKey.trim()
+          ? idempotencyKey.trim()
+          : typeof headerKey === 'string' && headerKey.trim()
+          ? headerKey.trim()
+          : undefined;
+
+      try {
+        const { job, deduplicated, cacheHit } = await enqueueSolveJob({
+          institutionId,
+          userId: req.user?.userId,
+          academicYear,
+          term,
+          timeLimitSeconds: timeLimitSeconds ? Number(timeLimitSeconds) : undefined,
+          searchWorkers: searchWorkers ? Number(searchWorkers) : undefined,
+          randomSeed: randomSeed !== undefined ? Number(randomSeed) : undefined,
+          relativeGapLimit: relativeGapLimit !== undefined ? Number(relativeGapLimit) : undefined,
+          incrementalMode: Boolean(incrementalMode),
+          stabilityWeight: stabilityWeight !== undefined ? Number(stabilityWeight) : undefined,
+          parentTimetableId,
+          fixedOfferingIds: Array.isArray(fixedOfferingIds) ? fixedOfferingIds : undefined,
+          softConstraintWeights,
+          idempotencyKey: effectiveKey,
+          bypassCache: Boolean(bypassCache),
+          solverUrl: config.SOLVER_URL,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        });
+
+        let populatedTimetable: any = undefined;
+        if (job.status === 'SUCCEEDED' && job.timetableId) {
+          const ttDoc = await Timetable.findById(job.timetableId);
+          if (ttDoc) {
+            populatedTimetable = await populateTimetableDoc(ttDoc);
+          }
+        }
+
+        const httpStatus = job.status === 'SUCCEEDED' ? 200 : 202;
+        return res.status(httpStatus).json({
+          jobId: job.jobId,
+          status: job.status,
+          progress: job.progress,
+          phase: job.phase,
+          cacheHit,
+          deduplicated,
+          idempotencyKey: job.idempotencyKey,
+          inputHash: job.inputHash,
+          timetableId: job.timetableId ? String(job.timetableId) : undefined,
+          generationRunId: job.generationRunId ? String(job.generationRunId) : undefined,
+          timetable: populatedTimetable,
+          error: job.error,
+          createdAt: job.createdAt,
+          completedAt: job.completedAt,
+        });
+      } catch (err: any) {
+        if (err instanceof JobQueueLimitError) {
+          return res.status(429).json({
+            type: 'https://chronosai.internal/errors/queue-limit',
+            title: 'Solver Queue Capacity Reached',
+            status: 429,
+            detail: err.message,
+            instance: req.originalUrl,
+          });
+        }
+        throw err;
+      }
+    },
+
+    /**
+     * GET /api/timetables/jobs
+     */
+    listJobs: async (req: Request, res: Response) => {
+      const institutionId = req.user?.institutionId || TenantContext.getTenantId();
+      if (!institutionId) {
+        return res.status(400).json({
+          type: 'https://chronosai.internal/errors/missing-tenant',
+          title: 'Tenant Context Missing',
+          status: 400,
+          detail: 'No institution context found in request.',
+          instance: req.originalUrl,
+        });
+      }
+      const limit = Math.min(100, Math.max(1, Number(req.query.limit || 20)));
+      const jobs = await listSolveJobs(institutionId, limit);
+      return res.status(200).json(
+        jobs.map((j) => ({
+          jobId: j.jobId,
+          status: j.status,
+          progress: j.progress,
+          phase: j.phase,
+          cacheHit: j.cacheHit,
+          idempotencyKey: j.idempotencyKey,
+          academicYear: j.academicYear,
+          term: j.term,
+          timetableId: j.timetableId ? String(j.timetableId) : undefined,
+          generationRunId: j.generationRunId ? String(j.generationRunId) : undefined,
+          error: j.error,
+          createdAt: j.createdAt,
+          startedAt: j.startedAt,
+          completedAt: j.completedAt,
+        }))
+      );
+    },
+
+    /**
+     * GET /api/timetables/jobs/:jobId
+     */
+    getJobStatus: async (req: Request, res: Response) => {
+      const institutionId = req.user?.institutionId || TenantContext.getTenantId();
+      if (!institutionId) {
+        return res.status(400).json({
+          type: 'https://chronosai.internal/errors/missing-tenant',
+          title: 'Tenant Context Missing',
+          status: 400,
+          detail: 'No institution context found in request.',
+          instance: req.originalUrl,
+        });
+      }
+      const jobId = Array.isArray(req.params.jobId) ? req.params.jobId[0] : req.params.jobId;
+      const job = await getSolveJobById(institutionId, jobId);
+      if (!job) {
+        return res.status(404).json({
+          type: 'https://chronosai.internal/errors/not-found',
+          title: 'Solver Job Not Found',
+          status: 404,
+          detail: `Solver job '${jobId}' does not exist for this institution.`,
+          instance: req.originalUrl,
+        });
+      }
+
+      let populatedTimetable: any = undefined;
+      if (job.status === 'SUCCEEDED' && job.timetableId && req.query.includeTimetable !== 'false') {
+        const ttDoc = await Timetable.findById(job.timetableId);
+        if (ttDoc) {
+          populatedTimetable = await populateTimetableDoc(ttDoc);
+        }
+      }
+
+      return res.status(200).json({
+        jobId: job.jobId,
+        status: job.status,
+        progress: job.progress,
+        phase: job.phase,
+        cacheHit: job.cacheHit,
+        idempotencyKey: job.idempotencyKey,
+        inputHash: job.inputHash,
+        academicYear: job.academicYear,
+        term: job.term,
+        solverParams: job.solverParams,
+        timetableId: job.timetableId ? String(job.timetableId) : undefined,
+        generationRunId: job.generationRunId ? String(job.generationRunId) : undefined,
+        timetable: populatedTimetable,
+        error: job.error,
+        createdAt: job.createdAt,
+        startedAt: job.startedAt,
+        completedAt: job.completedAt,
+      });
+    },
+
+    /**
+     * POST /api/timetables/jobs/:jobId/cancel
+     */
+    cancelJob: async (req: Request, res: Response) => {
+      const institutionId = req.user?.institutionId || TenantContext.getTenantId();
+      if (!institutionId) {
+        return res.status(400).json({
+          type: 'https://chronosai.internal/errors/missing-tenant',
+          title: 'Tenant Context Missing',
+          status: 400,
+          detail: 'No institution context found in request.',
+          instance: req.originalUrl,
+        });
+      }
+      const jobId = Array.isArray(req.params.jobId) ? req.params.jobId[0] : req.params.jobId;
+      const job = await cancelSolveJob(institutionId, jobId, config.SOLVER_URL);
+      if (!job) {
+        return res.status(404).json({
+          type: 'https://chronosai.internal/errors/not-found',
+          title: 'Solver Job Not Found',
+          status: 404,
+          detail: `Solver job '${jobId}' does not exist for this institution.`,
+          instance: req.originalUrl,
+        });
+      }
+
+      return res.status(200).json({
+        jobId: job.jobId,
+        status: job.status,
+        progress: job.progress,
+        phase: job.phase,
+        completedAt: job.completedAt,
+        error: job.error,
+      });
+    },
+
+    /**
+     * GET /api/timetables/jobs/:jobId/stream
+     * Server-Sent Events (SSE) progress feed for an asynchronous solver job.
+     */
+    streamJob: async (req: Request, res: Response) => {
+      const institutionId = req.user?.institutionId || TenantContext.getTenantId();
+      if (!institutionId) {
+        return res.status(400).json({
+          type: 'https://chronosai.internal/errors/missing-tenant',
+          title: 'Tenant Context Missing',
+          status: 400,
+          detail: 'No institution context found in request.',
+          instance: req.originalUrl,
+        });
+      }
+
+      const jobId = Array.isArray(req.params.jobId) ? req.params.jobId[0] : req.params.jobId;
+      const initialJob = await getSolveJobById(institutionId, jobId);
+      if (!initialJob) {
+        return res.status(404).json({
+          type: 'https://chronosai.internal/errors/not-found',
+          title: 'Solver Job Not Found',
+          status: 404,
+          detail: `Solver job '${jobId}' does not exist for this institution.`,
+          instance: req.originalUrl,
+        });
+      }
+
+      res.status(200);
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.flushHeaders?.();
+
+      const writeEvent = (eventName: string, payload: unknown) => {
+        res.write(`event: ${eventName}\n`);
+        res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      };
+
+      writeEvent('status', {
+        jobId: initialJob.jobId,
+        status: initialJob.status,
+        progress: initialJob.progress,
+        phase: initialJob.phase,
+        cacheHit: initialJob.cacheHit,
+        timetableId: initialJob.timetableId ? String(initialJob.timetableId) : undefined,
+        generationRunId: initialJob.generationRunId ? String(initialJob.generationRunId) : undefined,
+        error: initialJob.error,
+      });
+
+      if (['SUCCEEDED', 'FAILED', 'CANCELLED', 'TIMED_OUT'].includes(initialJob.status)) {
+        res.end();
+        return;
+      }
+
+      let closed = false;
+      const heartbeat = setInterval(() => {
+        if (!closed) {
+          res.write(': keepalive\n\n');
+        }
+      }, 15_000);
+      heartbeat.unref?.();
+
+      const unsubscribe = subscribeSolveJobEvents(jobId, (evt) => {
+        if (closed) return;
+        writeEvent('status', evt);
+        if (['SUCCEEDED', 'FAILED', 'CANCELLED', 'TIMED_OUT'].includes(evt.status)) {
+          cleanup();
+          res.end();
+        }
+      });
+
+      const cleanup = () => {
+        if (closed) return;
+        closed = true;
+        clearInterval(heartbeat);
+        unsubscribe();
+      };
+
+      req.on('close', cleanup);
     },
 
     /**
