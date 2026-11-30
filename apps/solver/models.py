@@ -140,8 +140,40 @@ class SoftWeights(BaseModel):
 
 class SolveOptions(BaseModel):
     timeLimitSeconds: int = Field(default=30, ge=1)
-    searchWorkers: Optional[int] = 4
+    searchWorkers: Optional[int] = Field(default=4, ge=1, le=32)
     randomSeed: Optional[int] = 42
+    relativeGapLimit: Optional[float] = Field(default=0.0, ge=0.0, le=1.0)
+    logSearchProgress: Optional[bool] = False
+    maxMemoryMb: Optional[int] = Field(default=1536, ge=128, le=16384)
+    incrementalMode: Optional[bool] = False
+    stabilityWeight: Optional[float] = Field(default=20.0, ge=0.0)
+
+
+class HintSession(BaseModel):
+    courseOfferingId: str
+    venueId: Optional[str] = None
+    dayOfWeek: Optional[int] = None
+    day: Optional[int] = None
+    startSlotIndex: Optional[int] = None
+    slot: Optional[int] = None
+    durationSlots: Optional[int] = None
+    duration: Optional[int] = None
+
+    @model_validator(mode="after")
+    def unify_coords(self):
+        if self.dayOfWeek is None and self.day is not None:
+            self.dayOfWeek = self.day
+        elif self.day is None and self.dayOfWeek is not None:
+            self.day = self.dayOfWeek
+        if self.startSlotIndex is None and self.slot is not None:
+            self.startSlotIndex = self.slot
+        elif self.slot is None and self.startSlotIndex is not None:
+            self.slot = self.startSlotIndex
+        if self.durationSlots is None and self.duration is not None:
+            self.durationSlots = self.duration
+        elif self.duration is None and self.durationSlots is not None:
+            self.duration = self.durationSlots
+        return self
 
 
 class SolveRequestPayload(BaseModel):
@@ -164,6 +196,8 @@ class SolveRequestPayload(BaseModel):
     softConstraintWeights: Optional[Dict[str, Any]] = None
     solveOptions: Optional[SolveOptions] = None
     timeLimitSeconds: Optional[int] = None
+    warmStartSessions: Optional[List[HintSession]] = Field(default_factory=list)
+    fixedSessions: Optional[List[HintSession]] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def unify_rules_and_options(self):
@@ -216,12 +250,19 @@ class SolveResultSession(BaseModel):
 class SolverMetrics(BaseModel):
     status: str
     solveTimeMs: float
+    firstSolutionTimeMs: Optional[float] = None
     objectiveValue: float = 0.0
     gapPercent: float = 0.0
+    bestBound: Optional[float] = None
+    buildTimeMs: Optional[float] = None
+    numVariables: Optional[int] = None
+    numConstraints: Optional[int] = None
+    retainedFromWarmStart: Optional[int] = None
+    peakMemoryMb: Optional[float] = None
 
 
 class SolveResult(BaseModel):
-    status: str  # "OPTIMAL" | "FEASIBLE" | "INFEASIBLE" | "TIMEOUT"
+    status: str  # "OPTIMAL" | "FEASIBLE" | "INFEASIBLE" | "TIMEOUT" | "UNKNOWN" | "MODEL_INVALID" | "CANCELLED"
     solveTimeMs: float
     objectiveValue: float = 0.0
     gapPercent: float = 0.0
@@ -230,3 +271,16 @@ class SolveResult(BaseModel):
     musExplanation: Optional[str] = None
     conflictingRuleIds: Optional[List[str]] = None
     musCoreRuleIds: Optional[List[str]] = None
+    diagnostics: Optional[Dict[str, Any]] = None
+
+
+class SolveJobStatusResponse(BaseModel):
+    jobId: str
+    status: str  # "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED" | "TIMED_OUT"
+    progress: int = 0
+    phase: str = "queued"
+    createdAt: float
+    startedAt: Optional[float] = None
+    completedAt: Optional[float] = None
+    result: Optional[SolveResult] = None
+    error: Optional[str] = None

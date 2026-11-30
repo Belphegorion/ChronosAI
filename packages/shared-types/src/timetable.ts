@@ -74,12 +74,22 @@ export type Session = z.infer<typeof SessionSchema>;
 export const TimetableStatusSchema = z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']);
 export type TimetableStatus = z.infer<typeof TimetableStatusSchema>;
 
-export const SolverStatusSchema = z.enum(['OPTIMAL', 'FEASIBLE', 'INFEASIBLE', 'TIMEOUT']);
+export const SolverStatusSchema = z.enum([
+  'OPTIMAL',
+  'FEASIBLE',
+  'INFEASIBLE',
+  'TIMEOUT',
+  'UNKNOWN',
+  'MODEL_INVALID',
+  'CANCELLED',
+]);
 export type SolverStatus = z.infer<typeof SolverStatusSchema>;
 
 export const SolveMetaSchema = z.object({
   solverStatus: SolverStatusSchema,
   solveTimeMs: z.number().nonnegative(),
+  firstSolutionTimeMs: z.number().nonnegative().optional(),
+  buildTimeMs: z.number().nonnegative().optional(),
   objectiveValue: z.number().default(0),
   gapPercent: z.number().default(0),
   musExplanation: z.string().optional(),

@@ -89,7 +89,26 @@ export const SolveRequestPayloadSchema = z.object({
     timeLimitSeconds: z.number().int().positive().default(30),
     searchWorkers: z.number().int().positive().optional(),
     randomSeed: z.number().int().optional(),
+    relativeGapLimit: z.number().min(0).max(1).optional(),
+    logSearchProgress: z.boolean().optional(),
+    maxMemoryMb: z.number().int().positive().optional(),
+    incrementalMode: z.boolean().optional(),
+    stabilityWeight: z.number().nonnegative().optional(),
   }).default({ timeLimitSeconds: 30 }),
+  warmStartSessions: z.array(z.object({
+    courseOfferingId: z.string().min(1),
+    venueId: z.string().optional(),
+    dayOfWeek: z.number().int().min(1).max(7).optional(),
+    startSlotIndex: z.number().int().nonnegative().optional(),
+    durationSlots: z.number().int().positive().optional(),
+  })).optional(),
+  fixedSessions: z.array(z.object({
+    courseOfferingId: z.string().min(1),
+    venueId: z.string().optional(),
+    dayOfWeek: z.number().int().min(1).max(7).optional(),
+    startSlotIndex: z.number().int().nonnegative().optional(),
+    durationSlots: z.number().int().positive().optional(),
+  })).optional(),
 });
 
 export type SolveRequestPayload = z.infer<typeof SolveRequestPayloadSchema>;
@@ -108,14 +127,41 @@ export const SolveResultSessionSchema = z.object({
 
 export type SolveResultSession = z.infer<typeof SolveResultSessionSchema>;
 
+export const SolverMetricsSchema = z.object({
+  status: SolverStatusSchema,
+  solveTimeMs: z.number().nonnegative(),
+  firstSolutionTimeMs: z.number().nonnegative().optional(),
+  buildTimeMs: z.number().nonnegative().optional(),
+  objectiveValue: z.number().default(0),
+  gapPercent: z.number().default(0),
+  bestBound: z.number().optional(),
+  numVariables: z.number().int().nonnegative().optional(),
+  numConstraints: z.number().int().nonnegative().optional(),
+  retainedFromWarmStart: z.number().int().nonnegative().optional(),
+  peakMemoryMb: z.number().nonnegative().optional(),
+});
+
 export const SolveResultSchema = z.object({
   status: SolverStatusSchema,
   solveTimeMs: z.number().nonnegative(),
   objectiveValue: z.number().default(0),
   gapPercent: z.number().default(0),
   sessions: z.array(SolveResultSessionSchema).default([]),
+  metrics: SolverMetricsSchema.optional(),
+  conflictingRuleIds: z.array(z.string()).optional(),
   musCoreRuleIds: z.array(z.string()).optional(),
   musExplanation: z.string().optional(),
+  diagnostics: z.record(z.any()).optional(),
 });
 
 export type SolveResult = z.infer<typeof SolveResultSchema>;
+
+export const SolverJobStatusSchema = z.enum([
+  'QUEUED',
+  'RUNNING',
+  'SUCCEEDED',
+  'FAILED',
+  'CANCELLED',
+  'TIMED_OUT',
+]);
+export type SolverJobStatus = z.infer<typeof SolverJobStatusSchema>;

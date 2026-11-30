@@ -1,0 +1,53 @@
+[
+  {
+    "tier": "Small",
+    "cohorts": 4,
+    "educators": 10,
+    "venues": 9,
+    "offerings": 32,
+    "expectedUnits": 76,
+    "expectedHours": 84,
+    "status": "FEASIBLE",
+    "solveTimeMs": 30572.5,
+    "wallTimeMs": 30592.83,
+    "scheduledSessions": 76,
+    "objectiveValue": 8100.0,
+    "gapPercent": 0.0,
+    "rssBeforeMb": 92.38,
+    "rssAfterMb": 105.27
+  },
+  {
+    "tier": "Realistic College",
+    "cohorts": 10,
+    "educators": 24,
+    "venues": 18,
+    "offerings": 80,
+    "expectedUnits": 190,
+    "expectedHours": 210,
+    "status": "TIMEOUT",
+    "solveTimeMs": 32856.71,
+    "wallTimeMs": 32883.5,
+    "scheduledSessions": 0,
+    "objectiveValue": 0.0,
+    "gapPercent": 0.0,
+    "rssBeforeMb": 105.31,
+    "rssAfterMb": 208.81
+  },
+  {
+    "tier": "Large Stress",
+    "cohorts": 24,
+    "educators": 54,
+    "venues": 40,
+    "offerings": 192,
+    "expectedUnits": 456,
+    "expectedHours": 504,
+    "status": "TIMEOUT",
+    "solveTimeMs": 48372.02,
+    "wallTimeMs": 48565.84,
+    "scheduledSessions": 0,
+    "objectiveValue": 0.0,
+    "gapPercent": 0.0,
+    "rssBeforeMb": 208.81,
+    "rssAfterMb": 701.18
+  }
+]

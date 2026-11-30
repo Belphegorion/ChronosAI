@@ -64,3 +64,30 @@ Key bottleneck diagnosis: timeouts at `realistic_college` and `large_stress` are
   - **Measured Impact:**
     - `chronosai_dev` migrated live via `npm run migrate:up`: `125` indexes (`3,444,736` index bytes) -> `92` indexes (`2,211,840` index bytes), a **`-35.8%` (`-1,232,896 bytes`)** index footprint reduction even after adding 4 new operational collections (`schema_migrations`, `generationruns`, `timetableslots`, `solverjobs`, `aiconstraintaudits`).
     - Reversible migration lifecycle (`migrate:up` -> `migrate:down 3` -> `migrate:up`), idempotent `seed:dev` (`created: true` then `created: false`), and live EJSON backup -> drop -> restore verified (`3,278` byte SHA-256 verified archive restored all 21 collections with intact `ObjectId`s, `Date`s, and indexes).
+
+
+## Phase 2.1: OR-Tools CP-SAT Reformulation, Warm Start, and MUS Extraction
+
+### Root Causes Identified
+1. **`k!` Index Symmetry**: `x_vars[(offering_id, k, venue_id, day, slot)]` created `k!` symmetric permutations across identical weekly sessions, blocking branch-and-bound pruning.
+2. **`O(V * S)` Reified Gap Explosion**: Gap minimization attached `first_slot <= slot` and `last_slot >= slot` implications onto every individual `(offering, k, venue, day, slot)` variable (~952k constraints on Large Stress), causing an 18.4s Python build bottleneck and 701 MB RSS.
+3. **Permanent Assumption Overhead**: Primary solve attached `AddAssumptions` and `.OnlyEnforceIf(a_off)` onto core constraints, disabling CP-SAT native `AddExactlyOne` / `AddAtMostOne` clique presolving.
+4. **Correctness & Edge Cases**: `CONTIGUOUS_BLOCK` ignored `targetDay`, `targetSlot`, and `sessionsPerWeek == 1`; `randomSeed=0` coerced to `42` via truthiness (`or 42`); global `gc.disable()` risked cross-thread GC starvation; `UNKNOWN`/`MODEL_INVALID` collapsed into `TIMEOUT`.
+
+### Changes Applied (`apps/solver/solver_engine.py`, `apps/solver/models.py`, `apps/solver/main.py`)
+- Replaced indexed `(offering, k, venue, d, s)` with symmetry-free start-time booleans `y[(offering_id, d, s)]` linked to `x[(offering_id, v_id, d, s)]` via native `AddExactlyOne(x_list + [~y])`.
+- Replaced per-`x` gap implications with per-`(educator, day, slot)` indicator booleans `teaches_at_slot[(e, d, p)]` defined via `AddExactlyOne(cover + [~t])`, shrinking Large Stress constraints from ~952k down to `20,026`.
+- Added tight daily load bounds (`max_load >= ceil(H / D)`, `min_load <= floor(H / D)`) for `balanceDailyLoad`.
+- Separated un-reified primary optimization from on-demand single-worker assumption-tagged `_solve_mus_core()` (with `SufficientAssumptionsForInfeasibility` + structural deficit fallback).
+- Added warm-start hints (`AddHint`), incremental mode (`fixedSessions` + stability weight), cooperative search cancellation callback (`_SolveMonitorCallback`), `firstSolutionTimeMs`/`bestBound`/`peakMemoryMb` telemetry, bounded async `/jobs` executor endpoints, `/health/ready`, and `/metrics`.
+
+### Measured Before vs After (`scripts/benchmark-solver.py`, 4 workers, 30s limit)
+
+| Tier / Scenario | Before Status | Before Time | Before Obj | Before RSS | After Status | After Total (First Sol / Build) | After Obj | After Gap | After RSS | Speedup / Impact |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Small (4 cohorts, 76 units) | `FEASIBLE` | `30,572.5 ms` | `8,100.0` | `105.27 MB` | `OPTIMAL` | `947.14 ms` (`464.33 ms` / `65.84 ms`) | `860.0` | `0.0%` | `105.44 MB` | **32.3x faster**, proven optimal |
+| Realistic College (10 cohorts, 190 units) | `TIMEOUT` (0 sessions) | `32,856.71 ms` | N/A | `208.81 MB` | `OPTIMAL` | `7,587.45 ms` (`4,122.44 ms` / `253.06 ms`) | `2,680.0` | `0.0%` | `126.35 MB` | Solved from **TIMEOUT -> OPTIMAL**, **-39.5% RSS** |
+| Large Stress (24 cohorts, 456 units, 504 hrs) | `TIMEOUT` (0 sessions) | `48,372.02 ms` (~18.4s build) | N/A | `701.18 MB` | `FEASIBLE` | `31,449.66 ms` (`8,812.87 ms` / `1,269.83 ms`) | `4,700.0` | `42.55%` | `204.31 MB` | Solved **456/456** in 8.8s first-sol, **14.5x faster build**, **-70.9% RSS** |
+| Realistic Incremental vs Full Re-Solve (15s cap) | Full re-solve baseline | `11,111.31 ms` (`4,466.09 ms` 1st) | `2,680.0` | N/A | `OPTIMAL` (Inc) | `2,187.51 ms` (`1,221.83 ms` 1st) | `2,780.0` | `0.0%` | N/A | **5.08x faster**, **187/190 (98.4%)** sessions retained |
+
+- Unit tests: `python -m unittest discover -s apps/solver/tests` -> **22/22 passed in 1.03s** (up from 15/15 in 12.31s).
