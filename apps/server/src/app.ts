@@ -158,6 +158,11 @@ export function createApp(
       title = 'Validation Failed';
       type = 'https://chronosai.internal/errors/validation-failed';
       detail = err.message;
+    } else if (err.name === 'VersionError') {
+      status = 409;
+      title = 'Optimistic Concurrency Conflict';
+      type = 'https://chronosai.internal/errors/conflict';
+      detail = 'The resource was modified by another concurrent operation. Fetch the latest version and retry.';
     } else if (err.code === 11000) {
       status = 409;
       title = 'Duplicate Resource Conflict';

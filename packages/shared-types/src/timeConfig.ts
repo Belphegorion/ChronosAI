@@ -44,3 +44,21 @@ export const TimeConfigSchema = z.object({
 });
 
 export type TimeConfig = z.infer<typeof TimeConfigSchema>;
+
+export const DEFAULT_TIME_CONFIG: Readonly<TimeConfig> = Object.freeze({
+  days: [1, 2, 3, 4, 5],
+  dayStart: '09:00',
+  slotMinutes: 60,
+  slotsPerDay: 7,
+  breaks: [{ afterSlot: 4, minutes: 60, label: 'Lunch Recess' }],
+});
+
+export function cloneDefaultTimeConfig(): TimeConfig {
+  return {
+    days: [...DEFAULT_TIME_CONFIG.days],
+    dayStart: DEFAULT_TIME_CONFIG.dayStart,
+    slotMinutes: DEFAULT_TIME_CONFIG.slotMinutes,
+    slotsPerDay: DEFAULT_TIME_CONFIG.slotsPerDay,
+    breaks: DEFAULT_TIME_CONFIG.breaks.map((item) => ({ ...item })),
+  };
+}

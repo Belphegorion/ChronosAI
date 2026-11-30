@@ -7,6 +7,7 @@ import {
   ForgotPasswordRequestSchema,
   ResetPasswordRequestSchema,
   InviteUserRequestSchema,
+  cloneDefaultTimeConfig,
 } from '@chronosai/shared-types';
 import { Institution, User, RefreshToken } from '../models/index.js';
 import {
@@ -122,13 +123,7 @@ export function createAuthController(config: EnvConfig) {
           name: institutionName,
           code: institutionCode,
           slug,
-          timeConfig: {
-            days: [1, 2, 3, 4, 5],
-            dayStart: '09:00',
-            slotMinutes: 60,
-            slotsPerDay: 7,
-            breaks: [{ afterSlot: 4, minutes: 60, label: 'Lunch Recess' }],
-          },
+          timeConfig: cloneDefaultTimeConfig(),
           terminology: {
             educator: 'Faculty',
             cohort: 'Section',

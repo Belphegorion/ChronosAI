@@ -1,7 +1,11 @@
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
 import PDFDocument from 'pdfkit';
-import type { EnvConfig } from '@chronosai/shared-types';
+import {
+  DEFAULT_TIME_CONFIG,
+  cloneDefaultTimeConfig,
+  type EnvConfig,
+} from '@chronosai/shared-types';
 import {
   Timetable,
   Institution,
@@ -21,9 +25,9 @@ export interface SlotTimeWindow {
 }
 
 export function computeSlotTimeWindows(timeConfig?: any): SlotTimeWindow[] {
-  const dayStart = timeConfig?.dayStart || '09:00';
-  const slotMinutes = Number(timeConfig?.slotMinutes) > 0 ? Number(timeConfig?.slotMinutes) : 60;
-  const slotsPerDay = Number(timeConfig?.slotsPerDay) > 0 ? Number(timeConfig?.slotsPerDay) : 7;
+  const dayStart = timeConfig?.dayStart || DEFAULT_TIME_CONFIG.dayStart;
+  const slotMinutes = Number(timeConfig?.slotMinutes) > 0 ? Number(timeConfig.slotMinutes) : DEFAULT_TIME_CONFIG.slotMinutes;
+  const slotsPerDay = Number(timeConfig?.slotsPerDay) > 0 ? Number(timeConfig.slotsPerDay) : DEFAULT_TIME_CONFIG.slotsPerDay;
   const breaks = Array.isArray(timeConfig?.breaks) ? timeConfig.breaks : [];
 
   const [hStr, mStr] = dayStart.split(':');
@@ -187,15 +191,9 @@ export function createExportController(_config: EnvConfig) {
       }
 
       const { timetable, institution, cohorts, populatedSessions, departmentMap } = data;
-      const timeConfig = institution.timeConfig || {
-        days: [1, 2, 3, 4, 5],
-        dayStart: '09:00',
-        slotMinutes: 60,
-        slotsPerDay: 7,
-        breaks: [{ afterSlot: 4, minutes: 60, label: 'Lunch Recess' }],
-      };
+      const timeConfig = institution.timeConfig || cloneDefaultTimeConfig();
 
-      const days = Array.isArray(timeConfig.days) && timeConfig.days.length > 0 ? timeConfig.days : [1, 2, 3, 4, 5];
+      const days = Array.isArray(timeConfig.days) && timeConfig.days.length > 0 ? timeConfig.days : [...DEFAULT_TIME_CONFIG.days];
       const slotWindows = computeSlotTimeWindows(timeConfig);
       const breaks = Array.isArray(timeConfig.breaks) ? timeConfig.breaks : [];
 

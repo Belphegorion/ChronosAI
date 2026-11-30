@@ -39,6 +39,12 @@ export interface ITimetableDocument extends Document {
   version: number;
   publishedAt?: Date;
   publishedBy?: Types.ObjectId;
+  archivedAt?: Date;
+  archivedBy?: Types.ObjectId;
+  deletedAt?: Date;
+  deletedBy?: Types.ObjectId;
+  generationRunId?: Types.ObjectId;
+  parentTimetableId?: Types.ObjectId;
   sessions: ITimetableSession[];
   metrics: ITimetableMetrics;
   musExplanation?: string;
@@ -175,6 +181,28 @@ export const TimetableSchema = new Schema<ITimetableDocument>(
       type: Schema.Types.ObjectId,
       ref: 'User',
     },
+    archivedAt: {
+      type: Date,
+    },
+    archivedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    deletedAt: {
+      type: Date,
+    },
+    deletedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    generationRunId: {
+      type: Schema.Types.ObjectId,
+      ref: 'GenerationRun',
+    },
+    parentTimetableId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Timetable',
+    },
     sessions: [TimetableSessionSchema],
     metrics: {
       solverStatus: {
@@ -185,6 +213,7 @@ export const TimetableSchema = new Schema<ITimetableDocument>(
       solveTimeMs: {
         type: Number,
         default: 0,
+        min: 0,
       },
       objectiveValue: {
         type: Number,
@@ -208,8 +237,34 @@ export const TimetableSchema = new Schema<ITimetableDocument>(
   },
   {
     timestamps: true,
+    optimisticConcurrency: true,
   }
 );
+
+TimetableSchema.pre('validate', function () {
+  if (Array.isArray(this.sessions)) {
+    for (const s of this.sessions) {
+      if (typeof s.day === 'number') s.dayOfWeek = s.day;
+      else if (typeof s.dayOfWeek === 'number') s.day = s.dayOfWeek;
+
+      if (typeof s.slot === 'number') s.startSlotIndex = s.slot;
+      else if (typeof s.startSlotIndex === 'number') s.slot = s.startSlotIndex;
+
+      if (typeof s.duration === 'number') s.durationSlots = s.duration;
+      else if (typeof s.durationSlots === 'number') s.duration = s.durationSlots;
+    }
+  }
+  const topMus = this.musExplanation;
+  const metricMus = this.metrics?.musExplanation;
+  if (topMus && !metricMus && this.metrics) {
+    this.metrics.musExplanation = topMus;
+  } else if (metricMus && !topMus) {
+    this.musExplanation = metricMus;
+  }
+  if (this.status === 'ARCHIVED' && !this.archivedAt) {
+    this.archivedAt = new Date();
+  }
+});
 
 TimetableSchema.plugin(tenantScopingPlugin);
 TimetableSchema.index({ institutionId: 1, status: 1 });

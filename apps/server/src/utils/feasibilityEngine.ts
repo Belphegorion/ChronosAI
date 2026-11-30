@@ -1,4 +1,5 @@
 import type { Types } from 'mongoose';
+import { cloneDefaultTimeConfig } from '@chronosai/shared-types';
 import {
   Cohort,
   Educator,
@@ -72,11 +73,7 @@ export async function runFeasibilityCheck(institutionId: string | Types.ObjectId
     throw new Error(`Institution '${institutionId}' not found for feasibility check.`);
   }
 
-  const timeConfig = institution.timeConfig || {
-    days: [1, 2, 3, 4, 5],
-    slotsPerDay: 7,
-    breaks: [],
-  };
+  const timeConfig = institution.timeConfig || cloneDefaultTimeConfig();
 
   const numDays = timeConfig.days.length;
   const slotsPerDay = timeConfig.slotsPerDay;

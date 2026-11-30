@@ -33,19 +33,12 @@ import {
   ElectiveBasketSchema,
   CourseOfferingSchema,
   DynamicHODRuleSchema,
+  cloneDefaultTimeConfig,
 } from '@chronosai/shared-types';
-
-const DEFAULT_TIME_CONFIG = {
-  days: [1, 2, 3, 4, 5],
-  dayStart: '09:00',
-  slotMinutes: 60,
-  slotsPerDay: 7,
-  breaks: [],
-};
 
 async function getTimeConfig(institutionId: any) {
   const institution = await Institution.findById(institutionId);
-  return institution?.timeConfig || DEFAULT_TIME_CONFIG;
+  return institution?.timeConfig || cloneDefaultTimeConfig();
 }
 
 function isHODUnauthorizedForDept(req: Request, departmentId: any): boolean {

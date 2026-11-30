@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import type { Request, Response } from 'express';
+import { cloneDefaultTimeConfig } from '@chronosai/shared-types';
 import { parseCSV } from '../utils/csvParser.js';
 import { canFitOfferingDuration } from '../utils/timeConfigValidator.js';
 import {
@@ -90,11 +91,7 @@ export async function importCSV(req: Request, res: Response): Promise<void> {
 
   const institutionId = req.user?.institutionId;
   const institution = await Institution.findById(institutionId);
-  const timeConfig = institution?.timeConfig || {
-    days: [1, 2, 3, 4, 5],
-    slotsPerDay: 7,
-    breaks: [],
-  };
+  const timeConfig = institution?.timeConfig || cloneDefaultTimeConfig();
 
   const errors: RowError[] = [];
   const docsToInsert: any[] = [];

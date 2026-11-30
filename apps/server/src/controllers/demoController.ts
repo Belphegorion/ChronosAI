@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
-import type { EnvConfig } from '@chronosai/shared-types';
+import { cloneDefaultTimeConfig, type EnvConfig } from '@chronosai/shared-types';
 import {
   Institution,
   User,
@@ -113,13 +113,7 @@ export function createDemoController(config: EnvConfig) {
         timezone: 'Asia/Kolkata',
         academicYear: '2026-2027',
         term: 'ODD',
-        timeConfig: {
-          days: [1, 2, 3, 4, 5],
-          dayStart: '09:00',
-          slotMinutes: 60,
-          slotsPerDay: 7,
-          breaks: [{ afterSlot: 4, minutes: 60, label: 'Lunch Recess' }],
-        },
+        timeConfig: cloneDefaultTimeConfig(),
         terminology: {
           educator: 'Faculty',
           cohort: 'Section',

@@ -9,7 +9,7 @@ import {
 } from '../models/index.js';
 import { checkIntervalBreakStraddle } from '../utils/timeConfigValidator.js';
 import { logger } from '../utils/logger.js';
-import type { RuleType } from '@chronosai/shared-types';
+import { cloneDefaultTimeConfig, DEFAULT_TIME_CONFIG, type RuleType } from '@chronosai/shared-types';
 
 export interface ConstraintValidationResult {
   valid: boolean;
@@ -371,15 +371,9 @@ export async function validateAndTranslateConstraint(
     };
   }
 
-  const timeConfig = inst.timeConfig || {
-    days: [1, 2, 3, 4, 5],
-    dayStart: '09:00',
-    slotMinutes: 60,
-    slotsPerDay: 7,
-    breaks: [{ afterSlot: 4, minutes: 60, label: 'Lunch Recess' }],
-  };
+  const timeConfig = inst.timeConfig || cloneDefaultTimeConfig();
 
-  const configuredDays = Array.isArray(timeConfig.days) && timeConfig.days.length > 0 ? timeConfig.days : [1, 2, 3, 4, 5];
+  const configuredDays = Array.isArray(timeConfig.days) && timeConfig.days.length > 0 ? timeConfig.days : [...DEFAULT_TIME_CONFIG.days];
 
   // 2. Perform Deterministic Baseline Extraction
   const detResult = deterministicParseRule(trimmedPrompt, educators, offerings, timeConfig);

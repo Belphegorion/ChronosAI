@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import {
   SolveRequestPayloadSchema,
+  cloneDefaultTimeConfig,
   type SolveRequestPayload,
   type TimeConfig,
 } from '@chronosai/shared-types';
@@ -47,13 +48,7 @@ export async function buildSolveRequest(
       throw new Error(`Institution '${institutionId}' not found`);
     }
 
-  const timeConfig: TimeConfig = institution.timeConfig || {
-    days: [1, 2, 3, 4, 5],
-    dayStart: '09:00',
-    slotMinutes: 60,
-    slotsPerDay: 7,
-    breaks: [{ afterSlot: 4, minutes: 60, label: 'Lunch Recess' }],
-  };
+  const timeConfig: TimeConfig = institution.timeConfig || cloneDefaultTimeConfig();
 
   const academicYear = options.academicYear || institution.academicYear || '2026-2027';
   const term = options.term || institution.term || 'ODD';

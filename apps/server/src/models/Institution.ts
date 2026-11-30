@@ -1,5 +1,13 @@
 import { Schema, model, type Document, type Model } from 'mongoose';
-import type { TimeConfig, Terminology, Signatory, OnboardingStatus, AcademicTerm } from '@chronosai/shared-types';
+import {
+  DEFAULT_TIME_CONFIG,
+  cloneDefaultTimeConfig,
+  type TimeConfig,
+  type Terminology,
+  type Signatory,
+  type OnboardingStatus,
+  type AcademicTerm,
+} from '@chronosai/shared-types';
 
 export interface IInstitutionDocument extends Document {
   name: string;
@@ -26,22 +34,94 @@ export interface IInstitutionDocument extends Document {
 
 const TimeBreakSchema = new Schema(
   {
-    afterSlot: { type: Number, required: true },
-    minutes: { type: Number, required: true },
-    label: { type: String, required: true },
+    afterSlot: {
+      type: Number,
+      required: true,
+      min: 0,
+      max: 15,
+      validate: {
+        validator: (value: number) => Number.isInteger(value),
+        message: 'afterSlot must be an integer',
+      },
+    },
+    minutes: {
+      type: Number,
+      required: true,
+      min: 5,
+      max: 180,
+      validate: {
+        validator: (value: number) => Number.isInteger(value),
+        message: 'minutes must be an integer',
+      },
+    },
+    label: { type: String, required: true, trim: true, minlength: 1, maxlength: 100 },
   },
   { _id: false }
 );
 
 const TimeConfigSchema = new Schema(
   {
-    days: { type: [Number], default: [1, 2, 3, 4, 5] },
-    dayStart: { type: String, default: '09:00' },
-    slotMinutes: { type: Number, default: 60 },
-    slotsPerDay: { type: Number, default: 7 },
+    days: {
+      type: [Number],
+      required: true,
+      default: () => [...DEFAULT_TIME_CONFIG.days],
+      validate: {
+        validator: (arr: number[]) =>
+          Array.isArray(arr) &&
+          arr.length >= 1 &&
+          arr.length <= 7 &&
+          new Set(arr).size === arr.length &&
+          arr.every((d) => Number.isInteger(d) && d >= 1 && d <= 7),
+        message: 'days must contain 1 to 7 unique integer day numbers (1..7)',
+      },
+    },
+    dayStart: {
+      type: String,
+      required: true,
+      default: DEFAULT_TIME_CONFIG.dayStart,
+      match: [/^([01]\d|2[0-3]):([0-5]\d)$/, 'dayStart must be in HH:mm 24-hour format'],
+    },
+    slotMinutes: {
+      type: Number,
+      required: true,
+      min: 15,
+      max: 180,
+      default: DEFAULT_TIME_CONFIG.slotMinutes,
+      validate: {
+        validator: (value: number) => Number.isInteger(value),
+        message: 'slotMinutes must be an integer',
+      },
+    },
+    slotsPerDay: {
+      type: Number,
+      required: true,
+      min: 1,
+      max: 16,
+      default: DEFAULT_TIME_CONFIG.slotsPerDay,
+      validate: {
+        validator: (value: number) => Number.isInteger(value),
+        message: 'slotsPerDay must be an integer',
+      },
+    },
     breaks: {
       type: [TimeBreakSchema],
-      default: [{ afterSlot: 4, minutes: 60, label: 'Lunch Recess' }],
+      default: () => cloneDefaultTimeConfig().breaks,
+      validate: {
+        validator: function (breaks: Array<{ afterSlot: number }>) {
+          if (!Array.isArray(breaks)) return false;
+          const seen = new Set<number>();
+          const slotsPerDay =
+            typeof (this as any)?.slotsPerDay === 'number' ? (this as any).slotsPerDay : 16;
+          for (const b of breaks) {
+            if (b.afterSlot >= slotsPerDay || seen.has(b.afterSlot)) {
+              return false;
+            }
+            seen.add(b.afterSlot);
+          }
+          return true;
+        },
+        message: 'breaks must have unique afterSlot indices strictly less than slotsPerDay',
+      },
     },
   },
   { _id: false }

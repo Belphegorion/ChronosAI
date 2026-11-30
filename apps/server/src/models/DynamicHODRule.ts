@@ -16,6 +16,9 @@ export interface IDynamicHODRuleDocument extends Document {
   isHard: boolean;
   weight: number;
   active: boolean;
+  archivedAt?: Date;
+  deletedAt?: Date;
+  promptAuditId?: Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -91,6 +94,16 @@ export const DynamicHODRuleSchema = new Schema<IDynamicHODRuleDocument>(
     active: {
       type: Boolean,
       default: true,
+    },
+    archivedAt: {
+      type: Date,
+    },
+    deletedAt: {
+      type: Date,
+    },
+    promptAuditId: {
+      type: Schema.Types.ObjectId,
+      ref: 'AIConstraintAudit',
     },
   },
   {
