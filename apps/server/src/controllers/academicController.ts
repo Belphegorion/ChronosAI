@@ -96,7 +96,7 @@ export const createDepartment = async (req: Request, res: Response) => {
       title: 'Validation Failed',
       status: 422,
       detail: 'Department validation failed',
-      errors: parseResult.error.errors,
+      errors: parseResult.error.issues,
       instance: req.originalUrl,
     });
     return;
@@ -204,7 +204,7 @@ export const createProgram = async (req: Request, res: Response) => {
       title: 'Validation Failed',
       status: 422,
       detail: 'Program validation failed',
-      errors: parseResult.error.errors,
+      errors: parseResult.error.issues,
       instance: req.originalUrl,
     });
     return;
@@ -332,7 +332,7 @@ export const createCohort = async (req: Request, res: Response) => {
       title: 'Validation Failed',
       status: 422,
       detail: 'Cohort validation failed',
-      errors: parseResult.error.errors,
+      errors: parseResult.error.issues,
       instance: req.originalUrl,
     });
     return;
@@ -574,7 +574,7 @@ export const createStudentGroup = async (req: Request, res: Response) => {
       title: 'Validation Failed',
       status: 422,
       detail: 'StudentGroup validation failed',
-      errors: parseResult.error.errors,
+      errors: parseResult.error.issues,
       instance: req.originalUrl,
     });
     return;
@@ -705,7 +705,7 @@ export const createVenueType = async (req: Request, res: Response) => {
       title: 'Validation Failed',
       status: 422,
       detail: 'VenueType validation failed',
-      errors: parseResult.error.errors,
+      errors: parseResult.error.issues,
       instance: req.originalUrl,
     });
     return;
@@ -806,7 +806,7 @@ export const createVenue = async (req: Request, res: Response) => {
       title: 'Validation Failed',
       status: 422,
       detail: 'Venue validation failed',
-      errors: parseResult.error.errors,
+      errors: parseResult.error.issues,
       instance: req.originalUrl,
     });
     return;
@@ -958,7 +958,7 @@ export const createEducator = async (req: Request, res: Response) => {
       title: 'Validation Failed',
       status: 422,
       detail: 'Educator validation failed',
-      errors: parseResult.error.errors,
+      errors: parseResult.error.issues,
       instance: req.originalUrl,
     });
     return;
@@ -1154,7 +1154,7 @@ export const createCourse = async (req: Request, res: Response) => {
       title: 'Validation Failed',
       status: 422,
       detail: 'Course validation failed',
-      errors: parseResult.error.errors,
+      errors: parseResult.error.issues,
       instance: req.originalUrl,
     });
     return;
@@ -1278,7 +1278,7 @@ export const createElectiveBasket = async (req: Request, res: Response) => {
       title: 'Validation Failed',
       status: 422,
       detail: 'ElectiveBasket validation failed',
-      errors: parseResult.error.errors,
+      errors: parseResult.error.issues,
       instance: req.originalUrl,
     });
     return;
@@ -1430,7 +1430,7 @@ export const createOffering = async (req: Request, res: Response) => {
       title: 'Validation Failed',
       status: 422,
       detail: 'CourseOffering validation failed',
-      errors: parseResult.error.errors,
+      errors: parseResult.error.issues,
       instance: req.originalUrl,
     });
     return;
@@ -1589,7 +1589,7 @@ export const createRule = async (req: Request, res: Response) => {
       title: 'Validation Failed',
       status: 422,
       detail: 'DynamicHODRule validation failed',
-      errors: parseResult.error.errors,
+      errors: parseResult.error.issues,
       instance: req.originalUrl,
     });
     return;

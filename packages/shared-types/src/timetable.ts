@@ -64,7 +64,7 @@ export const SessionSchema = z.object({
   isOverridden: z.boolean().default(false).optional(),
   overrideReason: z.string().optional(),
   overriddenRestrictions: z.array(z.string()).default([]).optional(),
-  overrideDetails: z.record(z.any()).optional(),
+  overrideDetails: z.record(z.string(), z.any()).optional(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
 });

@@ -101,7 +101,7 @@ export async function saveOnboardingStep(req: Request, res: Response): Promise<v
           title: 'Invalid Time Configuration',
           status: 422,
           detail: 'One or more time structure parameters are invalid.',
-          errors: parseResult.error.errors,
+          errors: parseResult.error.issues,
           instance: req.originalUrl,
         });
         return;

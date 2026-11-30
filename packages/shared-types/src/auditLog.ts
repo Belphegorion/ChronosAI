@@ -20,7 +20,7 @@ export const AuditLogSchema = z.object({
   action: AuditActionSchema,
   resourceType: z.string().min(1),
   resourceId: z.string().optional(),
-  diff: z.record(z.any()).optional(),
+  diff: z.record(z.string(), z.any()).optional(),
   ipAddress: z.string().optional(),
   userAgent: z.string().optional(),
   timestamp: z.coerce.date().default(() => new Date()),

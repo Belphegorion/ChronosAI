@@ -255,7 +255,7 @@ export const SettingsPage: React.FC = () => {
 
   const handleToggleSettingsVenueSpare = async (venue: any) => {
     const id = venue._id || venue.id;
-    const nextSpare = !Boolean(venue.isSpare);
+    const nextSpare = !venue.isSpare;
     setTogglingVenueId(id);
     setFeedback(null);
     try {

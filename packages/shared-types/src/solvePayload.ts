@@ -84,7 +84,7 @@ export const SolveRequestPayloadSchema = z.object({
     balanceDailyLoad: z.number().optional(),
     honorPreferences: z.number().optional(),
   }).optional(),
-  softConstraintWeights: z.record(z.any()).optional(),
+  softConstraintWeights: z.record(z.string(), z.any()).optional(),
   solveOptions: z.object({
     timeLimitSeconds: z.number().int().positive().default(30),
     searchWorkers: z.number().int().positive().optional(),
@@ -151,7 +151,7 @@ export const SolveResultSchema = z.object({
   conflictingRuleIds: z.array(z.string()).optional(),
   musCoreRuleIds: z.array(z.string()).optional(),
   musExplanation: z.string().optional(),
-  diagnostics: z.record(z.any()).optional(),
+  diagnostics: z.record(z.string(), z.any()).optional(),
 });
 
 export type SolveResult = z.infer<typeof SolveResultSchema>;

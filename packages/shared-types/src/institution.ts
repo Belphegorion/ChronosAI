@@ -62,7 +62,7 @@ export const InstitutionSchema = z.object({
   onboarding: z.object({
     status: OnboardingStatusSchema.default('step_1'),
     completedAt: z.coerce.date().optional(),
-    draftData: z.record(z.any()).default({}),
+    draftData: z.record(z.string(), z.any()).default({}),
   }).default({ status: 'step_1', draftData: {} }),
   isDemo: z.boolean().default(false).optional(),
   expiresAt: z.coerce.date().optional(),
