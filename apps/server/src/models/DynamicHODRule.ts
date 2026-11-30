@@ -29,13 +29,11 @@ export const DynamicHODRuleSchema = new Schema<IDynamicHODRuleDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Institution',
       required: true,
-      index: true,
     },
     departmentId: {
       type: Schema.Types.ObjectId,
       ref: 'Department',
       required: true,
-      index: true,
     },
     name: {
       type: String,
@@ -113,7 +111,9 @@ export const DynamicHODRuleSchema = new Schema<IDynamicHODRuleDocument>(
 
 DynamicHODRuleSchema.plugin(tenantScopingPlugin);
 DynamicHODRuleSchema.index({ institutionId: 1, departmentId: 1, active: 1 });
-DynamicHODRuleSchema.index({ institutionId: 1, departmentId: 1 });
+DynamicHODRuleSchema.index({ institutionId: 1, active: 1 });
+DynamicHODRuleSchema.index({ institutionId: 1, educatorId: 1 });
+DynamicHODRuleSchema.index({ institutionId: 1, courseOfferingId: 1 });
 
 export const DynamicHODRule: Model<IDynamicHODRuleDocument> = model<IDynamicHODRuleDocument>(
   'DynamicHODRule',

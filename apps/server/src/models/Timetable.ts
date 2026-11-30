@@ -149,7 +149,6 @@ export const TimetableSchema = new Schema<ITimetableDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Institution',
       required: true,
-      index: true,
     },
     academicYear: {
       type: String,
@@ -267,8 +266,10 @@ TimetableSchema.pre('validate', function () {
 });
 
 TimetableSchema.plugin(tenantScopingPlugin);
-TimetableSchema.index({ institutionId: 1, status: 1 });
-TimetableSchema.index({ institutionId: 1, academicYear: 1, term: 1 });
+TimetableSchema.index({ institutionId: 1, status: 1, publishedAt: -1, version: -1, createdAt: -1 });
+TimetableSchema.index({ institutionId: 1, createdAt: -1 });
+TimetableSchema.index({ institutionId: 1, version: -1, createdAt: -1 });
+TimetableSchema.index({ institutionId: 1, academicYear: 1, term: 1, version: -1 });
 
 export const Timetable: Model<ITimetableDocument> = model<ITimetableDocument>(
   'Timetable',

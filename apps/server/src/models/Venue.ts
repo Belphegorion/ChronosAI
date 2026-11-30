@@ -35,7 +35,6 @@ export const VenueSchema = new Schema<IVenueDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Institution',
       required: true,
-      index: true,
     },
     code: {
       type: String,
@@ -67,7 +66,6 @@ export const VenueSchema = new Schema<IVenueDocument>(
       type: Schema.Types.ObjectId,
       ref: 'VenueType',
       required: true,
-      index: true,
     },
     equipmentTags: {
       type: [String],
@@ -76,7 +74,6 @@ export const VenueSchema = new Schema<IVenueDocument>(
     isSpare: {
       type: Boolean,
       default: false,
-      index: true,
     },
     unavailableSlots: {
       type: [UnavailableSlotSchema],
@@ -91,5 +88,6 @@ export const VenueSchema = new Schema<IVenueDocument>(
 VenueSchema.plugin(tenantScopingPlugin);
 VenueSchema.index({ institutionId: 1, code: 1 }, { unique: true });
 VenueSchema.index({ institutionId: 1, venueTypeId: 1, capacity: 1 });
+VenueSchema.index({ institutionId: 1, isSpare: 1 });
 
 export const Venue: Model<IVenueDocument> = model<IVenueDocument>('Venue', VenueSchema);

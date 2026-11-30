@@ -1,6 +1,9 @@
+import { createHash } from 'crypto';
 import { Types } from 'mongoose';
 import type { SolveRequestPayload, SolveResult } from '@chronosai/shared-types';
 import { Timetable, type ITimetableDocument, type ITimetableSession } from '../models/Timetable.js';
+import { GenerationRun, type GenerationRunStatus } from '../models/GenerationRun.js';
+import { syncTimetableSlots } from '../models/TimetableSlot.js';
 import { TenantContext } from '../tenancy/tenantContext.js';
 
 export class SolverInfeasibleError extends Error {
@@ -106,15 +109,101 @@ export async function dispatchSolveRequest(
   );
 }
 
+export interface SolvePersistOptions {
+  triggeredBy?: string;
+  jobId?: string;
+  cacheHit?: boolean;
+  parentTimetableId?: string;
+}
+
+function stableSortValue(val: unknown): unknown {
+  if (Array.isArray(val)) return val.map(stableSortValue);
+  if (val && typeof val === 'object') {
+    const sorted: Record<string, unknown> = {};
+    for (const key of Object.keys(val as Record<string, unknown>).sort()) {
+      sorted[key] = stableSortValue((val as Record<string, unknown>)[key]);
+    }
+    return sorted;
+  }
+  return val;
+}
+
+export function computeSolvePayloadHash(payload: SolveRequestPayload): string {
+  const { timetableId: _ignoredTimetableId, ...hashable } = payload as any;
+  const canonical = JSON.stringify(stableSortValue(hashable));
+  return createHash('sha256').update(canonical).digest('hex');
+}
+
+export function buildEntityCountsSnapshot(payload: SolveRequestPayload) {
+  return {
+    cohorts: payload.cohorts?.length ?? 0,
+    studentGroups: payload.studentGroups?.length ?? 0,
+    educators: payload.educators?.length ?? 0,
+    venues: payload.venues?.length ?? 0,
+    courses: payload.courses?.length ?? 0,
+    offerings: payload.offerings?.length ?? 0,
+    electiveBaskets: payload.electiveBaskets?.length ?? 0,
+    hodRules: payload.hodRules?.length ?? 0,
+  };
+}
+
 /**
  * Executes solving against the solver microservice and persists the generated
- * draft timetable document with tenant isolation.
+ * draft timetable document, normalized TimetableSlot rows, and an immutable
+ * GenerationRun record with tenant isolation.
  */
 export async function solveAndPersistTimetable(
   payload: SolveRequestPayload,
-  solverUrl: string
-): Promise<{ timetable: ITimetableDocument; result: SolveResult }> {
-  const result = await dispatchSolveRequest(payload, solverUrl);
+  solverUrl: string,
+  options: SolvePersistOptions = {}
+): Promise<{ timetable: ITimetableDocument; result: SolveResult; generationRunId: string }> {
+  const inputHash = computeSolvePayloadHash(payload);
+  const entityCountsSnapshot = buildEntityCountsSnapshot(payload);
+  const solverParams = {
+    timeLimitSeconds: payload.solveOptions?.timeLimitSeconds,
+    searchWorkers: payload.solveOptions?.searchWorkers,
+    randomSeed: payload.solveOptions?.randomSeed,
+    relativeGapLimit: (payload.solveOptions as any)?.relativeGapLimit,
+    softConstraintWeights: payload.softConstraintWeights as Record<string, number> | undefined,
+    warmStartTimetableId: options.parentTimetableId,
+    incrementalMode: Boolean((payload as any).fixedSessions?.length),
+  };
+
+  let result: SolveResult;
+  try {
+    result = await dispatchSolveRequest(payload, solverUrl);
+  } catch (err: any) {
+    const failedStatus: GenerationRunStatus =
+      err instanceof SolverTimeoutError ? 'TIMEOUT' : 'FAILED';
+    await TenantContext.run(payload.institutionId, async () => {
+      await GenerationRun.create({
+        institutionId: new Types.ObjectId(payload.institutionId),
+        parentTimetableId:
+          options.parentTimetableId && Types.ObjectId.isValid(options.parentTimetableId)
+            ? new Types.ObjectId(options.parentTimetableId)
+            : undefined,
+        triggeredBy:
+          options.triggeredBy && Types.ObjectId.isValid(options.triggeredBy)
+            ? new Types.ObjectId(options.triggeredBy)
+            : undefined,
+        jobId: options.jobId,
+        academicYear: payload.academicYear,
+        term: payload.term,
+        inputHash,
+        status: failedStatus,
+        timeConfigSnapshot: payload.timeConfig,
+        constraintsSnapshot: payload.hodRules || [],
+        entityCountsSnapshot,
+        solverParams,
+        metrics: {
+          musExplanation: err?.message || 'Solver invocation error',
+        },
+        cacheHit: false,
+        completedAt: new Date(),
+      });
+    }).catch(() => undefined);
+    throw err;
+  }
 
   if (result.status === 'INFEASIBLE') {
     const explanation =
@@ -122,19 +211,83 @@ export async function solveAndPersistTimetable(
       'Mathematical conflict detected: curriculum constraints, faculty workload caps, or venue capacity cannot be reconciled.';
     const conflictingIds =
       (result as any).conflictingRuleIds || result.musCoreRuleIds || [];
+    await TenantContext.run(payload.institutionId, async () => {
+      await GenerationRun.create({
+        institutionId: new Types.ObjectId(payload.institutionId),
+        parentTimetableId:
+          options.parentTimetableId && Types.ObjectId.isValid(options.parentTimetableId)
+            ? new Types.ObjectId(options.parentTimetableId)
+            : undefined,
+        triggeredBy:
+          options.triggeredBy && Types.ObjectId.isValid(options.triggeredBy)
+            ? new Types.ObjectId(options.triggeredBy)
+            : undefined,
+        jobId: options.jobId,
+        academicYear: payload.academicYear,
+        term: payload.term,
+        inputHash,
+        status: 'INFEASIBLE',
+        timeConfigSnapshot: payload.timeConfig,
+        constraintsSnapshot: payload.hodRules || [],
+        entityCountsSnapshot,
+        solverParams,
+        metrics: {
+          solveTimeMs: result.solveTimeMs,
+          objectiveValue: result.objectiveValue ?? 0,
+          gapPercent: result.gapPercent ?? 0,
+          musExplanation: explanation,
+          conflictingRuleIds: conflictingIds,
+        },
+        cacheHit: Boolean(options.cacheHit),
+        completedAt: new Date(),
+      });
+    }).catch(() => undefined);
     throw new SolverInfeasibleError(explanation, conflictingIds);
   }
 
   if (result.status === 'TIMEOUT') {
-    throw new SolverTimeoutError(
-      result.musExplanation || 'Solver reached the configured time limit without finding a feasible timetable.'
-    );
+    const timeoutMsg =
+      result.musExplanation ||
+      'Solver reached the configured time limit without finding a feasible timetable.';
+    await TenantContext.run(payload.institutionId, async () => {
+      await GenerationRun.create({
+        institutionId: new Types.ObjectId(payload.institutionId),
+        parentTimetableId:
+          options.parentTimetableId && Types.ObjectId.isValid(options.parentTimetableId)
+            ? new Types.ObjectId(options.parentTimetableId)
+            : undefined,
+        triggeredBy:
+          options.triggeredBy && Types.ObjectId.isValid(options.triggeredBy)
+            ? new Types.ObjectId(options.triggeredBy)
+            : undefined,
+        jobId: options.jobId,
+        academicYear: payload.academicYear,
+        term: payload.term,
+        inputHash,
+        status: 'TIMEOUT',
+        timeConfigSnapshot: payload.timeConfig,
+        constraintsSnapshot: payload.hodRules || [],
+        entityCountsSnapshot,
+        solverParams,
+        metrics: {
+          solveTimeMs: result.solveTimeMs,
+          musExplanation: timeoutMsg,
+        },
+        cacheHit: Boolean(options.cacheHit),
+        completedAt: new Date(),
+      });
+    }).catch(() => undefined);
+    throw new SolverTimeoutError(timeoutMsg);
   }
 
-  // Create offering lookup to ensure courseId is mapped if needed
+  // Create offering lookup to ensure courseId and elective status are mapped cleanly
   const offeringCourseMap = new Map<string, string>();
+  const electiveOfferingIds = new Set<string>();
   for (const off of payload.offerings) {
     offeringCourseMap.set(off.id, off.courseId);
+    if (off.electiveBasketId) {
+      electiveOfferingIds.add(off.id);
+    }
   }
 
   // Map result sessions into Timetable schema subdocuments
@@ -173,15 +326,15 @@ export async function solveAndPersistTimetable(
     };
   });
 
-  // Persist timetable within active tenant context
+  // Persist timetable, normalized slots, and immutable GenerationRun within active tenant context
   return TenantContext.run(payload.institutionId, async () => {
-    // Determine latest version for this academic year & term
     const latestDraft = await Timetable.findOne({
       academicYear: payload.academicYear,
       term: payload.term,
     }).sort({ version: -1 });
 
     const nextVersion = latestDraft ? latestDraft.version + 1 : 1;
+    const runId = new Types.ObjectId();
 
     const timetable = new Timetable({
       institutionId: new Types.ObjectId(payload.institutionId),
@@ -189,6 +342,11 @@ export async function solveAndPersistTimetable(
       term: payload.term,
       status: 'DRAFT',
       version: nextVersion,
+      generationRunId: runId,
+      parentTimetableId:
+        options.parentTimetableId && Types.ObjectId.isValid(options.parentTimetableId)
+          ? new Types.ObjectId(options.parentTimetableId)
+          : undefined,
       sessions,
       metrics: {
         solverStatus: result.status,
@@ -199,7 +357,35 @@ export async function solveAndPersistTimetable(
     });
 
     await timetable.save();
+    await syncTimetableSlots(timetable, electiveOfferingIds);
 
-    return { timetable, result };
+    await GenerationRun.create({
+      _id: runId,
+      institutionId: new Types.ObjectId(payload.institutionId),
+      timetableId: timetable._id,
+      parentTimetableId: timetable.parentTimetableId,
+      triggeredBy:
+        options.triggeredBy && Types.ObjectId.isValid(options.triggeredBy)
+          ? new Types.ObjectId(options.triggeredBy)
+          : undefined,
+      jobId: options.jobId,
+      academicYear: payload.academicYear,
+      term: payload.term,
+      inputHash,
+      status: result.status as GenerationRunStatus,
+      timeConfigSnapshot: payload.timeConfig,
+      constraintsSnapshot: payload.hodRules || [],
+      entityCountsSnapshot,
+      solverParams,
+      metrics: {
+        solveTimeMs: result.solveTimeMs,
+        objectiveValue: result.objectiveValue ?? 0,
+        gapPercent: result.gapPercent ?? 0,
+      },
+      cacheHit: Boolean(options.cacheHit),
+      completedAt: new Date(),
+    });
+
+    return { timetable, result, generationRunId: runId.toString() };
   });
 }

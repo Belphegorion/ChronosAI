@@ -13,4 +13,8 @@ export * from './ElectiveBasket.js';
 export * from './CourseOffering.js';
 export * from './DynamicHODRule.js';
 export * from './Timetable.js';
+export * from './TimetableSlot.js';
+export * from './GenerationRun.js';
+export * from './SolverJob.js';
+export * from './AIConstraintAudit.js';
 export * from './AuditLog.js';

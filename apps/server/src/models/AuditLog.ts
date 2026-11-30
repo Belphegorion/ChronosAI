@@ -22,13 +22,11 @@ export const AuditLogSchema = new Schema<IAuditLogDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Institution',
       required: true,
-      index: true,
     },
     userId: {
       type: Schema.Types.ObjectId,
       ref: 'User',
       required: true,
-      index: true,
     },
     action: {
       type: String,
@@ -66,7 +64,6 @@ export const AuditLogSchema = new Schema<IAuditLogDocument>(
     timestamp: {
       type: Date,
       default: Date.now,
-      index: true,
     },
   },
   {
@@ -77,6 +74,7 @@ export const AuditLogSchema = new Schema<IAuditLogDocument>(
 AuditLogSchema.plugin(tenantScopingPlugin);
 AuditLogSchema.index({ institutionId: 1, action: 1, timestamp: -1 });
 AuditLogSchema.index({ institutionId: 1, timestamp: -1 });
+AuditLogSchema.index({ institutionId: 1, userId: 1, timestamp: -1 });
 
 export const AuditLog: Model<IAuditLogDocument> = model<IAuditLogDocument>(
   'AuditLog',

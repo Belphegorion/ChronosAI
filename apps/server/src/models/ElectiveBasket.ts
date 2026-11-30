@@ -18,13 +18,11 @@ export const ElectiveBasketSchema = new Schema<IElectiveBasketDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Institution',
       required: true,
-      index: true,
     },
     departmentId: {
       type: Schema.Types.ObjectId,
       ref: 'Department',
       required: true,
-      index: true,
     },
     code: {
       type: String,

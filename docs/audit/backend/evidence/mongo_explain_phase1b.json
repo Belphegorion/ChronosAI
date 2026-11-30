@@ -1,0 +1,135 @@
+{
+  "explainResults": {
+    "Department.find().sort({ name: 1 })": {
+      "stage": "FETCH",
+      "indexUsed": "institutionId_1_name_1",
+      "docsExamined": 6,
+      "keysExamined": 6,
+      "nReturned": 6,
+      "executionTimeMillis": 0,
+      "hasInMemorySort": false
+    },
+    "Program.find().sort({ name: 1 })": {
+      "stage": "FETCH",
+      "indexUsed": "institutionId_1_name_1",
+      "docsExamined": 6,
+      "keysExamined": 6,
+      "nReturned": 6,
+      "executionTimeMillis": 0,
+      "hasInMemorySort": false
+    },
+    "Educator.find().sort({ name: 1 })": {
+      "stage": "FETCH",
+      "indexUsed": "institutionId_1_name_1",
+      "docsExamined": 6,
+      "keysExamined": 6,
+      "nReturned": 6,
+      "executionTimeMillis": 1,
+      "hasInMemorySort": false
+    },
+    "Cohort.find().sort({ code: 1 })": {
+      "stage": "FETCH",
+      "indexUsed": "institutionId_1_code_1",
+      "docsExamined": 6,
+      "keysExamined": 6,
+      "nReturned": 6,
+      "executionTimeMillis": 0,
+      "hasInMemorySort": false
+    },
+    "Timetable.find().sort({ createdAt: -1 })": {
+      "stage": "FETCH",
+      "indexUsed": "institutionId_1_createdAt_-1",
+      "docsExamined": 6,
+      "keysExamined": 6,
+      "nReturned": 6,
+      "executionTimeMillis": 0,
+      "hasInMemorySort": false
+    },
+    "Timetable.findOne({ status: PUBLISHED }).sort(...)": {
+      "stage": "LIMIT",
+      "indexUsed": "institutionId_1_status_1_publishedAt_-1_version_-1_createdAt_-1",
+      "docsExamined": 1,
+      "keysExamined": 1,
+      "nReturned": 1,
+      "executionTimeMillis": 1,
+      "hasInMemorySort": false
+    },
+    "Timetable.findOne().sort({ version: -1, createdAt: -1 })": {
+      "stage": "LIMIT",
+      "indexUsed": "institutionId_1_version_-1_createdAt_-1",
+      "docsExamined": 1,
+      "keysExamined": 1,
+      "nReturned": 1,
+      "executionTimeMillis": 0,
+      "hasInMemorySort": false
+    },
+    "AuditLog.find().sort({ timestamp: -1 })": {
+      "stage": "LIMIT",
+      "indexUsed": "institutionId_1_timestamp_-1",
+      "docsExamined": 6,
+      "keysExamined": 6,
+      "nReturned": 6,
+      "executionTimeMillis": 1,
+      "hasInMemorySort": false
+    },
+    "AuditLog.find({ action }).sort({ timestamp: -1 })": {
+      "stage": "LIMIT",
+      "indexUsed": "institutionId_1_action_1_timestamp_-1",
+      "docsExamined": 6,
+      "keysExamined": 6,
+      "nReturned": 6,
+      "executionTimeMillis": 0,
+      "hasInMemorySort": false
+    },
+    "GenerationRun.find().sort({ createdAt: -1 })": {
+      "stage": "LIMIT",
+      "indexUsed": "institutionId_1_createdAt_-1",
+      "docsExamined": 6,
+      "keysExamined": 6,
+      "nReturned": 6,
+      "executionTimeMillis": 0,
+      "hasInMemorySort": false
+    },
+    "TimetableSlot.find({ timetableId, day })": {
+      "stage": "FETCH",
+      "indexUsed": "institutionId_1_timetableId_1_day_1_period_1",
+      "docsExamined": 0,
+      "keysExamined": 0,
+      "nReturned": 0,
+      "executionTimeMillis": 0,
+      "hasInMemorySort": false
+    },
+    "User.findOne({ email }) [skipTenantScoping]": {
+      "stage": "EXPRESS_IXSCAN",
+      "indexUsed": "OTHER",
+      "docsExamined": 1,
+      "keysExamined": 1,
+      "nReturned": 1,
+      "executionTimeMillis": 0,
+      "hasInMemorySort": false
+    }
+  },
+  "indexCounts": {
+    "Institution": 6,
+    "User": 6,
+    "RefreshToken": 5,
+    "Department": 3,
+    "Program": 4,
+    "Cohort": 4,
+    "StudentGroup": 3,
+    "VenueType": 3,
+    "Venue": 4,
+    "Educator": 5,
+    "Course": 4,
+    "ElectiveBasket": 3,
+    "CourseOffering": 7,
+    "DynamicHODRule": 5,
+    "Timetable": 5,
+    "TimetableSlot": 6,
+    "GenerationRun": 4,
+    "SolverJob": 6,
+    "AIConstraintAudit": 3,
+    "AuditLog": 4
+  },
+  "totalIndexes": 90
+}

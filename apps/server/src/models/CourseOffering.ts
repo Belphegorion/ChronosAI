@@ -22,25 +22,21 @@ export const CourseOfferingSchema = new Schema<ICourseOfferingDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Institution',
       required: true,
-      index: true,
     },
     courseId: {
       type: Schema.Types.ObjectId,
       ref: 'Course',
       required: true,
-      index: true,
     },
     cohortId: {
       type: Schema.Types.ObjectId,
       ref: 'Cohort',
       required: true,
-      index: true,
     },
     educatorId: {
       type: Schema.Types.ObjectId,
       ref: 'Educator',
       required: true,
-      index: true,
     },
     studentGroupId: {
       type: Schema.Types.ObjectId,
@@ -80,7 +76,11 @@ export const CourseOfferingSchema = new Schema<ICourseOfferingDocument>(
 
 CourseOfferingSchema.plugin(tenantScopingPlugin);
 CourseOfferingSchema.index({ institutionId: 1, cohortId: 1, courseId: 1 });
+CourseOfferingSchema.index({ institutionId: 1, courseId: 1 });
 CourseOfferingSchema.index({ institutionId: 1, educatorId: 1 });
+CourseOfferingSchema.index({ institutionId: 1, requiredVenueTypeId: 1 });
+CourseOfferingSchema.index({ institutionId: 1, studentGroupId: 1 });
+CourseOfferingSchema.index({ institutionId: 1, electiveBasketId: 1 });
 
 export const CourseOffering: Model<ICourseOfferingDocument> = model<ICourseOfferingDocument>(
   'CourseOffering',

@@ -25,7 +25,6 @@ export const UserSchema = new Schema<IUserDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Institution',
       required: true,
-      index: true,
     },
     email: {
       type: String,
@@ -80,8 +79,16 @@ export const UserSchema = new Schema<IUserDocument>(
 // Register tenant scoping plugin
 UserSchema.plugin(tenantScopingPlugin);
 
-// Tenant-first compound indexes (email index is created by field definition unique: true)
-UserSchema.index({ institutionId: 1, email: 1 }, { unique: true });
+// Tenant-first compound indexes (email uniqueness is enforced globally)
 UserSchema.index({ institutionId: 1, role: 1 });
+UserSchema.index({ institutionId: 1, createdAt: -1 });
+UserSchema.index(
+  { emailVerificationToken: 1 },
+  { partialFilterExpression: { emailVerificationToken: { $type: 'string' } } }
+);
+UserSchema.index(
+  { passwordResetToken: 1 },
+  { partialFilterExpression: { passwordResetToken: { $type: 'string' } } }
+);
 
 export const User: Model<IUserDocument> = model<IUserDocument>('User', UserSchema);

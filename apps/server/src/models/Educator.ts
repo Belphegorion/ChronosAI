@@ -35,7 +35,6 @@ export const EducatorSchema = new Schema<IEducatorDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Institution',
       required: true,
-      index: true,
     },
     employeeCode: {
       type: String,
@@ -58,7 +57,6 @@ export const EducatorSchema = new Schema<IEducatorDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Department',
       required: true,
-      index: true,
     },
     qualifiedCourseIds: {
       type: [{ type: Schema.Types.ObjectId, ref: 'Course' }],
@@ -96,6 +94,7 @@ EducatorSchema.plugin(tenantScopingPlugin);
 EducatorSchema.index({ institutionId: 1, employeeCode: 1 }, { unique: true });
 EducatorSchema.index({ institutionId: 1, email: 1 }, { unique: true });
 EducatorSchema.index({ institutionId: 1, departmentId: 1 });
+EducatorSchema.index({ institutionId: 1, name: 1 });
 
 export const Educator: Model<IEducatorDocument> = model<IEducatorDocument>(
   'Educator',

@@ -190,6 +190,7 @@ export const InstitutionSchema = new Schema<IInstitutionDocument>(
 );
 
 InstitutionSchema.index({ 'onboarding.status': 1 });
+InstitutionSchema.index({ isDemo: 1, expiresAt: 1 });
 InstitutionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const Institution: Model<IInstitutionDocument> = model<IInstitutionDocument>(

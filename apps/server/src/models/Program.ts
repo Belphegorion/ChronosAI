@@ -17,13 +17,11 @@ export const ProgramSchema = new Schema<IProgramDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Institution',
       required: true,
-      index: true,
     },
     departmentId: {
       type: Schema.Types.ObjectId,
       ref: 'Department',
       required: true,
-      index: true,
     },
     name: {
       type: String,
@@ -52,6 +50,7 @@ export const ProgramSchema = new Schema<IProgramDocument>(
 ProgramSchema.plugin(tenantScopingPlugin);
 ProgramSchema.index({ institutionId: 1, code: 1 }, { unique: true });
 ProgramSchema.index({ institutionId: 1, departmentId: 1 });
+ProgramSchema.index({ institutionId: 1, name: 1 });
 
 export const Program: Model<IProgramDocument> = model<IProgramDocument>(
   'Program',

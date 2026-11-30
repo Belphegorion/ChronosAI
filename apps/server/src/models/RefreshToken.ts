@@ -19,13 +19,11 @@ export const RefreshTokenSchema = new Schema<IRefreshTokenDocument>(
       type: Schema.Types.ObjectId,
       ref: 'User',
       required: true,
-      index: true,
     },
     institutionId: {
       type: Schema.Types.ObjectId,
       ref: 'Institution',
       required: true,
-      index: true,
     },
     tokenHash: {
       type: String,

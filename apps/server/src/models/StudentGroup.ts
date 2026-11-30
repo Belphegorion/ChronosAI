@@ -17,13 +17,11 @@ export const StudentGroupSchema = new Schema<IStudentGroupDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Institution',
       required: true,
-      index: true,
     },
     cohortId: {
       type: Schema.Types.ObjectId,
       ref: 'Cohort',
       required: true,
-      index: true,
     },
     code: {
       type: String,

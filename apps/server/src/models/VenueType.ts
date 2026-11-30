@@ -16,7 +16,6 @@ export const VenueTypeSchema = new Schema<IVenueTypeDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Institution',
       required: true,
-      index: true,
     },
     code: {
       type: String,
@@ -41,6 +40,7 @@ export const VenueTypeSchema = new Schema<IVenueTypeDocument>(
 
 VenueTypeSchema.plugin(tenantScopingPlugin);
 VenueTypeSchema.index({ institutionId: 1, code: 1 }, { unique: true });
+VenueTypeSchema.index({ institutionId: 1, name: 1 });
 
 export const VenueType: Model<IVenueTypeDocument> = model<IVenueTypeDocument>(
   'VenueType',

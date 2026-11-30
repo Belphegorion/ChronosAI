@@ -5,7 +5,18 @@ import {
   SessionOverrideRequestSchema,
   OnTheFlyAdjustmentRequestSchema,
 } from '@chronosai/shared-types';
-import { Timetable, Course, Educator, Venue, VenueType, Cohort, StudentGroup, User } from '../models/index.js';
+import {
+  Timetable,
+  Course,
+  CourseOffering,
+  Educator,
+  Venue,
+  VenueType,
+  Cohort,
+  StudentGroup,
+  User,
+  syncTimetableSlots,
+} from '../models/index.js';
 import { TenantContext } from '../tenancy/tenantContext.js';
 import { buildSolveRequest } from '../solver/solveRequestBuilder.js';
 import {
@@ -15,6 +26,16 @@ import {
   SolverTimeoutError,
 } from '../solver/timetableSolverAdapter.js';
 import { recordAuditLog } from '../utils/auditLogger.js';
+
+async function syncSlotsForTimetable(timetable: any) {
+  const electiveOfferings = await CourseOffering.find({
+    electiveBasketId: { $ne: null },
+  })
+    .select('_id')
+    .lean();
+  const electiveIds = new Set(electiveOfferings.map((o: any) => o._id.toString()));
+  return syncTimetableSlots(timetable, electiveIds);
+}
 
 export async function populateTimetableDoc(timetable: any) {
   const courseIds = timetable.sessions.map((s: any) => s.courseId);
@@ -107,7 +128,11 @@ export function createTimetableController(config: EnvConfig) {
           softConstraintWeights,
         });
 
-        const { timetable, result } = await solveAndPersistTimetable(payload, config.SOLVER_URL);
+        const { timetable, result, generationRunId } = await solveAndPersistTimetable(
+          payload,
+          config.SOLVER_URL,
+          { triggeredBy: req.user?.userId }
+        );
         const populatedTimetable = await populateTimetableDoc(timetable);
 
         await recordAuditLog({
@@ -116,13 +141,14 @@ export function createTimetableController(config: EnvConfig) {
           action: 'SOLVE_TRIGGERED',
           resourceType: 'Timetable',
           resourceId: timetable._id?.toString(),
-          diff: { academicYear, term, status: timetable.status },
+          diff: { academicYear, term, status: timetable.status, generationRunId },
           req,
         });
 
         return res.status(201).json({
           message: 'Timetable solved and draft saved successfully',
           timetable: populatedTimetable,
+          generationRunId,
           solverMetrics: (result as any).metrics || {
             status: result.status,
             solveTimeMs: result.solveTimeMs,
@@ -769,6 +795,7 @@ export function createTimetableController(config: EnvConfig) {
         timetable.markModified('sessions');
         timetable.version = (timetable.version || 1) + 1;
         await timetable.save();
+        await syncSlotsForTimetable(timetable);
 
         await recordAuditLog({
           institutionId: timetable.institutionId,
@@ -886,6 +913,7 @@ export function createTimetableController(config: EnvConfig) {
         timetable.markModified('sessions');
         timetable.version = (timetable.version || 1) + 1;
         await timetable.save();
+        await syncSlotsForTimetable(timetable);
 
         await recordAuditLog({
           institutionId: timetable.institutionId,
@@ -1070,6 +1098,7 @@ export function createTimetableController(config: EnvConfig) {
       timetable.markModified('sessions');
       timetable.version = (timetable.version || 1) + 1;
       await timetable.save();
+      await syncSlotsForTimetable(timetable);
 
       await recordAuditLog({
         institutionId: timetable.institutionId,
@@ -1397,6 +1426,7 @@ export function createTimetableController(config: EnvConfig) {
       timetable.markModified('sessions');
       timetable.version = (timetable.version || 1) + 1;
       await timetable.save();
+      await syncSlotsForTimetable(timetable);
 
       await recordAuditLog({
         institutionId: timetable.institutionId,
@@ -1537,6 +1567,7 @@ export function createTimetableController(config: EnvConfig) {
       timetable.markModified('sessions');
       timetable.version = (timetable.version || 1) + 1;
       await timetable.save();
+      await syncSlotsForTimetable(timetable);
 
       await recordAuditLog({
         institutionId: timetable.institutionId,

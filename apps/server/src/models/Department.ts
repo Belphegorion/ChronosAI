@@ -16,7 +16,6 @@ export const DepartmentSchema = new Schema<IDepartmentDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Institution',
       required: true,
-      index: true,
     },
     name: {
       type: String,
@@ -41,6 +40,7 @@ export const DepartmentSchema = new Schema<IDepartmentDocument>(
 
 DepartmentSchema.plugin(tenantScopingPlugin);
 DepartmentSchema.index({ institutionId: 1, code: 1 }, { unique: true });
+DepartmentSchema.index({ institutionId: 1, name: 1 });
 
 export const Department: Model<IDepartmentDocument> = model<IDepartmentDocument>(
   'Department',
