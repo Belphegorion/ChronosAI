@@ -17,6 +17,12 @@ import {
   CourseOffering,
   DynamicHODRule,
   Timetable,
+  TimetableSlot,
+  GenerationRun,
+  SolverJob,
+  AIConstraintAudit,
+  AuditLog,
+  syncTimetableSlots,
 } from '../models/index.js';
 import {
   generateSecureToken,
@@ -47,6 +53,11 @@ export async function purgeDemoTenant(institutionId: Types.ObjectId | string): P
     CourseOffering.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
     DynamicHODRule.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
     Timetable.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+    TimetableSlot.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+    GenerationRun.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+    SolverJob.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+    AIConstraintAudit.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+    AuditLog.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
   ]);
 }
 
@@ -291,12 +302,12 @@ export function createDemoController(config: EnvConfig) {
         semester: 5,
         section: 'A',
         headcount: 60,
-        baseVenueId: vLabAI._id,
+        baseVenueId: vLH201._id,
         advisorName: 'Dr. Vikram Kapoor',
       });
 
-      // 8. Student Groups
-      await StudentGroup.create([
+      // 8. Student Groups (split into lab-sized batches <= 35 seats)
+      const [sgCSE3A_1, sgCSE3A_2, sgCSE3B_1, sgCSE3B_2, sgAIML3A_1] = await StudentGroup.create([
         {
           institutionId,
           cohortId: cCSE3A._id,
@@ -310,6 +321,34 @@ export function createDemoController(config: EnvConfig) {
           code: 'CSE-3A-G2',
           name: 'CSE-3A Group 2',
           headcount: 32,
+        },
+        {
+          institutionId,
+          cohortId: cCSE3B._id,
+          code: 'CSE-3B-G1',
+          name: 'CSE-3B Group 1',
+          headcount: 31,
+        },
+        {
+          institutionId,
+          cohortId: cCSE3B._id,
+          code: 'CSE-3B-G2',
+          name: 'CSE-3B Group 2',
+          headcount: 31,
+        },
+        {
+          institutionId,
+          cohortId: cAIML3A._id,
+          code: 'AIML-3A-G1',
+          name: 'AIML-3A Group 1',
+          headcount: 30,
+        },
+        {
+          institutionId,
+          cohortId: cAIML3A._id,
+          code: 'AIML-3A-G2',
+          name: 'AIML-3A Group 2',
+          headcount: 30,
         },
       ]);
 
@@ -564,6 +603,7 @@ export function createDemoController(config: EnvConfig) {
         institutionId,
         courseId: crsCS391._id,
         cohortId: cCSE3A._id,
+        studentGroupId: sgCSE3A_1._id,
         educatorId: emp104._id,
         sessionsPerWeek: 1,
         sessionDurationSlots: 2,
@@ -574,6 +614,7 @@ export function createDemoController(config: EnvConfig) {
         institutionId,
         courseId: crsCS392._id,
         cohortId: cCSE3A._id,
+        studentGroupId: sgCSE3A_2._id,
         educatorId: emp102._id,
         sessionsPerWeek: 1,
         sessionDurationSlots: 2,
@@ -584,6 +625,7 @@ export function createDemoController(config: EnvConfig) {
         institutionId,
         courseId: crsCS393._id,
         cohortId: cCSE3A._id,
+        studentGroupId: sgCSE3A_1._id,
         educatorId: emp103._id,
         sessionsPerWeek: 1,
         sessionDurationSlots: 2,
@@ -646,6 +688,7 @@ export function createDemoController(config: EnvConfig) {
         institutionId,
         courseId: crsCS392._id,
         cohortId: cCSE3B._id,
+        studentGroupId: sgCSE3B_1._id,
         educatorId: emp102._id,
         sessionsPerWeek: 1,
         sessionDurationSlots: 2,
@@ -656,6 +699,7 @@ export function createDemoController(config: EnvConfig) {
         institutionId,
         courseId: crsCS393._id,
         cohortId: cCSE3B._id,
+        studentGroupId: sgCSE3B_2._id,
         educatorId: emp103._id,
         sessionsPerWeek: 1,
         sessionDurationSlots: 2,
@@ -703,8 +747,8 @@ export function createDemoController(config: EnvConfig) {
         educatorId: emp101._id,
         sessionsPerWeek: 1,
         sessionDurationSlots: 1,
-        requiredVenueTypeId: vtLab._id,
-        pinnedVenueId: vLabAI._id,
+        requiredVenueTypeId: vtLecture._id,
+        pinnedVenueId: vLH201._id,
       });
       const offCS304_AI = await CourseOffering.create({
         institutionId,
@@ -713,13 +757,14 @@ export function createDemoController(config: EnvConfig) {
         educatorId: emp104._id,
         sessionsPerWeek: 2,
         sessionDurationSlots: 1,
-        requiredVenueTypeId: vtLab._id,
-        pinnedVenueId: vLabAI._id,
+        requiredVenueTypeId: vtLecture._id,
+        pinnedVenueId: vLH201._id,
       });
       const offCS391_AI = await CourseOffering.create({
         institutionId,
         courseId: crsCS391._id,
         cohortId: cAIML3A._id,
+        studentGroupId: sgAIML3A_1._id,
         educatorId: emp104._id,
         sessionsPerWeek: 1,
         sessionDurationSlots: 2,
@@ -779,10 +824,10 @@ export function createDemoController(config: EnvConfig) {
         { courseOfferingId: offCS301_3A._id, courseId: crsCS301._id, cohortId: cCSE3A._id, educatorId: emp101._id, venueId: vLH101._id, day: 1, slot: 0, duration: 1, sessionType: 'LECTURE' },
         { courseOfferingId: offCS302_3A._id, courseId: crsCS302._id, cohortId: cCSE3A._id, educatorId: emp102._id, venueId: vLH101._id, day: 1, slot: 1, duration: 1, sessionType: 'LECTURE' },
         { courseOfferingId: offCS303_3A._id, courseId: crsCS303._id, cohortId: cCSE3A._id, educatorId: emp103._id, venueId: vLH101._id, day: 1, slot: 2, duration: 1, sessionType: 'LECTURE' },
-        { courseOfferingId: offCS391_3A._id, courseId: crsCS391._id, cohortId: cCSE3A._id, educatorId: emp104._id, venueId: vLabAI._id, day: 1, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
+        { courseOfferingId: offCS391_3A._id, courseId: crsCS391._id, cohortId: cCSE3A._id, studentGroupId: sgCSE3A_1._id, educatorId: emp104._id, venueId: vLabAI._id, day: 1, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
         { courseOfferingId: offCS304_3A._id, courseId: crsCS304._id, cohortId: cCSE3A._id, educatorId: emp104._id, venueId: vLH101._id, day: 2, slot: 0, duration: 1, sessionType: 'LECTURE' },
         { courseOfferingId: offCS301_3A._id, courseId: crsCS301._id, cohortId: cCSE3A._id, educatorId: emp101._id, venueId: vLH101._id, day: 2, slot: 1, duration: 1, sessionType: 'LECTURE' },
-        { courseOfferingId: offCS392_3A._id, courseId: crsCS392._id, cohortId: cCSE3A._id, educatorId: emp102._id, venueId: vLabSft._id, day: 2, slot: 2, duration: 2, sessionType: 'PRACTICAL' },
+        { courseOfferingId: offCS392_3A._id, courseId: crsCS392._id, cohortId: cCSE3A._id, studentGroupId: sgCSE3A_2._id, educatorId: emp102._id, venueId: vLabSft._id, day: 2, slot: 2, duration: 2, sessionType: 'PRACTICAL' },
         { courseOfferingId: offCS305_3A._id, courseId: crsCS305._id, cohortId: cCSE3A._id, educatorId: emp105._id, venueId: vLH101._id, day: 2, slot: 5, duration: 1, sessionType: 'LECTURE' },
         { courseOfferingId: offCS303_3A._id, courseId: crsCS303._id, cohortId: cCSE3A._id, educatorId: emp103._id, venueId: vLH101._id, day: 3, slot: 0, duration: 1, sessionType: 'LECTURE' },
         { courseOfferingId: offCS302_3A._id, courseId: crsCS302._id, cohortId: cCSE3A._id, educatorId: emp102._id, venueId: vLH101._id, day: 3, slot: 1, duration: 1, sessionType: 'LECTURE' },
@@ -790,7 +835,7 @@ export function createDemoController(config: EnvConfig) {
         { courseOfferingId: offCS305_3A._id, courseId: crsCS305._id, cohortId: cCSE3A._id, educatorId: emp105._id, venueId: vLH101._id, day: 3, slot: 4, duration: 1, sessionType: 'LECTURE' },
         { courseOfferingId: offCS304_3A._id, courseId: crsCS304._id, cohortId: cCSE3A._id, educatorId: emp104._id, venueId: vLH101._id, day: 4, slot: 0, duration: 1, sessionType: 'LECTURE' },
         { courseOfferingId: offCS305_3A._id, courseId: crsCS305._id, cohortId: cCSE3A._id, educatorId: emp105._id, venueId: vLH101._id, day: 4, slot: 1, duration: 1, sessionType: 'LECTURE' },
-        { courseOfferingId: offCS393_3A._id, courseId: crsCS393._id, cohortId: cCSE3A._id, educatorId: emp103._id, venueId: vLabSys._id, day: 4, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
+        { courseOfferingId: offCS393_3A._id, courseId: crsCS393._id, cohortId: cCSE3A._id, studentGroupId: sgCSE3A_1._id, educatorId: emp103._id, venueId: vLabSys._id, day: 4, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
         { courseOfferingId: offCS301_3A._id, courseId: crsCS301._id, cohortId: cCSE3A._id, educatorId: emp101._id, venueId: vLH101._id, day: 5, slot: 0, duration: 1, sessionType: 'LECTURE' },
         { courseOfferingId: offCS302_3A._id, courseId: crsCS302._id, cohortId: cCSE3A._id, educatorId: emp102._id, venueId: vLH101._id, day: 5, slot: 1, duration: 1, sessionType: 'LECTURE' },
         { courseOfferingId: offCS303_3A._id, courseId: crsCS303._id, cohortId: cCSE3A._id, educatorId: emp103._id, venueId: vLH101._id, day: 5, slot: 2, duration: 1, sessionType: 'LECTURE' },
@@ -798,10 +843,10 @@ export function createDemoController(config: EnvConfig) {
         // CSE-3B (10 sessions)
         { courseOfferingId: offCS302_3B._id, courseId: crsCS302._id, cohortId: cCSE3B._id, educatorId: emp102._id, venueId: vLH102._id, day: 1, slot: 0, duration: 1, sessionType: 'LECTURE' },
         { courseOfferingId: offCS301_3B._id, courseId: crsCS301._id, cohortId: cCSE3B._id, educatorId: emp101._id, venueId: vLH102._id, day: 1, slot: 1, duration: 1, sessionType: 'LECTURE' },
-        { courseOfferingId: offCS392_3B._id, courseId: crsCS392._id, cohortId: cCSE3B._id, educatorId: emp102._id, venueId: vLabSft._id, day: 1, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
+        { courseOfferingId: offCS392_3B._id, courseId: crsCS392._id, cohortId: cCSE3B._id, studentGroupId: sgCSE3B_1._id, educatorId: emp102._id, venueId: vLabSft._id, day: 1, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
         { courseOfferingId: offCS303_3B._id, courseId: crsCS303._id, cohortId: cCSE3B._id, educatorId: emp103._id, venueId: vLH102._id, day: 2, slot: 1, duration: 1, sessionType: 'LECTURE' },
         { courseOfferingId: offCS304_3B._id, courseId: crsCS304._id, cohortId: cCSE3B._id, educatorId: emp104._id, venueId: vLH102._id, day: 2, slot: 2, duration: 1, sessionType: 'LECTURE' },
-        { courseOfferingId: offCS393_3B._id, courseId: crsCS393._id, cohortId: cCSE3B._id, educatorId: emp103._id, venueId: vLabSys._id, day: 2, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
+        { courseOfferingId: offCS393_3B._id, courseId: crsCS393._id, cohortId: cCSE3B._id, studentGroupId: sgCSE3B_2._id, educatorId: emp103._id, venueId: vLabSys._id, day: 2, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
         { courseOfferingId: offCS301_3B._id, courseId: crsCS301._id, cohortId: cCSE3B._id, educatorId: emp101._id, venueId: vLH102._id, day: 3, slot: 0, duration: 1, sessionType: 'LECTURE' },
         { courseOfferingId: offCS305_3B._id, courseId: crsCS305._id, cohortId: cCSE3B._id, educatorId: emp105._id, venueId: vLH102._id, day: 3, slot: 1, duration: 1, sessionType: 'LECTURE' },
         { courseOfferingId: offCS302_3B._id, courseId: crsCS302._id, cohortId: cCSE3B._id, educatorId: emp102._id, venueId: vLH102._id, day: 4, slot: 0, duration: 1, sessionType: 'LECTURE' },
@@ -815,10 +860,10 @@ export function createDemoController(config: EnvConfig) {
         { courseOfferingId: offEC202_2A._id, courseId: crsEC202._id, cohortId: cECE2A._id, educatorId: emp105._id, venueId: vLH201._id, day: 2, slot: 1, duration: 1, sessionType: 'LECTURE' },
 
         // AIML-3A (4 sessions)
-        { courseOfferingId: offCS304_AI._id, courseId: crsCS304._id, cohortId: cAIML3A._id, educatorId: emp104._id, venueId: vLabAI._id, day: 1, slot: 1, duration: 1, sessionType: 'LECTURE' },
-        { courseOfferingId: offCS301_AI._id, courseId: crsCS301._id, cohortId: cAIML3A._id, educatorId: emp101._id, venueId: vLabAI._id, day: 1, slot: 2, duration: 1, sessionType: 'LECTURE' },
-        { courseOfferingId: offCS391_AI._id, courseId: crsCS391._id, cohortId: cAIML3A._id, educatorId: emp104._id, venueId: vLabAI._id, day: 3, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
-        { courseOfferingId: offCS304_AI._id, courseId: crsCS304._id, cohortId: cAIML3A._id, educatorId: emp104._id, venueId: vLabAI._id, day: 4, slot: 2, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS304_AI._id, courseId: crsCS304._id, cohortId: cAIML3A._id, educatorId: emp104._id, venueId: vLH201._id, day: 1, slot: 3, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS301_AI._id, courseId: crsCS301._id, cohortId: cAIML3A._id, educatorId: emp101._id, venueId: vLH201._id, day: 1, slot: 2, duration: 1, sessionType: 'LECTURE' },
+        { courseOfferingId: offCS391_AI._id, courseId: crsCS391._id, cohortId: cAIML3A._id, studentGroupId: sgAIML3A_1._id, educatorId: emp104._id, venueId: vLabAI._id, day: 3, slot: 4, duration: 2, sessionType: 'PRACTICAL' },
+        { courseOfferingId: offCS304_AI._id, courseId: crsCS304._id, cohortId: cAIML3A._id, educatorId: emp104._id, venueId: vLH201._id, day: 4, slot: 2, duration: 1, sessionType: 'LECTURE' },
       ].map((s) => ({
         ...s,
         dayOfWeek: s.day,
@@ -843,6 +888,7 @@ export function createDemoController(config: EnvConfig) {
         },
       });
       await timetable.save();
+      await syncTimetableSlots(timetable);
 
       // 14. Sign in session & issue auth cookies
       const accessToken = signAccessToken(

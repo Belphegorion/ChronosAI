@@ -1,5 +1,6 @@
 import { Schema, model, type Document, type Model, type Types } from 'mongoose';
 import { tenantScopingPlugin } from '../plugins/tenantScopingPlugin.js';
+import { TenantContext } from '../tenancy/tenantContext.js';
 import type { ITimetableDocument } from './Timetable.js';
 
 export interface ITimetableSlotDocument extends Document {
@@ -170,50 +171,49 @@ export async function syncTimetableSlots(
   const timetableId = timetable._id;
   const institutionId = timetable.institutionId;
 
-  await TimetableSlot.deleteMany(
-    { institutionId, timetableId },
-    { skipTenantScoping: true } as any
-  );
+  return TenantContext.run(institutionId.toString(), async () => {
+    await TimetableSlot.deleteMany({ institutionId, timetableId });
 
-  const sessions = Array.isArray(timetable.sessions) ? timetable.sessions : [];
-  if (sessions.length === 0) return 0;
+    const sessions = Array.isArray(timetable.sessions) ? timetable.sessions : [];
+    if (sessions.length === 0) return 0;
 
-  const docs: Array<Record<string, any>> = [];
-  for (const s of sessions) {
-    const day = Number(s.day ?? s.dayOfWeek ?? 1);
-    const startSlot = Number(s.slot ?? s.startSlotIndex ?? 0);
-    const duration = Math.max(1, Number(s.duration ?? s.durationSlots ?? 1));
-    const offeringIdStr = s.courseOfferingId ? s.courseOfferingId.toString() : undefined;
-    const isElective = Boolean(offeringIdStr && electiveOfferingIds?.has(offeringIdStr));
-    const hasStudentGroup = Boolean(s.studentGroupId);
-    const isOverridden = Boolean(s.isOverridden);
+    const docs: Array<Record<string, any>> = [];
+    for (const s of sessions) {
+      const day = Number(s.day ?? s.dayOfWeek ?? 1);
+      const startSlot = Number(s.slot ?? s.startSlotIndex ?? 0);
+      const duration = Math.max(1, Number(s.duration ?? s.durationSlots ?? 1));
+      const offeringIdStr = s.courseOfferingId ? s.courseOfferingId.toString() : undefined;
+      const isElective = Boolean(offeringIdStr && electiveOfferingIds?.has(offeringIdStr));
+      const hasStudentGroup = Boolean(s.studentGroupId);
+      const isOverridden = Boolean(s.isOverridden);
 
-    for (let offset = 0; offset < duration; offset++) {
-      const period = startSlot + offset;
-      if (period < 0 || period > 15) continue;
-      docs.push({
-        institutionId,
-        timetableId,
-        sessionId: s._id || timetableId,
-        courseOfferingId: s.courseOfferingId,
-        courseId: s.courseId,
-        cohortId: s.cohortId,
-        educatorId: s.educatorId,
-        venueId: s.venueId,
-        studentGroupId: s.studentGroupId,
-        day,
-        period,
-        sessionStartSlot: startSlot,
-        sessionDuration: duration,
-        sessionType: s.sessionType || 'LECTURE',
-        hasStudentGroup,
-        isElective,
-        isOverridden,
-      });
+      for (let offset = 0; offset < duration; offset++) {
+        const period = startSlot + offset;
+        if (period < 0 || period > 15) continue;
+        docs.push({
+          institutionId,
+          timetableId,
+          sessionId: s._id || timetableId,
+          courseOfferingId: s.courseOfferingId,
+          courseId: s.courseId,
+          cohortId: s.cohortId,
+          educatorId: s.educatorId,
+          venueId: s.venueId,
+          studentGroupId: s.studentGroupId,
+          day,
+          period,
+          sessionStartSlot: startSlot,
+          sessionDuration: duration,
+          sessionType: s.sessionType || 'LECTURE',
+          hasStudentGroup,
+          isElective,
+          isOverridden,
+        });
+      }
     }
-  }
 
-  if (docs.length === 0) return 0;
-  await TimetableSlot.insertMany(docs, { ordered: true });
-  return docs.length;
+    if (docs.length === 0) return 0;
+    await TimetableSlot.insertMany(docs, { ordered: true });
+    return docs.length;
+  });
 }

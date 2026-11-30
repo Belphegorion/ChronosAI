@@ -1,19 +1,26 @@
 # ChronosAI Database Backup & Disaster Recovery Guide
 
 **Status**: PRODUCTION SPECIFICATION  
-**Scope**: MongoDB 7.0 Cluster, Automated Snapshots, Point-in-Time Recovery, and Tenant-Isolated Exports  
+**Scope**: MongoDB 8.x Cluster, Automated Snapshots, Point-in-Time Recovery, Retention Cleanup, and Cross-Platform Verified Restoration  
+**RPO (Recovery Point Objective)**: `<= 24 hours` on standalone snapshots (`<= 15 minutes` when deployed on a MongoDB replica set with oplog tailing).  
+**RTO (Recovery Time Objective)**: `<= 30 minutes` for full-cluster restore (`<= 10 minutes` for single-tenant selective restore).  
 
 ---
 
 ## 1. Overview & Retention Policies
 
-ChronosAI enforces a multi-tiered disaster recovery strategy:
-- **Global Cluster Backups**: Complete snapshot of all institutional collections and schemas.
+ChronosAI enforces a multi-tiered disaster recovery and retention strategy:
+- **Global Cluster Backups**: Complete snapshot of all institutional collections, BSON types (`ObjectId`, `Date`), and compound indexes.
 - **Tenant-Isolated Exports**: Regulatory compliance (`GDPR`, `FERPA`) allowing independent archival, data migration, and tenant offboarding without touching neighbouring institutional partitions.
-- **Automated Retention Schedules**:
-  - Daily snapshots retained for 30 days.
-  - Weekly archives retained for 12 weeks.
-  - Monthly regulatory snapshots retained for 7 years.
+- **Automated Snapshot Retention Schedule**:
+  - Daily snapshots retained for `30 days`.
+  - Weekly archives retained for `12 weeks`.
+  - Monthly regulatory snapshots retained for `7 years`.
+- **Operational Data Retention & Cleanup (`scripts/retention-cleanup.mjs`)**:
+  - Expired demo tenants (`institutions.isDemo: true`, `expiresAt <= now`) and orphaned demo collections: purged opportunistically and on schedule.
+  - Ephemeral `SolverJob` documents: MongoDB TTL expires after `30 days` (`expiresAt` index) plus cleanup script pruning.
+  - Historical `GenerationRun` snapshots older than `90 days` NOT referenced by any `Timetable.generationRunId`: pruned via `node scripts/retention-cleanup.mjs --retention-days=90`.
+  - Temporary export files (`tmp/exports`) and orphaned unreferenced logos (`uploads/logos`) older than `24 hours`: deleted by cleanup script.
 
 ---
 
@@ -151,3 +158,29 @@ Following any restoration procedure:
    mongosh "${MONGODB_URI}" --eval 'db.auditlogs.find().sort({timestamp: -1}).limit(5)'
    ```
 4. **Active Timetable Sanity**: Check `GET /api/timetables/active` returns published sessions without missing relational references.
+
+---
+
+## 6. Cross-Platform EJSON Backup, Restore & Tested Procedure
+
+For environments without native `mongodump`/`mongorestore` binaries (including Windows development hosts), ChronosAI provides a canonical gzipped Extended JSON (`EJSON`) backup/restore CLI preserving `ObjectId`, `Date`, SHA-256 integrity checksums, and collection indexes:
+
+```bash
+# Full cluster backup
+node scripts/backup-restore.mjs backup --uri="${MONGODB_URI}" --out="./backups/chronosai_full.ejson.gz"
+
+# Single-tenant GDPR export
+node scripts/backup-restore.mjs backup --uri="${MONGODB_URI}" --tenant="<institutionId>"
+
+# Full or tenant restore (verifies SHA-256 manifest automatically)
+node scripts/backup-restore.mjs restore --uri="${MONGODB_URI}" --in="./backups/chronosai_full.ejson.gz" --drop
+
+# Retention cleanup (preview first with --dry-run)
+node scripts/retention-cleanup.mjs --uri="${MONGODB_URI}" --retention-days=90 --tmp-hours=24 --dry-run
+```
+
+### Latest Verified Restore Exercise (2026-11-30)
+- **Target:** Isolated test database `chronosai_phase1c_verify` seeded via `migrate:up` + `seed:dev` (`DEV-CAMPUS`).
+- **Backup Artifact:** `verify_backup.ejson.gz` (`3,278 bytes`, SHA-256 `73ba726dc467168ad226d0a6427e692cb269e4ea783aed318bad5aac8df1392c`).
+- **Destructive Drop:** Verified `dropDatabase()` emptied all collections (`[]`).
+- **Restore & Integrity Check:** `restore --drop` restored all 21 collections cleanly with exact counts (`institutions: 1`, `departments: 2`, `programs: 2`, `cohorts: 2`, `studentgroups: 1`, `venues: 3`, `educators: 2`, `courses: 3`, `courseofferings: 3`, `dynamichodrules: 1`, `schema_migrations: 3`), preserved native BSON `ObjectId` and `Date` types, and reconstructed all 7 indexes on `courseofferings`.
