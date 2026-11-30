@@ -1,4 +1,4 @@
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import type { EnvConfig } from '@chronosai/shared-types';
 
 export interface RateLimiterOptions {
@@ -75,4 +75,25 @@ export function createAuthRateLimiters(config: EnvConfig, options?: RateLimiterO
   });
 
   return { loginLimiter, signupLimiter, inviteLimiter };
+}
+
+export function createAiAssistRateLimiter(config: EnvConfig, options?: RateLimiterOptions) {
+  const isTest = config.NODE_ENV === 'test';
+  const shouldSkip = isTest && !options?.enableInTest;
+
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: options?.importMax ?? (isTest ? 10000 : 25),
+    standardHeaders: true,
+    legacyHeaders: false,
+    validate: { keyGeneratorIpFallback: false },
+    keyGenerator: (req: any) => `${req.user?.institutionId || req.ip || 'anon'}`,
+    message: {
+      type: 'https://chronosai.internal/errors/too-many-requests',
+      title: 'Too Many Requests',
+      status: 429,
+      detail: 'AI constraint assistant rate limit exceeded. Please wait before submitting more rules.',
+    },
+    skip: () => shouldSkip,
+  });
 }

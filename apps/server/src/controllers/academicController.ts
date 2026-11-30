@@ -11,6 +11,7 @@ import {
   ElectiveBasket,
   CourseOffering,
   DynamicHODRule,
+  AIConstraintAudit,
   Institution,
   AuditLog,
 } from '../models/index.js';
@@ -1736,7 +1737,7 @@ export const aiAssistRule = async (req: Request, res: Response) => {
     return;
   }
 
-  const { prompt, departmentId } = req.body;
+  const { prompt, departmentId, bypassCache, dryRunFeasibility } = req.body;
   if (!prompt || typeof prompt !== 'string') {
     res.status(400).json({
       type: 'https://chronosai.internal/errors/bad-request',
@@ -1748,10 +1749,22 @@ export const aiAssistRule = async (req: Request, res: Response) => {
     return;
   }
 
+  const effectiveDeptId =
+    req.user?.role === 'HOD'
+      ? req.user.departmentId
+      : departmentId || req.user?.departmentId;
+
   const result = await validateAndTranslateConstraint(
     prompt,
     institutionId,
-    departmentId || req.user?.departmentId
+    effectiveDeptId,
+    {
+      userId: req.user?.userId,
+      solverUrl: process.env.SOLVER_URL,
+      apiKey: process.env.GEMINI_API_KEY,
+      bypassCache: Boolean(bypassCache),
+      dryRunFeasibility: dryRunFeasibility !== false,
+    }
   );
 
   if (!result.validation.valid) {
@@ -1760,12 +1773,19 @@ export const aiAssistRule = async (req: Request, res: Response) => {
     res.status(status).json({
       type: isConflict
         ? 'https://chronosai.internal/errors/constraint-contradiction'
+        : result.validation.unsupported
+        ? 'https://chronosai.internal/errors/unsupported-constraint'
         : 'https://chronosai.internal/errors/constraint-validation-failed',
-      title: isConflict ? 'Constraint Contradiction Detected' : 'Constraint Validation Failed',
+      title: isConflict
+        ? 'Constraint Contradiction Detected'
+        : result.validation.unsupported
+        ? 'Unsupported Constraint Category'
+        : 'Constraint Validation Failed',
       status,
       detail: result.validation.reason,
       suggestedFix: result.validation.suggestedFix,
       validation: result.validation,
+      auditId: result.auditId,
       instance: req.originalUrl,
     });
     return;
@@ -1780,13 +1800,45 @@ export const aiAssistRule = async (req: Request, res: Response) => {
     diff: {
       ruleType: result.ruleSpec?.ruleType,
       name: result.ruleSpec?.name,
-      prompt,
+      auditId: result.auditId,
       isAiAssisted: true,
     },
     req,
   });
 
   res.status(201).json(result);
+};
+
+export const getAIConstraintAudits = async (req: Request, res: Response) => {
+  const institutionId = req.user?.institutionId;
+  if (!institutionId) {
+    res.status(400).json({
+      type: 'https://chronosai.internal/errors/missing-tenant',
+      title: 'Missing Institution Context',
+      status: 400,
+      detail: 'No institution ID found in session',
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const filter: Record<string, any> = {};
+  if (req.user?.role === 'HOD' && req.user.departmentId) {
+    filter.departmentId = req.user.departmentId;
+  } else if (req.query.departmentId) {
+    filter.departmentId = String(req.query.departmentId);
+  }
+  if (req.query.verdict) {
+    filter.verdict = String(req.query.verdict);
+  }
+
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit || 30)));
+  const audits = await AIConstraintAudit.find(filter)
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .lean();
+
+  res.status(200).json(audits);
 };
 
 export const getInstitution = async (req: Request, res: Response) => {

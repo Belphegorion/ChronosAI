@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { EnvConfig } from '@chronosai/shared-types';
 import { authenticate, requireRole, requireDepartmentScope } from '../middleware/auth.js';
+import { createAiAssistRateLimiter } from '../middleware/rateLimiters.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import * as academicCtrl from '../controllers/academicController.js';
 
@@ -10,6 +11,7 @@ export function createAcademicRouter(config: EnvConfig): Router {
   const writeAccess = requireRole('ADMIN', 'COORDINATOR', 'HOD');
   const readAccess = requireRole('ADMIN', 'COORDINATOR', 'HOD', 'VIEWER');
   const deptScope = requireDepartmentScope();
+  const aiAssistLimiter = createAiAssistRateLimiter(config);
 
   // Institution Profile & Config
   router.get('/institution', auth, readAccess, asyncHandler(academicCtrl.getInstitution));
@@ -91,8 +93,36 @@ export function createAcademicRouter(config: EnvConfig): Router {
   router.get('/rules', auth, readAccess, asyncHandler(academicCtrl.getRules));
   router.get('/rules/:id', auth, readAccess, asyncHandler(academicCtrl.getRuleById));
   router.post('/rules', auth, writeAccess, deptScope, asyncHandler(academicCtrl.createRule));
-  router.post('/rules/ai-assist', auth, writeAccess, asyncHandler(academicCtrl.aiAssistRule));
-  router.post('/academic/rules/ai-assist', auth, writeAccess, asyncHandler(academicCtrl.aiAssistRule));
+  router.post(
+    '/rules/ai-assist',
+    auth,
+    writeAccess,
+    deptScope,
+    aiAssistLimiter,
+    asyncHandler(academicCtrl.aiAssistRule)
+  );
+  router.post(
+    '/academic/rules/ai-assist',
+    auth,
+    writeAccess,
+    deptScope,
+    aiAssistLimiter,
+    asyncHandler(academicCtrl.aiAssistRule)
+  );
+  router.get(
+    '/rules/ai-audits',
+    auth,
+    readAccess,
+    deptScope,
+    asyncHandler(academicCtrl.getAIConstraintAudits)
+  );
+  router.get(
+    '/academic/rules/ai-audits',
+    auth,
+    readAccess,
+    deptScope,
+    asyncHandler(academicCtrl.getAIConstraintAudits)
+  );
   router.put('/rules/:id', auth, writeAccess, deptScope, asyncHandler(academicCtrl.updateRule));
   router.delete('/rules/:id', auth, writeAccess, deptScope, asyncHandler(academicCtrl.deleteRule));
 
