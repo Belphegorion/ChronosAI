@@ -20,7 +20,7 @@ export const ClassSummaryCards: React.FC<ClassSummaryCardsProps> = ({
   academicYear,
 }) => {
   return (
-    <section aria-label="Class Roster and Distribution Cards" className="no-print mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-3">
+    <section aria-label="Class Roster and Distribution Cards" className="no-print mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-3">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-3 border-b border-hairline pb-2 gap-1.5">
         <div className="min-w-0">
           <h3 className="text-xs sm:text-sm font-bold text-primary uppercase tracking-wider font-mono flex flex-wrap items-center gap-1.5">

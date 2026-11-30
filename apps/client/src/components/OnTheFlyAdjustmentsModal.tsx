@@ -446,18 +446,18 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
       role="dialog"
       aria-modal="true"
       aria-labelledby="on-the-fly-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-6 overflow-y-auto"
       onClick={onClose}
     >
       <div
         data-lenis-prevent
-        className="relative w-full max-w-2xl rounded-2xl border border-hairline bg-surface p-5 sm:p-6 shadow-2xl space-y-4 my-auto max-h-[92vh] overflow-y-auto"
+        className="relative w-full max-w-2xl rounded-t-2xl sm:rounded-2xl border border-hairline bg-surface p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] shadow-2xl space-y-4 sm:my-auto max-h-[92dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-hairline pb-3.5">
-          <div>
-            <div className="flex items-center space-x-2">
+        <div className="flex items-start justify-between gap-2 border-b border-hairline pb-3.5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="p-1.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
                 <Zap className="h-5 w-5" aria-hidden="true" />
               </span>
@@ -598,7 +598,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
                     size="icon-xs"
                     onClick={() => handleRemoveStagedItem(item.id)}
                     aria-label={`Remove staged adjustment: ${item.label}`}
-                    className="h-6 w-6 p-0 text-muted hover:text-red-500"
+                    className="min-h-[44px] min-w-[44px] sm:min-h-[24px] sm:min-w-[24px] h-11 w-11 sm:h-6 sm:w-6 p-0 text-muted hover:text-red-500"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </Button>
@@ -786,7 +786,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
                 variant="outline"
                 size="sm"
                 onClick={handleStageAdjustment}
-                className="min-h-[38px] text-xs font-semibold flex items-center space-x-1.5 border-dashed border-hairline hover:bg-elevated"
+                className="min-h-[44px] sm:min-h-[38px] text-xs font-semibold flex items-center space-x-1.5 border-dashed border-hairline hover:bg-elevated"
               >
                 <Plus className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
                 <span>Stage This Adjustment &amp; Add Another Class</span>
@@ -853,7 +853,7 @@ export const OnTheFlyAdjustmentsModal: React.FC<OnTheFlyAdjustmentsModalProps> =
                       value={overrideReason}
                       onChange={(e) => setOverrideReason(e.target.value)}
                       placeholder="e.g. Authorized by Academic Dean for emergency substitution"
-                      className="w-full min-h-[38px] rounded border border-hairline bg-surface px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                      className="w-full min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
                     />
                   </div>
 

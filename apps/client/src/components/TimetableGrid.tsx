@@ -107,7 +107,12 @@ const ResponsiveViewControls: React.FC<ResponsiveViewControlsProps> = ({
 
       {/* Mobile Day Switcher (when in STREAM mode) */}
       {mobileViewMode === 'STREAM' && (
-        <div className="flex items-center overflow-x-auto no-scrollbar gap-1.5 py-1 overscroll-x-contain">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Mobile Teaching Day Switcher"
+          className="flex items-center overflow-x-auto no-scrollbar gap-1.5 py-1 overscroll-x-contain focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+        >
           {activeDays.map((d) => {
             const isSelected = d.day === selectedMobileDay;
             return (
@@ -304,7 +309,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
   // ----------------------------------------------------
   if (perspective === 'MASTER') {
     return (
-      <section aria-label="Institutional Master Schedule" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4 space-y-6">
+      <section aria-label="Institutional Master Schedule" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-hairline pb-3">
           <div>
             <h2 className="text-base font-extrabold text-primary flex items-center space-x-2">
@@ -324,7 +329,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={() => onOpenOnTheFlyModal()}
-                className="min-h-[36px] rounded-md border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 font-bold text-xs flex items-center space-x-1.5"
+                className="min-h-[44px] sm:min-h-[36px] rounded-md border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 font-bold text-xs flex items-center space-x-1.5"
               >
                 <Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                 <span>On-The-Fly Changes</span>
@@ -401,7 +406,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
     const currentEducator = educators.find((e) => e.id === effectiveEducatorId) || educators[0];
 
     return (
-      <section aria-label="Educator Teaching Schedule" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4">
+      <section aria-label="Educator Teaching Schedule" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4">
         {/* Header with Educator Picker */}
         <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between rounded-md border border-hairline bg-surface p-4 gap-3">
           <div>
@@ -423,13 +428,13 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={() => onOpenOnTheFlyModal()}
-                className="min-h-[36px] rounded-md border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 font-bold text-xs flex items-center space-x-1.5"
+                className="min-h-[44px] sm:min-h-[36px] rounded-md border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 font-bold text-xs flex items-center space-x-1.5"
               >
                 <Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                 <span>On-The-Fly Changes</span>
               </Button>
             )}
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
               <label htmlFor="educator-select" className="text-xs font-mono text-muted shrink-0">
                 Select Educator:
               </label>
@@ -437,7 +442,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                 id="educator-select"
                 value={effectiveEducatorId}
                 onChange={(e) => setSelectedEducatorId(e.target.value)}
-                className="min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none"
+                className="w-full sm:w-auto max-w-full min-w-0 min-h-[44px] sm:min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none"
               >
                 {educators.map((e) => (
                   <option key={e.id} value={e.id}>
@@ -498,7 +503,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
     const currentVenue = venues.find((v) => v.id === effectiveVenueId) || venues[0];
 
     return (
-      <section aria-label="Venue Occupancy Matrix" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4">
+      <section aria-label="Venue Occupancy Matrix" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4">
         {/* Header with Venue Picker */}
         <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between rounded-md border border-hairline bg-surface p-4 gap-3">
           <div>
@@ -520,13 +525,13 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={() => onOpenOnTheFlyModal()}
-                className="min-h-[36px] rounded-md border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 font-bold text-xs flex items-center space-x-1.5"
+                className="min-h-[44px] sm:min-h-[36px] rounded-md border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 font-bold text-xs flex items-center space-x-1.5"
               >
                 <Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                 <span>On-The-Fly Changes</span>
               </Button>
             )}
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
               <label htmlFor="venue-select" className="text-xs font-mono text-muted shrink-0">
                 Select Venue:
               </label>
@@ -534,7 +539,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                 id="venue-select"
                 value={effectiveVenueId}
                 onChange={(e) => setSelectedVenueId(e.target.value)}
-                className="min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none"
+                className="w-full sm:w-auto max-w-full min-w-0 min-h-[44px] sm:min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none"
               >
                 {venues.map((v) => (
                   <option key={v.id} value={v.id}>
@@ -595,7 +600,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
   );
 
   return (
-    <section aria-label="Class Timetable Grid" className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-3">
+    <section aria-label="Class Timetable Grid" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-3">
       {/* Active Class Header Card */}
       <div className="mb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between rounded-lg border border-hairline bg-surface p-3.5 sm:p-4 gap-3 shadow-xs">
         <div>
@@ -620,7 +625,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
               variant="outline"
               size="sm"
               onClick={() => onOpenOnTheFlyModal()}
-              className="min-h-[36px] rounded-md border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 font-bold text-xs flex items-center space-x-1.5"
+              className="min-h-[44px] sm:min-h-[36px] rounded-md border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 font-bold text-xs flex items-center space-x-1.5"
             >
               <Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
               <span>On-The-Fly Changes</span>
@@ -747,13 +752,13 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
         data-lenis-prevent-horizontal
         className={`${
           mobileViewMode === 'STREAM' ? 'hidden md:block' : 'block'
-        } overflow-auto max-h-[min(900px,calc(100dvh-5rem))] max-w-full rounded-lg border border-hairline bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 overscroll-x-contain`}
+        } overflow-auto max-h-[none] max-w-full rounded-lg border border-hairline bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 overscroll-x-contain`}
       >
-        <table className="w-full border-separate border-spacing-0 text-left min-w-[720px] sm:min-w-[800px] md:min-w-[900px]">
+        <table className="w-full border-separate border-spacing-0 text-left min-w-[680px] md:min-w-0">
           {/* Table Header: Days of the Week */}
           <thead className="sticky top-0 z-20 bg-elevated">
             <tr className="border-b border-hairline bg-elevated">
-              <th className="sticky left-0 top-0 z-30 w-32 sm:w-36 min-w-[128px] sm:min-w-[144px] p-2 text-center font-mono text-xs font-bold uppercase tracking-wider text-muted border-r border-b border-hairline bg-elevated shadow-[2px_2px_4px_-1px_rgba(0,0,0,0.08)] dark:shadow-[2px_2px_6px_-1px_rgba(0,0,0,0.35)]">
+              <th className="sticky left-0 top-0 z-30 w-28 lg:w-32 min-w-[108px] lg:min-w-[120px] p-2 text-center font-mono text-xs font-bold uppercase tracking-wider text-muted border-r border-b border-hairline bg-elevated shadow-[2px_2px_4px_-1px_rgba(0,0,0,0.08)] dark:shadow-[2px_2px_6px_-1px_rgba(0,0,0,0.35)]">
                 {onOpenTimeStructureModal ? (
                   <button
                     type="button"
@@ -775,7 +780,7 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
               {activeDays.map((d) => (
                 <th
                   key={d.day}
-                  className="sticky top-0 z-20 p-3 text-center text-xs font-bold uppercase tracking-wider text-primary border-r border-b border-hairline last:border-r-0 min-w-[150px] sm:min-w-[170px] md:min-w-[185px] bg-elevated shadow-[0_2px_4px_-1px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_6px_-1px_rgba(0,0,0,0.25)]"
+                  className="sticky top-0 z-20 p-2.5 lg:p-3 text-center text-xs font-bold uppercase tracking-wider text-primary border-r border-b border-hairline last:border-r-0 min-w-[116px] lg:min-w-[136px] xl:min-w-[155px] bg-elevated shadow-[0_2px_4px_-1px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_6px_-1px_rgba(0,0,0,0.25)]"
                 >
                   <div>{d.name}</div>
                   <div className="font-mono text-[10px] font-normal text-muted">{d.short}</div>
@@ -789,7 +794,7 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
             {gridSlots.map((slot) => (
               <React.Fragment key={slot.index}>
                 <tr className="hover:bg-elevated/40 transition-colors">
-                  <td className="sticky left-0 z-10 w-32 sm:w-36 min-w-[128px] sm:min-w-[144px] p-2.5 text-center font-mono text-xs text-muted border-r border-b border-hairline bg-surface shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)] dark:shadow-[2px_0_6px_-1px_rgba(0,0,0,0.3)]">
+                  <td className="sticky left-0 z-10 w-28 lg:w-32 min-w-[108px] lg:min-w-[120px] p-2 lg:p-2.5 text-center font-mono text-xs text-muted border-r border-b border-hairline bg-surface shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)] dark:shadow-[2px_0_6px_-1px_rgba(0,0,0,0.3)]">
                     {onOpenTimeStructureModal ? (
                       <button
                         type="button"
@@ -837,7 +842,7 @@ const SingleCohortGrid: React.FC<SingleCohortGridProps> = ({
 
                 {slot.isBreakAfter && slot.breakInfo && (
                   <tr className="bg-subtle border-y-2 border-hairline">
-                    <td className="sticky left-0 z-10 w-32 sm:w-36 min-w-[128px] sm:min-w-[144px] p-2 text-center font-mono text-[11px] font-semibold text-muted border-r border-b border-hairline bg-subtle shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)] dark:shadow-[2px_0_6px_-1px_rgba(0,0,0,0.3)]">
+                    <td className="sticky left-0 z-10 w-28 lg:w-32 min-w-[108px] lg:min-w-[120px] p-2 text-center font-mono text-[11px] font-semibold text-muted border-r border-b border-hairline bg-subtle shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)] dark:shadow-[2px_0_6px_-1px_rgba(0,0,0,0.3)]">
                       {slot.breakInfo.timeRange}
                     </td>
                     <td
@@ -968,7 +973,7 @@ const MobileDaySlotCard: React.FC<MobileDaySlotCardProps> = ({
         {currentSession.courseName}
       </div>
 
-      <div className="mt-2.5 flex items-center justify-between gap-2 pt-2 border-t border-hairline text-xs">
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-hairline text-xs">
         <span className="text-secondary flex items-center min-w-0 break-words">
           <User className="h-3 w-3 mr-1 text-muted shrink-0" aria-hidden="true" />
           <span className="break-words">{currentSession.educatorName}</span>
@@ -1011,7 +1016,7 @@ const GridCell: React.FC<GridCellProps> = ({
     if (parentSession) {
       const isParentHighlighted = highlightedSessionIds?.includes(parentSession.id);
       return (
-        <td className="p-2 border-r border-b border-hairline last:border-r-0 bg-elevated/20 align-top min-w-[150px] sm:min-w-[170px] md:min-w-[185px]">
+        <td className="p-2 border-r border-b border-hairline last:border-r-0 bg-elevated/20 align-top min-w-[116px] lg:min-w-[136px] xl:min-w-[155px]">
           <div
             onClick={() => onSelectSession(parentSession)}
             role="button"
@@ -1062,7 +1067,7 @@ const GridCell: React.FC<GridCellProps> = ({
     }
 
     return (
-      <td className="p-2 border-r border-b border-hairline last:border-r-0 align-top min-w-[150px] sm:min-w-[170px] md:min-w-[185px]">
+      <td className="p-2 border-r border-b border-hairline last:border-r-0 align-top min-w-[116px] lg:min-w-[136px] xl:min-w-[155px]">
         <div className="flex h-full min-h-[76px] items-center justify-center rounded border border-transparent hover:border-hairline hover:bg-elevated/50 transition-colors">
           <span className="font-mono text-[11px] text-muted opacity-40">-</span>
         </div>
@@ -1076,7 +1081,7 @@ const GridCell: React.FC<GridCellProps> = ({
   const isHighlighted = highlightedSessionIds?.includes(session.id);
 
   return (
-    <td className="p-2 border-r border-b border-hairline last:border-r-0 align-top min-w-[150px] sm:min-w-[170px] md:min-w-[185px]">
+    <td className="p-2 border-r border-b border-hairline last:border-r-0 align-top min-w-[116px] lg:min-w-[136px] xl:min-w-[155px]">
       <div
         onClick={() => onSelectSession(session)}
         role="button"
@@ -1129,7 +1134,7 @@ const GridCell: React.FC<GridCellProps> = ({
           {session.courseName}
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between gap-1.5 pt-1 border-t border-hairline text-[11px] leading-tight">
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-hairline text-[11px] leading-tight">
           <span className="text-muted font-medium break-words min-w-0" title={session.educatorName}>
             {session.educatorName}
           </span>
@@ -1273,7 +1278,7 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
     >
       <div
         data-lenis-prevent
-        className="bottom-sheet-enter sm:popover-enter relative w-full sm:max-w-lg rounded-t-2xl sm:rounded-xl border border-hairline bg-surface p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto"
+        className="bottom-sheet-enter sm:popover-enter relative w-full sm:max-w-lg rounded-t-2xl sm:rounded-xl border border-hairline bg-surface p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] shadow-2xl max-h-[90dvh] overflow-y-auto"
         style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom, 0px))' }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -1303,7 +1308,7 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
             size="icon-sm"
             onClick={onClose}
             aria-label="Close Session Inspector"
-            className="rounded-md p-1.5 text-muted hover:text-primary hover:bg-elevated border-transparent"
+            className="min-h-[44px] min-w-[44px] shrink-0 rounded-md p-1.5 text-muted hover:text-primary hover:bg-elevated border-transparent"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </Button>
@@ -1384,7 +1389,7 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                         disabled={dur <= 1}
                         onClick={() => onUpdateSessionDuration(session.id, Math.max(1, dur - 1))}
                         aria-label="Decrease session duration"
-                        className="h-6 w-6 p-0 font-bold border-hairline"
+                        className="min-h-[44px] min-w-[44px] sm:min-h-[24px] sm:min-w-[24px] h-11 w-11 sm:h-6 sm:w-6 p-0 font-bold border-hairline"
                       >
                         -
                       </Button>
@@ -1395,7 +1400,7 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                         disabled={dur >= 4}
                         onClick={() => onUpdateSessionDuration(session.id, Math.min(4, dur + 1))}
                         aria-label="Increase session duration"
-                        className="h-6 w-6 p-0 font-bold border-hairline"
+                        className="min-h-[44px] min-w-[44px] sm:min-h-[24px] sm:min-w-[24px] h-11 w-11 sm:h-6 sm:w-6 p-0 font-bold border-hairline"
                       >
                         +
                       </Button>
@@ -1651,7 +1656,7 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                       value={editOverrideReason}
                       onChange={(e) => setEditOverrideReason(e.target.value)}
                       placeholder="e.g. Dean emergency authorization, visiting professor"
-                      className="w-full min-h-[38px] rounded border border-hairline bg-surface px-2.5 py-1 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                      className="w-full min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2.5 py-1 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
                     />
                   </div>
 

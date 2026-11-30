@@ -4,7 +4,7 @@ import { ArrowLeft, Compass } from 'lucide-react';
 
 export const NotFoundPage: React.FC = () => {
   return (
-    <div className="min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom)] bg-canvas text-primary flex flex-col justify-center items-center p-4">
+    <main id="main-content" tabIndex={-1} className="min-h-screen min-h-[100dvh] pt-8 px-4 pb-[max(2.5rem,env(safe-area-inset-bottom,0px))] bg-canvas text-primary flex flex-col justify-center items-center">
       <div className="max-w-md w-full border border-hairline bg-surface p-8 rounded-xl shadow-sm text-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-elevated text-secondary mx-auto mb-4">
           <Compass className="h-6 w-6" aria-hidden="true" />
@@ -34,6 +34,6 @@ export const NotFoundPage: React.FC = () => {
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 };

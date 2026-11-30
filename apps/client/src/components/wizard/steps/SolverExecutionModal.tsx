@@ -159,7 +159,10 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
       aria-labelledby="solver-modal-title"
       className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
     >
-      <div className="relative w-full max-w-xl bg-surface border border-hairline rounded-t-2xl sm:rounded-2xl shadow-2xl p-5 sm:p-7 flex flex-col space-y-6 animate-in fade-in slide-in-from-bottom-4 sm:slide-in-from-bottom-2 duration-200">
+      <div
+        data-lenis-prevent
+        className="relative w-full max-w-xl bg-surface border border-hairline rounded-t-2xl sm:rounded-2xl shadow-2xl p-5 sm:p-7 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] max-h-[90dvh] overflow-y-auto flex flex-col space-y-6 my-auto animate-in fade-in slide-in-from-bottom-4 sm:slide-in-from-bottom-2 duration-200"
+      >
         {/* Header */}
         <div className="flex items-start justify-between border-b border-hairline pb-4">
           <div className="flex items-center space-x-3">
@@ -246,7 +249,7 @@ export const SolverExecutionModal: React.FC<SolverExecutionModalProps> = ({
         </div>
 
         {/* Live Telemetry Bar */}
-        <div className="p-3.5 rounded-xl border border-hairline bg-elevated/30 flex items-center justify-between text-xs font-mono text-secondary">
+        <div className="p-3.5 rounded-xl border border-hairline bg-elevated/30 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-secondary">
           <div className="flex items-center space-x-2">
             <Clock className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
             <span>Elapsed: {formatTimer(elapsedMs)}</span>

@@ -1,4 +1,10 @@
 import Lenis from 'lenis';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+if (typeof window !== 'undefined') {
+  gsap.registerPlugin(ScrollTrigger);
+}
 
 let lenisInstance: Lenis | null = null;
 let rafId: number | null = null;
@@ -25,10 +31,13 @@ export function initLenis(): Lenis | null {
       return Boolean(
         el.hasAttribute?.('data-lenis-prevent') ||
         el.hasAttribute?.('data-lenis-prevent-wheel') ||
-        (el.closest && el.closest('[data-lenis-prevent], [data-lenis-prevent-wheel]'))
+        el.hasAttribute?.('data-lenis-prevent-horizontal') ||
+        (el.closest && el.closest('[data-lenis-prevent], [data-lenis-prevent-wheel], [data-lenis-prevent-horizontal]'))
       );
     },
   });
+
+  lenisInstance.on('scroll', ScrollTrigger.update);
 
   function raf(time: number) {
     lenisInstance?.raf(time);

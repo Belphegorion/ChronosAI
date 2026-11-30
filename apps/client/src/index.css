@@ -170,7 +170,15 @@
   }
 
   html {
-    scroll-padding-top: calc(4.5rem + env(safe-area-inset-top, 0px));
+    --scroll-pad-top: calc(7rem + env(safe-area-inset-top, 0px));
+    --scroll-pad-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    scroll-padding-top: var(--scroll-pad-top);
+    scroll-padding-bottom: var(--scroll-pad-bottom);
+    overflow-x: clip;
+  }
+
+  html.lenis, html.lenis-smooth {
+    height: auto;
   }
 
   body {
@@ -178,8 +186,20 @@
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     overflow-wrap: break-word;
+    overflow-x: clip;
+    min-height: 100%;
+    min-height: 100dvh;
     -webkit-tap-highlight-color: transparent;
     transition: background-color 150ms ease-out, color 150ms ease-out;
+  }
+
+  #root {
+    min-height: 100%;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 100%;
   }
 
   code, pre, .font-mono {
@@ -196,33 +216,30 @@
   }
 }
 
-/* Custom Semantic Tokens */
-.bg-canvas { background-color: var(--bg-canvas); }
-.bg-surface { background-color: var(--bg-surface); }
-.bg-elevated { background-color: var(--bg-elevated); }
-.bg-subtle { background-color: var(--bg-subtle); }
-.border-hairline { border-color: var(--border-hairline); }
-.border-strong { border-color: var(--border-strong); }
-.text-canvas { color: var(--bg-canvas); }
-.text-surface { color: var(--bg-surface); }
-.text-primary { color: var(--text-primary); }
-.text-secondary { color: var(--text-secondary); }
-.text-muted { color: var(--text-muted); }
-.text-faint { color: var(--text-faint); }
-.border-strong { border-color: var(--border-strong); }
-.text-primary { color: var(--text-primary); }
-.text-secondary { color: var(--text-secondary); }
-.text-muted { color: var(--text-muted); }
-.text-faint { color: var(--text-faint); }
+@layer utilities {
+  /* Custom Semantic Tokens */
+  .bg-canvas { background-color: var(--bg-canvas); }
+  .bg-surface { background-color: var(--bg-surface); }
+  .bg-elevated { background-color: var(--bg-elevated); }
+  .bg-subtle { background-color: var(--bg-subtle); }
+  .border-hairline { border-color: var(--border-hairline); }
+  .border-strong { border-color: var(--border-strong); }
+  .text-canvas { color: var(--bg-canvas); }
+  .text-surface { color: var(--bg-surface); }
+  .text-primary { color: var(--text-primary); }
+  .text-secondary { color: var(--text-secondary); }
+  .text-muted { color: var(--text-muted); }
+  .text-faint { color: var(--text-faint); }
 
-/* Architectural Micro-Typography & Touch Utilities */
-.text-2xs { font-size: var(--text-2xs); line-height: 1rem; }
-.text-3xs { font-size: var(--text-3xs); line-height: 0.875rem; }
-.h-touch { min-height: var(--target-size); min-width: var(--target-size); }
-.min-h-touch { min-height: var(--target-size); }
-.min-w-touch { min-width: var(--target-size); }
-.pb-safe { padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
-.pt-safe { padding-top: max(16px, env(safe-area-inset-top, 0px)); }
+  /* Architectural Micro-Typography & Touch Utilities */
+  .text-2xs { font-size: var(--text-2xs); line-height: 1rem; }
+  .text-3xs { font-size: var(--text-3xs); line-height: 0.875rem; }
+  .h-touch { min-height: var(--target-size); min-width: var(--target-size); }
+  .min-h-touch { min-height: var(--target-size); }
+  .min-w-touch { min-width: var(--target-size); }
+  .pb-safe { padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
+  .pt-safe { padding-top: max(16px, env(safe-area-inset-top, 0px)); }
+}
 
 /* Custom Architectural Scrollbar */
 ::-webkit-scrollbar {
@@ -372,6 +389,16 @@
   }
 }
 
+/* Lenis Smooth Scroll Rules */
+.lenis.lenis-smooth [data-lenis-prevent],
+.lenis.lenis-smooth [data-lenis-prevent-wheel],
+.lenis.lenis-smooth [data-lenis-prevent-horizontal] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
 /* Screen Line & Geometric Golden Ratio Wireframe Utilities */
 .screen-line-top {
   position: relative;
@@ -380,8 +407,8 @@
   content: "";
   position: absolute;
   top: 0;
-  left: -50vw;
-  right: -50vw;
+  left: 0;
+  right: 0;
   height: 1px;
   background-color: var(--color-line, var(--border));
   pointer-events: none;
@@ -394,8 +421,8 @@
   content: "";
   position: absolute;
   bottom: 0;
-  left: -50vw;
-  right: -50vw;
+  left: 0;
+  right: 0;
   height: 1px;
   background-color: var(--color-line, var(--border));
   pointer-events: none;

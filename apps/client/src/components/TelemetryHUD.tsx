@@ -21,7 +21,7 @@ export const TelemetryHUD: React.FC<TelemetryHUDProps> = ({
   const roomClashes = auditReport.violations.filter((v) => v.type === 'VENUE_CLASH').length;
 
   return (
-    <section aria-label="Operational Telemetry Gauges" className="no-print mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-4 pb-2 w-full min-w-0">
+    <section aria-label="Operational Telemetry Gauges" className="no-print mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-4 pb-2 w-full min-w-0">
       <div className="grid grid-cols-2 gap-2 sm:gap-2.5 sm:grid-cols-3 lg:grid-cols-5 min-w-0">
         {/* Metric 1: Active Classes / Cohorts */}
         <div className="flex flex-col justify-between rounded-lg border border-hairline bg-surface p-2.5 sm:p-3 shadow-xs hover:border-strong transition-colors min-w-0">

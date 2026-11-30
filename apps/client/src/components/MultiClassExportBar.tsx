@@ -131,7 +131,7 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
   return (
     <>
       {/* Permanent In-Page Export Action Strip */}
-      <section aria-label="Export Actions" className="no-print mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-2 pb-2">
+      <section aria-label="Export Actions" className="no-print mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-2 pb-2">
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 rounded-lg border border-hairline bg-surface p-3 sm:p-4 shadow-xs">
           <div className="flex items-center space-x-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-elevated border border-hairline text-primary shadow-xs">
@@ -247,7 +247,7 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
                 size="icon"
                 onClick={onCloseModal}
                 aria-label="Close Export Center"
-                className="text-muted hover:text-primary"
+                className="min-h-[44px] min-w-[44px] shrink-0 text-muted hover:text-primary"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </Button>
@@ -300,13 +300,13 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
                   }
                 }}
                 aria-label="Download Multi-Class Vector PDF Wall Charts for all classes"
-                className="tactile-button group flex cursor-pointer items-start justify-between rounded-lg border border-hairline bg-surface p-3.5 transition-all hover:border-strong hover:bg-elevated"
+                className="tactile-button group flex cursor-pointer items-start justify-between gap-3 rounded-lg border border-hairline bg-surface p-3.5 hover:border-strong hover:bg-elevated"
               >
-                <div className="flex space-x-3">
+                <div className="flex space-x-3 min-w-0">
                   <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-md bg-elevated border border-hairline text-primary transition-colors shrink-0">
                     <Printer className="h-4 w-4" aria-hidden="true" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="text-sm font-semibold text-primary">
                       Multi-Class Vector PDF Wall Charts (All {cohorts.length} Classes)
                     </h3>
@@ -335,13 +335,13 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
                   }
                 }}
                 aria-label="Download Master Spreadsheet CSV for all classes"
-                className="tactile-button group flex cursor-pointer items-start justify-between rounded-lg border border-hairline bg-surface p-3.5 transition-all hover:border-strong hover:bg-elevated"
+                className="tactile-button group flex cursor-pointer items-start justify-between gap-3 rounded-lg border border-hairline bg-surface p-3.5 hover:border-strong hover:bg-elevated"
               >
-                <div className="flex space-x-3">
+                <div className="flex space-x-3 min-w-0">
                   <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-md bg-elevated border border-hairline text-primary transition-colors shrink-0">
                     <FileSpreadsheet className="h-4 w-4 text-secondary" aria-hidden="true" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="text-sm font-semibold text-primary">
                       Master Spreadsheet (All Classes in .CSV)
                     </h3>
@@ -370,13 +370,13 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
                   }
                 }}
                 aria-label={`Download Single Cohort Schedule for ${activeCohort.code}`}
-                className="tactile-button group flex cursor-pointer items-start justify-between rounded-lg border border-hairline bg-surface p-3.5 transition-all hover:border-strong hover:bg-elevated"
+                className="tactile-button group flex cursor-pointer items-start justify-between gap-3 rounded-lg border border-hairline bg-surface p-3.5 hover:border-strong hover:bg-elevated"
               >
-                <div className="flex space-x-3">
+                <div className="flex space-x-3 min-w-0">
                   <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-md bg-elevated border border-hairline text-primary transition-colors shrink-0">
                     <FileText className="h-4 w-4 text-secondary" aria-hidden="true" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="text-sm font-semibold text-primary">
                       Single Cohort Schedule ({activeCohort.code})
                     </h3>
@@ -405,13 +405,13 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
                   }
                 }}
                 aria-label="Download Structured JSON Archive"
-                className="tactile-button group flex cursor-pointer items-start justify-between rounded-lg border border-hairline bg-surface p-3.5 transition-all hover:border-strong hover:bg-elevated"
+                className="tactile-button group flex cursor-pointer items-start justify-between gap-3 rounded-lg border border-hairline bg-surface p-3.5 hover:border-strong hover:bg-elevated"
               >
-                <div className="flex space-x-3">
+                <div className="flex space-x-3 min-w-0">
                   <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-md bg-elevated border border-hairline text-primary transition-colors shrink-0">
                     <Database className="h-4 w-4 text-secondary" aria-hidden="true" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="text-sm font-semibold text-primary">
                       Structured JSON Archive
                     </h3>
@@ -431,7 +431,7 @@ export const MultiClassExportBar: React.FC<MultiClassExportBarProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={onCloseModal}
-                className="w-full sm:w-auto min-h-[42px] sm:min-h-[36px] text-xs font-semibold"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-[36px] text-xs font-semibold"
               >
                 Close Center
               </Button>

@@ -61,8 +61,8 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <main id="main-content" tabIndex={-1} className="min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom)] bg-canvas flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
+    <main id="main-content" tabIndex={-1} className="min-h-screen min-h-[100dvh] pt-10 sm:pt-12 pb-[max(2.5rem,env(safe-area-inset-bottom,0px))] bg-canvas flex flex-col justify-center px-4 sm:px-6 lg:px-8">
+      <div className="w-full max-w-md mx-auto">
         <Link to="/" className="flex items-center justify-center space-x-2.5 text-primary font-bold group">
           <BrandLogo variant="tile" size="md" />
           <span className="text-xl font-bold tracking-tight font-heading">ChronosAI</span>
@@ -75,8 +75,8 @@ export const LoginPage: React.FC = () => {
         </p>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="border border-hairline bg-surface py-8 px-4 shadow-sm sm:rounded-xl sm:px-10">
+      <div className="mt-8 w-full max-w-md mx-auto">
+        <div className="border border-hairline bg-surface py-8 px-4 shadow-sm rounded-xl sm:px-10">
           {/* RFC 7807 Problem Details Banner */}
           {error && (
             <div
@@ -111,7 +111,7 @@ export const LoginPage: React.FC = () => {
                   }}
                   aria-invalid={!!validationErrors.email}
                   aria-describedby={validationErrors.email ? 'login-email-error' : undefined}
-                  className={`block w-full rounded-lg border px-3 py-2 text-xs text-primary bg-canvas placeholder:text-muted focus:outline-none focus:ring-1 ${
+                  className={`block w-full min-h-[44px] sm:min-h-[38px] rounded-lg border px-3 py-2 text-xs text-primary bg-canvas placeholder:text-muted focus:outline-none focus:ring-1 ${
                     validationErrors.email
                       ? 'border-red-500 focus:ring-red-500'
                       : 'border-hairline focus:border-focus focus:ring-focus'
@@ -153,7 +153,7 @@ export const LoginPage: React.FC = () => {
                   }}
                   aria-invalid={!!validationErrors.password}
                   aria-describedby={validationErrors.password ? 'login-password-error' : undefined}
-                  className={`block w-full rounded-lg border px-3 py-2 text-xs text-primary bg-canvas pr-10 placeholder:text-muted focus:outline-none focus:ring-1 ${
+                  className={`block w-full min-h-[44px] sm:min-h-[38px] rounded-lg border px-3 py-2 text-xs text-primary bg-canvas pr-11 sm:pr-10 placeholder:text-muted focus:outline-none focus:ring-1 ${
                     validationErrors.password
                       ? 'border-red-500 focus:ring-red-500'
                       : 'border-hairline focus:border-focus focus:ring-focus'
@@ -166,7 +166,7 @@ export const LoginPage: React.FC = () => {
                   size="icon"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute inset-y-0 right-0 h-full w-10 text-muted hover:text-primary"
+                  className="absolute inset-y-0 right-0 h-full w-11 sm:w-10 text-muted hover:text-primary"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                 </Button>

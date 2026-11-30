@@ -145,7 +145,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
             type="button"
             variant="outline"
             onClick={() => setShowCsvModal(true)}
-            className="text-xs font-semibold"
+            className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold"
           >
             <Upload className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
             <span>Upload {terminology} CSV</span>
@@ -163,7 +163,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
             Preferred display term for teaching staff throughout the UI and reports.
           </span>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {(['Faculty', 'Teacher', 'Educator', 'Instructor'] as const).map((term) => (
             <Button
               key={term}
@@ -171,7 +171,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
               variant={terminology === term ? 'default' : 'outline'}
               size="sm"
               onClick={() => setTerminology(term)}
-              className="text-xs font-semibold"
+              className="min-h-[44px] sm:min-h-[32px] text-xs font-semibold"
             >
               {term}
             </Button>
@@ -186,7 +186,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
         </div>
       ) : (
         <div className="border border-hairline rounded-xl bg-surface p-4 sm:p-5 space-y-4 shadow-xs">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center space-x-2">
               <Users className="h-4 w-4 text-primary" aria-hidden="true" />
               <h3 className="text-sm font-bold text-primary tracking-tight">
@@ -199,7 +199,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
               size="sm"
               onClick={() => setShowAddEdu(!showAddEdu)}
               disabled={departments.length === 0}
-              className="h-auto p-0 text-xs font-semibold text-primary hover:text-muted hover:bg-transparent border-transparent flex items-center gap-1 disabled:opacity-40"
+              className="min-h-[44px] sm:min-h-[32px] px-2 text-xs font-semibold text-primary hover:text-muted hover:bg-transparent border-transparent flex items-center gap-1 disabled:opacity-40"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Add {terminology}</span>
@@ -219,7 +219,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                     placeholder="EMP-101"
                     value={newEdu.employeeCode}
                     onChange={(e) => setNewEdu((p) => ({ ...p, employeeCode: e.target.value.toUpperCase() }))}
-                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary uppercase"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary uppercase"
                   />
                 </div>
                 <div>
@@ -231,7 +231,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                     placeholder="Dr. Meenakshi Sundaram"
                     value={newEdu.name}
                     onChange={(e) => setNewEdu((p) => ({ ...p, name: e.target.value }))}
-                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
                   />
                 </div>
                 <div>
@@ -240,11 +240,11 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                     id="edu-dept-select"
                     value={newEdu.departmentId}
                     onChange={(e) => setNewEdu((p) => ({ ...p, departmentId: e.target.value }))}
-                    className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
                   >
                     {departments.map((d) => (
                       <option key={d._id || d.id} value={d._id || d.id}>
-                        {d.code} – {d.name}
+                        {d.code} - {d.name}
                       </option>
                     ))}
                   </select>
@@ -257,7 +257,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                     placeholder="m.sundaram@apextech.edu"
                     value={newEdu.email}
                     onChange={(e) => setNewEdu((p) => ({ ...p, email: e.target.value }))}
-                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
                   />
                 </div>
                 <div>
@@ -270,7 +270,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                     required
                     value={newEdu.maxHoursPerDay}
                     onChange={(e) => setNewEdu((p) => ({ ...p, maxHoursPerDay: parseInt(e.target.value, 10) }))}
-                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                   />
                 </div>
                 <div>
@@ -283,7 +283,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                     required
                     value={newEdu.maxHoursPerWeek}
                     onChange={(e) => setNewEdu((p) => ({ ...p, maxHoursPerWeek: parseInt(e.target.value, 10) }))}
-                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                   />
                 </div>
               </div>
@@ -304,7 +304,12 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                   </span>
                 </div>
 
-                <div className="overflow-x-auto">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Educator Weekly Availability Grid"
+                  className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+                >
                   <div
                     className="grid gap-1 border border-hairline p-2 rounded-lg bg-surface min-w-[340px]"
                     style={{ gridTemplateColumns: `60px repeat(${days.length}, minmax(0, 1fr))` }}
@@ -332,7 +337,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                               variant="outline"
                               onClick={() => toggleUnavailableSlot(d, slotIdx)}
                               aria-label={`Toggle blackout slot Day ${d} Session ${slotIdx + 1}`}
-                              className={`h-8 rounded text-[10px] font-mono font-semibold transition-colors flex items-center justify-center ${
+                              className={`min-h-[44px] sm:min-h-[32px] rounded text-[10px] font-mono font-semibold transition-colors flex items-center justify-center ${
                                 isBlocked
                                   ? 'bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/30'
                                   : 'bg-elevated/30 hover:bg-elevated text-faint hover:text-secondary'
@@ -348,18 +353,18 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setShowAddEdu(false)}
-                  className="min-h-[38px] px-3 text-xs font-semibold"
+                  className="min-h-[44px] sm:min-h-[38px] px-3 text-xs font-semibold"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
-                  className="min-h-[38px] px-4 font-semibold text-xs"
+                  className="min-h-[44px] sm:min-h-[38px] px-4 font-semibold text-xs"
                 >
                   Save {terminology}
                 </Button>
@@ -375,7 +380,12 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
           ) : (
             <div>
               {/* Desktop Table View */}
-              <div className="hidden md:block overflow-x-auto">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Educator Roster Table"
+                className="hidden md:block overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+              >
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-hairline font-mono text-[11px] text-muted">
@@ -415,7 +425,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                               loadAll();
                             }}
                             aria-label={`Delete educator ${edu.employeeCode}`}
-                            className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent"
+                            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent"
                           >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </Button>
@@ -458,7 +468,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                         loadAll();
                       }}
                       aria-label={`Delete educator ${edu.employeeCode}`}
-                      className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
+                      className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </Button>

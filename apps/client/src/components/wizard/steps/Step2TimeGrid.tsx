@@ -141,18 +141,18 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Academic Days Selector */}
         <div className="space-y-3 md:col-span-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="text-xs font-semibold text-primary flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
               <span>Active Teaching Days *</span>
             </label>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="xs"
                 onClick={() => setPresetDays('mon-fri')}
-                className="text-[11px] font-mono px-2 py-1 rounded bg-elevated text-secondary hover:text-primary transition-colors border border-hairline h-auto"
+                className="min-h-[44px] sm:min-h-[26px] text-[11px] font-mono px-2.5 sm:px-2 py-1 rounded bg-elevated text-secondary hover:text-primary transition-colors border border-hairline h-auto"
               >
                 Mon–Fri (5d)
               </Button>
@@ -161,7 +161,7 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
                 variant="outline"
                 size="xs"
                 onClick={() => setPresetDays('mon-sat')}
-                className="text-[11px] font-mono px-2 py-1 rounded bg-elevated text-secondary hover:text-primary transition-colors border border-hairline h-auto"
+                className="min-h-[44px] sm:min-h-[26px] text-[11px] font-mono px-2.5 sm:px-2 py-1 rounded bg-elevated text-secondary hover:text-primary transition-colors border border-hairline h-auto"
               >
                 Mon–Sat (6d)
               </Button>
@@ -248,7 +248,7 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
                 const val = parseInt(e.target.value, 10);
                 setFormData((p) => ({ ...p, slotMinutes: isNaN(val) ? 0 : val }));
               }}
-              className="w-24 min-h-[38px] px-2.5 py-1.5 rounded-md border border-hairline bg-surface text-primary font-mono text-xs focus:ring-2 focus:ring-primary focus:outline-hidden"
+              className="w-24 min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-md border border-hairline bg-surface text-primary font-mono text-xs focus:ring-2 focus:ring-primary focus:outline-hidden"
               placeholder="e.g. 55"
             />
             <span className="text-[11px] font-mono text-muted">minutes</span>
@@ -283,7 +283,7 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
 
       {/* Recess & Break Intervals Section */}
       <div className="border border-hairline rounded-xl bg-surface p-4 sm:p-5 space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-xs sm:text-sm font-bold text-primary tracking-tight">
               Recess & Break Intervals (Non-Class Partitions)
@@ -297,7 +297,7 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
             variant="outline"
             size="sm"
             onClick={addBreak}
-            className="min-h-[36px] px-3 py-1.5 rounded-lg border border-hairline bg-surface hover:bg-elevated text-xs font-semibold text-primary transition-colors flex items-center gap-1.5 shadow-2xs"
+            className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-hairline bg-surface hover:bg-elevated text-xs font-semibold text-primary transition-colors flex items-center gap-1.5 shadow-2xs"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Add Break</span>
@@ -323,7 +323,7 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
                     id={`break-after-${idx}`}
                     value={b.afterSlot}
                     onChange={(e) => updateBreak(idx, 'afterSlot', parseInt(e.target.value, 10))}
-                    className="w-full min-h-[36px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[36px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                   >
                     {Array.from({ length: formData.slotsPerDay - 1 }, (_, i) => i + 1).map((s) => (
                       <option key={s} value={s}>
@@ -341,7 +341,7 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
                     id={`break-dur-${idx}`}
                     value={b.minutes}
                     onChange={(e) => updateBreak(idx, 'minutes', parseInt(e.target.value, 10))}
-                    className="w-full min-h-[36px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[36px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                   >
                     <option value={15}>15 minutes</option>
                     <option value={30}>30 minutes</option>
@@ -360,7 +360,7 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
                     value={b.label}
                     onChange={(e) => updateBreak(idx, 'label', e.target.value)}
                     placeholder="e.g. Lunch Recess"
-                    className="w-full min-h-[36px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[36px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
                   />
                 </div>
 

@@ -153,7 +153,12 @@ export const MiniTimeGridPreview: React.FC<MiniTimeGridPreviewProps> = ({
         </div>
       </div>
 
-      <div className="overflow-x-auto p-3 sm:p-4">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Live Weekly Matrix Preview Grid"
+        className="overflow-x-auto p-3 sm:p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
         <div className="min-w-[580px] border border-hairline/80 rounded-lg overflow-hidden text-xs">
           {/* Day Column Headers */}
           <div
@@ -180,7 +185,7 @@ export const MiniTimeGridPreview: React.FC<MiniTimeGridPreviewProps> = ({
                 return (
                   <div
                     key={`break-${idx}`}
-                    className="bg-amber-500/5 dark:bg-amber-500/10 border-y border-amber-500/20 py-2 px-3 flex items-center justify-center gap-2 text-amber-700 dark:text-amber-400 font-mono"
+                    className="bg-amber-500/5 dark:bg-amber-500/10 border-y border-amber-500/20 py-2 px-3 flex items-center justify-start sm:justify-center gap-2 text-amber-700 dark:text-amber-400 font-mono"
                   >
                     <Coffee className="h-3.5 w-3.5" aria-hidden="true" />
                     <span className="font-semibold text-xs tracking-wide">

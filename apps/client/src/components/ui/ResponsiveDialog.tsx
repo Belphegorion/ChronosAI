@@ -49,7 +49,8 @@ export const ResponsiveDialog: React.FC<ResponsiveDialogProps> = ({
       }}
     >
       <div
-        className={`w-full max-h-[90vh] overflow-y-auto rounded-t-xl sm:rounded-lg border border-hairline bg-surface p-5 shadow-2xl transition-all duration-200 sm:w-full ${maxWidth} ${className}`}
+        data-lenis-prevent
+        className={`w-full max-h-[90dvh] overflow-y-auto rounded-t-xl sm:rounded-lg border border-hairline bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] shadow-2xl transition-opacity duration-200 sm:w-full ${maxWidth} ${className}`}
       >
         {/* Mobile grab handle */}
         <div className="flex justify-center sm:hidden pb-2" aria-hidden="true">
@@ -74,7 +75,7 @@ export const ResponsiveDialog: React.FC<ResponsiveDialogProps> = ({
             size="icon"
             onClick={onClose}
             aria-label="Close dialog"
-            className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-elevated hover:text-primary border-transparent"
+            className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-muted transition-colors hover:bg-elevated hover:text-primary border-transparent"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>

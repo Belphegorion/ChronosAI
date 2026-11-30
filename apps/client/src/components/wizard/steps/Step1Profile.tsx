@@ -261,7 +261,7 @@ export const Step1Profile: React.FC<Step1ProfileProps> = ({
                   type="text"
                   value={formData.signatories[idx]?.title || ''}
                   onChange={(e) => updateSignatory(idx, 'title', e.target.value)}
-                  className="w-full min-h-[38px] px-2.5 py-1.5 rounded-md border border-hairline bg-surface text-xs text-primary font-medium focus:ring-2 focus:ring-primary focus:outline-hidden"
+                  className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-md border border-hairline bg-surface text-xs text-primary font-medium focus:ring-2 focus:ring-primary focus:outline-hidden"
                 />
               </div>
               <div>
@@ -274,7 +274,7 @@ export const Step1Profile: React.FC<Step1ProfileProps> = ({
                   placeholder="e.g. Dr. A. Rao"
                   value={formData.signatories[idx]?.name || ''}
                   onChange={(e) => updateSignatory(idx, 'name', e.target.value)}
-                  className="w-full min-h-[38px] px-2.5 py-1.5 rounded-md border border-hairline bg-surface text-xs text-primary focus:ring-2 focus:ring-primary focus:outline-hidden"
+                  className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-md border border-hairline bg-surface text-xs text-primary focus:ring-2 focus:ring-primary focus:outline-hidden"
                 />
               </div>
             </div>

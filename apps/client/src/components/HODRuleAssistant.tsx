@@ -55,7 +55,7 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
   };
 
   return (
-    <section aria-label="Administrative Rule Assistant" className="no-print mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-3">
+    <section aria-label="Administrative Rule Assistant" className="no-print mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-3">
       <div className="rounded-xl border border-hairline bg-surface p-3.5 sm:p-5 shadow-xs">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-hairline pb-3 mb-4 gap-2">
@@ -89,7 +89,7 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
                 disabled={isSolving}
                 loading={isSolving}
                 aria-label="Resolve constraints: Re-solve timetable with active HOD rules"
-                className="min-h-[36px] px-3 text-xs font-semibold flex items-center space-x-1 border-hairline bg-elevated hover:bg-surface text-primary"
+                className="min-h-[44px] sm:min-h-[36px] px-3 text-xs font-semibold flex items-center space-x-1 border-hairline bg-elevated hover:bg-surface text-primary"
               >
                 <RefreshCw className={`h-3 w-3 ${isSolving ? 'animate-spin' : ''}`} aria-hidden="true" />
                 <span>{isSolving ? 'Resolving...' : 'Resolve'}</span>
@@ -100,30 +100,32 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
 
         {/* Conversational NLP Input Bar */}
         <form onSubmit={handleSubmit} className="mb-3">
-          <div className="relative flex items-center">
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-              <Sparkles className="h-4 w-4 text-muted" aria-hidden="true" />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                <Sparkles className="h-4 w-4 text-muted" aria-hidden="true" />
+              </div>
+              <input
+                id="hod-rule-prompt"
+                name="hod-rule-prompt"
+                aria-label="Dynamic HOD scheduling rule prompt"
+                type="text"
+                value={promptInput}
+                onChange={(e) => setPromptInput(e.target.value)}
+                placeholder="e.g., 'Schedule 2-hr Lab block on Thursday and protect faculty morning slots'..."
+                className="w-full min-w-0 rounded-lg border border-hairline bg-elevated py-3 pl-10 pr-3 text-xs sm:text-sm text-primary placeholder-muted focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none font-sans"
+              />
             </div>
-            <input
-              id="hod-rule-prompt"
-              name="hod-rule-prompt"
-              aria-label="Dynamic HOD scheduling rule prompt"
-              type="text"
-              value={promptInput}
-              onChange={(e) => setPromptInput(e.target.value)}
-              placeholder="e.g., 'Schedule 2-hr Lab block on Thursday and protect faculty morning slots'..."
-              className="w-full min-w-0 rounded-lg border border-hairline bg-elevated py-3.5 sm:py-3 pl-10 pr-28 text-xs sm:text-sm text-primary placeholder-muted focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-600 focus:outline-none font-sans"
-            />
             <Button
               type="submit"
               size="sm"
               disabled={isSolving || !promptInput.trim()}
               loading={isSolving}
               aria-label="Add constraint: Inject rule into CP-SAT solver and re-solve schedule"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[44px] sm:min-h-[36px] bg-primary text-primary-foreground font-bold hover:bg-primary/90 flex items-center space-x-1"
+              className="w-full sm:w-auto shrink-0 min-h-[44px] sm:min-h-[42px] px-4 bg-primary text-primary-foreground font-bold hover:bg-primary/90 flex items-center justify-center space-x-1.5"
             >
               <span>{isSolving ? 'Adding...' : 'Add Rule'}</span>
-              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </div>
 
@@ -182,7 +184,7 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
                   onToggleRule(rule.id);
                 }
               }}
-              className={`tactile-button flex cursor-pointer flex-col justify-between rounded-lg border p-3.5 transition-all shadow-xs ${
+              className={`tactile-button flex cursor-pointer flex-col justify-between rounded-lg border p-3.5 shadow-xs ${
                 rule.active
                   ? 'border-strong bg-elevated'
                   : 'border-hairline bg-surface opacity-60 hover:opacity-90'

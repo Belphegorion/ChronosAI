@@ -50,80 +50,82 @@ export const LandingPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom)] bg-canvas text-primary flex flex-col selection:bg-zinc-800 selection:text-white">
+    <div className="min-h-screen min-h-[100dvh] bg-canvas text-primary flex flex-col selection:bg-zinc-800 selection:text-white">
       {/* 2.0 Sticky Navigation Bar */}
       <nav
         aria-label="Main Navigation"
-        className="sticky top-0 z-40 h-14 border-b border-hairline bg-canvas/85 backdrop-blur-md px-4 sm:px-6 lg:px-8 flex items-center justify-between"
+        className="sticky top-0 z-40 min-h-14 border-b border-hairline bg-canvas/85 backdrop-blur-md"
       >
-        <div className="flex items-center space-x-3">
-          <Link to="/" className="flex items-center space-x-2 text-primary font-bold tracking-tight">
-            <BrandLogo variant="tile" size="sm" />
-            <span className="text-sm font-semibold tracking-tight font-heading">ChronosAI</span>
-          </Link>
-        </div>
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-2">
+          <div className="flex items-center space-x-3 shrink-0">
+            <Link to="/" className="flex items-center space-x-2 text-primary font-bold tracking-tight">
+              <BrandLogo variant="tile" size="sm" />
+              <span className="text-sm font-semibold tracking-tight font-heading">ChronosAI</span>
+            </Link>
+          </div>
 
-        {/* Center Anchors */}
-        <div className="hidden md:flex items-center space-x-6 text-xs text-secondary font-medium">
-          <a href="#how-it-works" className="hover:text-primary transition-colors">
-            How It Works
-          </a>
-          <a href="#constraints" className="hover:text-primary transition-colors">
-            Constraints
-          </a>
-          <a href="#disruptions" className="hover:text-primary transition-colors">
-            Disruptions
-          </a>
-          <a href="#exports" className="hover:text-primary transition-colors">
-            Exports
-          </a>
-          <a href="#faq" className="hover:text-primary transition-colors">
-            FAQ
-          </a>
-        </div>
+          {/* Center Anchors */}
+          <div className="hidden lg:flex items-center space-x-6 text-xs text-secondary font-medium whitespace-nowrap">
+            <a href="#how-it-works" className="hover:text-primary transition-colors">
+              How It Works
+            </a>
+            <a href="#constraints" className="hover:text-primary transition-colors">
+              Constraints
+            </a>
+            <a href="#disruptions" className="hover:text-primary transition-colors">
+              Disruptions
+            </a>
+            <a href="#exports" className="hover:text-primary transition-colors">
+              Exports
+            </a>
+            <a href="#faq" className="hover:text-primary transition-colors">
+              FAQ
+            </a>
+          </div>
 
-        {/* Right CTA & Theme Toggle */}
-        <div className="flex items-center space-x-2.5">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={cycleTheme}
-            aria-label={`Toggle color theme. Current theme: ${theme}`}
-            className="h-11 w-11"
-          >
-            {theme === 'light' && <Sun className="h-4 w-4" aria-hidden="true" />}
-            {theme === 'dark' && <Moon className="h-4 w-4" aria-hidden="true" />}
-            {theme === 'system' && <Monitor className="h-4 w-4" aria-hidden="true" />}
-          </Button>
+          {/* Right CTA & Theme Toggle */}
+          <div className="flex items-center space-x-2 sm:space-x-2.5 shrink-0">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={cycleTheme}
+              aria-label={`Toggle color theme. Current theme: ${theme}`}
+              className="h-11 w-11"
+            >
+              {theme === 'light' && <Sun className="h-4 w-4" aria-hidden="true" />}
+              {theme === 'dark' && <Moon className="h-4 w-4" aria-hidden="true" />}
+              {theme === 'system' && <Monitor className="h-4 w-4" aria-hidden="true" />}
+            </Button>
 
-          <Button
-            variant="outline"
-            onClick={handleDemoClick}
-            disabled={isDemoLoading}
-            className="hidden sm:inline-flex items-center justify-center h-11 px-3.5 text-xs font-semibold"
-          >
-            {isDemoLoading ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5 text-muted" aria-hidden="true" />
-            ) : (
-              <Sparkles className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" />
-            )}
-            <span>Live Demo</span>
-          </Button>
+            <Button
+              variant="outline"
+              onClick={handleDemoClick}
+              disabled={isDemoLoading}
+              className="hidden sm:inline-flex items-center justify-center h-11 px-3.5 text-xs font-semibold"
+            >
+              {isDemoLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5 text-muted" aria-hidden="true" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5 mr-1.5 text-muted" aria-hidden="true" />
+              )}
+              <span>Live Demo</span>
+            </Button>
 
-          <Button
-            variant="outline"
-            asChild
-            className="hidden sm:inline-flex items-center justify-center h-11 px-4 text-xs font-medium"
-          >
-            <Link to="/login">Log in</Link>
-          </Button>
+            <Button
+              variant="outline"
+              asChild
+              className="hidden sm:inline-flex items-center justify-center h-11 px-4 text-xs font-medium"
+            >
+              <Link to="/login">Log in</Link>
+            </Button>
 
-          <Button
-            asChild
-            className="inline-flex items-center justify-center h-11 px-4 text-xs font-semibold"
-          >
-            <Link to="/signup">Start free</Link>
-          </Button>
+            <Button
+              asChild
+              className="inline-flex items-center justify-center h-11 px-4 text-xs font-semibold"
+            >
+              <Link to="/signup">Start free</Link>
+            </Button>
+          </div>
         </div>
       </nav>
 
@@ -147,7 +149,7 @@ export const LandingPage: React.FC = () => {
               </SpotlightCard>
               <SpotlightCard className="p-3.5 text-left border-hairline/80 bg-canvas/40">
                 <div className="flex items-center space-x-2 text-primary">
-                  <Zap className="h-4 w-4 text-accent shrink-0" aria-hidden="true" />
+                  <Zap className="h-4 w-4 text-amber-500 shrink-0" aria-hidden="true" />
                   <span className="font-bold text-xs">[ &lt; 8s SOLVE TIME ]</span>
                 </div>
                 <p className="text-3xs text-muted font-sans mt-1">CP-SAT branch-and-bound pruning</p>
@@ -180,7 +182,9 @@ export const LandingPage: React.FC = () => {
                 id="hiw-title"
                 effect="rise"
                 mode="enter"
-                duration={0.7}
+                enableBlur={false}
+                baseOpacity={0.25}
+                duration={0.45}
                 containerClassName="mt-1"
                 textClassName="text-2xl sm:text-4xl font-bold tracking-tight text-primary text-balance"
               >
@@ -257,7 +261,9 @@ export const LandingPage: React.FC = () => {
                 id="constraints-title"
                 effect="fade"
                 mode="enter"
-                duration={0.7}
+                enableBlur={false}
+                baseOpacity={0.25}
+                duration={0.45}
                 containerClassName="mt-1"
                 textClassName="text-2xl sm:text-4xl font-bold tracking-tight text-primary text-balance"
               >
@@ -334,7 +340,9 @@ export const LandingPage: React.FC = () => {
                 id="disruptions-title"
                 effect="rise"
                 mode="enter"
-                duration={0.7}
+                enableBlur={false}
+                baseOpacity={0.25}
+                duration={0.45}
                 containerClassName="mt-1"
                 textClassName="text-2xl sm:text-4xl font-bold tracking-tight text-primary text-balance"
               >
@@ -345,9 +353,9 @@ export const LandingPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="border border-hairline bg-surface rounded-md p-6">
+            <div className="border border-hairline bg-surface rounded-md p-4 sm:p-6">
               {/* Segmented Controller */}
-              <div className="flex items-center space-x-2 border-b border-hairline pb-4 mb-6">
+              <div className="flex flex-wrap items-center gap-2 border-b border-hairline pb-4 mb-6">
                 <Button
                   variant={activeTab === 'before' ? 'destructive' : 'ghost'}
                   size="sm"
@@ -425,7 +433,9 @@ export const LandingPage: React.FC = () => {
                 id="exports-title"
                 effect="rise"
                 mode="enter"
-                duration={0.7}
+                enableBlur={false}
+                baseOpacity={0.25}
+                duration={0.45}
                 containerClassName="mt-1"
                 textClassName="text-2xl sm:text-4xl font-bold tracking-tight text-primary text-balance"
               >
@@ -436,8 +446,8 @@ export const LandingPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="border border-hairline bg-surface p-6 rounded-md shadow-sm">
-              <div className="border border-hairline rounded-md p-5 bg-canvas font-mono text-xs">
+            <div className="border border-hairline bg-surface p-4 sm:p-6 rounded-md shadow-sm">
+              <div className="border border-hairline rounded-md p-4 sm:p-5 bg-canvas font-mono text-xs">
                 {/* Header Letterhead */}
                 <div className="text-center border-b border-hairline pb-4 mb-4">
                   <div className="font-bold text-sm tracking-wide text-primary">APEX INSTITUTE OF TECHNOLOGY</div>
@@ -446,7 +456,7 @@ export const LandingPage: React.FC = () => {
                 </div>
 
                 {/* Sample Grid Preview */}
-                <div className="grid grid-cols-5 gap-2 text-center text-3xs mb-4">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-3xs mb-4">
                   <div className="p-2 border border-hairline bg-surface rounded">
                     <span className="font-bold block">MON 09:00</span>
                     <span className="text-muted">CS301 &bull; LH-101</span>
@@ -463,16 +473,16 @@ export const LandingPage: React.FC = () => {
                     <span className="font-bold block">THU 14:00</span>
                     <span className="text-muted">CS305 LAB &bull; LAB-1</span>
                   </div>
-                  <div className="p-2 border border-hairline bg-surface rounded">
+                  <div className="p-2 border border-hairline bg-surface rounded col-span-2 sm:col-span-1">
                     <span className="font-bold block">FRI 09:00</span>
                     <span className="text-muted">EC202 &bull; LH-103</span>
                   </div>
                 </div>
 
                 {/* Attestation Block */}
-                <div className="flex justify-between items-end pt-4 border-t border-hairline text-3xs text-muted">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-2 pt-4 border-t border-hairline text-3xs text-muted">
                   <div>Generated via ChronosAI CP-SAT &bull; Provably Conflict-Free</div>
-                  <div className="text-right">
+                  <div className="sm:text-right">
                     <div className="font-semibold text-primary">Dean (Academic Affairs)</div>
                     <div>Apex Institute of Technology</div>
                   </div>
@@ -492,7 +502,9 @@ export const LandingPage: React.FC = () => {
                 id="faq-title"
                 effect="fade"
                 mode="enter"
-                duration={0.7}
+                enableBlur={false}
+                baseOpacity={0.25}
+                duration={0.45}
                 containerClassName="mt-1"
                 textClassName="text-2xl sm:text-4xl font-bold tracking-tight text-primary text-balance"
               >
@@ -572,7 +584,7 @@ export const LandingPage: React.FC = () => {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-hairline bg-canvas py-8 text-xs text-muted">
+      <footer className="border-t border-hairline bg-canvas pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] text-xs text-muted">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center space-x-2">
             <BrandLogo variant="mark" className="h-4 w-auto text-primary" />

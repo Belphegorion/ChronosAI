@@ -22,10 +22,10 @@ export const AccordionItem: React.FC<AccordionItemProps> = ({
       open={defaultOpen}
       className={`group border border-hairline bg-surface rounded-md overflow-hidden transition-colors cursor-pointer ${className}`}
     >
-      <summary className="flex w-full items-center justify-between p-4 text-left font-mono text-xs uppercase tracking-wider text-primary transition-colors hover:bg-surface-elevated/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent min-h-[44px] list-none select-none">
+      <summary className="flex w-full items-center justify-between gap-3 p-4 text-left font-mono text-xs uppercase tracking-wider text-primary transition-colors hover:bg-elevated/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring min-h-[44px] list-none select-none">
         <span className="font-semibold">{title}</span>
         <ChevronDown
-          className="h-4 w-4 text-muted transition-transform duration-200 group-open:rotate-180 group-open:text-primary"
+          className="h-4 w-4 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180 group-open:text-primary"
           aria-hidden="true"
         />
       </summary>

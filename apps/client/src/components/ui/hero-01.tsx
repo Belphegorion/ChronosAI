@@ -20,8 +20,8 @@ export function Hero01({ onExploreDemo, isDemoLoading }: Hero01Props = {}) {
   };
 
   return (
-    <div className="relative w-screen overflow-hidden py-6 sm:py-8">
-      <div className="container mx-auto px-4 max-sm:px-3">
+    <div className="relative w-full overflow-hidden py-6 sm:py-8">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="screen-line-top screen-line-bottom relative border-x border-line overflow-hidden">
           {/* Mobile Golden Spiral Blueprint Wireframe */}
           <svg
@@ -256,13 +256,13 @@ function MainContent({
         autonomous collegiate timetable scheduling and emergency schedule adaptation based on your institutional constraints.
       </p>
 
-      <div className="grid grid-cols-2 items-center gap-4 sm:flex">
-        <Button className="border-none px-4 sm:px-8" size="lg" asChild>
+      <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+        <Button className="border-none px-4 sm:px-8 min-h-[44px]" size="lg" asChild>
           <Link to="/signup">Start free setup</Link>
         </Button>
 
         <Button
-          className="px-4 sm:px-8"
+          className="px-4 sm:px-8 min-h-[44px]"
           variant="outline"
           size="lg"
           onClick={onExploreDemo}

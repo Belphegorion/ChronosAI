@@ -199,7 +199,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
             type="button"
             variant="outline"
             onClick={() => setShowCsvModal(true)}
-            className="text-xs font-semibold"
+            className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold"
           >
             <Upload className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
             <span>Upload Venues CSV</span>
@@ -216,7 +216,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
         <div className="space-y-8">
           {/* Section 1: Venue Types */}
           <div className="border border-hairline rounded-xl bg-surface p-4 sm:p-5 space-y-4 shadow-xs">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-bold text-primary tracking-tight">
                   Facility & Venue Types ({venueTypes.length})
@@ -230,7 +230,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                 variant="ghost"
                 size="sm"
                 onClick={() => setShowAddType(!showAddType)}
-                className="h-auto p-0 text-xs font-semibold text-primary hover:text-muted hover:bg-transparent border-transparent flex items-center gap-1"
+                className="min-h-[44px] sm:min-h-[32px] px-2 shrink-0 text-xs font-semibold text-primary hover:text-muted hover:bg-transparent border-transparent flex items-center gap-1"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Add Type</span>
@@ -249,7 +249,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                     placeholder="e.g. Computer Lab"
                     value={newType.name}
                     onChange={(e) => setNewType((p) => ({ ...p, name: e.target.value }))}
-                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
                   />
                 </div>
                 <div>
@@ -261,10 +261,10 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                     placeholder="e.g. COMPUTER_LAB"
                     value={newType.code}
                     onChange={(e) => setNewType((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
-                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary uppercase"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary uppercase"
                   />
                 </div>
-                <div className="flex items-center gap-2 min-h-[38px]">
+                <div className="flex items-center gap-2 min-h-[44px] sm:min-h-[38px]">
                   <input
                     id="is-spec"
                     type="checkbox"
@@ -278,7 +278,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                 </div>
                 <Button
                   type="submit"
-                  className="min-h-[38px] px-3 font-semibold text-xs"
+                  className="min-h-[44px] sm:min-h-[38px] px-3 font-semibold text-xs"
                 >
                   Save Type
                 </Button>
@@ -376,7 +376,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                       placeholder="LH-101"
                       value={newVenue.code}
                       onChange={(e) => setNewVenue((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
-                      className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-base sm:text-xs font-mono text-primary"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-base sm:text-xs font-mono text-primary"
                     />
                   </div>
                   <div>
@@ -388,7 +388,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                       placeholder="Alan Turing Auditorium"
                       value={newVenue.name}
                       onChange={(e) => setNewVenue((p) => ({ ...p, name: e.target.value }))}
-                      className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-base sm:text-xs text-primary"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-base sm:text-xs text-primary"
                     />
                   </div>
                   <div>
@@ -397,7 +397,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                       id="venue-type-select"
                       value={newVenue.venueTypeId}
                       onChange={(e) => setNewVenue((p) => ({ ...p, venueTypeId: e.target.value }))}
-                      className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
                     >
                       {venueTypes.map((vt) => (
                         <option key={vt._id || vt.id} value={vt._id || vt.id}>
@@ -414,7 +414,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                       placeholder="Aryabhata Block"
                       value={newVenue.building}
                       onChange={(e) => setNewVenue((p) => ({ ...p, building: e.target.value }))}
-                      className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
                     />
                   </div>
                   <div>
@@ -426,7 +426,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                       required
                       value={newVenue.capacity}
                       onChange={(e) => setNewVenue((p) => ({ ...p, capacity: parseInt(e.target.value, 10) }))}
-                      className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                     />
                   </div>
                   <div>
@@ -437,7 +437,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                       placeholder="PROJECTOR, SMART_BOARD"
                       value={newVenue.equipmentTags}
                       onChange={(e) => setNewVenue((p) => ({ ...p, equipmentTags: e.target.value }))}
-                      className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
                     />
                   </div>
                 </div>
@@ -478,7 +478,12 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                     </span>
                   </div>
 
-                  <div className="overflow-x-auto">
+                  <div
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Venue Maintenance Schedule Grid"
+                    className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+                  >
                     <div
                       className="grid gap-1 border border-hairline p-2 rounded-lg bg-surface min-w-[340px]"
                       style={{ gridTemplateColumns: `60px repeat(${days.length}, minmax(0, 1fr))` }}
@@ -506,7 +511,7 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                                 variant="outline"
                                 onClick={() => toggleUnavailableSlot(d, slotIdx)}
                                 aria-label={`Toggle maintenance slot Day ${d} Period ${slotIdx + 1}`}
-                                className={`h-8 rounded text-[10px] font-mono font-semibold transition-colors flex items-center justify-center ${
+                                className={`min-h-[44px] sm:min-h-[32px] rounded text-[10px] font-mono font-semibold transition-colors flex items-center justify-center ${
                                   isBlocked
                                     ? 'bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/30'
                                     : 'bg-elevated/30 hover:bg-elevated text-faint hover:text-secondary'
@@ -522,18 +527,18 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-2">
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => setShowAddVenue(false)}
-                    className="min-h-[38px] px-3 text-xs font-semibold"
+                    className="min-h-[44px] sm:min-h-[38px] px-3 text-xs font-semibold"
                   >
                     Cancel
                   </Button>
                   <Button
                     type="submit"
-                    className="min-h-[38px] px-4 font-semibold text-xs"
+                    className="min-h-[44px] sm:min-h-[38px] px-4 font-semibold text-xs"
                   >
                     Save Venue
                   </Button>
@@ -549,7 +554,12 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
             ) : (
               <div>
                 {/* Desktop Table View */}
-                <div className="hidden md:block overflow-x-auto">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Physical Venues Table"
+                  className="hidden md:block overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                >
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-hairline font-mono text-[11px] text-muted">

@@ -237,7 +237,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
@@ -245,7 +245,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
               setCsvEntityType('courses');
               setShowCsvModal(true);
             }}
-            className="text-xs font-semibold"
+            className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold"
           >
             <Upload className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
             <span>Courses CSV</span>
@@ -257,7 +257,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
               setCsvEntityType('offerings');
               setShowCsvModal(true);
             }}
-            className="text-xs font-semibold"
+            className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold"
           >
             <Upload className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
             <span>Offerings CSV</span>
@@ -274,7 +274,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
         <div className="space-y-8">
           {/* Section 1: Course Catalog */}
           <div className="border border-hairline rounded-xl bg-surface p-4 sm:p-5 space-y-4 shadow-xs">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center space-x-2">
                 <BookOpen className="h-4 w-4 text-primary" aria-hidden="true" />
                 <h3 className="text-sm font-bold text-primary tracking-tight">
@@ -287,7 +287,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                 size="sm"
                 onClick={() => setShowAddCourse(!showAddCourse)}
                 disabled={departments.length === 0}
-                className="h-auto p-0 text-xs font-semibold text-primary hover:text-muted hover:bg-transparent border-transparent flex items-center gap-1 disabled:opacity-40"
+                className="min-h-[44px] sm:min-h-[32px] px-2 text-xs font-semibold text-primary hover:text-muted hover:bg-transparent border-transparent flex items-center gap-1 disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Add Course</span>
@@ -307,7 +307,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                       placeholder="CS301"
                       value={newCourse.code}
                       onChange={(e) => setNewCourse((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
-                      className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary uppercase"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary uppercase"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -319,7 +319,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                       placeholder="Design & Analysis of Algorithms"
                       value={newCourse.name}
                       onChange={(e) => setNewCourse((p) => ({ ...p, name: e.target.value }))}
-                      className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
                     />
                   </div>
                   <div>
@@ -328,7 +328,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                       id="course-type-select"
                       value={newCourse.type}
                       onChange={(e) => setNewCourse((p) => ({ ...p, type: e.target.value as any }))}
-                      className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary font-mono"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary font-mono"
                     >
                       <option value="THEORY">THEORY</option>
                       <option value="LAB">LAB</option>
@@ -345,11 +345,11 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                       id="course-dept-select"
                       value={newCourse.departmentId}
                       onChange={(e) => setNewCourse((p) => ({ ...p, departmentId: e.target.value }))}
-                      className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
                     >
                       {departments.map((d) => (
                         <option key={d._id || d.id} value={d._id || d.id}>
-                          {d.code} – {d.name}
+                          {d.code} - {d.name}
                         </option>
                       ))}
                     </select>
@@ -360,7 +360,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                       id="course-venue-type-select"
                       value={newCourse.requiredVenueTypeId}
                       onChange={(e) => setNewCourse((p) => ({ ...p, requiredVenueTypeId: e.target.value }))}
-                      className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary font-mono"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary font-mono"
                     >
                       {venueTypes.map((vt) => (
                         <option key={vt._id || vt.id} value={vt._id || vt.id}>
@@ -378,7 +378,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                         min={0}
                         value={newCourse.lectureHours}
                         onChange={(e) => setNewCourse((p) => ({ ...p, lectureHours: parseInt(e.target.value, 10) }))}
-                        className="w-full min-h-[38px] px-1 text-center rounded border border-hairline bg-surface text-xs font-mono"
+                        className="w-full min-h-[44px] sm:min-h-[38px] px-1 text-center rounded border border-hairline bg-surface text-xs font-mono"
                       />
                     </div>
                     <div>
@@ -389,7 +389,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                         min={0}
                         value={newCourse.tutorialHours}
                         onChange={(e) => setNewCourse((p) => ({ ...p, tutorialHours: parseInt(e.target.value, 10) }))}
-                        className="w-full min-h-[38px] px-1 text-center rounded border border-hairline bg-surface text-xs font-mono"
+                        className="w-full min-h-[44px] sm:min-h-[38px] px-1 text-center rounded border border-hairline bg-surface text-xs font-mono"
                       />
                     </div>
                     <div>
@@ -400,14 +400,14 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                         min={0}
                         value={newCourse.practicalHours}
                         onChange={(e) => setNewCourse((p) => ({ ...p, practicalHours: parseInt(e.target.value, 10) }))}
-                        className="w-full min-h-[38px] px-1 text-center rounded border border-hairline bg-surface text-xs font-mono"
+                        className="w-full min-h-[44px] sm:min-h-[38px] px-1 text-center rounded border border-hairline bg-surface text-xs font-mono"
                       />
                     </div>
                   </div>
                   <div className="flex items-end">
                     <Button
                       type="submit"
-                      className="w-full min-h-[38px] px-4 font-semibold text-xs"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-4 font-semibold text-xs"
                     >
                       Save Course
                     </Button>
@@ -423,7 +423,12 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
               </p>
             ) : (
               <div>
-                <div className="hidden md:block overflow-x-auto">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Course Catalog Table"
+                  className="hidden md:block overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                >
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-hairline font-mono text-[11px] text-muted">
@@ -457,7 +462,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                                 loadAll();
                               }}
                               aria-label={`Delete course ${c.code}`}
-                              className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent"
+                              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent"
                             >
                               <Trash2 className="h-4 w-4" aria-hidden="true" />
                             </Button>
@@ -494,7 +499,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                           loadAll();
                         }}
                         aria-label={`Delete course ${c.code}`}
-                        className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </Button>
@@ -520,7 +525,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                 size="sm"
                 onClick={() => setShowAddOffering(!showAddOffering)}
                 disabled={courses.length === 0 || cohorts.length === 0 || educators.length === 0}
-                className="h-auto p-0 text-xs font-semibold text-primary hover:text-muted hover:bg-transparent border-transparent flex items-center gap-1 disabled:opacity-40"
+                className="min-h-[44px] sm:min-h-[32px] px-2 shrink-0 text-xs font-semibold text-primary hover:text-muted hover:bg-transparent border-transparent flex items-center gap-1 disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Create Allocation</span>
@@ -545,11 +550,11 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                           requiredVenueTypeId: c?.requiredVenueTypeId || prev.requiredVenueTypeId,
                         }));
                       }}
-                      className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                     >
                       {courses.map((c) => (
                         <option key={c._id || c.id} value={c._id || c.id}>
-                          {c.code} – {c.name}
+                          {c.code} - {c.name}
                         </option>
                       ))}
                     </select>
@@ -561,7 +566,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                       id="offering-cohort-select"
                       value={newOffering.cohortId}
                       onChange={(e) => setNewOffering((p) => ({ ...p, cohortId: e.target.value, studentGroupId: '' }))}
-                      className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                     >
                       {cohorts.map((coh) => (
                         <option key={coh._id || coh.id} value={coh._id || coh.id}>
@@ -577,7 +582,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                       id="offering-group-select"
                       value={newOffering.studentGroupId}
                       onChange={(e) => setNewOffering((p) => ({ ...p, studentGroupId: e.target.value }))}
-                      className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                     >
                       <option value="">Entire Cohort</option>
                       {studentGroups
@@ -599,7 +604,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                       id="offering-edu-select"
                       value={newOffering.educatorId}
                       onChange={(e) => setNewOffering((p) => ({ ...p, educatorId: e.target.value }))}
-                      className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
                     >
                       {educators.map((edu) => (
                         <option key={edu._id || edu.id} value={edu._id || edu.id}>
@@ -615,7 +620,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                       id="offering-venue-type-select"
                       value={newOffering.requiredVenueTypeId}
                       onChange={(e) => setNewOffering((p) => ({ ...p, requiredVenueTypeId: e.target.value }))}
-                      className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                     >
                       {venueTypes.map((vt) => (
                         <option key={vt._id || vt.id} value={vt._id || vt.id}>
@@ -636,14 +641,14 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                       max={12}
                       value={newOffering.sessionsPerWeek}
                       onChange={(e) => setNewOffering((p) => ({ ...p, sessionsPerWeek: parseInt(e.target.value, 10) }))}
-                      className="w-full min-h-[38px] px-3 rounded border border-hairline bg-surface text-xs font-mono"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-3 rounded border border-hairline bg-surface text-xs font-mono"
                     />
                   </div>
 
                   {/* Duration Stepper */}
                   <div>
                     <label className="text-[11px] text-muted block mb-1">Duration Stepper (Slots)</label>
-                    <div className="grid grid-cols-3 gap-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                       {[1, 2, 3].map((dur) => (
                         <Button
                           key={dur}
@@ -651,7 +656,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                           variant={newOffering.sessionDurationSlots === dur ? 'default' : 'outline'}
                           size="sm"
                           onClick={() => setNewOffering((p) => ({ ...p, sessionDurationSlots: dur }))}
-                          className="font-mono font-bold text-xs"
+                          className="min-h-[44px] sm:min-h-[36px] font-mono font-bold text-xs"
                         >
                           {dur} {dur === 1 ? 'Slot' : dur === 2 ? 'Slots (Lab)' : 'Studio'}
                         </Button>
@@ -659,18 +664,18 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
                     <Button
                       type="button"
                       variant="outline"
                       onClick={() => setShowAddOffering(false)}
-                      className="min-h-[38px] px-3 text-xs font-semibold"
+                      className="min-h-[44px] sm:min-h-[38px] px-3 text-xs font-semibold"
                     >
                       Cancel
                     </Button>
                     <Button
                       type="submit"
-                      className="min-h-[38px] px-4 font-semibold text-xs"
+                      className="min-h-[44px] sm:min-h-[38px] px-4 font-semibold text-xs"
                     >
                       Save Allocation
                     </Button>
@@ -686,7 +691,12 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
               </p>
             ) : (
               <div>
-                <div className="hidden md:block overflow-x-auto">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Delivery Allocations Table"
+                  className="hidden md:block overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                >
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-hairline font-mono text-[11px] text-muted">
@@ -740,7 +750,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                                   setRefreshTrigger((n) => n + 1);
                                 }}
                                 aria-label="Delete course offering"
-                                className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent"
+                                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent"
                               >
                                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                               </Button>
@@ -790,7 +800,7 @@ export const Step6Offerings: React.FC<Step6OfferingsProps> = ({
                             setRefreshTrigger((n) => n + 1);
                           }}
                           aria-label="Delete course offering"
-                          className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
+                          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </Button>

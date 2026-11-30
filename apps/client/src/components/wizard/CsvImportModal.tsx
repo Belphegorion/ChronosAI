@@ -153,7 +153,10 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
       aria-labelledby="csv-modal-title"
       className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
     >
-      <div className="relative w-full max-w-2xl bg-surface border border-hairline rounded-t-2xl sm:rounded-xl shadow-2xl p-5 sm:p-7 max-h-[85vh] sm:max-h-[90vh] flex flex-col animate-in fade-in slide-in-from-bottom-4 sm:slide-in-from-bottom-2 duration-200">
+      <div
+        data-lenis-prevent
+        className="relative w-full max-w-2xl bg-surface border border-hairline rounded-t-2xl sm:rounded-xl shadow-2xl p-5 sm:p-7 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] max-h-[90dvh] flex flex-col animate-in fade-in slide-in-from-bottom-4 sm:slide-in-from-bottom-2 duration-200"
+      >
         {/* Modal Header */}
         <div className="flex items-start justify-between border-b border-hairline pb-4 mb-4">
           <div>

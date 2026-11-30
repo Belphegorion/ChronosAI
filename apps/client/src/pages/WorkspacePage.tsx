@@ -1769,7 +1769,7 @@ export const WorkspacePage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-canvas text-primary flex flex-col transition-colors duration-150">
+    <div className="min-h-screen min-h-[100dvh] bg-canvas text-primary flex flex-col transition-colors duration-150">
       {/* 0. Top Demo Sandbox Banner */}
       {isDemoMode && (
         <aside
@@ -1828,11 +1828,11 @@ export const WorkspacePage: React.FC = () => {
       />
 
       {/* Main Interactive Workspace */}
-      <main id="main-content" tabIndex={-1} ref={mainContainerRef} className="flex-1 pb-16 w-full max-w-full min-w-0">
+      <main id="main-content" tabIndex={-1} ref={mainContainerRef} className="flex-1 pb-[max(5rem,calc(4rem+env(safe-area-inset-bottom,0px)))] sm:pb-[max(6rem,calc(5rem+env(safe-area-inset-bottom,0px)))] w-full max-w-full min-w-0">
         <h1 className="sr-only">ChronosAI Collegiate Timetable &amp; Disruption Operating System</h1>
         {/* Dynamic Notification Banner */}
         {notification && (
-          <div className="no-print mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-3">
+          <div className="no-print mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-3">
             <div
               role="status"
               aria-live="polite"
@@ -1849,7 +1849,7 @@ export const WorkspacePage: React.FC = () => {
                     variant="outline"
                     size="sm"
                     onClick={handleUndo}
-                    className="inline-flex min-h-[36px] items-center space-x-1.5 rounded-md border border-hairline bg-elevated px-2.5 py-1 text-2xs font-semibold text-primary hover:bg-surface hover:border-strong transition-colors shadow-xs"
+                    className="inline-flex min-h-[44px] sm:min-h-[36px] items-center space-x-1.5 rounded-md border border-hairline bg-elevated px-2.5 py-1 text-2xs font-semibold text-primary hover:bg-surface hover:border-strong transition-colors shadow-xs"
                     aria-label={`Undo ${undoHistory[0]?.actionName || 'last change'}`}
                   >
                     <RotateCcw className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
@@ -1863,7 +1863,7 @@ export const WorkspacePage: React.FC = () => {
 
         {/* Loading Skeleton */}
         {isLoading && (
-          <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-12 flex flex-col items-center justify-center space-y-3">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 flex flex-col items-center justify-center space-y-3">
             <Loader2 className="h-8 w-8 animate-spin text-muted" aria-hidden="true" />
             <p className="text-xs font-mono text-secondary">Loading institutional workspace &amp; solver telemetry...</p>
           </div>
@@ -1923,7 +1923,7 @@ export const WorkspacePage: React.FC = () => {
 
         {/* Timetable Version Switcher Bar & Publish Controls (When timetables exist) */}
         {!isLoading && timetables.length > 0 && (
-          <div className="no-print mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-3">
+          <div className="no-print mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-md border border-hairline bg-surface p-3 shadow-xs min-w-0">
               <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto min-w-0">
                 <label
@@ -1984,7 +1984,7 @@ export const WorkspacePage: React.FC = () => {
         {!isLoading && hasSchedule && (
           <section
             aria-label="Autonomous Disruption Simulation Engine"
-            className="no-print mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-3"
+            className="no-print mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-3"
           >
             <div className="rounded-md border border-hairline bg-surface p-3.5 sm:p-4 shadow-xs space-y-3.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-hairline pb-2.5">
@@ -2021,7 +2021,7 @@ export const WorkspacePage: React.FC = () => {
                       variant="outline"
                       size="sm"
                       onClick={handleUndo}
-                      className="inline-flex min-h-[36px] items-center space-x-1.5 rounded-md border border-hairline bg-elevated px-2.5 py-1 text-2xs font-semibold text-primary hover:bg-surface hover:border-strong transition-colors shadow-xs"
+                      className="inline-flex min-h-[44px] sm:min-h-[36px] items-center space-x-1.5 rounded-md border border-hairline bg-elevated px-2.5 py-1 text-2xs font-semibold text-primary hover:bg-surface hover:border-strong transition-colors shadow-xs"
                       aria-label={`Undo ${undoHistory[0]?.actionName || 'last change'}`}
                     >
                       <RotateCcw className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
@@ -2045,7 +2045,7 @@ export const WorkspacePage: React.FC = () => {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <div className="sm:col-span-1">
+                    <div className="sm:col-span-1 min-w-0">
                       <label htmlFor="absence-educator-select" className="block text-[11px] font-medium text-secondary mb-1">
                         Educator
                       </label>
@@ -2057,7 +2057,7 @@ export const WorkspacePage: React.FC = () => {
                           setSelectedAbsenceDay((prev) => prev ?? disruptionTargets.educator.day);
                           setDisruptionError(null);
                         }}
-                        className="w-full min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
+                        className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
                       >
                         {availableEducators.length === 0 || !selectedEducatorEntry ? (
                           <option value={absenceEducatorId}>{selectedEducatorLabel}</option>
@@ -2071,7 +2071,7 @@ export const WorkspacePage: React.FC = () => {
                       </select>
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <label htmlFor="absence-day-select" className="block text-[11px] font-medium text-secondary mb-1">
                         Day
                       </label>
@@ -2085,7 +2085,7 @@ export const WorkspacePage: React.FC = () => {
                           setSelectedAbsenceDay(Number(e.target.value));
                           setDisruptionError(null);
                         }}
-                        className="w-full min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
+                        className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
                       >
                         {configuredDays.map((d) => (
                           <option key={d.day} value={d.day}>
@@ -2095,7 +2095,7 @@ export const WorkspacePage: React.FC = () => {
                       </select>
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <label htmlFor="absence-slot-select" className="block text-[11px] font-medium text-secondary mb-1">
                         Period Scope
                       </label>
@@ -2110,7 +2110,7 @@ export const WorkspacePage: React.FC = () => {
                           setAbsenceSlot(e.target.value === '' ? null : Number(e.target.value));
                           setDisruptionError(null);
                         }}
-                        className="w-full min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
+                        className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
                       >
                         <option value="">All Day (Full Day)</option>
                         {periodOptions.map((p) => (
@@ -2154,7 +2154,7 @@ export const WorkspacePage: React.FC = () => {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <div className="sm:col-span-1">
+                    <div className="sm:col-span-1 min-w-0">
                       <label htmlFor="maint-venue-select" className="block text-[11px] font-medium text-secondary mb-1">
                         Venue
                       </label>
@@ -2166,7 +2166,7 @@ export const WorkspacePage: React.FC = () => {
                           setSelectedMaintDay((prev) => prev ?? disruptionTargets.venue.day);
                           setDisruptionError(null);
                         }}
-                        className="w-full min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
+                        className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
                       >
                         {availableVenues.length === 0 || !selectedVenueEntry ? (
                           <option value={maintVenueId}>{selectedVenueLabel}</option>
@@ -2181,7 +2181,7 @@ export const WorkspacePage: React.FC = () => {
                       </select>
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <label htmlFor="maint-day-select" className="block text-[11px] font-medium text-secondary mb-1">
                         Day
                       </label>
@@ -2195,7 +2195,7 @@ export const WorkspacePage: React.FC = () => {
                           setSelectedMaintDay(Number(e.target.value));
                           setDisruptionError(null);
                         }}
-                        className="w-full min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
+                        className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
                       >
                         {configuredDays.map((d) => (
                           <option key={d.day} value={d.day}>
@@ -2205,7 +2205,7 @@ export const WorkspacePage: React.FC = () => {
                       </select>
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <label htmlFor="maint-slot-select" className="block text-[11px] font-medium text-secondary mb-1">
                         Period Scope
                       </label>
@@ -2220,7 +2220,7 @@ export const WorkspacePage: React.FC = () => {
                           setMaintSlot(e.target.value === '' ? null : Number(e.target.value));
                           setDisruptionError(null);
                         }}
-                        className="w-full min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
+                        className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] rounded border border-hairline bg-surface px-2 text-xs text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
                       >
                         <option value="">All Day (Full Day)</option>
                         {periodOptions.map((p) => (
@@ -2471,8 +2471,8 @@ export const WorkspacePage: React.FC = () => {
       />
 
       {/* Institutional Footer */}
-      <footer className="no-print border-t border-hairline bg-surface py-6 text-center text-xs text-muted">
-        <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+      <footer className="no-print border-t border-hairline bg-surface pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center text-xs text-muted">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 text-secondary">
             <BrandLogo variant="mark" className="h-3.5 w-auto text-primary" />
             <span className="font-bold text-primary font-heading">ChronosAI Academic OS</span>

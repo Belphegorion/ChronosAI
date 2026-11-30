@@ -35,8 +35,8 @@ export const ForgotPasswordPage: React.FC = () => {
   };
 
   return (
-    <main id="main-content" tabIndex={-1} className="min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom)] bg-canvas flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
+    <main id="main-content" tabIndex={-1} className="min-h-screen min-h-[100dvh] pt-10 sm:pt-12 pb-[max(2.5rem,env(safe-area-inset-bottom,0px))] bg-canvas flex flex-col justify-center px-4 sm:px-6 lg:px-8">
+      <div className="w-full max-w-md mx-auto">
         <Link to="/" className="flex items-center justify-center space-x-2.5 text-primary font-bold group">
           <BrandLogo variant="tile" size="md" />
           <span className="text-xl font-bold tracking-tight font-heading">ChronosAI</span>
@@ -49,8 +49,8 @@ export const ForgotPasswordPage: React.FC = () => {
         </p>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="border border-hairline bg-surface py-8 px-4 shadow-sm sm:rounded-xl sm:px-10">
+      <div className="mt-8 w-full max-w-md mx-auto">
+        <div className="border border-hairline bg-surface py-8 px-4 shadow-sm rounded-xl sm:px-10">
           {submitted ? (
             <div className="text-center space-y-4">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500">
@@ -89,7 +89,7 @@ export const ForgotPasswordPage: React.FC = () => {
                     }}
                     aria-invalid={!!validationError}
                     aria-describedby={validationError ? 'forgot-email-err' : undefined}
-                    className={`block w-full rounded-lg border px-3 py-2 text-xs text-primary bg-canvas placeholder:text-muted focus:outline-none focus:ring-1 ${
+                    className={`block w-full min-h-[44px] sm:min-h-[38px] rounded-lg border px-3 py-2 text-xs text-primary bg-canvas placeholder:text-muted focus:outline-none focus:ring-1 ${
                       validationError
                         ? 'border-red-500 focus:ring-red-500'
                         : 'border-hairline focus:border-focus focus:ring-focus'
@@ -128,7 +128,7 @@ export const ForgotPasswordPage: React.FC = () => {
                   variant="ghost"
                   size="sm"
                   asChild
-                  className="text-xs font-medium text-secondary hover:text-primary"
+                  className="min-h-[44px] sm:min-h-[36px] text-xs font-medium text-secondary hover:text-primary"
                 >
                   <Link to="/login">
                     <ArrowLeft className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />

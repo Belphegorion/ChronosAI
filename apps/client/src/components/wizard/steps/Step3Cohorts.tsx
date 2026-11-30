@@ -243,11 +243,11 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
             Academic Units, Programs & Student Cohorts
           </h2>
           <p className="text-xs text-secondary mt-1">
-            Build your campus academic hierarchy: Departments $\to$ Degree Programs $\to$ Student Cohorts & Lab Batches.
+            Build your campus academic hierarchy: Departments -&gt; Degree Programs -&gt; Student Cohorts &amp; Lab Batches.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             onClick={() => setShowBulkModal(true)}
@@ -291,7 +291,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                 variant="ghost"
                 size="sm"
                 onClick={() => setShowAddDept(!showAddDept)}
-                className="text-xs font-semibold text-primary hover:text-muted flex items-center gap-1 h-auto p-0 border-transparent"
+                className="min-h-[44px] sm:min-h-[32px] text-xs font-semibold text-primary hover:text-muted flex items-center gap-1 px-2 border-transparent"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Add Department</span>
@@ -310,7 +310,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                     placeholder="Computer Science"
                     value={newDept.name}
                     onChange={(e) => setNewDept((p) => ({ ...p, name: e.target.value }))}
-                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
                   />
                 </div>
                 <div>
@@ -322,7 +322,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                     placeholder="CSE"
                     value={newDept.code}
                     onChange={(e) => setNewDept((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
-                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                   />
                 </div>
                 <div>
@@ -333,13 +333,13 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                     placeholder="Dr. Rao"
                     value={newDept.hodName}
                     onChange={(e) => setNewDept((p) => ({ ...p, hodName: e.target.value }))}
-                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
                   />
                 </div>
                 <Button
                   type="submit"
                   size="sm"
-                  className="min-h-[38px] px-3 rounded bg-primary text-surface font-semibold text-xs border-primary"
+                  className="min-h-[44px] sm:min-h-[38px] px-3 rounded bg-primary text-surface font-semibold text-xs border-primary"
                 >
                   Save Department
                 </Button>
@@ -354,7 +354,12 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
             ) : (
               <div>
                 {/* Desktop Table View */}
-                <div className="hidden md:block overflow-x-auto">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Academic Departments Table"
+                  className="hidden md:block overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                >
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-hairline font-mono text-[11px] text-muted">
@@ -399,7 +404,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                       className="p-3 rounded-lg border border-hairline bg-surface flex items-center justify-between gap-3 text-xs"
                     >
                       <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono font-bold text-primary bg-elevated px-1.5 py-0.5 rounded border border-hairline">
                             {dept.code}
                           </span>
@@ -444,7 +449,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                 size="sm"
                 onClick={() => setShowAddProg(!showAddProg)}
                 disabled={departments.length === 0}
-                className="text-xs font-semibold text-primary hover:text-muted flex items-center gap-1 disabled:opacity-40 h-auto p-0 border-transparent"
+                className="min-h-[44px] sm:min-h-[32px] text-xs font-semibold text-primary hover:text-muted flex items-center gap-1 disabled:opacity-40 px-2 border-transparent"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Add Program</span>
@@ -460,11 +465,11 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                     id="prog-dept-select"
                     value={newProg.departmentId}
                     onChange={(e) => setNewProg((p) => ({ ...p, departmentId: e.target.value }))}
-                    className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
                   >
                     {departments.map((d) => (
                       <option key={d._id || d.id} value={d._id || d.id}>
-                        {d.code} – {d.name}
+                        {d.code} - {d.name}
                       </option>
                     ))}
                   </select>
@@ -478,7 +483,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                     placeholder="B.Tech Computer Science"
                     value={newProg.name}
                     onChange={(e) => setNewProg((p) => ({ ...p, name: e.target.value }))}
-                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
                   />
                 </div>
                 <div>
@@ -490,13 +495,13 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                     placeholder="B.TECH-CSE"
                     value={newProg.code}
                     onChange={(e) => setNewProg((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
-                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                   />
                 </div>
                 <Button
                   type="submit"
                   size="sm"
-                  className="min-h-[38px] px-3 rounded bg-primary text-surface font-semibold text-xs border-primary"
+                  className="min-h-[44px] sm:min-h-[38px] px-3 rounded bg-primary text-surface font-semibold text-xs border-primary"
                 >
                   Save Program
                 </Button>
@@ -511,7 +516,12 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
             ) : (
               <div>
                 {/* Desktop Table View */}
-                <div className="hidden md:block overflow-x-auto">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Degree Programs Table"
+                  className="hidden md:block overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                >
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-hairline font-mono text-[11px] text-muted">
@@ -537,7 +547,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                                 loadAll();
                               }}
                               aria-label={`Delete program ${prog.code}`}
-                              className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent"
+                              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent"
                             >
                               <Trash2 className="h-4 w-4" aria-hidden="true" />
                             </Button>
@@ -556,7 +566,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                       className="p-3 rounded-lg border border-hairline bg-surface flex items-center justify-between gap-3 text-xs"
                     >
                       <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono font-bold text-primary bg-elevated px-1.5 py-0.5 rounded border border-hairline">
                             {prog.code}
                           </span>
@@ -575,7 +585,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                           loadAll();
                         }}
                         aria-label={`Delete program ${prog.code}`}
-                        className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </Button>
@@ -601,7 +611,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                 size="sm"
                 onClick={() => setShowAddCohort(!showAddCohort)}
                 disabled={programs.length === 0}
-                className="h-auto p-0 text-xs font-semibold text-primary hover:text-muted hover:bg-transparent border-transparent flex items-center gap-1 disabled:opacity-40"
+                className="min-h-[44px] sm:min-h-[32px] px-2 text-xs font-semibold text-primary hover:text-muted hover:bg-transparent border-transparent flex items-center gap-1 disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Add Single Cohort</span>
@@ -625,7 +635,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                         departmentId: prog ? prog.departmentId : prev.departmentId,
                       }));
                     }}
-                    className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
                   >
                     {programs.map((p) => (
                       <option key={p._id || p.id} value={p._id || p.id}>
@@ -642,7 +652,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                     required
                     value={newCohort.section}
                     onChange={(e) => setNewCohort((p) => ({ ...p, section: e.target.value.toUpperCase() }))}
-                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                   />
                 </div>
                 <div>
@@ -654,12 +664,12 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                     required
                     value={newCohort.headcount}
                     onChange={(e) => setNewCohort((p) => ({ ...p, headcount: parseInt(e.target.value, 10) }))}
-                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                   />
                 </div>
                 <Button
                   type="submit"
-                  className="min-h-[38px] px-3 font-semibold text-xs"
+                  className="min-h-[44px] sm:min-h-[38px] px-3 font-semibold text-xs"
                 >
                   Save Cohort
                 </Button>
@@ -674,7 +684,12 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
             ) : (
               <div>
                 {/* Desktop Table View */}
-                <div className="hidden md:block overflow-x-auto">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Student Cohorts Table"
+                  className="hidden md:block overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                >
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-hairline font-mono text-[11px] text-muted">
@@ -704,7 +719,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                                 loadAll();
                               }}
                               aria-label={`Delete cohort ${cohort.code}`}
-                              className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent"
+                              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent"
                             >
                               <Trash2 className="h-4 w-4" aria-hidden="true" />
                             </Button>
@@ -723,7 +738,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                       className="p-3 rounded-lg border border-hairline bg-surface flex items-center justify-between gap-3 text-xs"
                     >
                       <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono font-bold text-primary bg-elevated px-1.5 py-0.5 rounded border border-hairline">
                             {cohort.code}
                           </span>
@@ -742,7 +757,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                           loadAll();
                         }}
                         aria-label={`Delete cohort ${cohort.code}`}
-                        className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </Button>
@@ -768,7 +783,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                 size="sm"
                 onClick={() => setShowAddGroup(!showAddGroup)}
                 disabled={cohorts.length === 0}
-                className="h-auto p-0 text-xs font-semibold text-primary hover:text-muted hover:bg-transparent border-transparent flex items-center gap-1 disabled:opacity-40"
+                className="min-h-[44px] sm:min-h-[32px] px-2 text-xs font-semibold text-primary hover:text-muted hover:bg-transparent border-transparent flex items-center gap-1 disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Add Subgroup</span>
@@ -784,7 +799,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                     id="group-cohort-select"
                     value={newGroup.cohortId}
                     onChange={(e) => setNewGroup((p) => ({ ...p, cohortId: e.target.value }))}
-                    className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                   >
                     {cohorts.map((c) => (
                       <option key={c._id || c.id} value={c._id || c.id}>
@@ -802,7 +817,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                     placeholder="Batch A1"
                     value={newGroup.code}
                     onChange={(e) => setNewGroup((p) => ({ ...p, code: e.target.value }))}
-                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                   />
                 </div>
                 <div>
@@ -814,12 +829,12 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                     required
                     value={newGroup.headcount}
                     onChange={(e) => setNewGroup((p) => ({ ...p, headcount: parseInt(e.target.value, 10) }))}
-                    className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                   />
                 </div>
                 <Button
                   type="submit"
-                  className="min-h-[38px] px-3 font-semibold text-xs"
+                  className="min-h-[44px] sm:min-h-[38px] px-3 font-semibold text-xs"
                 >
                   Save Group
                 </Button>
@@ -834,7 +849,12 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
             ) : (
               <div>
                 {/* Desktop Table View */}
-                <div className="hidden md:block overflow-x-auto">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Student Groups and Practical Batches Table"
+                  className="hidden md:block overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                >
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-hairline font-mono text-[11px] text-muted">
@@ -862,7 +882,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                                   loadAll();
                                 }}
                                 aria-label={`Delete student group ${g.code}`}
-                                className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent"
+                                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent"
                               >
                                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                               </Button>
@@ -884,7 +904,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                         className="p-3 rounded-lg border border-hairline bg-surface flex items-center justify-between gap-3 text-xs"
                       >
                         <div className="space-y-1 min-w-0">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="font-mono font-bold text-primary bg-elevated px-1.5 py-0.5 rounded border border-hairline">
                               {g.code}
                             </span>
@@ -905,7 +925,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                             loadAll();
                           }}
                           aria-label={`Delete student group ${g.code}`}
-                          className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
+                          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </Button>
@@ -925,9 +945,12 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="bulk-modal-title"
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
         >
-          <div className="relative w-full max-w-lg bg-surface border border-hairline rounded-xl shadow-2xl p-6 space-y-4">
+          <div
+            data-lenis-prevent
+            className="relative w-full max-w-lg bg-surface border border-hairline rounded-t-2xl sm:rounded-xl shadow-2xl p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] max-h-[90dvh] overflow-y-auto space-y-4 sm:my-auto"
+          >
             <div>
               <h3 id="bulk-modal-title" className="text-base font-bold text-primary flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -945,11 +968,11 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                   id="bulk-dept-select"
                   value={bulkData.departmentId}
                   onChange={(e) => setBulkData((p) => ({ ...p, departmentId: e.target.value }))}
-                  className="w-full min-h-[40px] px-3 rounded-lg border border-hairline bg-surface text-primary"
+                  className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-lg border border-hairline bg-surface text-primary"
                 >
                   {departments.map((d) => (
                     <option key={d._id || d.id} value={d._id || d.id}>
-                      {d.code} – {d.name}
+                      {d.code} - {d.name}
                     </option>
                   ))}
                 </select>
@@ -961,11 +984,11 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                   id="bulk-prog-select"
                   value={bulkData.programId}
                   onChange={(e) => setBulkData((p) => ({ ...p, programId: e.target.value }))}
-                  className="w-full min-h-[40px] px-3 rounded-lg border border-hairline bg-surface text-primary"
+                  className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-lg border border-hairline bg-surface text-primary"
                 >
                   {programs.map((p) => (
                     <option key={p._id || p.id} value={p._id || p.id}>
-                      {p.code} – {p.name}
+                      {p.code} - {p.name}
                     </option>
                   ))}
                 </select>
@@ -981,7 +1004,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                     max={5}
                     value={bulkData.academicYear}
                     onChange={(e) => setBulkData((p) => ({ ...p, academicYear: parseInt(e.target.value, 10) }))}
-                    className="w-full min-h-[40px] px-3 rounded-lg border border-hairline bg-surface font-mono"
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-lg border border-hairline bg-surface font-mono"
                   />
                 </div>
                 <div>
@@ -993,12 +1016,12 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                     max={10}
                     value={bulkData.semester}
                     onChange={(e) => setBulkData((p) => ({ ...p, semester: parseInt(e.target.value, 10) }))}
-                    className="w-full min-h-[40px] px-3 rounded-lg border border-hairline bg-surface font-mono"
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-lg border border-hairline bg-surface font-mono"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div>
                   <label htmlFor="bulk-sec-start" className="font-semibold text-primary block mb-1">Start Section</label>
                   <input
@@ -1007,7 +1030,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                     maxLength={1}
                     value={bulkData.startSection}
                     onChange={(e) => setBulkData((p) => ({ ...p, startSection: e.target.value.toUpperCase() }))}
-                    className="w-full min-h-[40px] px-3 rounded-lg border border-hairline bg-surface font-mono text-center"
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-lg border border-hairline bg-surface font-mono text-center"
                   />
                 </div>
                 <div>
@@ -1018,10 +1041,10 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                     maxLength={1}
                     value={bulkData.endSection}
                     onChange={(e) => setBulkData((p) => ({ ...p, endSection: e.target.value.toUpperCase() }))}
-                    className="w-full min-h-[40px] px-3 rounded-lg border border-hairline bg-surface font-mono text-center"
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-lg border border-hairline bg-surface font-mono text-center"
                   />
                 </div>
-                <div>
+                <div className="col-span-2 sm:col-span-1">
                   <label htmlFor="bulk-headcount-input" className="font-semibold text-primary block mb-1">Headcount/Sec</label>
                   <input
                     id="bulk-headcount-input"
@@ -1029,18 +1052,18 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                     min={10}
                     value={bulkData.headcount}
                     onChange={(e) => setBulkData((p) => ({ ...p, headcount: parseInt(e.target.value, 10) }))}
-                    className="w-full min-h-[40px] px-3 rounded-lg border border-hairline bg-surface font-mono text-center"
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-lg border border-hairline bg-surface font-mono text-center"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="pt-3 border-t border-hairline flex items-center justify-end gap-2">
+            <div className="pt-3 border-t border-hairline flex flex-wrap items-center justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setShowBulkModal(false)}
-                className="text-xs font-semibold"
+                className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold"
               >
                 Cancel
               </Button>
@@ -1048,7 +1071,7 @@ export const Step3Cohorts: React.FC<Step3CohortsProps> = ({
                 type="button"
                 onClick={handleBulkGenerate}
                 loading={isBulkGenerating}
-                className="bg-cta-bg text-cta-text hover:bg-cta-hover border-transparent font-semibold text-xs"
+                className="min-h-[44px] sm:min-h-[36px] bg-cta-bg text-cta-text hover:bg-cta-hover border-transparent font-semibold text-xs"
               >
                 Generate Sections ({bulkData.startSection} to {bulkData.endSection})
               </Button>

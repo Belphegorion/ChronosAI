@@ -477,30 +477,30 @@ export const SettingsPage: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-canvas text-primary flex flex-col transition-colors duration-150">
+    <div className="min-h-screen min-h-[100dvh] bg-canvas text-primary flex flex-col transition-colors duration-150">
       {/* Top Header */}
-      <header className="border-b border-hairline bg-surface/95 backdrop-blur-md px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between sticky top-0 z-30">
-        <div className="flex items-center space-x-3">
+      <header className="border-b border-hairline bg-surface/95 backdrop-blur-md px-4 sm:px-6 lg:px-8 min-h-14 py-2 flex items-center justify-between gap-2 sticky top-0 z-30">
+        <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
           <Link
             to="/app"
-            className="flex items-center space-x-1.5 text-xs font-semibold text-secondary hover:text-primary transition-colors"
+            className="shrink-0 whitespace-nowrap flex items-center space-x-1.5 text-xs font-semibold text-secondary hover:text-primary transition-colors min-h-[44px] sm:min-h-[36px]"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>Back to Workspace</span>
           </Link>
-          <span className="text-muted">/</span>
-          <span className="text-xs font-bold text-primary truncate max-w-[200px] sm:max-w-none">
+          <span className="text-muted shrink-0">/</span>
+          <span className="text-xs font-bold text-primary truncate min-w-0">
             {institution?.name || 'Institutional Settings'}
           </span>
         </div>
-        <div className="flex items-center space-x-2 text-xs font-mono text-muted">
+        <div className="shrink-0 whitespace-nowrap flex items-center space-x-2 text-xs font-mono text-muted">
           <ShieldCheck className="h-4 w-4 text-emerald-500" aria-hidden="true" />
           <span>Role: <strong className="text-primary">{user?.role || 'ADMIN'}</strong></span>
         </div>
       </header>
 
       {/* Main Content Area */}
-      <main id="main-content" tabIndex={-1} className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-8 pb-[max(5rem,calc(4rem+env(safe-area-inset-bottom,0px)))] sm:pb-[max(6rem,calc(5rem+env(safe-area-inset-bottom,0px)))] space-y-6">
         <div>
           <h1 className="text-xl sm:text-2xl font-black tracking-tight text-primary">
             Settings &amp; Institutional Governance
@@ -534,7 +534,7 @@ export const SettingsPage: React.FC = () => {
         <div
           role="tablist"
           aria-label="Settings Categories"
-          className="no-scrollbar flex items-center overflow-x-auto rounded-lg border border-hairline bg-elevated p-1 gap-1"
+          className="flex flex-wrap items-center rounded-lg border border-hairline bg-elevated p-1 gap-1"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -552,7 +552,7 @@ export const SettingsPage: React.FC = () => {
                   setActiveTab(tab.id);
                   setFeedback(null);
                 }}
-                className={`min-h-[38px] sm:min-h-[34px] inline-flex items-center space-x-2 rounded-md px-3.5 py-1.5 text-xs whitespace-nowrap transition-all ${
+                className={`min-h-[44px] sm:min-h-[36px] inline-flex items-center space-x-2 rounded-md px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
                   isSelected
                     ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
                     : 'text-secondary hover:text-primary font-semibold border-transparent'
@@ -604,7 +604,7 @@ export const SettingsPage: React.FC = () => {
                         required
                         value={instName}
                         onChange={(e) => setInstName(e.target.value)}
-                        className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                        className="w-full min-h-[44px] sm:min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
                         placeholder="e.g. Apex Institute of Technology"
                       />
                     </div>
@@ -619,7 +619,7 @@ export const SettingsPage: React.FC = () => {
                         required
                         value={instCode}
                         onChange={(e) => setInstCode(e.target.value)}
-                        className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-mono text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 uppercase"
+                        className="w-full min-h-[44px] sm:min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-mono text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 uppercase"
                         placeholder="e.g. AIT"
                       />
                     </div>
@@ -633,7 +633,7 @@ export const SettingsPage: React.FC = () => {
                         type="text"
                         value={academicYear}
                         onChange={(e) => setAcademicYear(e.target.value)}
-                        className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                        className="w-full min-h-[44px] sm:min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
                         placeholder="e.g. 2025-2026"
                       />
                     </div>
@@ -647,7 +647,7 @@ export const SettingsPage: React.FC = () => {
                         type="text"
                         value={term}
                         onChange={(e) => setTerm(e.target.value)}
-                        className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                        className="w-full min-h-[44px] sm:min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
                         placeholder="e.g. Semester 1 (Autumn)"
                       />
                     </div>
@@ -662,7 +662,7 @@ export const SettingsPage: React.FC = () => {
                       type="text"
                       value={timezone}
                       onChange={(e) => setTimezone(e.target.value)}
-                      className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                      className="w-full min-h-[44px] sm:min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
                       placeholder="e.g. UTC+05:30 (Asia/Kolkata)"
                     />
                   </div>
@@ -683,10 +683,10 @@ export const SettingsPage: React.FC = () => {
                         )}
                       </div>
                       <div className="space-y-1.5">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <label
                             htmlFor="logo-file-input"
-                            className="cursor-pointer inline-flex items-center justify-center rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary hover:bg-surface transition-colors"
+                            className="cursor-pointer inline-flex min-h-[44px] sm:min-h-[34px] items-center justify-center rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary hover:bg-surface transition-colors"
                           >
                             {logoUrl ? 'Change Logo' : 'Upload Logo'}
                           </label>
@@ -703,7 +703,7 @@ export const SettingsPage: React.FC = () => {
                               variant="ghost"
                               size="sm"
                               onClick={handleRemoveLogo}
-                              className="text-xs text-red-600 dark:text-red-400 hover:text-red-700 hover:bg-red-500/10 px-2.5 py-1"
+                              className="min-h-[44px] sm:min-h-[34px] text-xs text-red-600 dark:text-red-400 hover:text-red-700 hover:bg-red-500/10 px-2.5 py-1"
                             >
                               Remove Logo
                             </Button>
@@ -735,7 +735,7 @@ export const SettingsPage: React.FC = () => {
                       type="submit"
                       loading={isSaving}
                       size="sm"
-                      className="inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:opacity-90 transition-opacity shadow-sm"
+                      className="min-h-[44px] sm:min-h-[36px] inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:opacity-90 transition-opacity shadow-sm"
                     >
                       <Save className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{isSaving ? 'Saving Changes...' : 'Save Profile Changes'}</span>
@@ -768,7 +768,7 @@ export const SettingsPage: React.FC = () => {
                       onClick={handleSaveTimeStructure}
                       loading={isSaving}
                       size="sm"
-                      className="self-start sm:self-auto inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:opacity-90 transition-opacity shadow-sm"
+                      className="min-h-[44px] sm:min-h-[36px] self-start sm:self-auto inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:opacity-90 transition-opacity shadow-sm"
                     >
                       <Save className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{isSaving ? 'Saving Grid...' : 'Save Time Structure'}</span>
@@ -786,7 +786,7 @@ export const SettingsPage: React.FC = () => {
                         type="time"
                         value={dayStart}
                         onChange={(e) => setDayStart(e.target.value)}
-                        className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 font-mono"
+                        className="w-full min-h-[44px] sm:min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 font-mono"
                       />
                     </div>
 
@@ -805,7 +805,7 @@ export const SettingsPage: React.FC = () => {
                             variant={slotMinutes === mins ? 'default' : 'outline'}
                             size="xs"
                             onClick={() => setSlotMinutes(mins)}
-                            className={`px-2 py-0.5 text-xs font-mono h-auto ${
+                            className={`min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-0 px-2.5 sm:px-2 py-1 sm:py-0.5 text-xs font-mono h-auto ${
                               slotMinutes === mins
                                 ? 'bg-primary text-primary-foreground font-bold'
                                 : 'text-secondary hover:text-primary bg-elevated border-hairline'
@@ -823,7 +823,7 @@ export const SettingsPage: React.FC = () => {
                         step={5}
                         value={slotMinutes}
                         onChange={(e) => setSlotMinutes(Number(e.target.value))}
-                        className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 font-mono"
+                        className="w-full min-h-[44px] sm:min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 font-mono"
                       />
                     </div>
 
@@ -838,7 +838,7 @@ export const SettingsPage: React.FC = () => {
                         max={12}
                         value={slotsPerDay}
                         onChange={(e) => setSlotsPerDay(Number(e.target.value))}
-                        className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 font-mono"
+                        className="w-full min-h-[44px] sm:min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 font-mono"
                       />
                     </div>
                   </div>
@@ -859,7 +859,7 @@ export const SettingsPage: React.FC = () => {
                             size="sm"
                             onClick={() => handleToggleDay(d.day)}
                             aria-pressed={isActive}
-                            className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                            className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                               isActive
                                 ? 'border-primary bg-primary text-primary-foreground shadow-xs'
                                 : 'border-hairline bg-elevated text-secondary hover:text-primary hover:border-strong'
@@ -883,7 +883,7 @@ export const SettingsPage: React.FC = () => {
                         variant="ghost"
                         size="sm"
                         onClick={handleAddBreak}
-                        className="inline-flex items-center space-x-1 text-xs font-semibold text-primary hover:underline h-auto p-0"
+                        className="inline-flex items-center space-x-1 text-xs font-semibold text-primary hover:underline min-h-[44px] sm:min-h-[32px] px-2"
                       >
                         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Add Break Interval</span>
@@ -902,14 +902,16 @@ export const SettingsPage: React.FC = () => {
                               value={b.label}
                               onChange={(e) => handleUpdateBreak(idx, { label: e.target.value })}
                               placeholder="Break label"
-                              className="w-full min-h-[32px] rounded border border-hairline bg-canvas px-2.5 py-1 text-xs text-primary focus:outline-none"
+                              aria-label={`Break ${idx + 1} label`}
+                              className="w-full min-h-[44px] sm:min-h-[32px] rounded border border-hairline bg-canvas px-2.5 py-1 text-xs text-primary focus:outline-none"
                             />
                           </div>
                           <div className="w-32">
                             <select
                               value={b.afterSlot}
                               onChange={(e) => handleUpdateBreak(idx, { afterSlot: Number(e.target.value) })}
-                              className="w-full min-h-[32px] rounded border border-hairline bg-canvas px-2 py-1 text-xs text-primary focus:outline-none"
+                              aria-label={`Break ${idx + 1} placement`}
+                              className="w-full min-h-[44px] sm:min-h-[32px] rounded border border-hairline bg-canvas px-2 py-1 text-xs text-primary focus:outline-none"
                             >
                               <option value={0}>Before Session 1</option>
                               {Array.from({ length: slotsPerDay }).map((_, s) => (
@@ -927,7 +929,8 @@ export const SettingsPage: React.FC = () => {
                               step={5}
                               value={b.minutes}
                               onChange={(e) => handleUpdateBreak(idx, { minutes: Number(e.target.value) })}
-                              className="w-full min-h-[32px] rounded border border-hairline bg-canvas px-2 py-1 text-xs font-mono text-primary focus:outline-none"
+                              aria-label={`Break ${idx + 1} minutes`}
+                              className="w-full min-h-[44px] sm:min-h-[32px] rounded border border-hairline bg-canvas px-2 py-1 text-xs font-mono text-primary focus:outline-none"
                               placeholder="Mins"
                             />
                           </div>
@@ -937,7 +940,7 @@ export const SettingsPage: React.FC = () => {
                             size="icon-xs"
                             onClick={() => handleRemoveBreak(idx)}
                             aria-label={`Remove ${b.label}`}
-                            className="p-1.5 rounded hover:bg-surface text-secondary hover:text-red-600 dark:hover:text-red-400 transition-colors border-transparent"
+                            className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] p-1.5 rounded hover:bg-surface text-secondary hover:text-red-600 dark:hover:text-red-400 transition-colors border-transparent"
                           >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </Button>
@@ -949,7 +952,7 @@ export const SettingsPage: React.FC = () => {
 
                 {/* Live MiniTimeGridPreview Component */}
                 <div className="rounded-xl border border-hairline bg-surface p-5 sm:p-6 shadow-sm space-y-3">
-                  <div className="flex items-center justify-between border-b border-hairline pb-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-hairline pb-3">
                     <h3 className="text-sm font-bold text-primary flex items-center space-x-2">
                       <Clock className="h-4 w-4 text-muted" aria-hidden="true" />
                       <span>Live Time Structure Preview</span>
@@ -1001,7 +1004,12 @@ export const SettingsPage: React.FC = () => {
                 {/* Cohorts List Table */}
                 <div className="rounded-xl border border-hairline bg-surface p-5 shadow-sm space-y-4">
                   <h3 className="text-sm font-bold text-primary">Class Cohorts</h3>
-                  <div className="overflow-x-auto">
+                  <div
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Class Cohorts Table"
+                    className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                  >
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
                         <tr className="border-b border-hairline text-muted font-semibold">
@@ -1130,7 +1138,7 @@ export const SettingsPage: React.FC = () => {
                             onChange={(e) =>
                               setNewSettingsVenue((p) => ({ ...p, code: e.target.value.toUpperCase() }))
                             }
-                            className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                            className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                           />
                         </div>
                         <div>
@@ -1144,7 +1152,7 @@ export const SettingsPage: React.FC = () => {
                             placeholder="Overflow Seminar Hall"
                             value={newSettingsVenue.name}
                             onChange={(e) => setNewSettingsVenue((p) => ({ ...p, name: e.target.value }))}
-                            className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                            className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
                           />
                         </div>
                         <div>
@@ -1157,7 +1165,7 @@ export const SettingsPage: React.FC = () => {
                             onChange={(e) =>
                               setNewSettingsVenue((p) => ({ ...p, venueTypeId: e.target.value }))
                             }
-                            className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
+                            className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
                           >
                             {venueTypes.map((vt) => (
                               <option key={vt._id || vt.id} value={vt._id || vt.id}>
@@ -1177,7 +1185,7 @@ export const SettingsPage: React.FC = () => {
                             onChange={(e) =>
                               setNewSettingsVenue((p) => ({ ...p, building: e.target.value }))
                             }
-                            className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                            className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
                           />
                         </div>
                         <div>
@@ -1196,7 +1204,7 @@ export const SettingsPage: React.FC = () => {
                                 capacity: parseInt(e.target.value, 10) || 60,
                               }))
                             }
-                            className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                            className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                           />
                         </div>
                         <div>
@@ -1210,7 +1218,7 @@ export const SettingsPage: React.FC = () => {
                             onChange={(e) =>
                               setNewSettingsVenue((p) => ({ ...p, equipmentTags: e.target.value }))
                             }
-                            className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                            className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
                           />
                         </div>
                       </div>
@@ -1238,19 +1246,19 @@ export const SettingsPage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex flex-wrap items-center justify-end gap-2">
                         <Button
                           type="button"
                           variant="outline"
                           onClick={() => setShowAddSettingsVenue(false)}
-                          className="min-h-[38px] px-3 text-xs font-semibold"
+                          className="min-h-[44px] sm:min-h-[38px] px-3 text-xs font-semibold"
                         >
                           Cancel
                         </Button>
                         <Button
                           type="submit"
                           disabled={isCreatingVenue}
-                          className="min-h-[38px] px-4 text-xs font-semibold"
+                          className="min-h-[44px] sm:min-h-[38px] px-4 text-xs font-semibold"
                         >
                           {isCreatingVenue ? 'Saving...' : 'Save Venue'}
                         </Button>
@@ -1258,7 +1266,12 @@ export const SettingsPage: React.FC = () => {
                     </form>
                   )}
 
-                  <div className="overflow-x-auto">
+                  <div
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Physical Venues and Auditoriums Table"
+                    className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                  >
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
                         <tr className="border-b border-hairline text-muted font-semibold">
@@ -1290,7 +1303,7 @@ export const SettingsPage: React.FC = () => {
                                   onClick={() => handleToggleSettingsVenueSpare(v)}
                                   aria-pressed={isSpare}
                                   aria-label={`Toggle spare status for ${v.code} (currently ${isSpare ? 'Spare / Backup' : 'Primary'})`}
-                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded text-[11px] font-mono font-semibold border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] sm:min-h-[36px] rounded text-[11px] font-mono font-semibold border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
                                     isSpare
                                       ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/25'
                                       : 'bg-elevated text-secondary border-hairline hover:bg-elevated/80'
@@ -1355,7 +1368,12 @@ export const SettingsPage: React.FC = () => {
 
                 <div className="rounded-xl border border-hairline bg-surface p-5 shadow-sm space-y-4">
                   <h3 className="text-sm font-bold text-primary">Educators &amp; Workload Capacity</h3>
-                  <div className="overflow-x-auto">
+                  <div
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Educators and Workload Capacity Table"
+                    className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                  >
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
                         <tr className="border-b border-hairline text-muted font-semibold">
@@ -1438,7 +1456,7 @@ export const SettingsPage: React.FC = () => {
                           required
                           value={inviteName}
                           onChange={(e) => setInviteName(e.target.value)}
-                          className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                          className="w-full min-h-[44px] sm:min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
                           placeholder="e.g. Prof. Jane Doe"
                         />
                       </div>
@@ -1453,7 +1471,7 @@ export const SettingsPage: React.FC = () => {
                           required
                           value={inviteEmail}
                           onChange={(e) => setInviteEmail(e.target.value)}
-                          className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                          className="w-full min-h-[44px] sm:min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
                           placeholder="e.g. j.doe@institution.edu"
                         />
                       </div>
@@ -1466,7 +1484,7 @@ export const SettingsPage: React.FC = () => {
                           id="invite-role"
                           value={inviteRole}
                           onChange={(e) => setInviteRole(e.target.value as any)}
-                          className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                          className="w-full min-h-[44px] sm:min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs font-semibold text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
                         >
                           <option value="COORDINATOR">Coordinator (Edit Schedules &amp; Solve)</option>
                           <option value="HOD">HOD (Head of Department - Scoped Rules)</option>
@@ -1483,7 +1501,7 @@ export const SettingsPage: React.FC = () => {
                           id="invite-dept"
                           value={inviteDepartmentId}
                           onChange={(e) => setInviteDepartmentId(e.target.value)}
-                          className="w-full min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                          className="w-full min-h-[44px] sm:min-h-[38px] rounded-md border border-hairline bg-elevated px-3 py-1.5 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
                         >
                           <option value="">All Departments (Campus-wide)</option>
                           {departments.map((d) => (
@@ -1500,7 +1518,7 @@ export const SettingsPage: React.FC = () => {
                         type="submit"
                         loading={isSaving}
                         size="sm"
-                        className="inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:opacity-90 transition-opacity shadow-sm"
+                        className="min-h-[44px] sm:min-h-[36px] inline-flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:opacity-90 transition-opacity shadow-sm"
                       >
                         <MailPlus className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{isSaving ? 'Dispatching Invitation...' : 'Send Invitation'}</span>
@@ -1512,7 +1530,12 @@ export const SettingsPage: React.FC = () => {
                 {/* Registered / Invited Users Table */}
                 <div className="rounded-xl border border-hairline bg-surface p-5 shadow-sm space-y-4">
                   <h3 className="text-sm font-bold text-primary">Institutional Users &amp; Invites</h3>
-                  <div className="overflow-x-auto">
+                  <div
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Institutional Users and Invites Table"
+                    className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                  >
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
                         <tr className="border-b border-hairline text-muted font-semibold">

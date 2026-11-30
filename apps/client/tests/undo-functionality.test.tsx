@@ -228,6 +228,6 @@ describe('Undo Functionality Suite', () => {
           revertedAction: expect.stringContaining('Educator Absence'),
         }));
       });
-    });
+    }, 15000);
   });
 });

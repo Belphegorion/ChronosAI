@@ -230,13 +230,21 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
       }
       render();
 
+      let io: IntersectionObserver | null = null;
       if (mode === 'enter') {
         let played = false;
         const play = () => {
           if (played) return;
           played = true;
+          io?.disconnect();
           gsap.to(state, { p: 1, duration: total(), ease: 'none', onUpdate: render });
           if (baseRotation) gsap.to(el, { rotate: 0, duration: Math.min(total(), 1.4), ease: 'power3.out' });
+        };
+        const checkVisibleOrPassed = () => {
+          const rect = el.getBoundingClientRect();
+          if (rect.top <= viewportHeight() * 1.05) {
+            play();
+          }
         };
         const startAt = () => {
           const view = viewportHeight();
@@ -254,11 +262,29 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
           scroller,
           start: startAt,
           onEnter: play,
+          onEnterBack: play,
           onLeave: play,
           onRefresh: (self) => {
             if (self.progress > 0) play();
+            else checkVisibleOrPassed();
           },
         });
+        if (typeof IntersectionObserver !== 'undefined') {
+          io = new IntersectionObserver(
+            (entries) => {
+              if (entries.some((entry) => entry.isIntersecting)) {
+                play();
+              }
+            },
+            {
+              root: scroller instanceof HTMLElement ? scroller : null,
+              rootMargin: '80px 0px',
+              threshold: 0.01,
+            }
+          );
+          io.observe(el);
+        }
+        checkVisibleOrPassed();
       } else {
         if (baseRotation) {
           gsap.fromTo(
@@ -302,6 +328,7 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
       resizeObserver?.observe(textEl);
 
       return () => {
+        io?.disconnect();
         resizeObserver?.disconnect();
         pieces.forEach((piece) => {
           piece.style.opacity = '';

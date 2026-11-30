@@ -116,7 +116,7 @@ export const FeasibilityMeter: React.FC<FeasibilityMeterProps> = ({
           </div>
 
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h4 className="text-xs sm:text-sm font-bold text-primary tracking-tight">
                 Deterministic Pre-Solve Feasibility Engine
               </h4>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Check,
   ChevronLeft,
@@ -74,19 +74,62 @@ export const WizardLayout: React.FC<WizardLayoutProps> = ({
 }) => {
   const progressPercent = Math.round((currentStep / 8) * 100);
   const currentStepMeta = WIZARD_STEPS.find((s) => s.index === currentStep) || WIZARD_STEPS[0];
+  const headerRef = useRef<HTMLElement>(null);
+  const footerRef = useRef<HTMLElement>(null);
+  const activeStepRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const syncScrollPadding = () => {
+      const headerHeight = headerRef.current?.getBoundingClientRect().height ?? 0;
+      const footerHeight = !hideFooter ? (footerRef.current?.getBoundingClientRect().height ?? 0) : 0;
+      root.style.setProperty(
+        '--scroll-pad-top',
+        headerHeight > 0 ? `${Math.ceil(headerHeight + 16)}px` : 'calc(7rem + env(safe-area-inset-top, 0px))'
+      );
+      root.style.setProperty(
+        '--scroll-pad-bottom',
+        footerHeight > 0 ? `${Math.ceil(footerHeight + 20)}px` : 'calc(1.5rem + env(safe-area-inset-bottom, 0px))'
+      );
+    };
+
+    syncScrollPadding();
+
+    const observer =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncScrollPadding) : null;
+    if (observer) {
+      if (headerRef.current) observer.observe(headerRef.current);
+      if (footerRef.current) observer.observe(footerRef.current);
+    }
+    window.addEventListener('resize', syncScrollPadding);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', syncScrollPadding);
+      root.style.removeProperty('--scroll-pad-top');
+      root.style.removeProperty('--scroll-pad-bottom');
+    };
+  }, [hideFooter, currentStep]);
+
+  useEffect(() => {
+    const el = activeStepRef.current;
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+    }
+  }, [currentStep]);
 
   const renderAutosaveBadge = () => {
     switch (autosaveStatus) {
       case 'SAVING':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-elevated text-secondary border border-hairline">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-elevated text-secondary border border-hairline whitespace-nowrap shrink-0">
             <Loader2 className="h-3 w-3 animate-spin text-primary" aria-hidden="true" />
             <span>Saving...</span>
           </span>
         );
       case 'SAVED':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap shrink-0">
             <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
             <span>
               Saved {lastSavedAt ? `(${lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })})` : ''}
@@ -95,14 +138,14 @@ export const WizardLayout: React.FC<WizardLayoutProps> = ({
         );
       case 'DRAFT_CACHED':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap shrink-0">
             <HardDrive className="h-3 w-3" aria-hidden="true" />
             <span>Draft stored locally</span>
           </span>
         );
       case 'ERROR':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 whitespace-nowrap shrink-0">
             <AlertTriangle className="h-3 w-3" aria-hidden="true" />
             <span>Save error (local draft kept)</span>
           </span>
@@ -110,7 +153,7 @@ export const WizardLayout: React.FC<WizardLayoutProps> = ({
       case 'IDLE':
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono text-muted">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono text-muted whitespace-nowrap shrink-0">
             <span className="h-1.5 w-1.5 rounded-full bg-muted" />
             <span>Autosave active</span>
           </span>
@@ -130,18 +173,18 @@ export const WizardLayout: React.FC<WizardLayoutProps> = ({
         className="w-full h-1 bg-elevated fixed top-0 left-0 z-50 overflow-hidden"
       >
         <div
-          className="h-full bg-primary transition-all duration-300 ease-out"
+          className="h-full bg-primary transition-[width] duration-300 ease-out"
           style={{ width: `${progressPercent}%` }}
         />
       </div>
 
       {/* Header with Title, Stepper and Autosave Telemetry */}
-      <header className="sticky top-0 z-40 bg-surface/90 backdrop-blur-md border-b border-hairline mt-1">
+      <header ref={headerRef} className="sticky top-0 z-40 bg-surface/90 backdrop-blur-md border-b border-hairline pt-1">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center space-x-3 min-w-0">
               <BrandLogo variant="tile" size="sm" />
-              <div>
+              <div className="min-w-0">
                 <h1 className="text-sm sm:text-base font-bold tracking-tight text-primary">
                   Academic Onboarding Wizard
                 </h1>
@@ -185,10 +228,12 @@ export const WizardLayout: React.FC<WizardLayoutProps> = ({
               return (
                 <li key={step.index} className="flex items-center">
                   <Button
+                    ref={isCurrent ? activeStepRef : undefined}
                     type="button"
                     disabled={!isAccessible}
                     onClick={() => onStepClick(step.index)}
                     aria-current={isCurrent ? 'step' : undefined}
+                    aria-label={`Step ${step.index}: ${step.label}`}
                     variant={isCurrent ? 'default' : isCompleted ? 'secondary' : 'ghost'}
                     size="sm"
                     className={`min-h-[44px] px-3 py-2 rounded-lg flex items-center gap-2 text-xs transition-colors ${
@@ -215,7 +260,7 @@ export const WizardLayout: React.FC<WizardLayoutProps> = ({
                       )}
                     </span>
                     <StepIcon className="h-3.5 w-3.5 hidden md:inline-block" aria-hidden="true" />
-                    <span className="hidden sm:inline">{step.shortLabel}</span>
+                    <span className="sr-only sm:not-sr-only">{step.shortLabel}</span>
                   </Button>
 
                   {step.index < 8 && (
@@ -229,13 +274,21 @@ export const WizardLayout: React.FC<WizardLayoutProps> = ({
       </header>
 
       {/* Main Step Canvas */}
-      <main id="main-content" tabIndex={-1} className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 ${
+          hideFooter
+            ? 'pb-[max(2.5rem,env(safe-area-inset-bottom,0px))] sm:pb-12'
+            : 'pb-[max(9rem,calc(8rem+env(safe-area-inset-bottom,0px)))] sm:pb-[max(8rem,calc(7rem+env(safe-area-inset-bottom,0px)))]'
+        }`}
+      >
         {children}
       </main>
 
       {/* Action Footer */}
       {!hideFooter && (
-        <footer className="sticky bottom-0 z-40 bg-surface/95 backdrop-blur-md border-t border-hairline py-3.5 px-4 sm:px-6 lg:px-8 pb-[max(0.875rem,env(safe-area-inset-bottom))] shadow-lg">
+        <footer ref={footerRef} className="sticky bottom-0 z-40 bg-surface/95 backdrop-blur-md border-t border-hairline py-3.5 px-4 sm:px-6 lg:px-8 pb-[max(0.875rem,env(safe-area-inset-bottom))] shadow-lg">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="flex items-center justify-between w-full sm:w-auto gap-3">
               <Button

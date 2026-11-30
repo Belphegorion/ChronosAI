@@ -68,9 +68,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="no-print sticky top-0 z-40 w-full border-b border-hairline bg-surface/95 backdrop-blur-md transition-colors duration-150">
-      <div className="mx-auto flex flex-wrap sm:flex-nowrap min-h-[56px] sm:min-h-[64px] max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8 py-2 w-full min-w-0">
+      <div className="mx-auto flex flex-wrap lg:flex-nowrap min-h-[56px] sm:min-h-[64px] max-w-7xl items-center justify-between gap-2.5 px-4 sm:px-6 lg:px-8 py-2 w-full min-w-0">
         {/* Brand and Mission Control Identity */}
-        <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0 shrink">
+        <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-[200px] sm:min-w-0 flex-1 lg:flex-initial">
           <Link
             to="/app"
             aria-label="ChronosAI Timetable Mission Control"
@@ -86,13 +86,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               <BrandLogo variant="mark" className="h-5 w-auto" />
             )}
           </Link>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center space-x-1.5 min-w-0">
-              <span className="text-sm sm:text-base font-black tracking-tight text-primary font-sans truncate max-w-[150px] sm:max-w-[220px]">
+              <span className="text-sm sm:text-base font-black tracking-tight text-primary font-sans truncate block max-w-full sm:max-w-[260px] md:max-w-[210px] lg:max-w-[260px] xl:max-w-[360px]">
                 {institution?.name || 'ChronosAI'}
               </span>
             </div>
-            <p className="text-[10px] sm:text-xs text-muted truncate font-medium max-w-[140px] sm:max-w-[200px]">
+            <p className="text-[10px] sm:text-xs text-muted truncate font-medium max-w-full sm:max-w-[240px] md:max-w-[200px] lg:max-w-[240px] xl:max-w-none">
               Autonomous Academic Timetable OS
             </p>
           </div>
@@ -118,7 +118,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </nav>
 
         {/* Header Actions & Theme Toggle */}
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 min-w-0 py-0.5 justify-end">
+        <div className="flex items-center gap-1.5 shrink-0 min-w-0 py-0.5 w-full sm:w-auto justify-end ml-auto lg:ml-0">
           {/* Consolidated Architectural Theme Switcher (Light / Dark / System) */}
           <Button
             variant="outline"
@@ -151,7 +151,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }`}
             >
               <RotateCcw className={`h-3.5 w-3.5 ${canUndo ? 'text-amber-600 dark:text-amber-400' : 'text-muted'}`} aria-hidden="true" />
-              <span className="hidden md:inline">Undo</span>
+              <span className="hidden xl:inline">Undo</span>
             </Button>
           )}
 
@@ -168,7 +168,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               className={`h-3.5 w-3.5 text-secondary ${isSolving ? 'animate-spin' : ''}`}
               aria-hidden="true"
             />
-            <span className="hidden md:inline">{isSolving ? 'Solving...' : 'Re-Solve'}</span>
+            <span className="hidden lg:inline">{isSolving ? 'Solving...' : 'Re-Solve'}</span>
           </Button>
 
           {/* Export Timetables Primary CTA */}
@@ -177,11 +177,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             size="sm"
             onClick={onOpenExportModal}
             aria-label="Export Timetables: Open Multi-Class Timetable Export Center"
-            className="min-h-[44px] sm:min-h-[36px] px-3 sm:px-4 text-xs font-semibold shrink-0"
+            className="min-h-[44px] sm:min-h-[36px] px-3 sm:px-3.5 text-xs font-semibold shrink-0"
           >
             <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="font-semibold whitespace-nowrap">Export</span>
-            <span className="hidden lg:inline font-semibold">Timetables</span>
+            <span className="hidden xl:inline font-semibold">Timetables</span>
           </Button>
 
           {/* User Profile & Menu Badge */}
@@ -198,7 +198,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="h-5 w-5 rounded-full bg-zinc-800 text-zinc-100 dark:bg-zinc-200 dark:text-zinc-900 flex items-center justify-center font-bold text-[10px] shrink-0">
                   {user.name ? user.name.slice(0, 1).toUpperCase() : 'U'}
                 </div>
-                <span className="hidden lg:inline truncate max-w-[120px]">{user.name || user.email}</span>
+                <span className="hidden xl:inline truncate max-w-[140px]">{user.name || user.email}</span>
                 <span className="hidden sm:inline rounded bg-canvas border border-hairline px-1.5 py-0.5 font-mono text-[9px] font-bold text-secondary uppercase">
                   {user.role}
                 </span>

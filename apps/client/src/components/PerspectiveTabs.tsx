@@ -19,13 +19,13 @@ export const PerspectiveTabs: React.FC<PerspectiveTabsProps> = ({
   onSelectCohort,
 }) => {
   return (
-    <nav aria-label="Timetable Perspectives" className="no-print mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-3 w-full min-w-0">
-      <div className="flex flex-col space-y-3 sm:flex-row sm:items-center sm:justify-between sm:space-y-0 border-b border-hairline pb-3 w-full min-w-0">
+    <nav aria-label="Timetable Perspectives" className="no-print mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-3 w-full min-w-0">
+      <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between border-b border-hairline pb-3 w-full min-w-0">
         {/* OriginKit charcoal-shuttle inspired Segmented Control */}
         <div
           role="tablist"
           aria-label="Schedule perspectives"
-          className="no-scrollbar flex items-center overflow-x-auto rounded-lg border border-hairline bg-elevated p-1 w-full sm:w-auto min-w-0 gap-0.5 overscroll-x-contain"
+          className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center rounded-lg border border-hairline bg-elevated p-1 w-full sm:w-auto min-w-0 gap-1"
         >
           <Button
             type="button"
@@ -34,7 +34,7 @@ export const PerspectiveTabs: React.FC<PerspectiveTabsProps> = ({
             role="tab"
             variant={perspective === 'COHORT' ? 'secondary' : 'ghost'}
             size="sm"
-            className={`min-h-[44px] sm:min-h-[34px] inline-flex items-center space-x-2 rounded-md px-3 sm:px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
+            className={`min-h-[44px] sm:min-h-[34px] inline-flex items-center justify-center space-x-2 rounded-md px-3 sm:px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
               perspective === 'COHORT'
                 ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
                 : 'text-muted hover:text-primary font-medium border-transparent'
@@ -51,7 +51,7 @@ export const PerspectiveTabs: React.FC<PerspectiveTabsProps> = ({
             role="tab"
             variant={perspective === 'MASTER' ? 'secondary' : 'ghost'}
             size="sm"
-            className={`min-h-[44px] sm:min-h-[34px] inline-flex items-center space-x-2 rounded-md px-3 sm:px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
+            className={`min-h-[44px] sm:min-h-[34px] inline-flex items-center justify-center space-x-2 rounded-md px-3 sm:px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
               perspective === 'MASTER'
                 ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
                 : 'text-muted hover:text-primary font-medium border-transparent'
@@ -68,7 +68,7 @@ export const PerspectiveTabs: React.FC<PerspectiveTabsProps> = ({
             role="tab"
             variant={perspective === 'EDUCATOR' ? 'secondary' : 'ghost'}
             size="sm"
-            className={`min-h-[44px] sm:min-h-[34px] inline-flex items-center space-x-2 rounded-md px-3 sm:px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
+            className={`min-h-[44px] sm:min-h-[34px] inline-flex items-center justify-center space-x-2 rounded-md px-3 sm:px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
               perspective === 'EDUCATOR'
                 ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
                 : 'text-muted hover:text-primary font-medium border-transparent'
@@ -85,7 +85,7 @@ export const PerspectiveTabs: React.FC<PerspectiveTabsProps> = ({
             role="tab"
             variant={perspective === 'VENUE' ? 'secondary' : 'ghost'}
             size="sm"
-            className={`min-h-[44px] sm:min-h-[34px] inline-flex items-center space-x-2 rounded-md px-3 sm:px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
+            className={`min-h-[44px] sm:min-h-[34px] inline-flex items-center justify-center space-x-2 rounded-md px-3 sm:px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
               perspective === 'VENUE'
                 ? 'bg-canvas text-primary font-bold shadow-xs border border-hairline'
                 : 'text-muted hover:text-primary font-medium border-transparent'
@@ -98,8 +98,8 @@ export const PerspectiveTabs: React.FC<PerspectiveTabsProps> = ({
 
         {/* Cohort Selector Pills (When in Cohort mode) */}
         {perspective === 'COHORT' && (
-          <div className="no-scrollbar flex items-center overflow-x-auto gap-1.5 py-0.5 w-full sm:w-auto min-w-0 overscroll-x-contain">
-            <span className="font-mono text-xs text-muted mr-1 hidden lg:inline shrink-0">Active Cohort:</span>
+          <div className="flex flex-wrap items-center gap-1.5 py-0.5 w-full lg:w-auto min-w-0">
+            <span className="font-mono text-xs text-muted mr-1 hidden xl:inline shrink-0">Active Cohort:</span>
             {cohorts.map((cohort) => {
               const isSelected = cohort.id === activeCohortId;
               return (

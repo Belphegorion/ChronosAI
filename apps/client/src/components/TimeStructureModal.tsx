@@ -214,12 +214,12 @@ export const TimeStructureModal: React.FC<TimeStructureModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="time-structure-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-6 overflow-y-auto"
       onClick={onClose}
     >
       <div
         data-lenis-prevent
-        className="relative w-full max-w-3xl rounded-2xl border border-hairline bg-surface p-5 sm:p-7 shadow-2xl space-y-6 my-auto text-primary"
+        className="relative w-full max-w-3xl rounded-t-2xl sm:rounded-2xl border border-hairline bg-surface p-5 sm:p-7 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] max-h-[90dvh] overflow-y-auto shadow-2xl space-y-6 sm:my-auto text-primary"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -244,7 +244,7 @@ export const TimeStructureModal: React.FC<TimeStructureModalProps> = ({
             size="icon-sm"
             onClick={onClose}
             aria-label="Close timing modal"
-            className="rounded-md text-muted hover:text-primary hover:bg-elevated border-transparent"
+            className="min-h-[44px] min-w-[44px] shrink-0 rounded-md text-muted hover:text-primary hover:bg-elevated border-transparent"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </Button>
@@ -342,7 +342,7 @@ export const TimeStructureModal: React.FC<TimeStructureModalProps> = ({
                     {preset}m
                   </Button>
                 ))}
-                <div className="flex items-center gap-1.5 pl-2">
+                <div className="flex items-center gap-1.5">
                   <span className="text-[11px] text-muted font-medium">Custom:</span>
                   <input
                     id="period-minutes-input"
@@ -355,7 +355,7 @@ export const TimeStructureModal: React.FC<TimeStructureModalProps> = ({
                       const val = parseInt(e.target.value, 10);
                       setFormData((p) => ({ ...p, slotMinutes: isNaN(val) ? 0 : val }));
                     }}
-                    className="w-20 min-h-[36px] px-2.5 py-1 rounded-md border border-hairline bg-elevated font-mono text-xs text-primary focus:ring-2 focus:ring-primary focus:outline-hidden"
+                    className="w-20 min-h-[44px] sm:min-h-[36px] px-2.5 py-1 rounded-md border border-hairline bg-elevated font-mono text-xs text-primary focus:ring-2 focus:ring-primary focus:outline-hidden"
                     placeholder="e.g. 55"
                   />
                   <span className="text-xs text-muted font-mono">min</span>
@@ -365,7 +365,7 @@ export const TimeStructureModal: React.FC<TimeStructureModalProps> = ({
 
             {/* 4. Active Teaching Days */}
             <div className="space-y-2 md:col-span-2">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-xs font-semibold text-primary flex items-center space-x-1.5">
                   <Calendar className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
                   <span>Active Teaching Days</span>
@@ -402,7 +402,7 @@ export const TimeStructureModal: React.FC<TimeStructureModalProps> = ({
                       variant={active ? 'default' : 'outline'}
                       size="sm"
                       onClick={() => toggleDay(d)}
-                      className="text-xs font-semibold min-h-[38px] flex items-center justify-center"
+                      className="text-xs font-semibold min-h-[44px] sm:min-h-[38px] flex items-center justify-center"
                     >
                       {DAY_LABELS[d]}
                     </Button>
@@ -413,7 +413,7 @@ export const TimeStructureModal: React.FC<TimeStructureModalProps> = ({
 
             {/* 5. Campus Breaks & Recesses */}
             <div className="space-y-3 md:col-span-2 border-t border-hairline pt-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-xs font-semibold text-primary flex items-center space-x-1.5">
                   <Coffee className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
                   <span>Scheduled Breaks &amp; Recesses</span>
@@ -423,7 +423,7 @@ export const TimeStructureModal: React.FC<TimeStructureModalProps> = ({
                   variant="outline"
                   size="xs"
                   onClick={addBreak}
-                  className="inline-flex items-center space-x-1 text-xs px-2.5 py-1 border-hairline"
+                  className="inline-flex items-center space-x-1 text-xs px-3 py-1.5 min-h-[44px] sm:min-h-[30px] border-hairline"
                 >
                   <Plus className="h-3 w-3" aria-hidden="true" />
                   <span>Add Break</span>
@@ -447,7 +447,7 @@ export const TimeStructureModal: React.FC<TimeStructureModalProps> = ({
                           value={b.label}
                           onChange={(e) => updateBreak(idx, 'label', e.target.value)}
                           placeholder="Label (e.g. Lunch)"
-                          className="w-full px-2.5 py-1 rounded border border-hairline bg-surface text-primary text-xs"
+                          className="w-full min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded border border-hairline bg-surface text-primary text-xs"
                         />
                       </div>
                       <div className="flex items-center gap-2">
@@ -455,7 +455,7 @@ export const TimeStructureModal: React.FC<TimeStructureModalProps> = ({
                         <select
                           value={b.afterSlot}
                           onChange={(e) => updateBreak(idx, 'afterSlot', parseInt(e.target.value, 10))}
-                          className="px-2 py-1 rounded border border-hairline bg-surface text-primary text-xs font-mono"
+                          className="min-h-[44px] sm:min-h-[32px] px-2 py-1 rounded border border-hairline bg-surface text-primary text-xs font-mono"
                           aria-label={`Break ${idx + 1} placement`}
                         >
                           {Array.from({ length: formData.slotsPerDay - 1 }, (_, i) => i + 1).map((s) => (
@@ -474,7 +474,7 @@ export const TimeStructureModal: React.FC<TimeStructureModalProps> = ({
                           step={5}
                           value={b.minutes}
                           onChange={(e) => updateBreak(idx, 'minutes', parseInt(e.target.value, 10) || 0)}
-                          className="w-16 px-2 py-1 rounded border border-hairline bg-surface text-primary text-xs font-mono"
+                          className="w-16 min-h-[44px] sm:min-h-[32px] px-2 py-1 rounded border border-hairline bg-surface text-primary text-xs font-mono"
                           aria-label={`Break ${idx + 1} minutes`}
                         />
                         <span className="text-[11px] text-muted font-mono">min</span>
@@ -485,7 +485,7 @@ export const TimeStructureModal: React.FC<TimeStructureModalProps> = ({
                         size="icon-xs"
                         onClick={() => removeBreak(idx)}
                         aria-label={`Delete break ${b.label}`}
-                        className="text-muted hover:text-red-500 rounded p-1 self-end sm:self-auto border-transparent"
+                        className="min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-[28px] text-muted hover:text-red-500 rounded p-1 self-end sm:self-auto border-transparent"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </Button>
@@ -497,7 +497,7 @@ export const TimeStructureModal: React.FC<TimeStructureModalProps> = ({
 
             {/* 6. Live Timeline Preview Strip */}
             <div className="space-y-2 md:col-span-2 border-t border-hairline pt-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-primary">Live Daily Period Sequence Preview</span>
                 <span className="text-[10px] font-mono text-muted">
                   Total Day Span: {calculatedSlots[0]?.timeRange.split(' - ')[0]} &rarr;{' '}
@@ -505,7 +505,12 @@ export const TimeStructureModal: React.FC<TimeStructureModalProps> = ({
                 </span>
               </div>
 
-              <div className="no-scrollbar flex items-center overflow-x-auto gap-2 p-2 rounded-lg border border-hairline bg-canvas">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Live Daily Period Sequence Preview"
+                className="no-scrollbar flex items-center overflow-x-auto gap-2 p-2 rounded-lg border border-hairline bg-canvas focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 {calculatedSlots.map((item, i) => (
                   <div
                     key={i}
@@ -525,14 +530,14 @@ export const TimeStructureModal: React.FC<TimeStructureModalProps> = ({
           </div>
 
           {/* Modal Action Buttons */}
-          <div className="flex items-center justify-end space-x-3 border-t border-hairline pt-4">
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-hairline pt-4">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={onClose}
               disabled={isSaving}
-              className="px-4 py-2 text-xs font-medium"
+              className="min-h-[44px] sm:min-h-[36px] px-4 py-2 text-xs font-medium"
             >
               Cancel
             </Button>
@@ -541,7 +546,7 @@ export const TimeStructureModal: React.FC<TimeStructureModalProps> = ({
               variant="default"
               size="sm"
               loading={isSaving}
-              className="inline-flex items-center space-x-1.5 px-4 py-2 text-xs font-bold"
+              className="min-h-[44px] sm:min-h-[36px] inline-flex items-center space-x-1.5 px-4 py-2 text-xs font-bold"
             >
               <Save className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{isSaving ? 'Applying Timings...' : 'Save & Update Schedule Timings'}</span>

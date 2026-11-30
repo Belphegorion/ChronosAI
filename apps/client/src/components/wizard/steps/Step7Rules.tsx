@@ -177,7 +177,7 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
           type="button"
           onClick={() => setShowAddCustom(!showAddCustom)}
           disabled={departments.length === 0}
-          className="bg-cta-bg text-cta-text hover:bg-cta-hover border-transparent font-semibold text-xs self-start sm:self-auto disabled:opacity-40"
+          className="min-h-[44px] sm:min-h-[36px] bg-cta-bg text-cta-text hover:bg-cta-hover border-transparent font-semibold text-xs self-start sm:self-auto disabled:opacity-40"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>Add Custom Policy</span>
@@ -213,7 +213,7 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
               type="button"
               variant="outline"
               onClick={() => handleQuickAddPrebuilt('CONTIGUOUS_BLOCK')}
-              className="mt-3 w-full bg-elevated/40 hover:bg-elevated text-xs font-semibold text-primary"
+              className="mt-3 w-full min-h-[44px] sm:min-h-[36px] bg-elevated/40 hover:bg-elevated text-xs font-semibold text-primary"
             >
               + Activate Policy
             </Button>
@@ -234,7 +234,7 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
               type="button"
               variant="outline"
               onClick={() => handleQuickAddPrebuilt('TEMPORAL_BLACKOUT')}
-              className="mt-3 w-full bg-elevated/40 hover:bg-elevated text-xs font-semibold text-primary"
+              className="mt-3 w-full min-h-[44px] sm:min-h-[36px] bg-elevated/40 hover:bg-elevated text-xs font-semibold text-primary"
             >
               + Activate Policy
             </Button>
@@ -255,7 +255,7 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
               type="button"
               variant="outline"
               onClick={() => handleQuickAddPrebuilt('DAILY_DISPERSION')}
-              className="mt-3 w-full bg-elevated/40 hover:bg-elevated text-xs font-semibold text-primary"
+              className="mt-3 w-full min-h-[44px] sm:min-h-[36px] bg-elevated/40 hover:bg-elevated text-xs font-semibold text-primary"
             >
               + Activate Policy
             </Button>
@@ -276,7 +276,7 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
               type="button"
               variant="outline"
               onClick={() => handleQuickAddPrebuilt('WEEKLY_QUOTA')}
-              className="mt-3 w-full bg-elevated/40 hover:bg-elevated text-xs font-semibold text-primary"
+              className="mt-3 w-full min-h-[44px] sm:min-h-[36px] bg-elevated/40 hover:bg-elevated text-xs font-semibold text-primary"
             >
               + Activate Policy
             </Button>
@@ -302,7 +302,7 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
                 placeholder="No CS301 on Wednesday"
                 value={newRule.name}
                 onChange={(e) => setNewRule((p) => ({ ...p, name: e.target.value }))}
-                className="w-full min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
               />
             </div>
 
@@ -312,7 +312,7 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
                 id="rule-type-select"
                 value={newRule.ruleType}
                 onChange={(e) => setNewRule((p) => ({ ...p, ruleType: e.target.value as any }))}
-                className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
               >
                 <option value="DAILY_DISPERSION">DAILY_DISPERSION (Max 1/day)</option>
                 <option value="TEMPORAL_BLACKOUT">TEMPORAL_BLACKOUT (Day Block)</option>
@@ -327,11 +327,11 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
                 id="rule-dept-select"
                 value={newRule.departmentId}
                 onChange={(e) => setNewRule((p) => ({ ...p, departmentId: e.target.value }))}
-                className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
+                className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
               >
                 {departments.map((d) => (
                   <option key={d._id || d.id} value={d._id || d.id}>
-                    {d.code} – {d.name}
+                    {d.code} - {d.name}
                   </option>
                 ))}
               </select>
@@ -344,7 +344,7 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
                   id="rule-offering-select"
                   value={newRule.courseOfferingId}
                   onChange={(e) => setNewRule((p) => ({ ...p, courseOfferingId: e.target.value }))}
-                  className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
+                  className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                 >
                   <option value="">All Course Offerings</option>
                   {offerings.map((o) => (
@@ -363,7 +363,7 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
                   id="rule-educator-select"
                   value={newRule.educatorId}
                   onChange={(e) => setNewRule((p) => ({ ...p, educatorId: e.target.value }))}
-                  className="w-full min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
+                  className="w-full min-h-[44px] sm:min-h-[38px] px-2 rounded border border-hairline bg-surface text-xs text-primary"
                 >
                   <option value="">All Educators</option>
                   {educators.map((ed) => (
@@ -376,18 +376,18 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-hairline">
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-hairline">
             <Button
               type="button"
               variant="outline"
               onClick={() => setShowAddCustom(false)}
-              className="min-h-[38px] px-3 text-xs font-semibold"
+              className="min-h-[44px] sm:min-h-[38px] px-3 text-xs font-semibold"
             >
               Cancel
             </Button>
             <Button
               type="submit"
-              className="min-h-[38px] px-4 font-semibold text-xs"
+              className="min-h-[44px] sm:min-h-[38px] px-4 font-semibold text-xs"
             >
               Save Policy
             </Button>
@@ -424,7 +424,7 @@ export const Step7Rules: React.FC<Step7RulesProps> = ({
                     loadAll();
                   }}
                   aria-label={`Delete rule ${rule.name}`}
-                  className="text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
+                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-500/10 border-transparent shrink-0"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </Button>
