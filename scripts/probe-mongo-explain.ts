@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import mongoose from 'mongoose';
 import * as Models from '../apps/server/src/models/index.js';
 import { TenantContext } from '../apps/server/src/tenancy/tenantContext.js';
+import { resolveDateRange } from '../apps/server/src/services/calendarProjectionService.js';
 
 function findStage(plan: any, stageName: string): any {
   if (!plan) return null;
@@ -63,6 +64,13 @@ async function main() {
     Models.SolverJob,
     Models.AIConstraintAudit,
     Models.AuditLog,
+    Models.AcademicYear,
+    Models.Term,
+    Models.CalendarEvent,
+    Models.CalendarDayException,
+    Models.ExamTimetable,
+    Models.ImportSession,
+    Models.ImportIssue,
   ];
 
   await Promise.all(modelList.map((m: any) => m.syncIndexes()));
@@ -151,6 +159,151 @@ async function main() {
     });
   }
 
+  const academicYearId = new mongoose.Types.ObjectId();
+  await Models.Institution.collection.insertOne({
+    _id: tenantId,
+    name: 'Probe Benchmark University',
+    code: 'PBU',
+    slug: 'probe-benchmark',
+    academicYear: '2026-2027',
+    term: 'ODD',
+    timeConfig: {
+      days: [1, 2, 3, 4, 5, 6],
+      dayStart: '09:00',
+      slotMinutes: 60,
+      slotsPerDay: 6,
+      breaks: [{ afterSlot: 4, minutes: 30, label: 'Lunch' }],
+    },
+    workingWeekConfig: {
+      workingDays: [1, 2, 3, 4, 5, 6],
+      daySchedules: [
+        { day: 1, mode: 'FULL_DAY' },
+        { day: 2, mode: 'FULL_DAY' },
+        { day: 3, mode: 'FULL_DAY' },
+        { day: 4, mode: 'FULL_DAY' },
+        { day: 5, mode: 'FULL_DAY' },
+        { day: 6, mode: 'HALF_DAY', maxSlotCount: 4 },
+        { day: 7, mode: 'HOLIDAY' },
+      ],
+      halfDays: [{ day: 6, maxSlotCount: 4 }],
+      halfDayTeachingWeight: 1.0,
+      alternatingWeeks: { enabled: true, affectedDay: 6, pattern: 'SECOND_FOURTH_OFF', offWeeksOfMonth: [2, 4] },
+      regulatoryPreset: 'UGC_AICTE_INDIA',
+      dayOrderMode: false,
+      dayOrderCount: 5,
+    },
+  });
+  await Models.AcademicYear.collection.insertOne({
+    _id: academicYearId,
+    institutionId: tenantId,
+    name: '2026-2027',
+    startDate: new Date('2026-07-01T00:00:00Z'),
+    endDate: new Date('2027-06-30T00:00:00Z'),
+    startDateKey: '2026-07-01',
+    endDateKey: '2027-06-30',
+    status: 'ACTIVE',
+    minTeachingDays: 180,
+    regulatoryPreset: 'UGC_AICTE_INDIA',
+  });
+  await Models.Term.collection.insertOne({
+    institutionId: tenantId,
+    academicYearId,
+    name: 'Odd Semester',
+    code: 'ODD26',
+    type: 'ODD',
+    startDate: new Date('2026-07-01T00:00:00Z'),
+    endDate: new Date('2026-12-20T00:00:00Z'),
+    startDateKey: '2026-07-01',
+    endDateKey: '2026-12-20',
+    status: 'ACTIVE',
+    minTeachingDays: 90,
+    minTeachingWeeks: 15,
+  });
+
+  const calEvents: any[] = [];
+  for (let m = 0; m < 12; m++) {
+    const dt = new Date(Date.UTC(2026, 6 + m, 15));
+    const dk = dt.toISOString().slice(0, 10);
+    calEvents.push({
+      institutionId: tenantId,
+      academicYearId,
+      title: `Probe Event ${m}`,
+      type: m % 3 === 0 ? 'HOLIDAY' : 'INSTITUTE_EVENT',
+      startDate: dt,
+      endDate: dt,
+      startDateKey: dk,
+      endDateKey: dk,
+      affectsTeaching: m % 3 === 0,
+      scope: 'INSTITUTE',
+      scopeIds: [],
+      recurrence: { freq: 'NONE', interval: 1, exDates: [] },
+      confirmationStatus: 'CONFIRMED',
+      source: 'MANUAL',
+    });
+  }
+  await Models.CalendarEvent.collection.insertMany(calEvents);
+  const benchTimetableId = new mongoose.Types.ObjectId();
+  const benchSessions = Array.from({ length: 160 }).map((_, idx) => ({
+    _id: new mongoose.Types.ObjectId(),
+    courseOfferingId: new mongoose.Types.ObjectId(),
+    courseId,
+    cohortId,
+    educatorId,
+    venueId,
+    day: (idx % 6) + 1,
+    slot: idx % 5,
+    duration: 1,
+    sessionType: 'LECTURE',
+  }));
+  await Models.Timetable.collection.insertOne({
+    _id: benchTimetableId,
+    institutionId: tenantId,
+    academicYear: '2026-2027',
+    term: 'ODD',
+    status: 'PUBLISHED',
+    version: 99,
+    publishedAt: new Date(),
+    createdAt: new Date(),
+    sessions: benchSessions,
+  });
+  await Models.CalendarDayException.collection.insertOne({
+    institutionId: tenantId,
+    academicYearId,
+    timetableId: benchTimetableId,
+    date: new Date('2026-08-18T00:00:00Z'),
+    dateKey: '2026-08-18',
+    action: 'CANCELLED',
+    reason: 'Probe cancellation',
+  });
+  await Models.ExamTimetable.collection.insertOne({
+    institutionId: tenantId,
+    academicYearId,
+    name: 'Mid-Sem Probe',
+    examType: 'MID_SEM',
+    startDate: new Date('2026-10-12T00:00:00Z'),
+    endDate: new Date('2026-10-19T00:00:00Z'),
+    startDateKey: '2026-10-12',
+    endDateKey: '2026-10-19',
+    status: 'PUBLISHED',
+    suspendRegularClasses: true,
+    blackoutVenues: true,
+    blackoutEducators: false,
+    scope: 'INSTITUTE',
+    scopeIds: [],
+    entries: [],
+  });
+  await Models.ImportSession.collection.insertOne({
+    institutionId: tenantId,
+    fileName: 'probe.xlsx',
+    fileSizeBytes: 1024,
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    sha256: 'abc123probe',
+    status: 'REVIEWED',
+    detectedLayout: 'FLAT_LIST',
+    expiresAt: new Date(Date.now() + 86400000 * 90),
+    createdBy: new mongoose.Types.ObjectId(),
+  });
+
   await Models.User.collection.insertOne({
     institutionId: tenantId,
     email: 'admin@example.edu',
@@ -202,6 +355,50 @@ async function main() {
         day: 1,
       }).explain('executionStats')
     );
+    explainResults['AcademicYear.find({ status: ACTIVE })'] = summarizeExplain(
+      await Models.AcademicYear.find({ status: 'ACTIVE' }).explain('executionStats')
+    );
+    explainResults['Term.find({ academicYearId }).sort({ startDateKey: 1 })'] = summarizeExplain(
+      await Models.Term.find({ academicYearId }).sort({ startDateKey: 1 }).explain('executionStats')
+    );
+    explainResults['CalendarEvent.find(dateRange)'] = summarizeExplain(
+      await Models.CalendarEvent.find({
+        academicYearId,
+        startDate: { $lte: new Date('2027-06-30T00:00:00Z') },
+        endDate: { $gte: new Date('2026-07-01T00:00:00Z') },
+      }).explain('executionStats')
+    );
+    explainResults['CalendarDayException.find({ timetableId, dateRange })'] = summarizeExplain(
+      await Models.CalendarDayException.find({
+        timetableId: benchTimetableId,
+        date: { $gte: new Date('2026-07-01T00:00:00Z'), $lte: new Date('2027-06-30T00:00:00Z') },
+      }).explain('executionStats')
+    );
+    explainResults['ExamTimetable.find({ status: PUBLISHED, startDate })'] = summarizeExplain(
+      await Models.ExamTimetable.find({
+        status: 'PUBLISHED',
+        startDate: { $lte: new Date('2027-06-30T00:00:00Z') },
+      }).explain('executionStats')
+    );
+    explainResults['ImportSession.findOne({ sha256 })'] = summarizeExplain(
+      await Models.ImportSession.findOne({ sha256: 'abc123probe' }).explain('executionStats')
+    );
+  });
+
+  const fullYearBenchmarkCold = await resolveDateRange(tenantId.toString(), {
+    from: '2026-07-01',
+    to: '2027-06-30',
+    academicYearId: academicYearId.toString(),
+    timetableId: benchTimetableId.toString(),
+    includeSessions: true,
+    bypassCache: true,
+  });
+  const fullYearBenchmarkWarm = await resolveDateRange(tenantId.toString(), {
+    from: '2026-07-01',
+    to: '2027-06-30',
+    academicYearId: academicYearId.toString(),
+    timetableId: benchTimetableId.toString(),
+    includeSessions: true,
   });
 
   explainResults['User.findOne({ email }) [skipTenantScoping]'] = summarizeExplain(
@@ -218,7 +415,19 @@ async function main() {
     totalIndexes += idxs.length;
   }
 
-  const out = { explainResults, indexCounts, totalIndexes };
+  const out = {
+    explainResults,
+    indexCounts,
+    totalIndexes,
+    fullYearBenchmark: {
+      totalDays: fullYearBenchmarkCold.meta.totalDays,
+      coldQueryCount: fullYearBenchmarkCold.meta.queryCount,
+      coldDurationMs: fullYearBenchmarkCold.meta.durationMs,
+      warmCacheHit: fullYearBenchmarkWarm.meta.cacheHit,
+      warmQueryCount: fullYearBenchmarkWarm.meta.queryCount,
+      warmDurationMs: fullYearBenchmarkWarm.meta.durationMs,
+    },
+  };
   fs.mkdirSync('docs/audit/backend/evidence', { recursive: true });
   fs.writeFileSync(
     'docs/audit/backend/evidence/mongo_explain_phase1b.json',

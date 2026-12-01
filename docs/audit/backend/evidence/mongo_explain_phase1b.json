@@ -6,7 +6,7 @@
       "docsExamined": 6,
       "keysExamined": 6,
       "nReturned": 6,
-      "executionTimeMillis": 0,
+      "executionTimeMillis": 1,
       "hasInMemorySort": false
     },
     "Program.find().sort({ name: 1 })": {
@@ -24,7 +24,7 @@
       "docsExamined": 6,
       "keysExamined": 6,
       "nReturned": 6,
-      "executionTimeMillis": 1,
+      "executionTimeMillis": 0,
       "hasInMemorySort": false
     },
     "Cohort.find().sort({ code: 1 })": {
@@ -39,10 +39,10 @@
     "Timetable.find().sort({ createdAt: -1 })": {
       "stage": "FETCH",
       "indexUsed": "institutionId_1_createdAt_-1",
-      "docsExamined": 6,
-      "keysExamined": 6,
-      "nReturned": 6,
-      "executionTimeMillis": 0,
+      "docsExamined": 7,
+      "keysExamined": 7,
+      "nReturned": 7,
+      "executionTimeMillis": 3,
       "hasInMemorySort": false
     },
     "Timetable.findOne({ status: PUBLISHED }).sort(...)": {
@@ -51,7 +51,7 @@
       "docsExamined": 1,
       "keysExamined": 1,
       "nReturned": 1,
-      "executionTimeMillis": 1,
+      "executionTimeMillis": 0,
       "hasInMemorySort": false
     },
     "Timetable.findOne().sort({ version: -1, createdAt: -1 })": {
@@ -69,7 +69,7 @@
       "docsExamined": 6,
       "keysExamined": 6,
       "nReturned": 6,
-      "executionTimeMillis": 1,
+      "executionTimeMillis": 0,
       "hasInMemorySort": false
     },
     "AuditLog.find({ action }).sort({ timestamp: -1 })": {
@@ -99,6 +99,60 @@
       "executionTimeMillis": 0,
       "hasInMemorySort": false
     },
+    "AcademicYear.find({ status: ACTIVE })": {
+      "stage": "PROJECTION_SIMPLE",
+      "indexUsed": "institutionId_1_status_1",
+      "docsExamined": 1,
+      "keysExamined": 1,
+      "nReturned": 1,
+      "executionTimeMillis": 0,
+      "hasInMemorySort": false
+    },
+    "Term.find({ academicYearId }).sort({ startDateKey: 1 })": {
+      "stage": "SORT",
+      "indexUsed": "institutionId_1_academicYearId_1_code_1",
+      "docsExamined": 1,
+      "keysExamined": 1,
+      "nReturned": 1,
+      "executionTimeMillis": 1,
+      "hasInMemorySort": true
+    },
+    "CalendarEvent.find(dateRange)": {
+      "stage": "FETCH",
+      "indexUsed": "institutionId_1_academicYearId_1_startDate_1_endDate_1",
+      "docsExamined": 12,
+      "keysExamined": 12,
+      "nReturned": 12,
+      "executionTimeMillis": 0,
+      "hasInMemorySort": false
+    },
+    "CalendarDayException.find({ timetableId, dateRange })": {
+      "stage": "FETCH",
+      "indexUsed": "institutionId_1_timetableId_1_date_1",
+      "docsExamined": 1,
+      "keysExamined": 1,
+      "nReturned": 1,
+      "executionTimeMillis": 0,
+      "hasInMemorySort": false
+    },
+    "ExamTimetable.find({ status: PUBLISHED, startDate })": {
+      "stage": "FETCH",
+      "indexUsed": "institutionId_1_status_1_startDate_1",
+      "docsExamined": 1,
+      "keysExamined": 1,
+      "nReturned": 1,
+      "executionTimeMillis": 0,
+      "hasInMemorySort": false
+    },
+    "ImportSession.findOne({ sha256 })": {
+      "stage": "LIMIT",
+      "indexUsed": "institutionId_1_createdAt_-1",
+      "docsExamined": 1,
+      "keysExamined": 1,
+      "nReturned": 1,
+      "executionTimeMillis": 0,
+      "hasInMemorySort": false
+    },
     "User.findOne({ email }) [skipTenantScoping]": {
       "stage": "EXPRESS_IXSCAN",
       "indexUsed": "OTHER",
@@ -111,7 +165,7 @@
   },
   "indexCounts": {
     "Institution": 6,
-    "User": 6,
+    "User": 8,
     "RefreshToken": 5,
     "Department": 3,
     "Program": 4,
@@ -119,7 +173,7 @@
     "StudentGroup": 3,
     "VenueType": 3,
     "Venue": 4,
-    "Educator": 5,
+    "Educator": 6,
     "Course": 4,
     "ElectiveBasket": 3,
     "CourseOffering": 7,
@@ -129,7 +183,22 @@
     "GenerationRun": 4,
     "SolverJob": 6,
     "AIConstraintAudit": 3,
-    "AuditLog": 4
+    "AuditLog": 4,
+    "AcademicYear": 4,
+    "Term": 4,
+    "CalendarEvent": 4,
+    "CalendarDayException": 5,
+    "ExamTimetable": 3,
+    "ImportSession": 4,
+    "ImportIssue": 3
   },
-  "totalIndexes": 90
+  "totalIndexes": 120,
+  "fullYearBenchmark": {
+    "totalDays": 365,
+    "coldQueryCount": 11,
+    "coldDurationMs": 40.33,
+    "warmCacheHit": true,
+    "warmQueryCount": 11,
+    "warmDurationMs": 9.79
+  }
 }

@@ -7,6 +7,7 @@ import mongoose from 'mongoose';
 import type { EnvConfig } from '@chronosai/shared-types';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createAcademicRouter } from './routes/academicRoutes.js';
+import { createCalendarRouter } from './routes/calendarRoutes.js';
 import { createOnboardingRouter } from './routes/onboardingRoutes.js';
 import { createImportRouter } from './routes/importRoutes.js';
 import { createTimetableRouter } from './routes/timetableRoutes.js';
@@ -133,6 +134,7 @@ export function createApp(
   const exportRouter = createExportRouter(config);
   const demoRouter = createDemoRouter(config);
   const academicRouter = createAcademicRouter(config);
+  const calendarRouter = createCalendarRouter(config);
 
   // Canonical Versioned API Routes (v1)
   app.use('/api/v1/auth', authRouter);
@@ -141,6 +143,7 @@ export function createApp(
   app.use('/api/v1/timetables', timetableRouter);
   app.use('/api/v1/exports', exportRouter);
   app.use('/api/v1/demo', demoRouter);
+  app.use('/api/v1/calendar', calendarRouter);
   app.use('/api/v1', academicRouter);
 
   // Backward-compatible unversioned API aliases
@@ -150,6 +153,7 @@ export function createApp(
   app.use('/api/timetables', timetableRouter);
   app.use('/api/exports', exportRouter);
   app.use('/api/demo', demoRouter);
+  app.use('/api/calendar', calendarRouter);
   app.use('/api', academicRouter);
 
   // Root Endpoint

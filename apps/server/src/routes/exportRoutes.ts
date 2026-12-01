@@ -3,12 +3,15 @@ import type { EnvConfig } from '@chronosai/shared-types';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { createExportController } from '../controllers/exportController.js';
+import { createCalendarController } from '../controllers/calendarController.js';
 
 export function createExportRouter(config: EnvConfig): Router {
   const router = Router();
   const auth = authenticate(config);
   const controller = createExportController(config);
+  const calendarController = createCalendarController(config);
   const exportAccess = requireRole('ADMIN', 'COORDINATOR', 'HOD', 'VIEWER');
+  const calendarExportAccess = requireRole('ADMIN', 'COORDINATOR', 'HOD', 'VIEWER', 'TEACHER');
 
   // GET /api/exports/pdf/wall-charts?timetableId=:id
   router.get('/pdf/wall-charts', auth, exportAccess, asyncHandler(controller.exportWallChartsPdf));
@@ -29,6 +32,13 @@ export function createExportRouter(config: EnvConfig): Router {
 
   // GET /api/exports/json?timetableId=:id
   router.get('/json', auth, exportAccess, asyncHandler(controller.exportJson));
+
+  // Calendar & Exam Timetable Exports (with college logo + no-logo fallback)
+  router.get('/calendar/pdf', auth, calendarExportAccess, asyncHandler(calendarController.exportCalendarPdf));
+  router.get('/calendar/xlsx', auth, calendarExportAccess, asyncHandler(calendarController.exportCalendarXlsx));
+  router.get('/calendar/ics', auth, calendarExportAccess, asyncHandler(calendarController.exportCalendarIcs));
+  router.get('/exam-timetable/pdf', auth, calendarExportAccess, asyncHandler(calendarController.exportExamPdf));
+  router.get('/exam-timetable/xlsx', auth, calendarExportAccess, asyncHandler(calendarController.exportExamXlsx));
 
   return router;
 }

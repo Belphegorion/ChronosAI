@@ -9,6 +9,8 @@ export interface AccessTokenPayload {
   institutionId: string;
   role: UserRole;
   departmentId?: string;
+  educatorId?: string;
+  mustChangePassword?: boolean;
   emailVerified?: boolean;
 }
 
