@@ -10,8 +10,10 @@ export interface IEducatorDocument extends Document {
   institutionId: Types.ObjectId;
   employeeCode: string;
   name: string;
-  email: string;
+  email?: string;
   departmentId: Types.ObjectId;
+  userId?: Types.ObjectId;
+  sourceImportSessionId?: Types.ObjectId;
   qualifiedCourseIds: Types.ObjectId[];
   maxHoursPerDay: number;
   maxHoursPerWeek: number;
@@ -49,7 +51,7 @@ export const EducatorSchema = new Schema<IEducatorDocument>(
     },
     email: {
       type: String,
-      required: true,
+      required: false,
       lowercase: true,
       trim: true,
     },
@@ -57,6 +59,14 @@ export const EducatorSchema = new Schema<IEducatorDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Department',
       required: true,
+    },
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    sourceImportSessionId: {
+      type: Schema.Types.ObjectId,
+      ref: 'ImportSession',
     },
     qualifiedCourseIds: {
       type: [{ type: Schema.Types.ObjectId, ref: 'Course' }],
@@ -92,7 +102,14 @@ export const EducatorSchema = new Schema<IEducatorDocument>(
 
 EducatorSchema.plugin(tenantScopingPlugin);
 EducatorSchema.index({ institutionId: 1, employeeCode: 1 }, { unique: true });
-EducatorSchema.index({ institutionId: 1, email: 1 }, { unique: true });
+EducatorSchema.index(
+  { institutionId: 1, email: 1 },
+  { unique: true, partialFilterExpression: { email: { $type: 'string', $gt: '' } } }
+);
+EducatorSchema.index(
+  { institutionId: 1, userId: 1 },
+  { unique: true, partialFilterExpression: { userId: { $type: 'objectId' } } }
+);
 EducatorSchema.index({ institutionId: 1, departmentId: 1 });
 EducatorSchema.index({ institutionId: 1, name: 1 });
 

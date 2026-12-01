@@ -1,6 +1,8 @@
 export * from './timeConfig.js';
+export * from './workingWeek.js';
 export * from './institution.js';
 export * from './user.js';
+export * from './passwordPolicy.js';
 export * from './department.js';
 export * from './cohort.js';
 export * from './venue.js';
@@ -8,6 +10,8 @@ export * from './educator.js';
 export * from './course.js';
 export * from './hodRule.js';
 export * from './timetable.js';
+export * from './calendar.js';
+export * from './timetableImport.js';
 export * from './solvePayload.js';
 export * from './auditLog.js';
 export * from './feasibility.js';

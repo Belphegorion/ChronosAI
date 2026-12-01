@@ -97,12 +97,19 @@ export const SolveMetaSchema = z.object({
 
 export type SolveMeta = z.infer<typeof SolveMetaSchema>;
 
+export const TimetableOriginSchema = z.enum(['SOLVER', 'IMPORT', 'MANUAL']);
+export type TimetableOrigin = z.infer<typeof TimetableOriginSchema>;
+
 export const TimetableSchema = z.object({
   _id: z.string().optional(),
   id: z.string().optional(),
   institutionId: z.string().min(1, 'institutionId is required'),
   academicYear: z.string().min(4).max(20),
   term: z.string().min(1).max(20).default('ODD'),
+  academicYearId: z.string().optional(),
+  termId: z.string().optional(),
+  origin: TimetableOriginSchema.default('SOLVER'),
+  importSessionId: z.string().optional(),
   version: z.number().int().min(1).default(1),
   name: z.string().min(2).max(100),
   status: TimetableStatusSchema.default('DRAFT'),

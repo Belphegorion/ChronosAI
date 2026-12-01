@@ -1,5 +1,5 @@
 import { Schema, model, type Document, type Model, type Types } from 'mongoose';
-import type { UserRole } from '@chronosai/shared-types';
+import type { UserRole, UserStatus } from '@chronosai/shared-types';
 import { tenantScopingPlugin } from '../plugins/tenantScopingPlugin.js';
 
 export interface IUserDocument extends Document {
@@ -9,6 +9,14 @@ export interface IUserDocument extends Document {
   name: string;
   role: UserRole;
   departmentId?: Types.ObjectId;
+  educatorId?: Types.ObjectId;
+  status: UserStatus;
+  mustChangePassword: boolean;
+  invitedBy?: Types.ObjectId;
+  invitedAt?: Date;
+  passwordChangedAt?: Date;
+  failedLoginAttempts: number;
+  lockedUntil?: Date;
   emailVerified: boolean;
   emailVerificationToken?: string;
   emailVerificationExpires?: Date;
@@ -44,12 +52,43 @@ export const UserSchema = new Schema<IUserDocument>(
     },
     role: {
       type: String,
-      enum: ['ADMIN', 'HOD', 'COORDINATOR', 'VIEWER'],
+      enum: ['ADMIN', 'HOD', 'COORDINATOR', 'TEACHER', 'VIEWER'],
       default: 'COORDINATOR',
     },
     departmentId: {
       type: Schema.Types.ObjectId,
       ref: 'Department',
+    },
+    educatorId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Educator',
+    },
+    status: {
+      type: String,
+      enum: ['ACTIVE', 'INVITED', 'SUSPENDED', 'DISABLED'],
+      default: 'ACTIVE',
+    },
+    mustChangePassword: {
+      type: Boolean,
+      default: false,
+    },
+    invitedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    invitedAt: {
+      type: Date,
+    },
+    passwordChangedAt: {
+      type: Date,
+    },
+    failedLoginAttempts: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    lockedUntil: {
+      type: Date,
     },
     emailVerified: {
       type: Boolean,
@@ -81,7 +120,12 @@ UserSchema.plugin(tenantScopingPlugin);
 
 // Tenant-first compound indexes (email uniqueness is enforced globally)
 UserSchema.index({ institutionId: 1, role: 1 });
+UserSchema.index({ institutionId: 1, status: 1, role: 1 });
 UserSchema.index({ institutionId: 1, createdAt: -1 });
+UserSchema.index(
+  { institutionId: 1, educatorId: 1 },
+  { unique: true, partialFilterExpression: { educatorId: { $type: 'objectId' } } }
+);
 UserSchema.index(
   { emailVerificationToken: 1 },
   { partialFilterExpression: { emailVerificationToken: { $type: 'string' } } }

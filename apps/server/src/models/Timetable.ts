@@ -35,6 +35,10 @@ export interface ITimetableDocument extends Document {
   institutionId: Types.ObjectId;
   academicYear: string;
   term: string;
+  academicYearId?: Types.ObjectId;
+  termId?: Types.ObjectId;
+  origin: 'SOLVER' | 'IMPORT' | 'MANUAL';
+  importSessionId?: Types.ObjectId;
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   version: number;
   publishedAt?: Date;
@@ -160,6 +164,23 @@ export const TimetableSchema = new Schema<ITimetableDocument>(
       required: true,
       default: 'ODD',
       trim: true,
+    },
+    academicYearId: {
+      type: Schema.Types.ObjectId,
+      ref: 'AcademicYear',
+    },
+    termId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Term',
+    },
+    origin: {
+      type: String,
+      enum: ['SOLVER', 'IMPORT', 'MANUAL'],
+      default: 'SOLVER',
+    },
+    importSessionId: {
+      type: Schema.Types.ObjectId,
+      ref: 'ImportSession',
     },
     status: {
       type: String,

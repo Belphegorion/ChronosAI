@@ -8,6 +8,16 @@ export const AuditActionSchema = z.enum([
   'CSV_IMPORT',
   'USER_LOGIN',
   'USER_INVITED',
+  'ACADEMIC_YEAR_SAVED',
+  'CALENDAR_EVENT_CHANGED',
+  'CALENDAR_IMPORTED',
+  'EXAM_TIMETABLE_SAVED',
+  'IMPORT_STARTED',
+  'IMPORT_COMMITTED',
+  'IMPORT_ROLLED_BACK',
+  'TEACHER_ACCOUNT_CREATED',
+  'TEACHER_PASSWORD_RESET',
+  'USER_ROLE_CHANGED',
 ]);
 
 export type AuditAction = z.infer<typeof AuditActionSchema>;

@@ -4,11 +4,15 @@ import type { MigrationDefinition } from './types.js';
 import { migration0001 } from './0001_normalize_timeconfig_and_session_aliases.js';
 import { migration0002 } from './0002_sync_optimized_indexes.js';
 import { migration0003 } from './0003_backfill_generation_runs_and_slots.js';
+import { migration0004 } from './0004_calendar_and_working_week.js';
+import { migration0005 } from './0005_educator_optional_email_and_imports.js';
 
 export const ALL_MIGRATIONS: MigrationDefinition[] = [
   migration0001,
   migration0002,
   migration0003,
+  migration0004,
+  migration0005,
 ];
 
 export interface MigrationStatusEntry {

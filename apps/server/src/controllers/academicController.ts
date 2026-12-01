@@ -34,6 +34,8 @@ import {
   ElectiveBasketSchema,
   CourseOfferingSchema,
   DynamicHODRuleSchema,
+  WorkingWeekConfigSchema,
+  normalizeWorkingWeekConfig,
   cloneDefaultTimeConfig,
 } from '@chronosai/shared-types';
 
@@ -970,9 +972,13 @@ export const createEducator = async (req: Request, res: Response) => {
     return;
   }
 
-  const existing = await Educator.findOne({
-    $or: [{ employeeCode: parseResult.data.employeeCode }, { email: parseResult.data.email }],
-  });
+  const dupFilters: Array<Record<string, any>> = [
+    { employeeCode: parseResult.data.employeeCode },
+  ];
+  if (parseResult.data.email) {
+    dupFilters.push({ email: parseResult.data.email });
+  }
+  const existing = await Educator.findOne({ $or: dupFilters });
   if (existing) {
     res.status(409).json({
       type: 'https://chronosai.internal/errors/conflict',
@@ -1048,18 +1054,22 @@ export const updateEducator = async (req: Request, res: Response) => {
     }
   }
 
-  if (req.body.email && req.body.email !== item.email) {
-    const existing = await Educator.findOne({ email: req.body.email });
-    if (existing) {
-      res.status(409).json({
-        type: 'https://chronosai.internal/errors/conflict',
-        title: 'Conflict',
-        status: 409,
-        detail: `Educator email '${req.body.email}' already exists`,
-        instance: req.originalUrl,
-      });
-      return;
+  if (req.body.email !== undefined) {
+    const trimmedEmail = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (trimmedEmail && trimmedEmail !== item.email) {
+      const existing = await Educator.findOne({ email: trimmedEmail });
+      if (existing) {
+        res.status(409).json({
+          type: 'https://chronosai.internal/errors/conflict',
+          title: 'Conflict',
+          status: 409,
+          detail: `Educator email '${trimmedEmail}' already exists`,
+          instance: req.originalUrl,
+        });
+        return;
+      }
     }
+    req.body.email = trimmedEmail || undefined;
   }
 
   const timeConfig = await getTimeConfig(req.user?.institutionId);
@@ -2015,6 +2025,7 @@ export const updateInstitution = async (req: Request, res: Response) => {
     academicYear,
     term,
     timeConfig,
+    workingWeekConfig,
     terminology,
     signatories,
   } = req.body;
@@ -2040,6 +2051,34 @@ export const updateInstitution = async (req: Request, res: Response) => {
   if (academicYear !== undefined) institution.academicYear = academicYear;
   if (term !== undefined) institution.term = term;
   if (timeConfig !== undefined) institution.timeConfig = timeConfig;
+  if (workingWeekConfig !== undefined) {
+    const parsedWw = WorkingWeekConfigSchema.safeParse(workingWeekConfig);
+    if (!parsedWw.success) {
+      res.status(422).json({
+        type: 'https://chronosai.internal/errors/validation-failed',
+        title: 'Invalid Working Week Configuration',
+        status: 422,
+        detail: 'Working week configuration failed validation.',
+        errors: parsedWw.error.issues,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+    const normalizedWw = normalizeWorkingWeekConfig(
+      parsedWw.data,
+      institution.timeConfig?.days || [1, 2, 3, 4, 5],
+      institution.timeConfig?.slotsPerDay || 7
+    );
+    institution.workingWeekConfig = normalizedWw;
+    institution.markModified('workingWeekConfig');
+    if (timeConfig === undefined && normalizedWw.workingDays.length > 0) {
+      institution.timeConfig = {
+        ...institution.timeConfig,
+        days: normalizedWw.workingDays,
+      };
+      institution.markModified('timeConfig');
+    }
+  }
   if (terminology !== undefined) institution.terminology = terminology;
   if (signatories !== undefined) institution.signatories = signatories;
 

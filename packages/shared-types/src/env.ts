@@ -10,6 +10,12 @@ export const EnvConfigSchema = z.object({
   CLIENT_URL: z.string().url('CLIENT_URL must be a valid URL'),
   SOLVER_URL: z.string().url('SOLVER_URL must be a valid URL'),
   GEMINI_API_KEY: z.string().optional().or(z.literal('')),
+  IMPORT_STORAGE_DIR: z.string().optional(),
+  IMPORT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
+  ENABLE_DNS_MX_CHECK: z
+    .union([z.boolean(), z.string()])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === true || v === 'true')),
 });
 
 export type EnvConfig = z.infer<typeof EnvConfigSchema>;

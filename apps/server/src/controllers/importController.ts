@@ -313,7 +313,9 @@ async function processEducatorsCSV(
 
   const existingEducators = await Educator.find({}, { employeeCode: 1, email: 1 });
   const existingCodes = new Set(existingEducators.map((e) => e.employeeCode.toUpperCase()));
-  const existingEmails = new Set(existingEducators.map((e) => e.email.toLowerCase()));
+  const existingEmails = new Set(
+    existingEducators.map((e) => e.email?.toLowerCase()).filter((v): v is string => Boolean(v))
+  );
 
   const batchCodes = new Set<string>();
   const batchEmails = new Set<string>();
@@ -337,14 +339,20 @@ async function processEducatorsCSV(
     batchCodes.add(employeeCode);
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!email || !emailRegex.test(email)) {
-      errors.push({ row: line, field: 'email', value: email, reason: 'Invalid educator email address' });
-    } else if (batchEmails.has(email)) {
-      errors.push({ row: line, field: 'email', value: email, reason: 'Duplicate email within uploaded batch' });
-    } else if (existingEmails.has(email)) {
-      errors.push({ row: line, field: 'email', value: email, reason: `Email '${email}' already exists in database` });
+    let emailValid = true;
+    if (email) {
+      if (!emailRegex.test(email)) {
+        emailValid = false;
+        errors.push({ row: line, field: 'email', value: email, reason: 'Invalid educator email address' });
+      } else if (batchEmails.has(email)) {
+        emailValid = false;
+        errors.push({ row: line, field: 'email', value: email, reason: 'Duplicate email within uploaded batch' });
+      } else if (existingEmails.has(email)) {
+        emailValid = false;
+        errors.push({ row: line, field: 'email', value: email, reason: `Email '${email}' already exists in database` });
+      }
+      batchEmails.add(email);
     }
-    batchEmails.add(email);
 
     if (!name || name.length < 2) {
       errors.push({ row: line, field: 'name', value: name, reason: 'Educator name must be at least 2 characters' });
@@ -381,11 +389,11 @@ async function processEducatorsCSV(
       }
     }
 
-    if (dept && email && emailRegex.test(email) && employeeCode && name && maxHoursPerDay <= maxHoursPerWeek) {
+    if (dept && emailValid && employeeCode && name && maxHoursPerDay <= maxHoursPerWeek) {
       docsToInsert.push({
         employeeCode,
         name,
-        email,
+        ...(email ? { email } : {}),
         departmentId: dept._id,
         maxHoursPerDay,
         maxHoursPerWeek,

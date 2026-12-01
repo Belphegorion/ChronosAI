@@ -1,5 +1,9 @@
 import type { Request, Response } from 'express';
-import { TimeConfigSchema } from '@chronosai/shared-types';
+import {
+  TimeConfigSchema,
+  WorkingWeekConfigSchema,
+  normalizeWorkingWeekConfig,
+} from '@chronosai/shared-types';
 import { Institution } from '../models/index.js';
 import { runFeasibilityCheck } from '../utils/feasibilityEngine.js';
 
@@ -29,6 +33,7 @@ export async function getOnboardingState(req: Request, res: Response): Promise<v
       term: institution.term,
       timezone: institution.timezone,
       timeConfig: institution.timeConfig,
+      workingWeekConfig: institution.workingWeekConfig,
       terminology: institution.terminology,
       signatories: institution.signatories,
       onboarding: institution.onboarding,
@@ -108,6 +113,28 @@ export async function saveOnboardingStep(req: Request, res: Response): Promise<v
       }
       institution.timeConfig = parseResult.data;
       institution.markModified('timeConfig');
+    }
+    const ww = req.body.workingWeekConfig;
+    if (ww) {
+      const wwResult = WorkingWeekConfigSchema.safeParse(ww);
+      if (!wwResult.success) {
+        res.status(422).json({
+          type: 'https://chronosai.internal/errors/validation-failed',
+          title: 'Invalid Working Week Configuration',
+          status: 422,
+          detail: 'One or more working week parameters are invalid.',
+          errors: wwResult.error.issues,
+          instance: req.originalUrl,
+        });
+        return;
+      }
+      const normalizedWw = normalizeWorkingWeekConfig(
+        wwResult.data,
+        institution.timeConfig?.days || [1, 2, 3, 4, 5],
+        institution.timeConfig?.slotsPerDay || 7
+      );
+      institution.workingWeekConfig = normalizedWw;
+      institution.markModified('workingWeekConfig');
     }
   }
 

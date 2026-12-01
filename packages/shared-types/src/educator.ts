@@ -7,8 +7,16 @@ export const EducatorSchema = z.object({
   institutionId: z.string().min(1, 'institutionId is required'),
   employeeCode: z.string().trim().min(1, 'Employee code is required').max(30).toUpperCase(),
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
-  email: z.string().trim().toLowerCase().email('Invalid educator email address'),
+  email: z
+    .union([
+      z.string().trim().toLowerCase().email('Invalid educator email address'),
+      z.literal(''),
+    ])
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : undefined)),
   departmentId: z.string().min(1, 'departmentId is required'),
+  userId: z.string().optional(),
+  sourceImportSessionId: z.string().optional(),
   qualifiedCourseIds: z.array(z.string()).default([]),
   maxHoursPerDay: z.number().int().min(1, 'maxHoursPerDay must be at least 1').max(16, 'maxHoursPerDay cannot exceed 16').default(4),
   maxHoursPerWeek: z.number().int().min(1, 'maxHoursPerWeek must be at least 1').max(80, 'maxHoursPerWeek cannot exceed 80').default(18),

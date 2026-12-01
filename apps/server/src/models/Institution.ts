@@ -2,7 +2,9 @@ import { Schema, model, type Document, type Model } from 'mongoose';
 import {
   DEFAULT_TIME_CONFIG,
   cloneDefaultTimeConfig,
+  cloneDefaultWorkingWeekConfig,
   type TimeConfig,
+  type WorkingWeekConfig,
   type Terminology,
   type Signatory,
   type OnboardingStatus,
@@ -19,6 +21,7 @@ export interface IInstitutionDocument extends Document {
   academicYear: string;
   term: AcademicTerm;
   timeConfig: TimeConfig;
+  workingWeekConfig?: WorkingWeekConfig;
   terminology: Terminology;
   signatories: Signatory[];
   onboarding: {
@@ -160,6 +163,10 @@ export const InstitutionSchema = new Schema<IInstitutionDocument>(
       default: 'ODD',
     },
     timeConfig: { type: TimeConfigSchema, required: true, default: () => ({}) },
+    workingWeekConfig: {
+      type: Schema.Types.Mixed,
+      default: () => cloneDefaultWorkingWeekConfig([...DEFAULT_TIME_CONFIG.days]),
+    },
     terminology: { type: TerminologySchema, default: () => ({}) },
     signatories: { type: [SignatorySchema], default: [] },
     onboarding: {

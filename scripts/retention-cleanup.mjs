@@ -139,6 +139,25 @@ async function main() {
       }
     }
 
+    // 6. Clean expired uploaded timetable import source files outside web root
+    const expiredImports = await db
+      .collection('importsessions')
+      .find({ retentionExpiresAt: { $lte: now }, storagePath: { $type: 'string' } })
+      .toArray();
+    summary.expiredImportsPurged = 0;
+    for (const imp of expiredImports) {
+      if (imp.storagePath && fs.existsSync(imp.storagePath)) {
+        summary.expiredImportsPurged++;
+        if (!dryRun) {
+          fs.unlinkSync(imp.storagePath);
+          await db.collection('importsessions').updateOne(
+            { _id: imp._id },
+            { $unset: { storagePath: '' } }
+          );
+        }
+      }
+    }
+
     console.log(JSON.stringify({ ok: true, summary }, null, 2));
   } finally {
     await client.close();

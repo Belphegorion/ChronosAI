@@ -55,6 +55,22 @@ export async function buildSolveRequest(
     }
 
   const timeConfig: TimeConfig = institution.timeConfig || cloneDefaultTimeConfig();
+  const halfDayBlackouts: Array<{ day: number; slot: number }> = [];
+  const halfDays = Array.isArray((institution as any).workingWeekConfig?.halfDays)
+    ? (institution as any).workingWeekConfig.halfDays
+    : [];
+  for (const hd of halfDays) {
+    if (
+      typeof hd?.day === 'number' &&
+      typeof hd?.maxSlotCount === 'number' &&
+      hd.maxSlotCount < timeConfig.slotsPerDay &&
+      timeConfig.days.includes(hd.day)
+    ) {
+      for (let s = Math.max(0, hd.maxSlotCount); s < timeConfig.slotsPerDay; s++) {
+        halfDayBlackouts.push({ day: hd.day, slot: s });
+      }
+    }
+  }
 
   const academicYear = options.academicYear || institution.academicYear || '2026-2027';
   const term = options.term || institution.term || 'ODD';
@@ -95,13 +111,31 @@ export async function buildSolveRequest(
     headcount: g.headcount,
   }));
 
+  const mergeSlotsWithHalfDays = (
+    base: Array<{ day: number; slot: number }>
+  ): Array<{ day: number; slot: number }> => {
+    if (halfDayBlackouts.length === 0) return base;
+    const seen = new Set(base.map((s) => `${s.day}:${s.slot}`));
+    const merged = [...base];
+    for (const hb of halfDayBlackouts) {
+      const k = `${hb.day}:${hb.slot}`;
+      if (!seen.has(k)) {
+        seen.add(k);
+        merged.push(hb);
+      }
+    }
+    return merged;
+  };
+
   const educators = educatorsDocs.map((e) => ({
     id: e._id.toString(),
     employeeCode: e.employeeCode,
     name: e.name,
     maxHoursPerDay: e.maxHoursPerDay,
     maxHoursPerWeek: e.maxHoursPerWeek,
-    unavailableSlots: (e.unavailableSlots || []).map((s) => ({ day: s.day, slot: s.slot })),
+    unavailableSlots: mergeSlotsWithHalfDays(
+      (e.unavailableSlots || []).map((s) => ({ day: s.day, slot: s.slot }))
+    ),
     preferredSlots: (e.preferredSlots || []).map((s) => ({ day: s.day, slot: s.slot })),
   }));
 
@@ -111,7 +145,9 @@ export async function buildSolveRequest(
     capacity: v.capacity,
     venueTypeId: v.venueTypeId.toString(),
     isSpare: Boolean(v.isSpare),
-    unavailableSlots: (v.unavailableSlots || []).map((s) => ({ day: s.day, slot: s.slot })),
+    unavailableSlots: mergeSlotsWithHalfDays(
+      (v.unavailableSlots || []).map((s) => ({ day: s.day, slot: s.slot }))
+    ),
   }));
 
   const courses = coursesDocs.map((c) => ({

@@ -74,10 +74,22 @@ export async function runFeasibilityCheck(institutionId: string | Types.ObjectId
   }
 
   const timeConfig = institution.timeConfig || cloneDefaultTimeConfig();
+  const halfDaysMap = new Map<number, number>();
+  const halfDaysList = Array.isArray((institution as any).workingWeekConfig?.halfDays)
+    ? (institution as any).workingWeekConfig.halfDays
+    : [];
+  for (const hd of halfDaysList) {
+    if (typeof hd?.day === 'number' && typeof hd?.maxSlotCount === 'number') {
+      halfDaysMap.set(hd.day, Math.max(1, Math.min(timeConfig.slotsPerDay, hd.maxSlotCount)));
+    }
+  }
 
   const numDays = timeConfig.days.length;
   const slotsPerDay = timeConfig.slotsPerDay;
-  const usableSlotsPerWeek = numDays * slotsPerDay;
+  const usableSlotsPerWeek = timeConfig.days.reduce(
+    (sum, d) => sum + (halfDaysMap.get(d) ?? slotsPerDay),
+    0
+  );
 
   // Fetch all academic entities in tenant
   const [cohorts, educators, venues, venueTypes, offerings] = await Promise.all([

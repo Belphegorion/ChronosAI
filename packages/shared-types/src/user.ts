@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
-export const UserRoleSchema = z.enum(['ADMIN', 'HOD', 'COORDINATOR', 'VIEWER']);
+export const UserRoleSchema = z.enum(['ADMIN', 'HOD', 'COORDINATOR', 'TEACHER', 'VIEWER']);
 export type UserRole = z.infer<typeof UserRoleSchema>;
+
+export const UserStatusSchema = z.enum(['ACTIVE', 'INVITED', 'SUSPENDED', 'DISABLED']);
+export type UserStatus = z.infer<typeof UserStatusSchema>;
 
 export const PasswordComplexityRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?`~]).{10,}$/;
 
@@ -13,7 +16,11 @@ export const UserSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
   role: UserRoleSchema.default('COORDINATOR'),
   departmentId: z.string().optional(),
+  educatorId: z.string().optional(),
+  status: UserStatusSchema.default('ACTIVE'),
+  mustChangePassword: z.boolean().default(false),
   emailVerified: z.boolean().default(false),
+  passwordChangedAt: z.coerce.date().optional(),
   lastLoginAt: z.coerce.date().optional(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),

@@ -236,8 +236,12 @@ export function sanitizeUntrustedPrompt(rawPrompt: string): {
   }
 
   // Strip ASCII control chars except basic space
-  const cleaned = rawPrompt
-    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, ' ')
+  const cleaned = Array.from(rawPrompt)
+    .map((ch) => {
+      const code = ch.charCodeAt(0);
+      return (code >= 0 && code <= 31) || code === 127 ? ' ' : ch;
+    })
+    .join('')
     .replace(/\s+/g, ' ')
     .trim();
 
