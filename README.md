@@ -23,7 +23,10 @@ ChronosAI v2 transforms the platform into an **Enterprise Multi-Tenant Universit
 - **Configurable Academic Time Structures**: Supports arbitrary operating days (Mon–Fri, Mon–Sat), custom period durations (45–90 min), flexible daily period counts (4–12 periods), and arbitrary break boundaries (recess, lunch, tea).
 - **Mathematical Zero-Clash Guarantee**: Google OR-Tools CP-SAT solver guarantees 100% clash-free schedules across educators, venues, and student cohorts with minimal satisfiability cores (MUS) explaining infeasible constraints.
 - **Autonomous Disruption Recovery**: Instant faculty leave substitution and room maintenance relocation preserving $\ge 97\%$ of unaffected sessions without human intervention.
-- **Multi-Class Administrative Wall Charts**: Publication-grade A4 landscape vector PDF wall charts with official institutional letterheads and Dean signatories, consolidated UTF-8 BOM CSV spreadsheets, and machine-readable JSON feeds.
+- **Year-Round Academic Calendar & Exam Timetables**: Configurable working week (full day, half-day slot caps, 2nd & 4th Saturday off, optional Day-Order mode), holiday & vacation range overlays, reviewable holiday packs, bulk `.csv`/`.xlsx`/`.ics` import, live UGC/AICTE teaching-day shortfall detection, compensatory make-up scheduling, and clash-free exam datesheets.
+- **Existing-Timetable Import & Audit**: Auto-detects Class/Educator/Venue grids or flat lists (`.xlsx`/`.csv`/`.tsv`), proposes Jaro-Winkler entity merges, audits across 5 categories, repairs clashes via OR-Tools with a before/after diff, and supports transactional commit + undo rollback with 90-day private storage retention.
+- **Skippable Teacher Accounts & Portal**: Optional per-teacher or full-step skip in setup, NIST SP 800-63B passphrase policy, Argon2id hashing, one-time temporary credentials sheet, in-memory bulk uploads, and a read-only `/teacher` self-service portal.
+- **Multi-Class Administrative Wall Charts**: Publication-grade A4 landscape vector PDF wall charts and dated year calendars with official institutional letterheads (and clean no-logo fallback), consolidated Excel/CSV spreadsheets, and `.ics` calendar feeds.
 
 ```
                       ┌──────────────────────────────────────────────┐
@@ -162,8 +165,14 @@ All API endpoints follow RFC 7807 Problem Details for standardized error diagnos
 | **Timetables** | `POST /api/timetables/:id/disrupt` | ADMIN/COORD | Autonomous faculty absence & venue maintenance recovery engine |
 | **Exports** | `GET /api/exports/pdf/wall-charts` | Authenticated | Streams publication-ready A4 landscape vector PDF wall charts |
 | **Exports** | `GET /api/exports/csv/master` | Authenticated | Streams consolidated UTF-8 BOM CSV multi-class spreadsheet |
+| **Calendar** | `GET/POST /api/v1/calendar/*` | Authenticated | Academic years, terms, events, bulk import, range projection & exam datesheets |
+| **Timetable Import** | `POST /api/v1/import/timetable/*` | ADMIN/COORD | Existing-timetable upload, layout detection, 5-category audit, solver repair & rollback |
+| **Teachers** | `POST /api/v1/teachers/provision` | ADMIN/HOD | Skippable teacher account provisioning, NIST SP 800-63B passwords & `/api/v1/teacher/me/*` |
+| **OpenAPI Docs** | `GET /api/docs` | Public | Interactive OpenAPI 3.0.3 API reference and machine-readable JSON (`/api/docs/openapi.json`) |
 | **Demo** | `POST /api/demo/seed` | Public | Seeds instant ephemeral demo sandbox with 2-hour TTL auto-expiry |
 | **Audit** | `GET /api/audit-logs` | ADMIN | Query compliance audit logs scoped to active tenant |
+
+See **[`docs/USER_GUIDE_NEW_FEATURES.md`](./docs/USER_GUIDE_NEW_FEATURES.md)** for step-by-step usage of the Year-Round Calendar, Existing-Timetable Import, and Skippable Teacher Accounts.
 
 ---
 
@@ -250,10 +259,11 @@ npm run ci
 ```
 
 ### Verification Matrix Summary:
-- **Server Test Suite**: 145 tests across 14 suites (`auth`, `tenancy`, `idor`, `rbac`, `rateLimit`, `csv-import`, `academic-crud`, `feasibility`, `solver-integration`, `disruption`, `demo-seed`, `export`, `audit-log`, `health`).
-- **Client Test Suite**: 95 tests across 12 suites (`workspace-rewire`, `demo-sandbox`, `onboarding-wizard`, `use-wizard-autosave`, `ui-primitives`, `accessibility`).
-- **Solver Suite**: 13 tests verifying Google OR-Tools CP-SAT invariant satisfaction, non-overlap, multi-hour blocks, and break bounds.
-- **Shared Types**: 23 schema tests validating DTO boundaries and input invariants.
+- **Server Test Suite**: 224+ tests across 24 suites (`auth`, `tenancy`, `idor`, `rbac`, `rateLimit`, `csv-import`, `academic-crud`, `feasibility`, `solver-integration`, `solver-jobs`, `disruption`, `demo-seed`, `export`, `audit-log`, `health`, `calendar-projection`, `timetable-import`, `teacher-accounts`, `migrations-0004-0005`, `ai-constraint-eval`, `verify-email`, `sistec-seed`).
+- **Client Test Suite**: 155 tests across 20 suites (`workspace-rewire`, `demo-sandbox`, `onboarding-wizard`, `use-wizard-autosave`, `ui-primitives`, `accessibility`, `calendar-working-week`, `timetable-import`, `teacher-accounts`, `routes`, `auth-forms`, etc.).
+- **Solver Suite**: 22 tests verifying Google OR-Tools CP-SAT invariant satisfaction, warm-start/incremental repair, MUS diagnostics, and async job execution.
+- **Shared Types**: 32 schema tests validating DTO boundaries, working-week rules, NIST SP 800-63B passphrases, and input invariants.
+- **End-to-End Playwright Suite**: `npx tsx scripts/e2e-playwright.mjs` (full setup with skipped teachers, teacher account creation & forced rotation, messy `.xlsx` import-audit-repair-commit, holiday & teaching-days update, PDF exports with logo, and responsive 1440..390px light/dark/DPI checks).
 
 ---
 

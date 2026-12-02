@@ -6,7 +6,7 @@
       "docsExamined": 6,
       "keysExamined": 6,
       "nReturned": 6,
-      "executionTimeMillis": 1,
+      "executionTimeMillis": 0,
       "hasInMemorySort": false
     },
     "Program.find().sort({ name: 1 })": {
@@ -15,25 +15,25 @@
       "docsExamined": 6,
       "keysExamined": 6,
       "nReturned": 6,
-      "executionTimeMillis": 0,
+      "executionTimeMillis": 1,
       "hasInMemorySort": false
     },
     "Educator.find().sort({ name: 1 })": {
       "stage": "FETCH",
       "indexUsed": "institutionId_1_name_1",
-      "docsExamined": 6,
-      "keysExamined": 6,
-      "nReturned": 6,
-      "executionTimeMillis": 0,
+      "docsExamined": 66,
+      "keysExamined": 66,
+      "nReturned": 66,
+      "executionTimeMillis": 1,
       "hasInMemorySort": false
     },
     "Cohort.find().sort({ code: 1 })": {
       "stage": "FETCH",
       "indexUsed": "institutionId_1_code_1",
-      "docsExamined": 6,
-      "keysExamined": 6,
-      "nReturned": 6,
-      "executionTimeMillis": 0,
+      "docsExamined": 42,
+      "keysExamined": 42,
+      "nReturned": 42,
+      "executionTimeMillis": 1,
       "hasInMemorySort": false
     },
     "Timetable.find().sort({ createdAt: -1 })": {
@@ -42,7 +42,7 @@
       "docsExamined": 7,
       "keysExamined": 7,
       "nReturned": 7,
-      "executionTimeMillis": 3,
+      "executionTimeMillis": 2,
       "hasInMemorySort": false
     },
     "Timetable.findOne({ status: PUBLISHED }).sort(...)": {
@@ -69,7 +69,7 @@
       "docsExamined": 6,
       "keysExamined": 6,
       "nReturned": 6,
-      "executionTimeMillis": 0,
+      "executionTimeMillis": 1,
       "hasInMemorySort": false
     },
     "AuditLog.find({ action }).sort({ timestamp: -1 })": {
@@ -78,7 +78,7 @@
       "docsExamined": 6,
       "keysExamined": 6,
       "nReturned": 6,
-      "executionTimeMillis": 0,
+      "executionTimeMillis": 1,
       "hasInMemorySort": false
     },
     "GenerationRun.find().sort({ createdAt: -1 })": {
@@ -96,7 +96,7 @@
       "docsExamined": 0,
       "keysExamined": 0,
       "nReturned": 0,
-      "executionTimeMillis": 0,
+      "executionTimeMillis": 1,
       "hasInMemorySort": false
     },
     "AcademicYear.find({ status: ACTIVE })": {
@@ -105,17 +105,17 @@
       "docsExamined": 1,
       "keysExamined": 1,
       "nReturned": 1,
-      "executionTimeMillis": 0,
+      "executionTimeMillis": 1,
       "hasInMemorySort": false
     },
-    "Term.find({ academicYearId }).sort({ startDateKey: 1 })": {
-      "stage": "SORT",
-      "indexUsed": "institutionId_1_academicYearId_1_code_1",
+    "Term.find({ academicYearId }).sort({ startDate: 1 })": {
+      "stage": "PROJECTION_SIMPLE",
+      "indexUsed": "institutionId_1_academicYearId_1_startDate_1_endDate_1",
       "docsExamined": 1,
       "keysExamined": 1,
       "nReturned": 1,
       "executionTimeMillis": 1,
-      "hasInMemorySort": true
+      "hasInMemorySort": false
     },
     "CalendarEvent.find(dateRange)": {
       "stage": "FETCH",
@@ -141,15 +141,51 @@
       "docsExamined": 1,
       "keysExamined": 1,
       "nReturned": 1,
+      "executionTimeMillis": 1,
+      "hasInMemorySort": false
+    },
+    "ImportSession.findOne({ fileSha256, status })": {
+      "stage": "LIMIT",
+      "indexUsed": "institutionId_1_fileSha256_1_status_1",
+      "docsExamined": 0,
+      "keysExamined": 0,
+      "nReturned": 0,
       "executionTimeMillis": 0,
       "hasInMemorySort": false
     },
-    "ImportSession.findOne({ sha256 })": {
+    "ImportSession.find({ retentionExpiresAt })": {
+      "stage": "FETCH",
+      "indexUsed": "retentionExpiresAt_1",
+      "docsExamined": 0,
+      "keysExamined": 0,
+      "nReturned": 0,
+      "executionTimeMillis": 0,
+      "hasInMemorySort": false
+    },
+    "ImportIssue.find({ importSessionId, severity, resolutionStatus })": {
+      "stage": "FETCH",
+      "indexUsed": "institutionId_1_importSessionId_1_severity_1_resolutionStatus_1",
+      "docsExamined": 0,
+      "keysExamined": 0,
+      "nReturned": 0,
+      "executionTimeMillis": 0,
+      "hasInMemorySort": false
+    },
+    "Educator.findOne({ email })": {
       "stage": "LIMIT",
-      "indexUsed": "institutionId_1_createdAt_-1",
-      "docsExamined": 1,
-      "keysExamined": 1,
-      "nReturned": 1,
+      "indexUsed": "institutionId_1_email_1",
+      "docsExamined": 0,
+      "keysExamined": 0,
+      "nReturned": 0,
+      "executionTimeMillis": 1,
+      "hasInMemorySort": false
+    },
+    "User.findOne({ educatorId })": {
+      "stage": "LIMIT",
+      "indexUsed": "institutionId_1_educatorId_1",
+      "docsExamined": 0,
+      "keysExamined": 0,
+      "nReturned": 0,
       "executionTimeMillis": 0,
       "hasInMemorySort": false
     },
@@ -194,11 +230,14 @@
   },
   "totalIndexes": 120,
   "fullYearBenchmark": {
+    "cohortsCount": 36,
+    "educatorsCount": 60,
+    "weeklySessionsCount": 720,
     "totalDays": 365,
     "coldQueryCount": 11,
-    "coldDurationMs": 40.33,
+    "coldDurationMs": 216.15,
     "warmCacheHit": true,
     "warmQueryCount": 11,
-    "warmDurationMs": 9.79
+    "warmDurationMs": 67.68
   }
 }

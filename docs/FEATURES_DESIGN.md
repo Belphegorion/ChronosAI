@@ -3,7 +3,7 @@
 **Project**: ChronosAI — Multi-Tenant Autonomous Collegiate Timetable & Disruption Operating System  
 **Document**: `docs/FEATURES_DESIGN.md`  
 **Date**: 2026-12-01  
-**Status**: Phase 1 Design Specification (Awaiting Review & Approval Prior to Phase 2–6 Build)  
+**Status**: Implemented & Verified (Approved Phase 1 Design + Phases 2–6 Delivery)  
 **Grounded In**: `docs/RESEARCH_CALENDAR.md` and current repository implementation (`packages/shared-types`, `apps/server`, `apps/client`, `apps/solver`)
 
 ---
@@ -442,9 +442,9 @@ Upon approval of `docs/RESEARCH_CALENDAR.md` and `docs/FEATURES_DESIGN.md`, Phas
 5. **Commit 5 (Feature 2 Frontend)**: Onboarding choice (*From scratch* vs *Import timetable*), Upload/Map/Reconcile/Audit/Resolve/Diff/Commit wizard flow verified across all viewports.
 6. **Commit 6 (Feature 3 Backend & Frontend)**: NIST SP 800-63B `TeacherPasswordSchema`, optional `Educator.email`, skippable Setup Step 5 & Settings teacher account management, one-time temporary credentials sheet, `TEACHER` RBAC + `/api/v1/teacher/me/*` read wrappers, lockout, tenant isolation tests, Playwright E2E + OpenAPI/User Guide docs + clean-machine README check.
 
-**Decision Points Awaiting Approval Before Coding**:
-1. Confirm keeping `PasswordComplexityRegex` on legacy `SignupRequestSchema` (so existing signup tests stay intact) while enforcing NIST SP 800-63B (length + common-password blocklist, no composition rules) on `TeacherPasswordSchema`—or confirm migrating `SignupRequestSchema` as well.
-2. Confirm default `halfDayTeachingWeight = 1.0` (with `0.5` selectable per institute) toward the `180/90` minimum teaching-day counter.
-3. Confirm `90-day` retention for uploaded timetable source files in non-web-root storage (and immediate memory purge for teacher password sheets).
-4. Confirm deferring PDF/image timetable OCR behind the `ImportExtractor` seam.
+**Approved Design Decisions (Applied in Phases 2–6)**:
+1. **Password Policy Scope**: Kept `PasswordComplexityRegex` on legacy admin `SignupRequestSchema` for backwards compatibility with existing signup tests, while enforcing NIST SP 800-63B (`TeacherPasswordSchema`: 10–128 chars, spaces/Unicode allowed, common-password blocklist + name/email/institution context check, no brittle composition rules) on Teacher Account provisioning, invite activation, and `POST /api/v1/auth/change-password`.
+2. **Working Week & Half-Day Policy**: Added `daySchedules` (`FULL_DAY | HALF_DAY | HOLIDAY` per weekday 1–7, with morning `maxSlotCount` on half-days and alternating weekend patterns including `SECOND_FOURTH_OFF` / 2nd & 4th Saturday off). `halfDayTeachingWeight` defaults to `1.0` with `0.5` configurable per institute toward minimum teaching-day compliance; afternoon slots on configured half-days are automatically excluded from solver capacity and feasibility supply.
+3. **Exam Timetables & Schedule Suspension**: Added `ExamTimetable` (`MID_SEM | END_SEM | PRACTICAL | INTERNAL | REMEDIAL`), clash validation (cohort, venue, invigilator), clash-free auto-arrangement, PDF/XLSX datesheet exports, and automatic `EXAM` `CalendarEvent` synchronization that suspends regular classes across the targeted scope with optional `blackoutVenues` and `blackoutEducators` toggles.
+4. **Retention & OCR Scope**: Uploaded timetable files are stored outside the web root (`IMPORT_STORAGE_DIR`) with `90-day` retention purged by `scripts/retention-cleanup.mjs`; bulk teacher credential sheets are parsed strictly in memory (`multer.memoryStorage()`) and never persisted; PDF/image OCR remains cleanly deferred behind the `ImportExtractor` interface seam.
 

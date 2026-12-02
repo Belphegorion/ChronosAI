@@ -320,3 +320,53 @@ Promotes a draft timetable to official institutional `PUBLISHED` status.
   ]
 }
 ```
+
+---
+
+## 7. Year-Round Calendar, Working Week & Exam Timetables (`/api/v1/calendar/*`)
+
+All endpoints below are mounted under `/api/v1/*` (with `/api/*` aliases) and documented interactively at **`GET /api/docs`** (`GET /api/docs/openapi.json`).
+
+### 7.1 Working Week Configuration (`PATCH /api/v1/institution`)
+Extends Institution Settings with `workingWeekConfig`:
+- `daySchedules`: Per-weekday (`1..7`) mode (`FULL_DAY | HALF_DAY | HOLIDAY`) and `maxSlotCount`.
+- `alternatingWeeks`: `{ enabled, affectedDay, pattern: 'NONE' | 'ODD_WEEKS_WORKING' | 'EVEN_WEEKS_WORKING' | 'FIRST_THIRD_WORKING' | 'SECOND_FOURTH_OFF', offWeeksOfMonth }`.
+- `dayOrderMode` (`boolean`, default `false`), `dayOrderCount`, `halfDayTeachingWeight` (`0.5 | 1`), `regulatoryPreset`.
+
+### 7.2 Academic Years & Terms
+- `GET/POST /api/v1/calendar/academic-years` (`page`, `limit`), `PATCH/DELETE /api/v1/calendar/academic-years/:id`, `POST /api/v1/calendar/academic-years/:id/activate` (single `ACTIVE` year per tenant).
+- `GET/POST /api/v1/calendar/terms`, `PATCH/DELETE /api/v1/calendar/terms/:id` (enforces non-overlapping date bounds within `AcademicYear`).
+
+### 7.3 Events, Suggestions, Bulk Import & Range Projection
+- `GET/POST /api/v1/calendar/events`, `PATCH/DELETE /api/v1/calendar/events/:id`, `POST /api/v1/calendar/events/batch`.
+- `GET /api/v1/calendar/holiday-packs` & `GET /api/v1/calendar/holidays/suggest?academicYearId=&pack=` (preview-only; never auto-saved).
+- `POST /api/v1/calendar/events/import/preview` (`.csv`, `.xlsx`, `.ics` multipart) & `POST /api/v1/calendar/events/import/commit`.
+- `GET /api/v1/calendar/range?from=YYYY-MM-DD&to=YYYY-MM-DD&cohortId=&educatorId=&includeSessions=` (cached range projection with `meta.queryCount` & `meta.durationMs`).
+- `GET /api/v1/calendar/teaching-summary?academicYearId=&termId=` (effective teaching days, lost days, course/educator hours, compensatory day candidates).
+- `GET/POST /api/v1/calendar/exceptions`, `DELETE /api/v1/calendar/exceptions/:id`.
+
+### 7.4 Exam Timetables & Calendar Exports
+- `GET/POST /api/v1/calendar/exam-timetables`, `GET/PATCH/DELETE /api/v1/calendar/exam-timetables/:id`.
+- `POST /api/v1/calendar/exam-timetables/validate`, `POST /api/v1/calendar/exam-timetables/auto-arrange`, `POST /api/v1/calendar/exam-timetables/:id/publish` (syncs `EXAM` suspension & optional venue/educator blackouts).
+- `GET /api/v1/exports/calendar/pdf`, `/calendar/xlsx`, `/calendar/ics`, `/exam-timetable/pdf`, `/exam-timetable/xlsx` (includes institutional logo with clean no-logo fallback).
+
+---
+
+## 8. Existing-Timetable Import & Audit (`/api/v1/import/timetable/*`)
+- `GET /api/v1/import/timetable/templates/:format` (`xlsx` or `csv` template download).
+- `GET /api/v1/import/timetable/sessions` & `POST /api/v1/import/timetable/sessions` (5MB limit, magic-byte check, SHA-256 duplicate detection, 90-day private storage retention).
+- `POST /api/v1/import/timetable/sessions/:id/map` (deterministic layout/column detection + optional schema-validated Gemini fallback).
+- `POST /api/v1/import/timetable/sessions/:id/reconcile` (Jaro-Winkler merge proposals + inferred `TimeConfig`).
+- `POST /api/v1/import/timetable/sessions/:id/audit` (5-category audit score + cell-pinned `ImportIssue[]`).
+- `PATCH /api/v1/import/timetable/sessions/:id/issues/:issueId` (`FIXED_INLINE`, `SUGGESTION_ACCEPTED`, `IGNORED` with `ignoredReason`).
+- `POST /api/v1/import/timetable/sessions/:id/repair` (OR-Tools minimal-perturbation repair + before/after diff).
+- `POST /api/v1/import/timetable/sessions/:id/commit` (transactional baseline commit) & `POST /api/v1/import/timetable/sessions/:id/rollback` (ledger-based undo) & `DELETE /api/v1/import/timetable/sessions/:id` (cancel).
+
+---
+
+## 9. Skippable Teacher Accounts, Self-Service & Observability
+- `GET /api/v1/teachers/accounts`, `POST /api/v1/teachers/provision`, `POST /api/v1/teachers/provision/upload` (in-memory only, Argon2id hashed, NIST SP 800-63B validated), `POST /api/v1/teachers/:educatorId/reset-password`, `PATCH /api/v1/teachers/:educatorId/status` (`ADMIN`, `COORDINATOR`, department-scoped `HOD`).
+- `POST /api/v1/auth/change-password` (clears `mustChangePassword` on first login).
+- `GET /api/v1/teacher/me/timetable?from=&to=`, `GET /api/v1/teacher/me/calendar`, `GET /api/v1/teacher/me/teaching-summary` (`TEACHER` role only; strictly scoped to `req.user.educatorId`).
+- `GET /api/v1/docs` & `GET /api/v1/docs/openapi.json` (OpenAPI 3.0.3 reference with examples).
+- `GET /api/v1/metrics` (`ADMIN` only; import duration/failures, calendar query latency/cache hits, login failures/lockouts, AI calls/fallbacks).

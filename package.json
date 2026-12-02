@@ -22,11 +22,12 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.20.0",
+    "@playwright/test": "^1.65.1",
     "concurrently": "^9.1.2",
     "eslint": "^9.20.1",
+    "globals": "^14.0.0",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.24.1",
-    "globals": "^14.0.0",
     "vitest": "^3.2.7"
   },
   "description": "[![Node.js 22](https://img.shields.io/badge/Node.js-22.0+-green.svg?logo=nodedotjs)](https://nodejs.org) [![React 19](https://img.shields.io/badge/React-19.0-blue.svg?logo=react)](https://react.dev) [![Vite 6](https://img.shields.io/badge/Vite-6.0-646CFF.svg?logo=vite)](https://vitejs.dev) [![TypeScript 5.7](https://img.shields.io/badge/TypeScript-5.7-3178C6.svg?logo=typescript)](https://www.typescriptlang.org) [![MongoDB 7](https://img.shields.io/badge/MongoDB-7.0-47A248.svg?logo=mongodb)](https://www.mongodb.com) [![Google OR-Tools](https://img.shields.io/badge/Google%20OR--Tools-CP--SAT-EA4335.svg?logo=google)](https://developers.google.com/optimization) [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind-v4-06B6D4.svg?logo=tailwindcss)](https://tailwindcss.com) [![Docker Ready](https://img.shields.io/badge/Docker-Ready-2496ED.svg?logo=docker)](https://www.docker.com)",

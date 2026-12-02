@@ -242,13 +242,39 @@ async function main() {
     });
   }
   await Models.CalendarEvent.collection.insertMany(calEvents);
+
+  // Seed realistic college scale: 36 cohorts, 60 educators, 720 weekly sessions
+  const benchCohorts = Array.from({ length: 36 }).map((_, idx) => ({
+    _id: new mongoose.Types.ObjectId(),
+    institutionId: tenantId,
+    programId: progId,
+    departmentId: deptId,
+    name: `Bench Cohort ${idx + 1}`,
+    code: `BC-${idx + 1}`,
+    academicYear: Math.floor(idx / 9) + 1,
+    semester: (Math.floor(idx / 9) * 2) + 1,
+    section: String.fromCharCode(65 + (idx % 4)),
+    headcount: 60,
+  }));
+  await Models.Cohort.collection.insertMany(benchCohorts);
+
+  const benchEducators = Array.from({ length: 60 }).map((_, idx) => ({
+    _id: new mongoose.Types.ObjectId(),
+    institutionId: tenantId,
+    departmentId: deptId,
+    employeeCode: `BFAC-${idx + 1}`,
+    name: `Prof. Bench ${idx + 1}`,
+    email: `bfac${idx + 1}@example.edu`,
+  }));
+  await Models.Educator.collection.insertMany(benchEducators);
+
   const benchTimetableId = new mongoose.Types.ObjectId();
-  const benchSessions = Array.from({ length: 160 }).map((_, idx) => ({
+  const benchSessions = Array.from({ length: 720 }).map((_, idx) => ({
     _id: new mongoose.Types.ObjectId(),
     courseOfferingId: new mongoose.Types.ObjectId(),
     courseId,
-    cohortId,
-    educatorId,
+    cohortId: benchCohorts[idx % benchCohorts.length]._id,
+    educatorId: benchEducators[idx % benchEducators.length]._id,
     venueId,
     day: (idx % 6) + 1,
     slot: idx % 5,
@@ -358,8 +384,8 @@ async function main() {
     explainResults['AcademicYear.find({ status: ACTIVE })'] = summarizeExplain(
       await Models.AcademicYear.find({ status: 'ACTIVE' }).explain('executionStats')
     );
-    explainResults['Term.find({ academicYearId }).sort({ startDateKey: 1 })'] = summarizeExplain(
-      await Models.Term.find({ academicYearId }).sort({ startDateKey: 1 }).explain('executionStats')
+    explainResults['Term.find({ academicYearId }).sort({ startDate: 1 })'] = summarizeExplain(
+      await Models.Term.find({ academicYearId }).sort({ startDate: 1 }).explain('executionStats')
     );
     explainResults['CalendarEvent.find(dateRange)'] = summarizeExplain(
       await Models.CalendarEvent.find({
@@ -380,8 +406,26 @@ async function main() {
         startDate: { $lte: new Date('2027-06-30T00:00:00Z') },
       }).explain('executionStats')
     );
-    explainResults['ImportSession.findOne({ sha256 })'] = summarizeExplain(
-      await Models.ImportSession.findOne({ sha256: 'abc123probe' }).explain('executionStats')
+    explainResults['ImportSession.findOne({ fileSha256, status })'] = summarizeExplain(
+      await Models.ImportSession.findOne({ fileSha256: 'abc123probe', status: 'MAPPED' }).explain('executionStats')
+    );
+    explainResults['ImportSession.find({ retentionExpiresAt })'] = summarizeExplain(
+      await Models.ImportSession.find({ retentionExpiresAt: { $lte: new Date() } })
+        .setOptions({ skipTenantScoping: true })
+        .explain('executionStats')
+    );
+    explainResults['ImportIssue.find({ importSessionId, severity, resolutionStatus })'] = summarizeExplain(
+      await Models.ImportIssue.find({
+        importSessionId: new mongoose.Types.ObjectId(),
+        severity: 'ERROR',
+        resolutionStatus: 'OPEN',
+      }).explain('executionStats')
+    );
+    explainResults['Educator.findOne({ email })'] = summarizeExplain(
+      await Models.Educator.findOne({ email: 'faculty@example.edu' }).explain('executionStats')
+    );
+    explainResults['User.findOne({ educatorId })'] = summarizeExplain(
+      await Models.User.findOne({ educatorId: new mongoose.Types.ObjectId() }).explain('executionStats')
     );
   });
 
@@ -420,6 +464,9 @@ async function main() {
     indexCounts,
     totalIndexes,
     fullYearBenchmark: {
+      cohortsCount: 36,
+      educatorsCount: 60,
+      weeklySessionsCount: 720,
       totalDays: fullYearBenchmarkCold.meta.totalDays,
       coldQueryCount: fullYearBenchmarkCold.meta.queryCount,
       coldDurationMs: fullYearBenchmarkCold.meta.durationMs,
