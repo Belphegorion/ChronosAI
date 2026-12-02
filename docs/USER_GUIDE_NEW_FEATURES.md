@@ -61,6 +61,6 @@
    - **Self-Setup Invite Link**: Generates a 7-day hashed invite token so the teacher sets their own passphrase without admin knowledge.
    - **Admin-Typed Passphrase**: Validated against **NIST SP 800-63B** (`10–128` characters, spaces/Unicode allowed, checked against common/breached passwords and teacher name/email—no brittle symbol composition rules).
 3. **In-Memory Bulk Upload**: Uploading a `.csv`/`.xlsx` sheet containing passwords parses strictly in memory and never writes plaintext credentials to disk, import sessions, or logs.
-4. **First-Login Rotation & Teacher Self-Service (`/teacher`)**:
+4. **First-Login Rotation & Teacher Self-Service (`/app/teacher`)**:
    - Teachers provisioned with temporary or admin-set passwords are prompted on first login to choose a permanent NIST passphrase (`mustChangePassword`).
-   - Once updated, teachers access a strictly self-scoped read-only portal (`/teacher`) showing their dated weekly timetable, academic calendar, and teaching hours summary.
+   - Once updated, teachers access a strictly self-scoped read-only portal (`/app/teacher`) showing their dated weekly timetable, academic calendar, and teaching hours summary.

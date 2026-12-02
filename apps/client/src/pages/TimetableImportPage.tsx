@@ -162,6 +162,15 @@ export const TimetableImportPage: React.FC<{ onboardingMode?: boolean }> = ({
       `Imported ${String(sess.originalFilename || 'Schedule').replace(/\.[^.]+$/, '')}`
     );
 
+    if (sess.status === 'PROCESSING') {
+      setStage('UPLOAD');
+      return;
+    }
+    if (sess.status === 'FAILED') {
+      setStage('UPLOAD');
+      setErrorMsg(sess.errorDetail || 'Background timetable processing failed.');
+      return;
+    }
     if (sess.status === 'COMMITTED') {
       setStage('COMMIT');
     } else if (sess.status === 'AUDITED') {
@@ -186,6 +195,44 @@ export const TimetableImportPage: React.FC<{ onboardingMode?: boolean }> = ({
     loadHistory();
   }, [loadHistory]);
 
+  useEffect(() => {
+    if (!activeSession?.id || activeSession.status !== 'PROCESSING') return;
+    let cancelled = false;
+    let timerId: number | undefined;
+    const sessionId = activeSession.id;
+
+    const poll = async () => {
+      try {
+        const polled = await getImportSessionApi(sessionId);
+        if (cancelled) return;
+        if (polled.session.status === 'PROCESSING') {
+          setActiveSession(polled.session);
+          timerId = window.setTimeout(poll, 250);
+        } else if (polled.session.status === 'FAILED') {
+          hydrateFromSession(polled.session, polled.issues || []);
+          setNoticeMsg(null);
+          await loadHistory();
+        } else {
+          hydrateFromSession(polled.session, polled.issues || []);
+          await loadHistory();
+          setNoticeMsg(
+            `Parsed ${polled.session.parsedPreviewStats?.totalSlots || 0} sessions using ${polled.session.detectedLayout} detection.`
+          );
+        }
+      } catch (err: any) {
+        if (cancelled) return;
+        setErrorMsg(err?.problem?.detail || err?.message || 'Failed to poll background import progress.');
+        setActiveSession((prev: any) => (prev ? { ...prev, status: 'FAILED' } : null));
+      }
+    };
+
+    timerId = window.setTimeout(poll, 250);
+    return () => {
+      cancelled = true;
+      if (timerId !== undefined) window.clearTimeout(timerId);
+    };
+  }, [activeSession?.id, activeSession?.status, hydrateFromSession, loadHistory]);
+
   const handleUploadSubmit = async (
     fileToUpload: File,
     mode?: 'NEW_VERSION' | 'RESUME'
@@ -206,9 +253,15 @@ export const TimetableImportPage: React.FC<{ onboardingMode?: boolean }> = ({
       setCommitResult(null);
       hydrateFromSession(res.session, res.issues || []);
       await loadHistory();
-      setNoticeMsg(
-        `Parsed ${res.session.parsedPreviewStats?.totalSlots || 0} sessions using ${res.session.detectedLayout} detection.`
-      );
+      if (res.session?.status === 'PROCESSING' || res.asyncProcessing) {
+        setNoticeMsg(
+          `Queued "${res.session.originalFilename}" for background analysis (${res.session.progress ?? 15}%).`
+        );
+      } else {
+        setNoticeMsg(
+          `Parsed ${res.session.parsedPreviewStats?.totalSlots || 0} sessions using ${res.session.detectedLayout} detection.`
+        );
+      }
     } catch (err: any) {
       setErrorMsg(err?.problem?.detail || err?.message || 'Unable to parse uploaded file.');
     } finally {
@@ -538,7 +591,11 @@ export const TimetableImportPage: React.FC<{ onboardingMode?: boolean }> = ({
               { id: 'COMMIT', num: 5, label: '5. Commit / Undo' },
             ] as const
           ).map((s) => {
-            const disabled = !activeSession && s.id !== 'UPLOAD';
+            const disabled =
+              (!activeSession ||
+                activeSession.status === 'PROCESSING' ||
+                activeSession.status === 'FAILED') &&
+              s.id !== 'UPLOAD';
             const isActive = stage === s.id;
             return (
               <button
@@ -672,19 +729,56 @@ export const TimetableImportPage: React.FC<{ onboardingMode?: boolean }> = ({
                 </div>
               )}
 
+              {activeSession?.status === 'PROCESSING' && (
+                <div className="rounded-xl border border-primary/30 bg-elevated/60 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-primary truncate">
+                      Processing in background — {activeSession.originalFilename}
+                    </span>
+                    <span className="font-mono font-bold text-primary shrink-0">
+                      {Math.min(100, Math.max(0, Number(activeSession.progress ?? 0)))}%
+                    </span>
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-label="Timetable background import progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.min(100, Math.max(0, Number(activeSession.progress ?? 0)))}
+                    className="h-2.5 w-full overflow-hidden rounded-full bg-surface border border-hairline"
+                  >
+                    <div
+                      className="h-full bg-primary transition-[width] duration-300 ease-out"
+                      style={{
+                        width: `${Math.min(100, Math.max(0, Number(activeSession.progress ?? 0)))}%`,
+                      }}
+                    />
+                  </div>
+                  <p className="text-[11px] text-muted">
+                    Extracting worksheets, detecting layout, and reconciling faculty &amp; venue names...
+                  </p>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                 <span className="text-[11px] font-mono text-muted">
                   Legacy binary .xls / encrypted files rejected safely
                 </span>
                 <Button
                   type="button"
-                  disabled={!selectedFile || isBusy}
-                  loading={isBusy}
+                  disabled={!selectedFile || isBusy || activeSession?.status === 'PROCESSING'}
+                  loading={isBusy || activeSession?.status === 'PROCESSING'}
                   onClick={() => selectedFile && handleUploadSubmit(selectedFile)}
                   className="min-h-[44px] px-5 text-xs font-bold"
                 >
                   <Sparkles className="w-4 h-4" aria-hidden="true" />
-                  <span>{isBusy ? 'Analyzing Workbook...' : 'Upload & Analyze'}</span>
+                  <span>
+                    {activeSession?.status === 'PROCESSING'
+                      ? `Processing (${activeSession.progress ?? 0}%)...`
+                      : isBusy
+                        ? 'Analyzing Workbook...'
+                        : 'Upload & Analyze'}
+                  </span>
                 </Button>
               </div>
             </section>
@@ -715,7 +809,7 @@ export const TimetableImportPage: React.FC<{ onboardingMode?: boolean }> = ({
                           </p>
                         </div>
                         <span className="px-2 py-0.5 rounded-md border border-hairline bg-surface font-mono text-[10px] font-bold shrink-0">
-                          {s.status}
+                          {s.status === 'PROCESSING' ? `PROCESSING (${s.progress ?? 0}%)` : s.status}
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -748,7 +842,11 @@ export const TimetableImportPage: React.FC<{ onboardingMode?: boolean }> = ({
                             variant="ghost"
                             size="sm"
                             onClick={async () => {
-                              await cancelImportSessionApi(s.id || s._id);
+                              const targetId = s.id || s._id;
+                              await cancelImportSessionApi(targetId);
+                              if ((activeSession?.id || activeSession?._id) === targetId) {
+                                setActiveSession(null);
+                              }
                               await loadHistory();
                             }}
                             className="min-h-[44px] sm:min-h-[32px] text-[11px] text-muted hover:text-rose-600"

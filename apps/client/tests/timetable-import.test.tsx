@@ -244,4 +244,139 @@ describe('Feature 2 Client UI: Onboarding Import Choice, Audit, Repair Diff, Com
     const results = await axe(container);
     expect(results.violations).toHaveLength(0);
   });
+
+  it('displays progress bar and polls getImportSessionApi until 202 PROCESSING import finishes MAPPED', async () => {
+    const completedSession = {
+      id: 'imp_async_1',
+      originalFilename: 'massive-campus.xlsx',
+      status: 'MAPPED',
+      progress: 100,
+      detectedLayout: 'CLASS_GRID',
+      mappingConfig: { layout: 'CLASS_GRID', orientation: 'DAYS_AS_ROWS', headerRowIndex: 0 },
+      parsedPreviewStats: { totalSlots: 120, distinctCohorts: 6, distinctEducators: 15, distinctRooms: 8 },
+      sheetPreviews: [],
+      proposedTimeConfig: { days: [1, 2, 3, 4, 5], dayStart: '09:00', slotMinutes: 60, slotsPerDay: 6 },
+      entityReconciliation: { mergeProposals: [], stats: { unconfirmedMergeGroups: 0 } },
+      mappedSlots: [],
+    };
+
+    (api.createImportSessionApi as any).mockResolvedValue({
+      duplicateDetected: false,
+      asyncProcessing: true,
+      session: {
+        id: 'imp_async_1',
+        originalFilename: 'massive-campus.xlsx',
+        status: 'PROCESSING',
+        progress: 15,
+      },
+      issues: [],
+    });
+
+    (api.getImportSessionApi as any)
+      .mockResolvedValueOnce({
+        session: {
+          id: 'imp_async_1',
+          originalFilename: 'massive-campus.xlsx',
+          status: 'PROCESSING',
+          progress: 65,
+        },
+        issues: [],
+      })
+      .mockResolvedValueOnce({
+        session: completedSession,
+        issues: [],
+      });
+
+    render(
+      <AuthContext.Provider value={adminAuth}>
+        <MemoryRouter initialEntries={['/app/import']}>
+          <TimetableImportPage />
+        </MemoryRouter>
+      </AuthContext.Provider>
+    );
+
+    const fileInput = screen.getByLabelText(/choose an \.xlsx, \.csv, or \.tsv/i) as HTMLInputElement;
+    const largeFile = new File(['dummy'], 'massive-campus.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    fireEvent.change(fileInput, { target: { files: [largeFile] } });
+    fireEvent.click(screen.getByRole('button', { name: /upload & analyze/i }));
+
+    await waitFor(() => {
+      const bar = screen.getByRole('progressbar', { name: /timetable background import progress/i });
+      expect(bar).toHaveAttribute('aria-valuenow', '15');
+    });
+
+    await waitFor(
+      () => {
+        expect(screen.getByText(/sheet mapping & extraction preview — massive-campus\.xlsx/i)).toBeInTheDocument();
+      },
+      { timeout: 2500 }
+    );
+
+    expect(api.getImportSessionApi).toHaveBeenCalledTimes(2);
+    expect(api.getImportSessionApi).toHaveBeenCalledWith('imp_async_1');
+  });
+
+  it('surfaces errorDetail cleanly when polled background PROCESSING import transitions to FAILED', async () => {
+    (api.fetchImportSessionsApi as any).mockResolvedValue({
+      sessions: [
+        {
+          id: 'imp_async_fail',
+          originalFilename: 'broken-huge.xlsx',
+          status: 'PROCESSING',
+          progress: 15,
+          detectedLayout: 'UNKNOWN',
+          parsedPreviewStats: { totalSlots: 0 },
+        },
+      ],
+    });
+
+    (api.getImportSessionApi as any)
+      .mockResolvedValueOnce({
+        session: {
+          id: 'imp_async_fail',
+          originalFilename: 'broken-huge.xlsx',
+          status: 'PROCESSING',
+          progress: 35,
+        },
+        issues: [],
+      })
+      .mockResolvedValueOnce({
+        session: {
+          id: 'imp_async_fail',
+          originalFilename: 'broken-huge.xlsx',
+          status: 'FAILED',
+          progress: 100,
+          errorDetail: 'Workbook archive corrupted during background unzip.',
+        },
+        issues: [],
+      });
+
+    render(
+      <AuthContext.Provider value={adminAuth}>
+        <MemoryRouter initialEntries={['/app/import']}>
+          <TimetableImportPage />
+        </MemoryRouter>
+      </AuthContext.Provider>
+    );
+
+    const resumeBtn = await screen.findByRole('button', { name: /resume/i });
+    fireEvent.click(resumeBtn);
+
+    await waitFor(() => {
+      expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '35');
+    });
+
+    await waitFor(
+      () => {
+        expect(screen.getByRole('alert')).toHaveTextContent(
+          'Workbook archive corrupted during background unzip.'
+        );
+      },
+      { timeout: 2500 }
+    );
+
+    expect(screen.queryByText(/sheet mapping & extraction preview/i)).not.toBeInTheDocument();
+  });
 });

@@ -21,6 +21,7 @@ import {
   deleteUploadedImportFile,
   extractWorkbook,
   inferAndMapWorkbook,
+  inspectUploadFormat,
   reconcileImportEntities,
   repairImportedTimetableWithSolver,
   rollbackImportSession,
@@ -246,6 +247,142 @@ export function createTimetableImportController(config: EnvConfig) {
     });
   }
 
+  async function processImportSessionAsync(params: {
+    sessionId: string;
+    institutionId: string;
+    userId: string;
+    fileBuffer: Buffer;
+    originalFilename: string;
+    mimeType: string;
+    useAiAssist: boolean;
+    startedAt: number;
+    ipAddress?: string;
+    userAgent?: string;
+  }): Promise<void> {
+    const {
+      sessionId,
+      institutionId,
+      userId,
+      fileBuffer,
+      originalFilename,
+      mimeType,
+      useAiAssist,
+      startedAt,
+      ipAddress,
+      userAgent,
+    } = params;
+
+    try {
+      await TenantContext.run(institutionId, async () => {
+        const checkActive = async () => {
+          const s = await ImportSession.findById(sessionId);
+          if (!s || s.status === 'CANCELLED') return null;
+          return s;
+        };
+
+        const sess1 = await checkActive();
+        if (!sess1) return;
+
+        const workbook = await extractWorkbook(fileBuffer, originalFilename, mimeType);
+        const sessAfterExtract = await checkActive();
+        if (!sessAfterExtract) return;
+
+        sessAfterExtract.sheetMetadata = workbook.sheets.map((s) => ({
+          name: s.name,
+          rowCount: s.rowCount,
+          colCount: s.colCount,
+          mergedCount: s.merges.length,
+        }));
+        sessAfterExtract.parsedWorkbook = workbook;
+        sessAfterExtract.progress = 35;
+        await sessAfterExtract.save();
+
+        const mappingResult = await inferAndMapWorkbook(workbook, {
+          geminiApiKey: config.GEMINI_API_KEY,
+          useAiAssist,
+        });
+        const sessAfterMap = await checkActive();
+        if (!sessAfterMap) return;
+
+        sessAfterMap.detectedLayout = mappingResult.detectedLayout;
+        sessAfterMap.mappingConfig = mappingResult.mapping;
+        sessAfterMap.aiAssisted = mappingResult.aiAssisted;
+        sessAfterMap.progress = 65;
+        await sessAfterMap.save();
+
+        const { reconciliation, updatedSlots } = await reconcileImportEntities(
+          institutionId,
+          mappingResult.mappedSlots,
+          mappingResult.proposedTimeConfig
+        );
+        const sessAfterReconcile = await checkActive();
+        if (!sessAfterReconcile) return;
+
+        sessAfterReconcile.proposedTimeConfig = reconciliation.proposedTimeConfig;
+        sessAfterReconcile.entityReconciliation = reconciliation;
+        sessAfterReconcile.mappedSlots = updatedSlots;
+        sessAfterReconcile.parsedPreviewStats = {
+          totalSlots: reconciliation.stats.totalSlots,
+          distinctCohorts: reconciliation.stats.distinctCohorts,
+          distinctEducators: reconciliation.stats.distinctEducators,
+          distinctRooms: reconciliation.stats.distinctVenues,
+        };
+        sessAfterReconcile.progress = 85;
+        await sessAfterReconcile.save();
+
+        sessAfterReconcile.status = updatedSlots.length > 0 ? 'MAPPED' : 'UPLOADED';
+        sessAfterReconcile.progress = 100;
+        await sessAfterReconcile.save();
+
+        await recordAuditLog({
+          institutionId,
+          userId,
+          action: 'IMPORT_STARTED',
+          resourceType: 'ImportSession',
+          resourceId: sessionId,
+          diff: {
+            phase: 'CREATED',
+            asyncProcessing: true,
+            originalFilename,
+            format: workbook.format,
+            detectedLayout: mappingResult.detectedLayout,
+            totalSlots: updatedSlots.length,
+          },
+          ipAddress,
+          userAgent,
+        });
+
+        recordImportMetric(performance.now() - startedAt, true);
+      });
+    } catch (err: any) {
+      recordImportMetric(performance.now() - startedAt, false);
+      await TenantContext.run(institutionId, async () => {
+        const failedSess = await ImportSession.findById(sessionId);
+        if (failedSess && failedSess.status !== 'CANCELLED') {
+          failedSess.status = 'FAILED';
+          failedSess.errorDetail = err?.message || 'Background import processing failed.';
+          failedSess.progress = 100;
+          await failedSess.save();
+        }
+        await recordAuditLog({
+          institutionId,
+          userId,
+          action: 'IMPORT_STARTED',
+          resourceType: 'ImportSession',
+          resourceId: sessionId,
+          diff: {
+            phase: 'FAILED',
+            asyncProcessing: true,
+            originalFilename,
+            errorDetail: err?.message || 'Background import processing failed.',
+          },
+          ipAddress,
+          userAgent,
+        }).catch(() => undefined);
+      }).catch(() => undefined);
+    }
+  }
+
   async function createImportSession(req: Request, res: Response): Promise<void> {
     const startedAt = performance.now();
     const user = req.user!;
@@ -263,11 +400,14 @@ export function createTimetableImportController(config: EnvConfig) {
     const modeRaw = String(req.query.mode || req.body?.mode || '').toUpperCase();
     const replaceSessionId = String(req.query.replaceSessionId || req.body?.replaceSessionId || '').trim();
     const useAiAssist = req.body?.useAiAssist !== 'false' && req.body?.useAiAssist !== false;
+    const asyncFlag =
+      String(req.query.async || req.body?.async || '').toLowerCase() === 'true' ||
+      req.body?.async === true;
+    const shouldRunAsync = req.file.size >= 150 * 1024 || asyncFlag;
     const sha256 = computeBufferSha256(req.file.buffer);
 
-    let workbook: ParsedWorkbook;
     try {
-      workbook = await extractWorkbook(req.file.buffer, req.file.originalname, req.file.mimetype);
+      inspectUploadFormat(req.file.buffer, req.file.originalname);
     } catch (err: any) {
       recordImportMetric(performance.now() - startedAt, false);
       if (err instanceof UploadFormatError || err?.status === 422) {
@@ -275,6 +415,20 @@ export function createTimetableImportController(config: EnvConfig) {
         return;
       }
       throw err;
+    }
+
+    let workbook: ParsedWorkbook | null = null;
+    if (!shouldRunAsync) {
+      try {
+        workbook = await extractWorkbook(req.file.buffer, req.file.originalname, req.file.mimetype);
+      } catch (err: any) {
+        recordImportMetric(performance.now() - startedAt, false);
+        if (err instanceof UploadFormatError || err?.status === 422) {
+          problem(res, 422, 'Unsupported or Unreadable Timetable File', err.message);
+          return;
+        }
+        throw err;
+      }
     }
 
     const result = await TenantContext.run(user.institutionId, async () => {
@@ -300,9 +454,12 @@ export function createTimetableImportController(config: EnvConfig) {
             .sort({ severity: 1, category: 1, createdAt: 1 })
             .lean();
           return {
-            duplicateDetected: true,
-            session: serializeSession(existing),
-            issues: existingIssues.map((i) => ({ ...i, id: i._id.toString() })),
+            statusCode: 200 as const,
+            body: {
+              duplicateDetected: true,
+              session: serializeSession(existing),
+              issues: existingIssues.map((i) => ({ ...i, id: i._id.toString() })),
+            },
           };
         }
       }
@@ -319,7 +476,58 @@ export function createTimetableImportController(config: EnvConfig) {
       const retentionDays = Math.max(1, config.IMPORT_RETENTION_DAYS || 90);
       const retentionExpiresAt = new Date(Date.now() + retentionDays * 86_400_000);
 
-      const mappingResult = await inferAndMapWorkbook(workbook, {
+      if (shouldRunAsync) {
+        const session = await ImportSession.create({
+          _id: sessionObjectId,
+          institutionId: new Types.ObjectId(user.institutionId),
+          uploadedBy: new Types.ObjectId(user.userId),
+          originalFilename: req.file!.originalname,
+          mimeType: req.file!.mimetype || 'application/octet-stream',
+          fileSizeBytes: req.file!.size,
+          fileSha256: sha256,
+          storagePath,
+          retentionExpiresAt,
+          status: 'PROCESSING',
+          progress: 15,
+          detectedLayout: 'UNKNOWN',
+          sheetMetadata: [],
+          aiAssisted: false,
+        });
+
+        const fileBuffer = Buffer.from(req.file!.buffer);
+        const originalFilename = req.file!.originalname;
+        const mimeType = req.file!.mimetype || 'application/octet-stream';
+        const ipAddress = req.ip;
+        const userAgent = req.get('user-agent');
+
+        setImmediate(() => {
+          void processImportSessionAsync({
+            sessionId: session._id.toString(),
+            institutionId: user.institutionId,
+            userId: user.userId,
+            fileBuffer,
+            originalFilename,
+            mimeType,
+            useAiAssist,
+            startedAt,
+            ipAddress,
+            userAgent,
+          });
+        });
+
+        return {
+          statusCode: 202 as const,
+          body: {
+            duplicateDetected: false,
+            asyncProcessing: true,
+            session: serializeSession(session),
+            issues: [],
+          },
+        };
+      }
+
+      const parsedWb = workbook!;
+      const mappingResult = await inferAndMapWorkbook(parsedWb, {
         geminiApiKey: config.GEMINI_API_KEY,
         useAiAssist,
       });
@@ -343,13 +551,13 @@ export function createTimetableImportController(config: EnvConfig) {
         status: updatedSlots.length > 0 ? 'MAPPED' : 'UPLOADED',
         progress: updatedSlots.length > 0 ? 40 : 20,
         detectedLayout: mappingResult.detectedLayout,
-        sheetMetadata: workbook.sheets.map((s) => ({
+        sheetMetadata: parsedWb.sheets.map((s) => ({
           name: s.name,
           rowCount: s.rowCount,
           colCount: s.colCount,
           mergedCount: s.merges.length,
         })),
-        parsedWorkbook: workbook,
+        parsedWorkbook: parsedWb,
         mappingConfig: mappingResult.mapping,
         aiAssisted: mappingResult.aiAssisted,
         proposedTimeConfig: reconciliation.proposedTimeConfig,
@@ -372,7 +580,7 @@ export function createTimetableImportController(config: EnvConfig) {
         diff: {
           phase: 'CREATED',
           originalFilename: req.file!.originalname,
-          format: workbook.format,
+          format: parsedWb.format,
           detectedLayout: mappingResult.detectedLayout,
           totalSlots: updatedSlots.length,
         },
@@ -380,14 +588,19 @@ export function createTimetableImportController(config: EnvConfig) {
         userAgent: req.get('user-agent'),
       });
 
+      recordImportMetric(performance.now() - startedAt, true);
+
       return {
-        duplicateDetected: false,
-        session: serializeSession(session),
-        issues: [],
+        statusCode: 201 as const,
+        body: {
+          duplicateDetected: false,
+          session: serializeSession(session),
+          issues: [],
+        },
       };
     });
 
-    res.status(result.duplicateDetected ? 200 : 201).json(result);
+    res.status(result.statusCode).json(result.body);
   }
 
   async function getImportSession(req: Request, res: Response): Promise<void> {
@@ -485,7 +698,12 @@ export function createTimetableImportController(config: EnvConfig) {
       if (!session.parsedWorkbook) {
         return { expired: true as const };
       }
-      if (session.status === 'COMMITTED' || session.status === 'CANCELLED') {
+      if (
+        session.status === 'COMMITTED' ||
+        session.status === 'CANCELLED' ||
+        session.status === 'PROCESSING' ||
+        session.status === 'FAILED'
+      ) {
         return { conflict: session.status };
       }
 
@@ -555,7 +773,12 @@ export function createTimetableImportController(config: EnvConfig) {
     const result = await TenantContext.run(user.institutionId, async () => {
       const session = await ImportSession.findById(id);
       if (!session) return { notFound: true as const };
-      if (session.status === 'COMMITTED' || session.status === 'CANCELLED') {
+      if (
+        session.status === 'COMMITTED' ||
+        session.status === 'CANCELLED' ||
+        session.status === 'PROCESSING' ||
+        session.status === 'FAILED'
+      ) {
         return { conflict: session.status };
       }
 
@@ -616,7 +839,12 @@ export function createTimetableImportController(config: EnvConfig) {
     const result = await TenantContext.run(user.institutionId, async () => {
       const session = await ImportSession.findById(id);
       if (!session) return { notFound: true as const };
-      if (session.status === 'COMMITTED' || session.status === 'CANCELLED') {
+      if (
+        session.status === 'COMMITTED' ||
+        session.status === 'CANCELLED' ||
+        session.status === 'PROCESSING' ||
+        session.status === 'FAILED'
+      ) {
         return { conflict: session.status };
       }
 
@@ -677,7 +905,12 @@ export function createTimetableImportController(config: EnvConfig) {
     const outcome = await TenantContext.run(user.institutionId, async () => {
       const session = await ImportSession.findById(id);
       if (!session) return { status: 404 as const, message: `Import session '${id}' not found.` };
-      if (session.status === 'COMMITTED' || session.status === 'CANCELLED') {
+      if (
+        session.status === 'COMMITTED' ||
+        session.status === 'CANCELLED' ||
+        session.status === 'PROCESSING' ||
+        session.status === 'FAILED'
+      ) {
         return { status: 409 as const, message: `Session is '${session.status}' and locked.` };
       }
 
@@ -836,7 +1069,12 @@ export function createTimetableImportController(config: EnvConfig) {
     const result = await TenantContext.run(user.institutionId, async () => {
       const session = await ImportSession.findById(id);
       if (!session) return { status: 404 as const, message: `Import session '${id}' not found.` };
-      if (session.status === 'COMMITTED' || session.status === 'CANCELLED') {
+      if (
+        session.status === 'COMMITTED' ||
+        session.status === 'CANCELLED' ||
+        session.status === 'PROCESSING' ||
+        session.status === 'FAILED'
+      ) {
         return { status: 409 as const, message: `Session is '${session.status}' and cannot be repaired.` };
       }
 

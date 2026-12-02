@@ -1137,7 +1137,7 @@ export async function fetchImportSessionsApi() {
 
 export async function createImportSessionApi(
   file: File,
-  options: { mode?: 'NEW_VERSION' | 'RESUME'; replaceSessionId?: string; useAiAssist?: boolean } = {}
+  options: { mode?: 'NEW_VERSION' | 'RESUME'; replaceSessionId?: string; useAiAssist?: boolean; async?: boolean } = {}
 ) {
   const fd = new FormData();
   fd.append('file', file);
@@ -1147,8 +1147,9 @@ export async function createImportSessionApi(
   const qs = new URLSearchParams();
   if (options.mode) qs.set('mode', options.mode);
   if (options.replaceSessionId) qs.set('replaceSessionId', options.replaceSessionId);
+  if (options.async) qs.set('async', 'true');
   const q = qs.toString() ? `?${qs.toString()}` : '';
-  return request<{ duplicateDetected: boolean; session: any; issues: any[] }>(
+  return request<{ duplicateDetected: boolean; asyncProcessing?: boolean; session: any; issues: any[] }>(
     `/api/v1/import/timetable/sessions${q}`,
     { method: 'POST', body: fd }
   );

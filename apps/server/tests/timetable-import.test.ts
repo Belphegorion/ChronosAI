@@ -639,4 +639,100 @@ describe('Feature 2: Existing-Timetable Import, Audit, Solver Repair, Commit/Rol
     expect(draftCommit.body.timetable.status).toBe('DRAFT');
     expect(draftCommit.body.timetable.origin).toBe('IMPORT');
   });
+
+  it('returns 202 PROCESSING for >=150KB or async=true uploads and transitions to MAPPED at 100% (plus FAILED on corrupt async zip)', async () => {
+    // 1. Explicit ?async=true with valid CSV
+    const asyncCsv = [
+      'Cohort,Day,Period,Duration,Course,Educator,Venue,SessionType',
+      'CSE-4A,Monday,09:00-10:00,1,CS401 Algorithms,Dr. Async,LH-201,LECTURE',
+      'CSE-4A,Tuesday,10:00-11:00,1,CS402 Systems,Prof. Queue,LH-202,LECTURE',
+    ].join('\n');
+
+    const asyncRes = await request(app)
+      .post('/api/v1/import/timetable/sessions?async=true')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .attach('file', Buffer.from(asyncCsv, 'utf-8'), 'async-small.csv');
+
+    expect(asyncRes.status).toBe(202);
+    expect(asyncRes.body.duplicateDetected).toBe(false);
+    expect(asyncRes.body.asyncProcessing).toBe(true);
+    expect(asyncRes.body.session.status).toBe('PROCESSING');
+    expect(asyncRes.body.session.progress).toBe(15);
+
+    const asyncId = asyncRes.body.session.id;
+    let polledBody: any = null;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      await new Promise((r) => setTimeout(r, 50));
+      const poll = await request(app)
+        .get(`/api/v1/import/timetable/sessions/${asyncId}`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(poll.status).toBe(200);
+      polledBody = poll.body;
+      if (polledBody.session.status !== 'PROCESSING') break;
+    }
+
+    expect(polledBody.session.status).toBe('MAPPED');
+    expect(polledBody.session.progress).toBe(100);
+    expect(polledBody.session.parsedPreviewStats.totalSlots).toBe(2);
+    expect(polledBody.session.mappedSlots).toHaveLength(2);
+
+    // 2. Large file >= 150KB triggers 202 PROCESSING automatically without ?async=true
+    const header = 'Cohort,Day,Period,Duration,Course,Educator,Venue,SessionType\n';
+    const rowLine = 'CSE-5A,Wednesday,09:00-10:00,1,CS501 Scale,Dr. Big,LH-301,LECTURE\n';
+    const repeatCount = Math.ceil((160 * 1024) / rowLine.length);
+    const largeCsv = header + rowLine.repeat(repeatCount);
+    expect(Buffer.byteLength(largeCsv, 'utf-8')).toBeGreaterThanOrEqual(150 * 1024);
+
+    const largeRes = await request(app)
+      .post('/api/v1/import/timetable/sessions')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .attach('file', Buffer.from(largeCsv, 'utf-8'), 'large-160kb.csv');
+
+    expect(largeRes.status).toBe(202);
+    expect(largeRes.body.asyncProcessing).toBe(true);
+    expect(largeRes.body.session.status).toBe('PROCESSING');
+    expect(largeRes.body.session.progress).toBe(15);
+
+    let largePolled: any = null;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      await new Promise((r) => setTimeout(r, 50));
+      const poll = await request(app)
+        .get(`/api/v1/import/timetable/sessions/${largeRes.body.session.id}`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(poll.status).toBe(200);
+      largePolled = poll.body;
+      if (largePolled.session.status !== 'PROCESSING') break;
+    }
+
+    expect(largePolled.session.status).toBe('MAPPED');
+    expect(largePolled.session.progress).toBe(100);
+    expect(largePolled.session.parsedPreviewStats.totalSlots).toBe(repeatCount);
+
+    // 3. Corrupted XLSX (passes PK magic-byte check, fails ExcelJS unzip in background) -> transitions to FAILED with errorDetail
+    const corruptZip = Buffer.concat([
+      Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+      Buffer.from('not-a-valid-ooxml-archive-payload'),
+    ]);
+    const failRes = await request(app)
+      .post('/api/v1/import/timetable/sessions?async=true')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .attach('file', corruptZip, 'corrupt-async.xlsx');
+
+    expect(failRes.status).toBe(202);
+    expect(failRes.body.session.status).toBe('PROCESSING');
+
+    let failPolled: any = null;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      await new Promise((r) => setTimeout(r, 50));
+      const poll = await request(app)
+        .get(`/api/v1/import/timetable/sessions/${failRes.body.session.id}`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(poll.status).toBe(200);
+      failPolled = poll.body;
+      if (failPolled.session.status !== 'PROCESSING') break;
+    }
+
+    expect(failPolled.session.status).toBe('FAILED');
+    expect(failPolled.session.errorDetail).toBeTruthy();
+  });
 });

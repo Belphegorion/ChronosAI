@@ -25,7 +25,7 @@ ChronosAI v2 transforms the platform into an **Enterprise Multi-Tenant Universit
 - **Autonomous Disruption Recovery**: Instant faculty leave substitution and room maintenance relocation preserving $\ge 97\%$ of unaffected sessions without human intervention.
 - **Year-Round Academic Calendar & Exam Timetables**: Configurable working week (full day, half-day slot caps, 2nd & 4th Saturday off, optional Day-Order mode), holiday & vacation range overlays, reviewable holiday packs, bulk `.csv`/`.xlsx`/`.ics` import, live UGC/AICTE teaching-day shortfall detection, compensatory make-up scheduling, and clash-free exam datesheets.
 - **Existing-Timetable Import & Audit**: Auto-detects Class/Educator/Venue grids or flat lists (`.xlsx`/`.csv`/`.tsv`), proposes Jaro-Winkler entity merges, audits across 5 categories, repairs clashes via OR-Tools with a before/after diff, and supports transactional commit + undo rollback with 90-day private storage retention.
-- **Skippable Teacher Accounts & Portal**: Optional per-teacher or full-step skip in setup, NIST SP 800-63B passphrase policy, Argon2id hashing, one-time temporary credentials sheet, in-memory bulk uploads, and a read-only `/teacher` self-service portal.
+- **Skippable Teacher Accounts & Portal**: Optional per-teacher or full-step skip in setup, NIST SP 800-63B passphrase policy, Argon2id hashing, one-time temporary credentials sheet, in-memory bulk uploads, and a read-only `/app/teacher` self-service portal.
 - **Multi-Class Administrative Wall Charts**: Publication-grade A4 landscape vector PDF wall charts and dated year calendars with official institutional letterheads (and clean no-logo fallback), consolidated Excel/CSV spreadsheets, and `.ics` calendar feeds.
 
 ```
@@ -75,6 +75,9 @@ cd "minor project"
 
 # Install monorepo dependencies across root, packages, and apps
 npm install
+
+# Build shared workspace contracts (required before running server dev/migration/seed scripts on a fresh clone)
+npm run build --workspace=@chronosai/shared-types
 ```
 
 ### 2.3 Environment Setup
@@ -82,14 +85,31 @@ Copy the sample environment file and configure cryptographic secrets:
 ```bash
 cp .env.example .env
 ```
+Key variables in `.env`:
+- **Required**: `MONGODB_URI`, `REDIS_URL`, `JWT_ACCESS_SECRET` (>=32 chars), `JWT_REFRESH_SECRET` (>=32 chars), `CLIENT_URL`, `SOLVER_URL`
+- **Optional**: `GEMINI_API_KEY` (NLP rule / AI layout assist), `IMPORT_STORAGE_DIR` (private upload path outside web root, defaults to `private_uploads/imports`), `IMPORT_RETENTION_DAYS` (default `90`), `ENABLE_DNS_MX_CHECK` (`false` for offline/airgapped networks)
 *(In production, ensure `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` are generated with `openssl rand -hex 32`)*.
 
-### 2.4 Start Supporting Services (MongoDB & Redis)
+### 2.4 Start Supporting Services (MongoDB, Redis & Solver)
 ```bash
+# Starts MongoDB 7, Redis 7.4, and containerized OR-Tools solver (:8000):
 docker compose up -d
+
+# Or start only MongoDB & Redis if running the Python solver locally (see 2.5):
+# docker compose up -d mongo redis
 ```
 
-### 2.5 Start Python Solver Microservice
+### 2.5 Database Migrations & Optional Sample Seed
+```bash
+# Apply versioned MongoDB indexes & schema migrations
+npm run migrate:up --workspace=@chronosai/server
+npm run migrate:status --workspace=@chronosai/server
+
+# Optional: seed development campus data
+npm run seed:dev --workspace=@chronosai/server
+```
+
+### 2.6 Start Python Solver Microservice (if not using Docker solver)
 ```bash
 cd apps/solver
 python -m venv venv
@@ -103,7 +123,7 @@ pip install -r requirements.txt
 uvicorn main:app --port 8000 --reload
 ```
 
-### 2.6 Run Full-Stack Development
+### 2.7 Run Full-Stack Development
 From the monorepo root:
 ```bash
 # Starts Express API Gateway (:5000) and Vite React Client (:5173) concurrently
@@ -210,7 +230,7 @@ minor project/
 │   │   └── Dockerfile               # Multi-stage client Dockerfile
 │   ├── server/                      # Node.js 22 + Express 5 API Gateway
 │   │   ├── src/                     # Controllers, Models, Routes, Tenancy, Utils
-│   │   ├── tests/                   # 14 test suites (138 automated unit & integration tests)
+│   │   ├── tests/                   # 24 unit & integration test suites
 │   │   └── Dockerfile               # Multi-stage production server Dockerfile
 │   └── solver/                      # Python 3.12 + FastAPI + Google OR-Tools CP-SAT
 │       ├── engine/                  # Model builder, HOD encoders, MUS extractor
@@ -259,8 +279,8 @@ npm run ci
 ```
 
 ### Verification Matrix Summary:
-- **Server Test Suite**: 224+ tests across 24 suites (`auth`, `tenancy`, `idor`, `rbac`, `rateLimit`, `csv-import`, `academic-crud`, `feasibility`, `solver-integration`, `solver-jobs`, `disruption`, `demo-seed`, `export`, `audit-log`, `health`, `calendar-projection`, `timetable-import`, `teacher-accounts`, `migrations-0004-0005`, `ai-constraint-eval`, `verify-email`, `sistec-seed`).
-- **Client Test Suite**: 155 tests across 20 suites (`workspace-rewire`, `demo-sandbox`, `onboarding-wizard`, `use-wizard-autosave`, `ui-primitives`, `accessibility`, `calendar-working-week`, `timetable-import`, `teacher-accounts`, `routes`, `auth-forms`, etc.).
+- **Server Test Suite**: 225 tests across 24 suites (`auth`, `tenancy`, `idor`, `rbac`, `rateLimit`, `csv-import`, `academic-crud`, `feasibility`, `solver-integration`, `solver-jobs`, `disruption`, `demo-seed`, `export`, `audit-log`, `health`, `calendar-projection`, `timetable-import`, `teacher-accounts`, `migrations-0004-0005`, `ai-constraint-eval`, `verify-email`, `sistec-seed`).
+- **Client Test Suite**: 157 tests across 20 suites (`workspace-rewire`, `demo-sandbox`, `onboarding-wizard`, `use-wizard-autosave`, `ui-primitives`, `accessibility`, `calendar-working-week`, `timetable-import`, `teacher-accounts`, `routes`, `auth-forms`, etc.).
 - **Solver Suite**: 22 tests verifying Google OR-Tools CP-SAT invariant satisfaction, warm-start/incremental repair, MUS diagnostics, and async job execution.
 - **Shared Types**: 32 schema tests validating DTO boundaries, working-week rules, NIST SP 800-63B passphrases, and input invariants.
 - **End-to-End Playwright Suite**: `npx tsx scripts/e2e-playwright.mjs` (full setup with skipped teachers, teacher account creation & forced rotation, messy `.xlsx` import-audit-repair-commit, holiday & teaching-days update, PDF exports with logo, and responsive 1440..390px light/dark/DPI checks).

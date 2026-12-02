@@ -496,7 +496,7 @@ export async function publishExamTimetable(
             },
           },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!updated) {
         linkedEventId = undefined;

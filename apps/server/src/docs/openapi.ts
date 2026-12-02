@@ -351,8 +351,17 @@ export function buildOpenApiSpec(baseUrl = '/api/v1') {
         },
         post: {
           tags: ['TimetableImport'],
-          summary: 'Upload Excel/CSV timetable (magic-byte validated, SHA-256 idempotency, 90-day retention)',
-          responses: { '201': { description: 'ImportSession created with sheet previews' }, '422': { description: 'Invalid/encrypted file' } },
+          summary:
+            'Upload Excel/CSV timetable (magic-byte validated, SHA-256 idempotency, 90-day retention; async 202 background job for >=150KB or async=true)',
+          responses: {
+            '200': { description: 'Duplicate file detected; existing ImportSession returned' },
+            '201': { description: 'ImportSession created synchronously with sheet previews' },
+            '202': {
+              description:
+                'Large file (>=150KB or async=true) accepted for background processing; poll GET /import/timetable/sessions/{id}',
+            },
+            '422': { description: 'Invalid/encrypted file' },
+          },
         },
       },
       '/import/timetable/sessions/{id}/map': {
@@ -412,7 +421,7 @@ export function buildOpenApiSpec(baseUrl = '/api/v1') {
             content: { 'application/json': { schema: { $ref: '#/components/schemas/TeacherProvisionRequest' } } },
           },
           responses: {
-            '201': { description: 'Educators saved; temporary passwords returned once and never stored plaintext' },
+            '200': { description: 'Educators saved; temporary passwords returned once and never stored plaintext' },
             '409': { description: 'Duplicate email within tenant' },
           },
         },
@@ -421,7 +430,7 @@ export function buildOpenApiSpec(baseUrl = '/api/v1') {
         post: {
           tags: ['Teachers'],
           summary: 'Bulk upload teacher roster + optional credentials in memory (never written to disk/logs)',
-          responses: { '201': { description: 'Provisioned accounts summary' } },
+          responses: { '200': { description: 'Provisioned accounts summary' } },
         },
       },
       '/teacher/me/timetable': {

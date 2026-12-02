@@ -128,7 +128,12 @@ async function executeCommit(
         ledger: importSess.createdEntityLedger || {},
       };
     }
-    if (importSess.status === 'CANCELLED' || importSess.status === 'ROLLED_BACK') {
+    if (
+      importSess.status === 'CANCELLED' ||
+      importSess.status === 'ROLLED_BACK' ||
+      importSess.status === 'PROCESSING' ||
+      importSess.status === 'FAILED'
+    ) {
       const err: any = new Error(`Cannot commit import session in status '${importSess.status}'.`);
       err.status = 409;
       throw err;
