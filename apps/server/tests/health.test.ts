@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import type { EnvConfig } from '@chronosai/shared-types';
+import { signAccessToken } from '../src/utils/crypto.js';
+import { recordCalendarQueryMetric, recordImportMetric, recordLoginFailureMetric } from '../src/utils/metrics.js';
 
 describe('Express Health Endpoint', () => {
   const mockConfig: EnvConfig = {
@@ -55,5 +57,49 @@ describe('Express Health Endpoint', () => {
       .set('Origin', 'http://localhost:5173');
     expect(res.headers['access-control-allow-origin']).toBe('http://localhost:5173');
     expect(res.headers['access-control-allow-credentials']).toBe('true');
+  });
+
+  it('serves OpenAPI 3.0.3 JSON spec with examples and HTML reference at /api/docs', async () => {
+    const jsonRes = await request(app).get('/api/v1/docs/openapi.json');
+    expect(jsonRes.status).toBe(200);
+    expect(jsonRes.body.openapi).toBe('3.0.3');
+    expect(jsonRes.body.paths['/calendar/range']).toBeDefined();
+    expect(jsonRes.body.paths['/import/timetable/sessions']).toBeDefined();
+    expect(jsonRes.body.paths['/teachers/provision']).toBeDefined();
+    expect(jsonRes.body.paths['/teacher/me/timetable']).toBeDefined();
+
+    const htmlRes = await request(app).get('/api/docs');
+    expect(htmlRes.status).toBe(200);
+    expect(htmlRes.text).toContain('ChronosAI OpenAPI');
+  });
+
+  it('requires ADMIN authentication for /api/v1/metrics and returns operational counters', async () => {
+    const unauth = await request(app).get('/api/v1/metrics');
+    expect(unauth.status).toBe(401);
+
+    const teacherToken = signAccessToken(
+      { userId: 'u_t1', institutionId: 'inst_1', role: 'TEACHER', emailVerified: true },
+      mockConfig.JWT_ACCESS_SECRET
+    );
+    const forbidden = await request(app)
+      .get('/api/v1/metrics')
+      .set('Cookie', [`accessToken=${teacherToken}`]);
+    expect(forbidden.status).toBe(403);
+
+    recordImportMetric(42.5, true);
+    recordCalendarQueryMetric(12.3, false);
+    recordLoginFailureMetric(false);
+
+    const adminToken = signAccessToken(
+      { userId: 'u_a1', institutionId: 'inst_1', role: 'ADMIN', emailVerified: true },
+      mockConfig.JWT_ACCESS_SECRET
+    );
+    const ok = await request(app)
+      .get('/api/v1/metrics')
+      .set('Cookie', [`accessToken=${adminToken}`]);
+    expect(ok.status).toBe(200);
+    expect(ok.body.import.successes).toBeGreaterThanOrEqual(1);
+    expect(ok.body.calendarQuery.cacheMisses).toBeGreaterThanOrEqual(1);
+    expect(ok.body.auth.loginFailures).toBeGreaterThanOrEqual(1);
   });
 });

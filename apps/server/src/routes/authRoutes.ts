@@ -20,6 +20,7 @@ export function createAuthRouter(config: EnvConfig, rateLimiterOptions?: RateLim
 
   // Authenticated Endpoints
   router.get('/me', authenticate(config), controller.me);
+  router.post('/change-password', authenticate(config), controller.changePassword);
   router.get('/users', authenticate(config), requireRole('ADMIN'), controller.getUsers);
   router.post('/invite', authenticate(config), requireRole('ADMIN'), inviteLimiter, controller.invite);
 

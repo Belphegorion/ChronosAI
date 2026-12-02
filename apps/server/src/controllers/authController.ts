@@ -7,6 +7,9 @@ import {
   ForgotPasswordRequestSchema,
   ResetPasswordRequestSchema,
   InviteUserRequestSchema,
+  ChangePasswordRequestSchema,
+  TeacherPasswordSchema,
+  validateTeacherPasswordContext,
   cloneDefaultTimeConfig,
 } from '@chronosai/shared-types';
 import { Institution, User, RefreshToken } from '../models/index.js';
@@ -20,6 +23,9 @@ import {
   clearAuthCookies,
 } from '../utils/crypto.js';
 import { recordAuditLog } from '../utils/auditLogger.js';
+import { logger } from '../utils/logger.js';
+import { recordLoginFailureMetric, recordLoginSuccessMetric } from '../utils/metrics.js';
+import { verifyEmail } from '../utils/verifyEmail.js';
 
 export function generateSlug(name: string, code: string): string {
   const base = name
@@ -67,8 +73,24 @@ export function createAuthController(config: EnvConfig) {
 
         const { name, email, password, institutionName, institutionCode } = parseResult.data;
 
+        // Pre-signup email verification (syntax, burner domain, and DNS MX records)
+        const emailCheck = await verifyEmail(email);
+        if (!emailCheck.valid) {
+          res.status(400).json({
+            message: emailCheck.reason,
+            detail: emailCheck.reason,
+            title: 'Email Verification Failed',
+            status: 400,
+            type: 'https://chronosai.internal/errors/email-verification-failed',
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        const normalizedEmail = emailCheck.normalizedEmail;
+
         // 1. Check for existing user with this email globally
-        const existingUser = await User.findOne({ email }).setOptions({ skipTenantScoping: true });
+        const existingUser = await User.findOne({ email: normalizedEmail }).setOptions({ skipTenantScoping: true });
         if (existingUser) {
           res.status(409).json({
             type: 'https://chronosai.internal/errors/conflict',
@@ -143,7 +165,7 @@ export function createAuthController(config: EnvConfig) {
         const rawVerificationToken = generateSecureToken(32);
         const user = new User({
           institutionId: institution._id,
-          email,
+          email: normalizedEmail,
           passwordHash,
           name,
           role: 'ADMIN' as const,
@@ -244,6 +266,39 @@ export function createAuthController(config: EnvConfig) {
         // Skip tenant scoping for initial login lookup by global unique email
         const user = await User.findOne({ email }).setOptions({ skipTenantScoping: true });
         if (!user) {
+          recordLoginFailureMetric(false);
+          if (!isProduction && config.NODE_ENV !== 'test') {
+            logger.warn('Login failed: unknown email', { requestId: req.requestId });
+          }
+          res.status(401).json({
+            type: 'https://chronosai.internal/errors/unauthorized',
+            title: 'Invalid credentials',
+            status: 401,
+            detail: 'Invalid email or password',
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        // Enforce 15-minute lockout without disclosing lock state to unauthenticated callers
+        if (user.lockedUntil && user.lockedUntil > new Date()) {
+          recordLoginFailureMetric(true);
+          if (config.NODE_ENV !== 'test') {
+            logger.warn('Login blocked by active account lockout', {
+              requestId: req.requestId,
+              institutionId: user.institutionId.toString(),
+              data: { userId: user._id.toString() },
+            });
+          }
+          await recordAuditLog({
+            institutionId: user.institutionId,
+            userId: user._id,
+            action: 'USER_LOGIN',
+            resourceType: 'User',
+            resourceId: user._id.toString(),
+            diff: { email: user.email, outcome: 'LOCKED_ATTEMPT' },
+            req,
+          });
           res.status(401).json({
             type: 'https://chronosai.internal/errors/unauthorized',
             title: 'Invalid credentials',
@@ -256,6 +311,37 @@ export function createAuthController(config: EnvConfig) {
 
         const isMatch = await verifyPassword(user.passwordHash, password);
         if (!isMatch) {
+          user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
+          const nowLocked = user.failedLoginAttempts >= 5;
+          if (nowLocked) {
+            user.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
+          }
+          await user.save();
+          recordLoginFailureMetric(nowLocked);
+          if (config.NODE_ENV !== 'test') {
+            logger.warn(nowLocked ? 'Login failed: account locked for 15m' : 'Login failed: invalid password', {
+              requestId: req.requestId,
+              institutionId: user.institutionId.toString(),
+              data: { userId: user._id.toString(), attempts: user.failedLoginAttempts },
+            });
+          }
+
+          if (nowLocked) {
+            await recordAuditLog({
+              institutionId: user.institutionId,
+              userId: user._id,
+              action: 'USER_LOGIN',
+              resourceType: 'User',
+              resourceId: user._id.toString(),
+              diff: {
+                email: user.email,
+                outcome: 'ACCOUNT_LOCKED',
+                attempts: user.failedLoginAttempts,
+              },
+              req,
+            });
+          }
+
           res.status(401).json({
             type: 'https://chronosai.internal/errors/unauthorized',
             title: 'Invalid credentials',
@@ -266,9 +352,26 @@ export function createAuthController(config: EnvConfig) {
           return;
         }
 
-        // Update last login timestamp
+        if (user.status === 'SUSPENDED' || user.status === 'DISABLED') {
+          res.status(403).json({
+            type: 'https://chronosai.internal/errors/forbidden',
+            title: 'Account Inactive',
+            status: 403,
+            detail: 'Your account has been suspended or disabled by your institution administrator.',
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        // Reset lockout state & update last login timestamp
+        user.failedLoginAttempts = 0;
+        user.lockedUntil = undefined;
+        if (user.status === 'INVITED') {
+          user.status = 'ACTIVE';
+        }
         user.lastLoginAt = new Date();
         await user.save();
+        recordLoginSuccessMetric();
 
         const institution = await Institution.findById(user.institutionId);
 
@@ -279,6 +382,8 @@ export function createAuthController(config: EnvConfig) {
             institutionId: user.institutionId.toString(),
             role: user.role,
             departmentId: user.departmentId?.toString(),
+            educatorId: user.educatorId?.toString(),
+            mustChangePassword: Boolean(user.mustChangePassword),
             emailVerified: user.emailVerified,
           },
           config.JWT_ACCESS_SECRET
@@ -316,6 +421,9 @@ export function createAuthController(config: EnvConfig) {
             name: user.name,
             role: user.role,
             departmentId: user.departmentId?.toString(),
+            educatorId: user.educatorId?.toString(),
+            mustChangePassword: Boolean(user.mustChangePassword),
+            status: user.status || 'ACTIVE',
             emailVerified: user.emailVerified,
             institutionId: user.institutionId.toString(),
           },
@@ -415,13 +523,15 @@ export function createAuthController(config: EnvConfig) {
 
         // Lookup user to ensure active account
         const user = await User.findById(tokenDoc.userId).setOptions({ skipTenantScoping: true });
-        if (!user) {
+        if (!user || user.status === 'SUSPENDED' || user.status === 'DISABLED') {
           clearAuthCookies(res, isProduction);
           res.status(401).json({
             type: 'https://chronosai.internal/errors/unauthorized',
             title: 'Unauthorized',
             status: 401,
-            detail: 'User associated with token no longer exists',
+            detail: !user
+              ? 'User associated with token no longer exists'
+              : 'Account is suspended or disabled',
             instance: req.originalUrl,
           });
           return;
@@ -444,6 +554,8 @@ export function createAuthController(config: EnvConfig) {
             institutionId: user.institutionId.toString(),
             role: user.role,
             departmentId: user.departmentId?.toString(),
+            educatorId: user.educatorId?.toString(),
+            mustChangePassword: Boolean(user.mustChangePassword),
             emailVerified: user.emailVerified,
           },
           config.JWT_ACCESS_SECRET
@@ -523,32 +635,112 @@ export function createAuthController(config: EnvConfig) {
 
     async resetPassword(req: Request, res: Response, next: NextFunction): Promise<void> {
       try {
-        const parseResult = ResetPasswordRequestSchema.safeParse(req.body);
-        if (!parseResult.success) {
+        const rawToken = typeof req.body?.token === 'string' ? req.body.token : '';
+        const rawNewPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+        if (!rawToken || !rawNewPassword) {
           res.status(400).json({
             type: 'https://chronosai.internal/errors/validation',
             title: 'Validation Error',
             status: 400,
             detail: 'Invalid reset password payload',
-            errors: parseResult.error.flatten().fieldErrors,
             instance: req.originalUrl,
           });
           return;
         }
 
-        const { token, newPassword } = parseResult.data;
-        const hashed = hashToken(token);
-        const newHash = await hashPassword(newPassword);
+        const hashed = hashToken(rawToken);
+        const candidateUser = await User.findOne({
+          passwordResetToken: hashed,
+          passwordResetExpires: { $gt: new Date() },
+        }).setOptions({ skipTenantScoping: true });
+
+        if (!candidateUser) {
+          // Validate standard schema so malformed complexity errors still fail predictably on bogus tokens
+          const fallbackCheck = ResetPasswordRequestSchema.safeParse(req.body);
+          if (!fallbackCheck.success) {
+            res.status(400).json({
+              type: 'https://chronosai.internal/errors/validation',
+              title: 'Validation Error',
+              status: 400,
+              detail: 'Invalid reset password payload',
+              errors: fallbackCheck.error.flatten().fieldErrors,
+              instance: req.originalUrl,
+            });
+            return;
+          }
+          res.status(400).json({
+            type: 'https://chronosai.internal/errors/bad-request',
+            title: 'Invalid or Expired Token',
+            status: 400,
+            detail: 'The password reset token is invalid or has expired',
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        if (candidateUser.role === 'TEACHER') {
+          const pwCheck = TeacherPasswordSchema.safeParse(rawNewPassword);
+          if (!pwCheck.success) {
+            res.status(400).json({
+              type: 'https://chronosai.internal/errors/validation',
+              title: 'Validation Error',
+              status: 400,
+              detail: pwCheck.error.issues[0]?.message || 'Invalid teacher passphrase',
+              errors: { newPassword: [pwCheck.error.issues[0]?.message || 'Invalid password'] },
+              instance: req.originalUrl,
+            });
+            return;
+          }
+          const inst = await Institution.findById(candidateUser.institutionId).lean();
+          const ctxRes = validateTeacherPasswordContext(rawNewPassword, {
+            name: candidateUser.name,
+            email: candidateUser.email,
+            institutionCode: inst?.code,
+          });
+          if (!ctxRes.valid) {
+            res.status(400).json({
+              type: 'https://chronosai.internal/errors/validation',
+              title: 'Validation Error',
+              status: 400,
+              detail: ctxRes.reasons[0],
+              errors: { newPassword: ctxRes.reasons },
+              instance: req.originalUrl,
+            });
+            return;
+          }
+        } else {
+          const parseResult = ResetPasswordRequestSchema.safeParse(req.body);
+          if (!parseResult.success) {
+            res.status(400).json({
+              type: 'https://chronosai.internal/errors/validation',
+              title: 'Validation Error',
+              status: 400,
+              detail: 'Invalid reset password payload',
+              errors: parseResult.error.flatten().fieldErrors,
+              instance: req.originalUrl,
+            });
+            return;
+          }
+        }
+
+        const newHash = await hashPassword(rawNewPassword);
 
         // Atomic update and token consumption
         const user = await User.findOneAndUpdate(
           {
+            _id: candidateUser._id,
             passwordResetToken: hashed,
             passwordResetExpires: { $gt: new Date() },
           },
           {
-            $unset: { passwordResetToken: 1, passwordResetExpires: 1 },
-            $set: { passwordHash: newHash },
+            $unset: { passwordResetToken: 1, passwordResetExpires: 1, lockedUntil: 1 },
+            $set: {
+              passwordHash: newHash,
+              mustChangePassword: false,
+              failedLoginAttempts: 0,
+              passwordChangedAt: new Date(),
+              ...(candidateUser.status === 'INVITED' ? { status: 'ACTIVE' } : {}),
+            },
           },
           { returnDocument: 'after' }
         ).setOptions({ skipTenantScoping: true });
@@ -574,6 +766,141 @@ export function createAuthController(config: EnvConfig) {
 
         res.status(200).json({
           message: 'Password reset successful. Please log in with your new credentials.',
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async changePassword(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        if (!req.user) {
+          res.status(401).json({
+            type: 'https://chronosai.internal/errors/unauthorized',
+            title: 'Unauthorized',
+            status: 401,
+            detail: 'Authentication required',
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        const parsed = ChangePasswordRequestSchema.safeParse(req.body);
+        if (!parsed.success) {
+          res.status(422).json({
+            type: 'https://chronosai.internal/errors/validation',
+            title: 'Password Policy Error',
+            status: 422,
+            detail: parsed.error.issues[0]?.message || 'Invalid password change payload',
+            errors: parsed.error.flatten().fieldErrors,
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        const user = await User.findById(req.user.userId);
+        if (!user) {
+          res.status(404).json({
+            type: 'https://chronosai.internal/errors/not-found',
+            title: 'User Not Found',
+            status: 404,
+            detail: 'User account not found in tenant scope',
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        const { currentPassword, newPassword } = parsed.data;
+        const currentValid = await verifyPassword(user.passwordHash, currentPassword);
+        if (!currentValid) {
+          res.status(401).json({
+            type: 'https://chronosai.internal/errors/unauthorized',
+            title: 'Invalid Current Password',
+            status: 401,
+            detail: 'Current password is incorrect.',
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        if (currentPassword === newPassword) {
+          res.status(422).json({
+            type: 'https://chronosai.internal/errors/validation',
+            title: 'Password Reuse Not Allowed',
+            status: 422,
+            detail: 'Choose a new passphrase different from your temporary or current password.',
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        const inst = await Institution.findById(user.institutionId).lean();
+        const ctxRes = validateTeacherPasswordContext(newPassword, {
+          name: user.name,
+          email: user.email,
+          institutionCode: inst?.code,
+        });
+        if (!ctxRes.valid) {
+          res.status(422).json({
+            type: 'https://chronosai.internal/errors/validation',
+            title: 'Password Policy Error',
+            status: 422,
+            detail: ctxRes.reasons[0],
+            errors: { newPassword: ctxRes.reasons },
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        user.passwordHash = await hashPassword(newPassword);
+        user.mustChangePassword = false;
+        user.passwordChangedAt = new Date();
+        user.failedLoginAttempts = 0;
+        user.lockedUntil = undefined;
+        await user.save();
+
+        // Revoke previous refresh tokens and issue fresh rotated session cookies
+        await RefreshToken.updateMany(
+          { userId: user._id },
+          { revokedAt: new Date() }
+        ).setOptions({ skipTenantScoping: true });
+
+        const accessToken = signAccessToken(
+          {
+            userId: user._id.toString(),
+            institutionId: user.institutionId.toString(),
+            role: user.role,
+            departmentId: user.departmentId?.toString(),
+            educatorId: user.educatorId?.toString(),
+            mustChangePassword: false,
+            emailVerified: user.emailVerified,
+          },
+          config.JWT_ACCESS_SECRET
+        );
+        const rawRefreshToken = generateSecureToken(32);
+        await RefreshToken.create({
+          userId: user._id,
+          institutionId: user.institutionId,
+          tokenHash: hashToken(rawRefreshToken),
+          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          ipAddress: req.ip,
+          userAgent: req.headers['user-agent'],
+        });
+        setAuthCookies(res, accessToken, rawRefreshToken, isProduction);
+
+        await recordAuditLog({
+          institutionId: user.institutionId,
+          userId: user._id,
+          action: 'TEACHER_PASSWORD_RESET',
+          resourceType: 'User',
+          resourceId: user._id.toString(),
+          diff: { selfServiceChange: true },
+          req,
+        });
+
+        res.status(200).json({
+          message: 'Password updated successfully.',
+          mustChangePassword: false,
         });
       } catch (err) {
         next(err);
@@ -654,8 +981,24 @@ export function createAuthController(config: EnvConfig) {
 
         const { email, name, role, departmentId } = parseResult.data;
 
+        // Pre-invite email verification (syntax, burner domain, and DNS MX records)
+        const emailCheck = await verifyEmail(email);
+        if (!emailCheck.valid) {
+          res.status(400).json({
+            message: emailCheck.reason,
+            detail: emailCheck.reason,
+            title: 'Email Verification Failed',
+            status: 400,
+            type: 'https://chronosai.internal/errors/email-verification-failed',
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        const normalizedEmail = emailCheck.normalizedEmail;
+
         // Check if user already exists
-        const existingUser = await User.findOne({ email }).setOptions({ skipTenantScoping: true });
+        const existingUser = await User.findOne({ email: normalizedEmail }).setOptions({ skipTenantScoping: true });
         if (existingUser) {
           res.status(409).json({
             type: 'https://chronosai.internal/errors/conflict',
@@ -677,7 +1020,7 @@ export function createAuthController(config: EnvConfig) {
 
         const newUser = await User.create({
           institutionId: new Types.ObjectId(req.user.institutionId),
-          email,
+          email: normalizedEmail,
           name,
           role,
           departmentId: departmentId ? new Types.ObjectId(departmentId) : undefined,
@@ -693,7 +1036,7 @@ export function createAuthController(config: EnvConfig) {
           action: 'USER_INVITED',
           resourceType: 'User',
           resourceId: newUser._id.toString(),
-          diff: { email, role, departmentId },
+          diff: { email: normalizedEmail, role, departmentId },
           req,
         });
 
@@ -749,6 +1092,9 @@ export function createAuthController(config: EnvConfig) {
             name: user.name,
             role: user.role,
             departmentId: user.departmentId?.toString(),
+            educatorId: user.educatorId?.toString(),
+            mustChangePassword: Boolean(user.mustChangePassword),
+            status: user.status || 'ACTIVE',
             emailVerified: user.emailVerified,
             institutionId: user.institutionId.toString(),
           },
@@ -785,7 +1131,7 @@ export function createAuthController(config: EnvConfig) {
         }
 
         const users = await User.find({ institutionId: new Types.ObjectId(req.user.institutionId) })
-          .select('name email role departmentId emailVerified createdAt')
+          .select('name email role departmentId educatorId status mustChangePassword emailVerified lastLoginAt createdAt')
           .populate('departmentId', 'name code')
           .sort({ createdAt: -1 })
           .lean();
@@ -798,7 +1144,11 @@ export function createAuthController(config: EnvConfig) {
             role: u.role,
             departmentId: u.departmentId ? ((u.departmentId as any)._id?.toString() || (u.departmentId as any).toString()) : undefined,
             departmentName: (u.departmentId as any)?.name,
+            educatorId: u.educatorId?.toString(),
+            status: u.status || 'ACTIVE',
+            mustChangePassword: Boolean(u.mustChangePassword),
             emailVerified: u.emailVerified,
+            lastLoginAt: u.lastLoginAt,
             createdAt: u.createdAt,
           }))
         );

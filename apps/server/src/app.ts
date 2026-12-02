@@ -13,11 +13,18 @@ import { createImportRouter } from './routes/importRoutes.js';
 import { createTimetableRouter } from './routes/timetableRoutes.js';
 import { createExportRouter } from './routes/exportRoutes.js';
 import { createDemoRouter } from './routes/demoRoutes.js';
+import {
+  createTeacherSelfServiceRouter,
+  createTeachersManagementRouter,
+} from './routes/teacherRoutes.js';
 import type { RateLimiterOptions } from './middleware/rateLimiters.js';
 
 import { randomUUID } from 'node:crypto';
 import { TenantContext } from './tenancy/tenantContext.js';
 import { logger } from './utils/logger.js';
+import { getMetricsSnapshot } from './utils/metrics.js';
+import { buildOpenApiSpec, renderOpenApiHtml } from './docs/openapi.js';
+import { authenticate, requireRole } from './middleware/auth.js';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -135,6 +142,8 @@ export function createApp(
   const demoRouter = createDemoRouter(config);
   const academicRouter = createAcademicRouter(config);
   const calendarRouter = createCalendarRouter(config);
+  const teachersManagementRouter = createTeachersManagementRouter(config);
+  const teacherSelfServiceRouter = createTeacherSelfServiceRouter(config);
 
   // Canonical Versioned API Routes (v1)
   app.use('/api/v1/auth', authRouter);
@@ -144,6 +153,8 @@ export function createApp(
   app.use('/api/v1/exports', exportRouter);
   app.use('/api/v1/demo', demoRouter);
   app.use('/api/v1/calendar', calendarRouter);
+  app.use('/api/v1/teachers', teachersManagementRouter);
+  app.use('/api/v1/teacher', teacherSelfServiceRouter);
   app.use('/api/v1', academicRouter);
 
   // Backward-compatible unversioned API aliases
@@ -154,7 +165,32 @@ export function createApp(
   app.use('/api/exports', exportRouter);
   app.use('/api/demo', demoRouter);
   app.use('/api/calendar', calendarRouter);
+  app.use('/api/teachers', teachersManagementRouter);
+  app.use('/api/teacher', teacherSelfServiceRouter);
   app.use('/api', academicRouter);
+
+  // OpenAPI 3.0.3 Documentation & Runtime Observability Metrics
+  app.get('/api/docs/openapi.json', (_req: Request, res: Response) => {
+    res.status(200).json(buildOpenApiSpec('/api/v1'));
+  });
+  app.get('/api/v1/docs/openapi.json', (_req: Request, res: Response) => {
+    res.status(200).json(buildOpenApiSpec('/api/v1'));
+  });
+  app.get('/api/docs', (_req: Request, res: Response) => {
+    res.status(200).type('html').send(renderOpenApiHtml('/api/docs/openapi.json'));
+  });
+  app.get('/api/v1/docs', (_req: Request, res: Response) => {
+    res.status(200).type('html').send(renderOpenApiHtml('/api/v1/docs/openapi.json'));
+  });
+
+  const authMiddleware = authenticate(config);
+  const metricsAccess = requireRole('ADMIN');
+  app.get('/api/metrics', authMiddleware, metricsAccess, (_req: Request, res: Response) => {
+    res.status(200).json(getMetricsSnapshot());
+  });
+  app.get('/api/v1/metrics', authMiddleware, metricsAccess, (_req: Request, res: Response) => {
+    res.status(200).json(getMetricsSnapshot());
+  });
 
   // Root Endpoint
   app.get('/', (_req: Request, res: Response) => {

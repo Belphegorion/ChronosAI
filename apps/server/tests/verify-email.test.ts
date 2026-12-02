@@ -1,0 +1,202 @@
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import request from 'supertest';
+import mongoose from 'mongoose';
+import type { EnvConfig } from '@chronosai/shared-types';
+import { createApp } from '../src/app.js';
+import { Institution, User, RefreshToken } from '../src/models/index.js';
+import { verifyEmail } from '../src/utils/verifyEmail.js';
+
+describe('Pre-Signup Email Verification Engine', () => {
+  describe('verifyEmail utility unit tests', () => {
+    it('normalizes uppercase and surrounding whitespace', async () => {
+      const result = await verifyEmail('   Admin.User@GMAIL.COM   ');
+      expect(result.valid).toBe(true);
+      if (result.valid) {
+        expect(result.normalizedEmail).toBe('admin.user@gmail.com');
+      }
+    });
+
+    it('rejects non-string inputs', async () => {
+      const result = await verifyEmail(12345 as any);
+      expect(result.valid).toBe(false);
+      if (!result.valid) {
+        expect(result.reason).toBe('Please provide a valid email address.');
+      }
+    });
+
+    it('rejects empty and whitespace-only strings', async () => {
+      const result = await verifyEmail('   ');
+      expect(result.valid).toBe(false);
+      if (!result.valid) {
+        expect(result.reason).toBe('Email address cannot be empty.');
+      }
+    });
+
+    it('rejects malformed email formats', async () => {
+      const invalidEmails = [
+        'plainaddress',
+        '@missingusername.com',
+        'username@.com',
+        'username@domain..com',
+        'username@',
+      ];
+
+      for (const invalid of invalidEmails) {
+        const res = await verifyEmail(invalid);
+        expect(res.valid).toBe(false);
+        if (!res.valid) {
+          expect(res.reason).toBe('Please provide a valid email address format.');
+        }
+      }
+    });
+
+    it('blocks disposable and temporary burner email domains', async () => {
+      const burnerEmails = [
+        'user@mailinator.com',
+        'temp@10minutemail.com',
+        'test@guerrillamail.com',
+        'student@trashmail.com',
+        'someone@yopmail.com',
+      ];
+
+      for (const burner of burnerEmails) {
+        const res = await verifyEmail(burner);
+        expect(res.valid).toBe(false);
+        if (!res.valid) {
+          expect(res.reason).toBe('Disposable and temporary email addresses are not permitted.');
+        }
+      }
+    });
+
+    it('blocks subdomains of disposable email providers', async () => {
+      const subBurners = [
+        'test@sub.mailinator.com',
+        'user@deep.sub.guerrillamail.com',
+      ];
+
+      for (const burner of subBurners) {
+        const res = await verifyEmail(burner);
+        expect(res.valid).toBe(false);
+        if (!res.valid) {
+          expect(res.reason).toBe('Disposable and temporary email addresses are not permitted.');
+        }
+      }
+    });
+
+    it('rejects non-existent domains with no MX records or NXDOMAIN', async () => {
+      const res = await verifyEmail('user@nonexistentdomainthatcannotexist12345.org');
+      expect(res.valid).toBe(false);
+      if (!res.valid) {
+        expect(res.reason).toMatch(/Email domain does not exist or does not accept incoming emails/i);
+      }
+    });
+
+    it('accepts legitimate institutional and public domains with active MX records', async () => {
+      const legitimateEmails = [
+        'dean@princeton.edu',
+        'support@gmail.com',
+      ];
+
+      for (const legitimate of legitimateEmails) {
+        const res = await verifyEmail(legitimate);
+        expect(res.valid).toBe(true);
+        if (res.valid) {
+          expect(res.normalizedEmail).toBe(legitimate);
+        }
+      }
+    });
+  });
+
+  describe('Integration with /api/auth/signup endpoint', () => {
+    const testConfig: EnvConfig = {
+      NODE_ENV: 'test',
+      PORT: 5005,
+      MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_verify_email',
+      REDIS_URL: 'redis://localhost:6379',
+      JWT_ACCESS_SECRET: 'super-secure-jwt-access-secret-32-chars-long!',
+      JWT_REFRESH_SECRET: 'super-secure-jwt-refresh-secret-32-chars-long!',
+      CLIENT_URL: 'http://localhost:5173',
+      SOLVER_URL: 'http://localhost:8000',
+    };
+
+    const app = createApp(testConfig);
+
+    beforeAll(async () => {
+      if (mongoose.connection.readyState === 0) {
+        await mongoose.connect(testConfig.MONGODB_URI);
+      }
+    });
+
+    afterAll(async () => {
+      await Institution.deleteMany({});
+      await User.deleteMany({}).setOptions({ skipTenantScoping: true });
+      await RefreshToken.deleteMany({}).setOptions({ skipTenantScoping: true });
+      await mongoose.disconnect();
+    });
+
+    beforeEach(async () => {
+      await Institution.deleteMany({});
+      await User.deleteMany({}).setOptions({ skipTenantScoping: true });
+      await RefreshToken.deleteMany({}).setOptions({ skipTenantScoping: true });
+    });
+
+    it('rejects signup with disposable burner email with HTTP 400', async () => {
+      const res = await request(app)
+        .post('/api/auth/signup')
+        .send({
+          name: 'Burner User',
+          email: 'throwaway@mailinator.com',
+          password: 'SecurePassword123!',
+          institutionName: 'Fake Burner College',
+          institutionCode: 'FBC',
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.message).toBe('Disposable and temporary email addresses are not permitted.');
+      expect(res.body.detail).toBe('Disposable and temporary email addresses are not permitted.');
+
+      // Ensure no database documents were saved
+      const usersCount = await User.countDocuments({}).setOptions({ skipTenantScoping: true });
+      const instCount = await Institution.countDocuments({});
+      expect(usersCount).toBe(0);
+      expect(instCount).toBe(0);
+    });
+
+    it('rejects signup with non-existent domain with HTTP 400', async () => {
+      const res = await request(app)
+        .post('/api/auth/signup')
+        .send({
+          name: 'Ghost User',
+          email: 'ghost@nonexistentdomainthatcannotexist12345.org',
+          password: 'SecurePassword123!',
+          institutionName: 'Ghost College',
+          institutionCode: 'GHC',
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.message).toMatch(/Email domain does not exist or does not accept incoming emails/i);
+      expect(res.body.detail).toMatch(/Email domain does not exist or does not accept incoming emails/i);
+    });
+
+    it('successfully registers with valid email and persists normalized email', async () => {
+      const res = await request(app)
+        .post('/api/auth/signup')
+        .send({
+          name: 'Dr. Valid Admin',
+          email: '   Dr.Admin@AIT.EDU   ',
+          password: 'SecurePassword123!',
+          institutionName: 'Apex Institute of Technology',
+          institutionCode: 'AIT',
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.user).toBeDefined();
+      expect(res.body.user.email).toBe('dr.admin@ait.edu');
+
+      // Verify MongoDB saved normalized lowercase email
+      const savedUser = await User.findOne({ email: 'dr.admin@ait.edu' }).setOptions({ skipTenantScoping: true });
+      expect(savedUser).not.toBeNull();
+      expect(savedUser?.email).toBe('dr.admin@ait.edu');
+    });
+  });
+});
