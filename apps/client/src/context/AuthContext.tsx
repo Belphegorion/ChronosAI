@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
-export type UserRole = 'ADMIN' | 'HOD' | 'COORDINATOR' | 'VIEWER';
+export type UserRole = 'ADMIN' | 'HOD' | 'COORDINATOR' | 'TEACHER' | 'VIEWER';
 
 export interface UserSession {
   id: string;
@@ -9,6 +9,9 @@ export interface UserSession {
   role: UserRole;
   institutionId?: string;
   departmentId?: string;
+  educatorId?: string;
+  mustChangePassword?: boolean;
+  status?: string;
   emailVerified?: boolean;
 }
 
@@ -46,6 +49,7 @@ export interface RFC7807Error {
   title: string;
   status: number;
   detail?: string;
+  message?: string;
   instance?: string;
   errors?: Record<string, string[]>;
 }
@@ -69,7 +73,11 @@ export interface AuthContextType {
   logout: () => Promise<void>;
   demoLogin: () => Promise<void> | void;
   purgeDemo?: () => Promise<void>;
+  refreshSession?: () => Promise<void>;
   clearError: () => void;
+  updateUser?: (
+    updater: Partial<UserSession> | ((prev: UserSession | null) => UserSession | null)
+  ) => void;
   updateInstitution?: (
     updater:
       | Partial<InstitutionSummary>
@@ -223,8 +231,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           status: res.status,
           detail: 'Unable to complete institution registration',
         }));
+        if (!errData.detail && errData.message) {
+          errData.detail = errData.message;
+        }
         setError(errData);
-        throw new Error(errData.detail || errData.title || 'Signup failed');
+        throw new Error(errData.detail || errData.message || errData.title || 'Signup failed');
       }
 
       const data = await res.json();
@@ -289,6 +300,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const refreshSession = useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/me', {
+        headers: { Accept: 'application/json' },
+        credentials: 'include',
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setUser(data.user);
+        setInstitution(data.institution || null);
+      }
+    } catch {
+      // Ignore network errors during background refresh
+    }
+  }, []);
+
+  const updateUser = useCallback(
+    (updater: Partial<UserSession> | ((prev: UserSession | null) => UserSession | null)) => {
+      setUser((prev) => {
+        if (typeof updater === 'function') {
+          return updater(prev);
+        }
+        return prev ? { ...prev, ...updater } : (updater as UserSession);
+      });
+    },
+    []
+  );
+
   const updateInstitution = useCallback(
     (
       updater:
@@ -318,7 +357,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         logout,
         demoLogin,
         purgeDemo,
+        refreshSession,
         clearError,
+        updateUser,
         updateInstitution,
       }}
     >

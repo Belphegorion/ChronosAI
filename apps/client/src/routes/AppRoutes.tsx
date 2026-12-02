@@ -8,6 +8,9 @@ import { ResetPasswordPage } from '../pages/ResetPasswordPage';
 import { OnboardingPage } from '../pages/OnboardingPage';
 import { WorkspacePage } from '../pages/WorkspacePage';
 import { SettingsPage } from '../pages/SettingsPage';
+import { AcademicCalendarPage } from '../pages/AcademicCalendarPage';
+import { TimetableImportPage } from '../pages/TimetableImportPage';
+import { TeacherDashboardPage } from '../pages/TeacherDashboardPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import Demo from '../components/ui/demo';
 import {
@@ -15,6 +18,7 @@ import {
   OnboardingGuard,
   WorkspaceGuard,
   AdminGuard,
+  TeacherPortalGuard,
 } from './guards';
 
 export const AppRoutes: React.FC = () => {
@@ -45,6 +49,14 @@ export const AppRoutes: React.FC = () => {
 
       {/* Onboarding Wizard Routes */}
       <Route
+        path="/onboarding/import"
+        element={
+          <OnboardingGuard>
+            <TimetableImportPage onboardingMode />
+          </OnboardingGuard>
+        }
+      />
+      <Route
         path="/onboarding"
         element={
           <OnboardingGuard>
@@ -58,6 +70,26 @@ export const AppRoutes: React.FC = () => {
           <OnboardingGuard>
             <OnboardingPage />
           </OnboardingGuard>
+        }
+      />
+
+      {/* Teacher Read-Only Self-Service Portal */}
+      <Route
+        path="/app/teacher"
+        element={
+          <TeacherPortalGuard>
+            <TeacherDashboardPage />
+          </TeacherPortalGuard>
+        }
+      />
+
+      {/* Protected Existing-Timetable Import & Audit Pipeline */}
+      <Route
+        path="/app/import"
+        element={
+          <WorkspaceGuard>
+            <TimetableImportPage />
+          </WorkspaceGuard>
         }
       />
 
@@ -84,6 +116,14 @@ export const AppRoutes: React.FC = () => {
       />
 
       {/* Protected Academic Workspace */}
+      <Route
+        path="/app/calendar"
+        element={
+          <WorkspaceGuard>
+            <AcademicCalendarPage />
+          </WorkspaceGuard>
+        }
+      />
       <Route
         path="/app"
         element={

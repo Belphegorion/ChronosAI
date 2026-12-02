@@ -11,6 +11,7 @@ import {
   LogOut,
   ChevronDown,
   RotateCcw,
+  Upload,
 } from 'lucide-react';
 import { ThemeMode } from '../App';
 import { useAuth } from '../context/AuthContext';
@@ -18,14 +19,14 @@ import { Button } from '@/components/ui/button';
 import { BrandLogo } from './BrandLogo';
 
 interface NavbarProps {
-  onReSolve: () => void;
-  onOpenExportModal: () => void;
+  onReSolve?: () => void;
+  onOpenExportModal?: () => void;
   onUndo?: () => void;
   canUndo?: boolean;
   undoLabel?: string;
-  isSolving: boolean;
-  theme: ThemeMode;
-  onToggleTheme: (theme: ThemeMode) => void;
+  isSolving?: boolean;
+  theme?: ThemeMode;
+  onToggleTheme?: (theme: ThemeMode) => void;
   institution?: any;
   user?: any;
 }
@@ -36,8 +37,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onUndo,
   canUndo = false,
   undoLabel,
-  isSolving,
-  theme,
+  isSolving = false,
+  theme: propTheme,
   onToggleTheme,
   institution: propInstitution,
   user: propUser,
@@ -46,6 +47,25 @@ export const Navbar: React.FC<NavbarProps> = ({
   const navigate = useNavigate();
   const institution = propInstitution || auth.institution;
   const user = propUser || auth.user;
+  const [localTheme, setLocalTheme] = useState<ThemeMode>(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+      ? 'dark'
+      : 'light'
+  );
+  const theme = propTheme || localTheme;
+  const handleToggleTheme = (next: ThemeMode) => {
+    if (onToggleTheme) {
+      onToggleTheme(next);
+    } else {
+      setLocalTheme(next);
+      if (typeof document !== 'undefined') {
+        const prefersDark =
+          next === 'dark' ||
+          (next === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', prefersDark);
+      }
+    }
+  };
 
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -72,7 +92,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Brand and Mission Control Identity */}
         <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-[200px] sm:min-w-0 flex-1 lg:flex-initial">
           <Link
-            to="/app"
+            to={user?.role === 'TEACHER' ? '/app/teacher' : '/app'}
             aria-label="ChronosAI Timetable Mission Control"
             className="flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface hover:bg-elevated text-primary shadow-xs hover:border-strong transition-colors overflow-hidden"
           >
@@ -100,20 +120,47 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Primary Navigation Links (Desktop) */}
         <nav aria-label="Main Navigation" className="hidden md:flex items-center space-x-1 border border-hairline bg-elevated/60 rounded-lg p-1 shrink-0">
-          <Link
-            to="/app"
-            className="px-2.5 py-1 text-xs font-semibold rounded text-primary hover:bg-canvas transition-colors shadow-xs"
-          >
-            Workspace
-          </Link>
-          {user?.role === 'ADMIN' && (
+          {user?.role === 'TEACHER' ? (
             <Link
-              to="/app/settings"
-              className="px-2.5 py-1 text-xs font-medium rounded text-secondary hover:text-primary hover:bg-canvas transition-colors flex items-center space-x-1"
+              to="/app/teacher"
+              className="px-2.5 py-1 text-xs font-semibold rounded text-primary hover:bg-canvas transition-colors shadow-xs"
             >
-              <SettingsIcon className="h-3 w-3" aria-hidden="true" />
-              <span>Settings</span>
+              My Schedule
             </Link>
+          ) : (
+            <>
+              <Link
+                to="/app"
+                className="px-2.5 py-1 text-xs font-semibold rounded text-primary hover:bg-canvas transition-colors shadow-xs"
+              >
+                Workspace
+              </Link>
+              <Link
+                to="/app/calendar"
+                className="px-2.5 py-1 text-xs font-medium rounded text-secondary hover:text-primary hover:bg-canvas transition-colors flex items-center space-x-1"
+              >
+                <Calendar className="h-3 w-3" aria-hidden="true" />
+                <span>Calendar</span>
+              </Link>
+              {(user?.role === 'ADMIN' || user?.role === 'COORDINATOR') && (
+                <Link
+                  to="/app/import"
+                  className="px-2.5 py-1 text-xs font-medium rounded text-secondary hover:text-primary hover:bg-canvas transition-colors flex items-center space-x-1"
+                >
+                  <Upload className="h-3 w-3" aria-hidden="true" />
+                  <span>Import</span>
+                </Link>
+              )}
+              {user?.role === 'ADMIN' && (
+                <Link
+                  to="/app/settings"
+                  className="px-2.5 py-1 text-xs font-medium rounded text-secondary hover:text-primary hover:bg-canvas transition-colors flex items-center space-x-1"
+                >
+                  <SettingsIcon className="h-3 w-3" aria-hidden="true" />
+                  <span>Settings</span>
+                </Link>
+              )}
+            </>
           )}
         </nav>
 
@@ -124,9 +171,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             variant="outline"
             size="icon"
             onClick={() => {
-              if (theme === 'light') onToggleTheme('dark');
-              else if (theme === 'dark') onToggleTheme('system');
-              else onToggleTheme('light');
+              if (theme === 'light') handleToggleTheme('dark');
+              else if (theme === 'dark') handleToggleTheme('system');
+              else handleToggleTheme('light');
             }}
             aria-label={`Toggle theme: currently ${theme}. Click to switch.`}
             title={`Current theme: ${theme}. Click to switch.`}
@@ -156,33 +203,37 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
 
           {/* Re-Solve Button */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onReSolve}
-            disabled={isSolving}
-            aria-label="Re-Solve: Re-solve schedule using Google OR-Tools CP-SAT"
-            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 px-2.5 sm:px-3 text-xs shrink-0"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 text-secondary ${isSolving ? 'animate-spin' : ''}`}
-              aria-hidden="true"
-            />
-            <span className="hidden lg:inline">{isSolving ? 'Solving...' : 'Re-Solve'}</span>
-          </Button>
+          {onReSolve && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onReSolve}
+              disabled={isSolving}
+              aria-label="Re-Solve: Re-solve schedule using Google OR-Tools CP-SAT"
+              className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 px-2.5 sm:px-3 text-xs shrink-0"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-secondary ${isSolving ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span className="hidden lg:inline">{isSolving ? 'Solving...' : 'Re-Solve'}</span>
+            </Button>
+          )}
 
           {/* Export Timetables Primary CTA */}
-          <Button
-            variant="default"
-            size="sm"
-            onClick={onOpenExportModal}
-            aria-label="Export Timetables: Open Multi-Class Timetable Export Center"
-            className="min-h-[44px] sm:min-h-[36px] px-3 sm:px-3.5 text-xs font-semibold shrink-0"
-          >
-            <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="font-semibold whitespace-nowrap">Export</span>
-            <span className="hidden xl:inline font-semibold">Timetables</span>
-          </Button>
+          {onOpenExportModal && (
+            <Button
+              variant="default"
+              size="sm"
+              onClick={onOpenExportModal}
+              aria-label="Export Timetables: Open Multi-Class Timetable Export Center"
+              className="min-h-[44px] sm:min-h-[36px] px-3 sm:px-3.5 text-xs font-semibold shrink-0"
+            >
+              <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="font-semibold whitespace-nowrap">Export</span>
+              <span className="hidden xl:inline font-semibold">Timetables</span>
+            </Button>
+          )}
 
           {/* User Profile & Menu Badge */}
           {user && (
@@ -221,26 +272,62 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </div>
 
                   <div className="py-1">
-                    <Link
-                      to="/app"
-                      onClick={() => setIsUserMenuOpen(false)}
-                      role="menuitem"
-                      className="flex items-center space-x-2 w-full px-3 py-1.5 rounded-md hover:bg-elevated transition-colors text-secondary hover:text-primary"
-                    >
-                      <Calendar className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-                      <span>Workspace</span>
-                    </Link>
-
-                    {user.role === 'ADMIN' && (
+                    {user.role === 'TEACHER' ? (
                       <Link
-                        to="/app/settings"
+                        to="/app/teacher"
                         onClick={() => setIsUserMenuOpen(false)}
                         role="menuitem"
                         className="flex items-center space-x-2 w-full px-3 py-1.5 rounded-md hover:bg-elevated transition-colors text-secondary hover:text-primary"
                       >
-                        <SettingsIcon className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-                        <span>Settings</span>
+                        <Calendar className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                        <span>My Schedule &amp; Calendar</span>
                       </Link>
+                    ) : (
+                      <>
+                        <Link
+                          to="/app"
+                          onClick={() => setIsUserMenuOpen(false)}
+                          role="menuitem"
+                          className="flex items-center space-x-2 w-full px-3 py-1.5 rounded-md hover:bg-elevated transition-colors text-secondary hover:text-primary"
+                        >
+                          <Calendar className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                          <span>Workspace</span>
+                        </Link>
+
+                        <Link
+                          to="/app/calendar"
+                          onClick={() => setIsUserMenuOpen(false)}
+                          role="menuitem"
+                          className="flex items-center space-x-2 w-full px-3 py-1.5 rounded-md hover:bg-elevated transition-colors text-secondary hover:text-primary"
+                        >
+                          <Calendar className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                          <span>Academic Calendar</span>
+                        </Link>
+
+                        {(user.role === 'ADMIN' || user.role === 'COORDINATOR') && (
+                          <Link
+                            to="/app/import"
+                            onClick={() => setIsUserMenuOpen(false)}
+                            role="menuitem"
+                            className="flex items-center space-x-2 w-full px-3 py-1.5 rounded-md hover:bg-elevated transition-colors text-secondary hover:text-primary"
+                          >
+                            <Upload className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                            <span>Import Baseline Timetable</span>
+                          </Link>
+                        )}
+
+                        {user.role === 'ADMIN' && (
+                          <Link
+                            to="/app/settings"
+                            onClick={() => setIsUserMenuOpen(false)}
+                            role="menuitem"
+                            className="flex items-center space-x-2 w-full px-3 py-1.5 rounded-md hover:bg-elevated transition-colors text-secondary hover:text-primary"
+                          >
+                            <SettingsIcon className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                            <span>Settings</span>
+                          </Link>
+                        )}
+                      </>
                     )}
                   </div>
 

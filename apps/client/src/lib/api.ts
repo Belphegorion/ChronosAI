@@ -264,7 +264,7 @@ export async function fetchEducators() {
 export async function createEducatorApi(data: {
   employeeCode: string;
   name: string;
-  email: string;
+  email?: string;
   departmentId: string;
   maxHoursPerDay?: number;
   maxHoursPerWeek?: number;
@@ -851,6 +851,534 @@ export async function revertTimetableApi(
     body: JSON.stringify(payload),
   });
 }
+
+// -------------------- Feature 1: Year-Round Calendar & Exam Timetable APIs --------------------
+
+export async function getAcademicYearsApi() {
+  return request<{ data: any[] }>('/api/v1/calendar/academic-years');
+}
+
+export async function createAcademicYearApi(payload: {
+  name: string;
+  startDateKey: string;
+  endDateKey: string;
+  status?: 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+  minTeachingDays?: number;
+  regulatoryPreset?: string;
+}) {
+  return request<{ data: any }>('/api/v1/calendar/academic-years', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function activateAcademicYearApi(id: string) {
+  return request<{ data: any }>(`/api/v1/calendar/academic-years/${id}/activate`, {
+    method: 'POST',
+  });
+}
+
+export async function deleteAcademicYearApi(id: string) {
+  return request<{ deleted: boolean }>(`/api/v1/calendar/academic-years/${id}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function getTermsApi(academicYearId?: string) {
+  const q = academicYearId ? `?academicYearId=${encodeURIComponent(academicYearId)}` : '';
+  return request<{ data: any[] }>(`/api/v1/calendar/terms${q}`);
+}
+
+export async function createTermApi(payload: {
+  academicYearId: string;
+  name: string;
+  code: string;
+  type: 'ODD' | 'EVEN' | 'ANNUAL' | 'SUMMER' | 'TRIMESTER';
+  startDateKey: string;
+  endDateKey: string;
+  status?: 'DRAFT' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED';
+  minTeachingDays?: number;
+  minTeachingWeeks?: number;
+  dayOrderStartIndex?: number;
+}) {
+  return request<{ data: any }>('/api/v1/calendar/terms', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteTermApi(id: string) {
+  return request<{ deleted: boolean }>(`/api/v1/calendar/terms/${id}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function getCalendarEventsApi(params?: {
+  academicYearId?: string;
+  termId?: string;
+  type?: string;
+  scope?: string;
+  from?: string;
+  to?: string;
+}) {
+  const qs = new URLSearchParams();
+  if (params?.academicYearId) qs.set('academicYearId', params.academicYearId);
+  if (params?.termId) qs.set('termId', params.termId);
+  if (params?.type) qs.set('type', params.type);
+  if (params?.scope) qs.set('scope', params.scope);
+  if (params?.from) qs.set('from', params.from);
+  if (params?.to) qs.set('to', params.to);
+  const query = qs.toString() ? `?${qs.toString()}` : '';
+  return request<{ data: any[] }>(`/api/v1/calendar/events${query}`);
+}
+
+export async function createCalendarEventApi(payload: {
+  academicYearId: string;
+  termId?: string;
+  title: string;
+  description?: string;
+  type:
+    | 'HOLIDAY'
+    | 'RESTRICTED_HOLIDAY'
+    | 'EXAM'
+    | 'VACATION'
+    | 'INSTITUTE_EVENT'
+    | 'WORKING_DAY_OVERRIDE'
+    | 'COMPENSATORY_DAY';
+  startDateKey: string;
+  endDateKey: string;
+  affectsTeaching?: boolean;
+  scope?: 'INSTITUTE' | 'DEPARTMENT' | 'ACADEMIC_YEAR' | 'COHORT';
+  scopeIds?: string[];
+  recurrence?: {
+    freq: 'NONE' | 'WEEKLY' | 'MONTHLY_NTH_WEEKDAY' | 'YEARLY_FIXED';
+    interval?: number;
+    byWeekDay?: number[];
+    nth?: number;
+    untilDateKey?: string;
+  };
+  overrideConfig?: {
+    followDayOfWeek?: number;
+    maxSlotCount?: number;
+    blackoutVenues?: boolean;
+    blackoutEducators?: boolean;
+  };
+  source?: 'MANUAL' | 'IMPORT' | 'SUGGESTED' | 'EXAM_TIMETABLE';
+}) {
+  return request<{ data: any }>('/api/v1/calendar/events', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteCalendarEventApi(id: string) {
+  return request<{ deleted: boolean }>(`/api/v1/calendar/events/${id}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function getHolidayPacksApi() {
+  return request<{ data: Array<{ code: string; label: string; country: string; description: string }> }>(
+    '/api/v1/calendar/holiday-packs'
+  );
+}
+
+export async function previewHolidaySuggestionsApi(params: {
+  packCode: string;
+  startDateKey: string;
+  endDateKey: string;
+}) {
+  const qs = new URLSearchParams(params);
+  return request<{ data: { pack: any; candidates: any[] } }>(
+    `/api/v1/calendar/holidays/suggest?${qs.toString()}`
+  );
+}
+
+export async function previewCalendarEventsImportApi(file: File) {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch('/api/v1/calendar/events/import/preview', {
+    method: 'POST',
+    credentials: 'include',
+    body: form,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Calendar import preview failed' }));
+    throw new Error(err.detail || err.message || 'Calendar import preview failed');
+  }
+  return res.json() as Promise<{ data: any }>;
+}
+
+export async function commitCalendarEventsImportApi(payload: {
+  academicYearId?: string;
+  termId?: string;
+  source?: 'IMPORT' | 'SUGGESTED';
+  skipDuplicates?: boolean;
+  items: any[];
+}) {
+  return request<{ data: { importBatchId: string; insertedCount: number; skippedDuplicates: number } }>(
+    '/api/v1/calendar/events/import/commit',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function getCalendarRangeApi(params: {
+  from: string;
+  to: string;
+  academicYearId?: string;
+  termId?: string;
+  timetableId?: string;
+  cohortId?: string;
+  educatorId?: string;
+  venueId?: string;
+  departmentId?: string;
+  includeSessions?: boolean;
+}) {
+  const qs = new URLSearchParams({ from: params.from, to: params.to });
+  if (params.academicYearId) qs.set('academicYearId', params.academicYearId);
+  if (params.termId) qs.set('termId', params.termId);
+  if (params.timetableId) qs.set('timetableId', params.timetableId);
+  if (params.cohortId) qs.set('cohortId', params.cohortId);
+  if (params.educatorId) qs.set('educatorId', params.educatorId);
+  if (params.venueId) qs.set('venueId', params.venueId);
+  if (params.departmentId) qs.set('departmentId', params.departmentId);
+  if (params.includeSessions === false) qs.set('includeSessions', 'false');
+  return request<{ data: any }>(`/api/v1/calendar/range?${qs.toString()}`);
+}
+
+export async function getTeachingSummaryApi(params: {
+  academicYearId?: string;
+  termId?: string;
+  timetableId?: string;
+  from?: string;
+  to?: string;
+  cohortId?: string;
+  educatorId?: string;
+  departmentId?: string;
+}) {
+  const qs = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v) qs.set(k, v);
+  });
+  const q = qs.toString() ? `?${qs.toString()}` : '';
+  return request<{ data: any }>(`/api/v1/calendar/teaching-summary${q}`);
+}
+
+export async function getExamTimetablesApi(academicYearId?: string) {
+  const q = academicYearId ? `?academicYearId=${encodeURIComponent(academicYearId)}` : '';
+  return request<{ data: any[] }>(`/api/v1/calendar/exam-timetables${q}`);
+}
+
+export async function createExamTimetableApi(payload: any) {
+  return request<{ data: any; validation: any }>('/api/v1/calendar/exam-timetables', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateExamTimetableApi(id: string, payload: any) {
+  return request<{ data: any; validation: any }>(`/api/v1/calendar/exam-timetables/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function autoArrangeExamTimetableApi(payload: any) {
+  return request<{ data: any; validation: any; unplacedCourses: string[] }>(
+    '/api/v1/calendar/exam-timetables/auto-arrange',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function publishExamTimetableApi(id: string) {
+  return request<{ data: any; validation: any }>(`/api/v1/calendar/exam-timetables/${id}/publish`, {
+    method: 'POST',
+  });
+}
+
+export async function deleteExamTimetableApi(id: string) {
+  return request<{ deleted: boolean }>(`/api/v1/calendar/exam-timetables/${id}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function downloadProtectedBinaryApi(url: string, fallbackFilename: string) {
+  const res = await fetch(url, { credentials: 'include' });
+  if (!res.ok) {
+    throw new Error('Export download failed');
+  }
+  const blob = await res.blob();
+  const disp = res.headers.get('content-disposition') || '';
+  const match = disp.match(/filename="?([^"]+)"?/i);
+  const filename = match?.[1] || fallbackFilename;
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 1500);
+}
+
+// ============================================================================
+// Feature 2: Existing-Timetable Import, Audit, Solver Repair & Rollback
+// ============================================================================
+
+export async function fetchImportSessionsApi() {
+  return request<{ sessions: any[] }>('/api/v1/import/timetable/sessions');
+}
+
+export async function createImportSessionApi(
+  file: File,
+  options: { mode?: 'NEW_VERSION' | 'RESUME'; replaceSessionId?: string; useAiAssist?: boolean } = {}
+) {
+  const fd = new FormData();
+  fd.append('file', file);
+  if (options.useAiAssist !== undefined) {
+    fd.append('useAiAssist', String(options.useAiAssist));
+  }
+  const qs = new URLSearchParams();
+  if (options.mode) qs.set('mode', options.mode);
+  if (options.replaceSessionId) qs.set('replaceSessionId', options.replaceSessionId);
+  const q = qs.toString() ? `?${qs.toString()}` : '';
+  return request<{ duplicateDetected: boolean; session: any; issues: any[] }>(
+    `/api/v1/import/timetable/sessions${q}`,
+    { method: 'POST', body: fd }
+  );
+}
+
+export async function getImportSessionApi(sessionId: string) {
+  return request<{ session: any; issues: any[] }>(`/api/v1/import/timetable/sessions/${sessionId}`);
+}
+
+export async function cancelImportSessionApi(sessionId: string) {
+  return request<{ cancelled: boolean }>(`/api/v1/import/timetable/sessions/${sessionId}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function mapImportSessionApi(sessionId: string, mappingPayload: Record<string, any>) {
+  return request<{ session: any }>(`/api/v1/import/timetable/sessions/${sessionId}/map`, {
+    method: 'POST',
+    body: JSON.stringify(mappingPayload),
+  });
+}
+
+export async function reconcileImportSessionApi(
+  sessionId: string,
+  payload: {
+    decisions?: Array<{ groupKey: string; canonicalName?: string; confirmed: boolean; matchedDbId?: string }>;
+    proposedTimeConfig?: Record<string, any>;
+  }
+) {
+  return request<{ session: any }>(`/api/v1/import/timetable/sessions/${sessionId}/reconcile`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function auditImportSessionApi(sessionId: string) {
+  return request<{ session: any; issues: any[] }>(`/api/v1/import/timetable/sessions/${sessionId}/audit`, {
+    method: 'POST',
+  });
+}
+
+export async function resolveImportIssueApi(
+  sessionId: string,
+  issueId: string,
+  payload: {
+    resolutionStatus: 'OPEN' | 'FIXED_INLINE' | 'SUGGESTION_ACCEPTED' | 'IGNORED' | 'RESOLVED_BY_SOLVER';
+    ignoredReason?: string;
+    inlinePatch?: {
+      slotIndex?: string;
+      day?: number;
+      startSlot?: number;
+      duration?: number;
+      courseRaw?: string;
+      educatorRaw?: string;
+      venueRaw?: string;
+      cohortRaw?: string;
+      sessionType?: 'LECTURE' | 'TUTORIAL' | 'PRACTICAL';
+    };
+  }
+) {
+  return request<{ session: any; issues: any[] }>(
+    `/api/v1/import/timetable/sessions/${sessionId}/issues/${issueId}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function repairImportSessionApi(sessionId: string) {
+  return request<{
+    repaired: boolean;
+    solverStatus?: string;
+    solveTimeMs?: number;
+    diff: any[];
+    session: any;
+    issues: any[];
+    message?: string;
+  }>(`/api/v1/import/timetable/sessions/${sessionId}/repair`, {
+    method: 'POST',
+  });
+}
+
+export async function commitImportSessionApi(
+  sessionId: string,
+  options: {
+    timetableName?: string;
+    academicYear?: string;
+    term?: string;
+    publishImmediately?: boolean;
+    applyProposedTimeConfig?: boolean;
+    markOnboardingComplete?: boolean;
+    acknowledgeDraftWarnings?: boolean;
+  }
+) {
+  return request<{ session: any; timetable: any; ledger: any }>(
+    `/api/v1/import/timetable/sessions/${sessionId}/commit`,
+    {
+      method: 'POST',
+      body: JSON.stringify(options),
+    }
+  );
+}
+
+export async function rollbackImportSessionApi(sessionId: string) {
+  return request<{ rolledBack: boolean; deletedCounts: Record<string, number> }>(
+    `/api/v1/import/timetable/sessions/${sessionId}/rollback`,
+    {
+      method: 'POST',
+    }
+  );
+}
+
+// ============================================================================
+// Feature 3: Teacher Account Provisioning & Self-Service Read Portal
+// ============================================================================
+
+export async function listTeacherAccountsApi(departmentId?: string) {
+  const q = departmentId ? `?departmentId=${encodeURIComponent(departmentId)}` : '';
+  return request<{ educators: any[] }>(`/api/v1/teachers/accounts${q}`);
+}
+
+export async function provisionTeachersApi(payload: {
+  teachers: Array<{
+    educatorId?: string;
+    employeeCode?: string;
+    name: string;
+    departmentId: string;
+    email?: string;
+    maxHoursPerDay?: number;
+    maxHoursPerWeek?: number;
+    accountMode: 'NONE' | 'GENERATE_TEMP' | 'INVITE_LINK' | 'ADMIN_SET';
+    password?: string;
+  }>;
+  skipAccounts: boolean;
+}) {
+  return request<{
+    educators: any[];
+    credentials: Array<{
+      educatorId: string;
+      employeeCode: string;
+      name: string;
+      email: string;
+      accountMode: string;
+      tempPassword?: string;
+      debugInviteToken?: string;
+    }>;
+    oneTimeCsvContent?: string;
+    summary: {
+      totalProcessed: number;
+      scheduleOnlyCount: number;
+      accountsCreatedCount: number;
+      skippedAccounts: boolean;
+    };
+  }>('/api/v1/teachers/provision', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function uploadTeachersSpreadsheetApi(
+  file: File,
+  options: { dryRun?: boolean; skipAccounts?: boolean; defaultDepartmentId?: string } = {}
+) {
+  const fd = new FormData();
+  fd.append('file', file);
+  if (options.skipAccounts !== undefined) fd.append('skipAccounts', String(options.skipAccounts));
+  if (options.defaultDepartmentId) fd.append('defaultDepartmentId', options.defaultDepartmentId);
+  const q = options.dryRun ? '?dryRun=true' : '';
+  return request<any>(`/api/v1/teachers/provision/upload${q}`, {
+    method: 'POST',
+    body: fd,
+  });
+}
+
+export async function resetTeacherPasswordApi(
+  educatorId: string,
+  payload: { mode: 'GENERATE_TEMP' | 'INVITE_LINK' | 'ADMIN_SET'; newPassword?: string }
+) {
+  return request<{ credential: any; message: string }>(
+    `/api/v1/teachers/${educatorId}/reset-password`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function updateTeacherStatusApi(
+  educatorId: string,
+  status: 'ACTIVE' | 'SUSPENDED' | 'DISABLED'
+) {
+  return request<{ educator: any }>(`/api/v1/teachers/${educatorId}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+}
+
+export async function changePasswordApi(payload: { currentPassword: string; newPassword: string }) {
+  return request<{ message: string; mustChangePassword: boolean }>('/api/v1/auth/change-password', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getMyTeacherTimetableApi(params: { from?: string; to?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.from) qs.set('from', params.from);
+  if (params.to) qs.set('to', params.to);
+  const q = qs.toString() ? `?${qs.toString()}` : '';
+  return request<{ data: any }>(`/api/v1/teacher/me/timetable${q}`);
+}
+
+export async function getMyTeacherCalendarApi(params: { from?: string; to?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.from) qs.set('from', params.from);
+  if (params.to) qs.set('to', params.to);
+  const q = qs.toString() ? `?${qs.toString()}` : '';
+  return request<{ data: any }>(`/api/v1/teacher/me/calendar${q}`);
+}
+
+export async function getMyTeacherTeachingSummaryApi(params: { from?: string; to?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.from) qs.set('from', params.from);
+  if (params.to) qs.set('to', params.to);
+  const q = qs.toString() ? `?${qs.toString()}` : '';
+  return request<{ data: any }>(`/api/v1/teacher/me/teaching-summary${q}`);
+}
+
+
 
 
 

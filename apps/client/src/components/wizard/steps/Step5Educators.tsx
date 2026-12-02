@@ -1,11 +1,29 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Users, Plus, Trash2, Upload, Loader2, Ban } from 'lucide-react';
+import {
+  Users,
+  Plus,
+  Trash2,
+  Upload,
+  Loader2,
+  Ban,
+  ShieldCheck,
+  KeyRound,
+  Download,
+  Copy,
+  CheckCircle2,
+  X,
+} from 'lucide-react';
+import { evaluatePasswordStrength } from '@chronosai/shared-types';
 import { Button } from '../../ui/button';
+import { PasswordStrengthMeter } from '../../PasswordStrengthMeter';
 import {
   fetchEducators,
   createEducatorApi,
   deleteEducatorApi,
   fetchDepartments,
+  listTeacherAccountsApi,
+  provisionTeachersApi,
+  uploadTeachersSpreadsheetApi,
 } from '../../../lib/api';
 import { useWizardAutosave } from '../../../hooks/useWizardAutosave';
 import { CsvImportModal } from '../CsvImportModal';
@@ -24,13 +42,27 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
   onAutosaveStatusChange,
 }) => {
   const [educators, setEducators] = useState<any[]>([]);
+  const [accountStatusByEduId, setAccountStatusByEduId] = useState<Record<string, any>>({});
   const [departments, setDepartments] = useState<any[]>([]);
   const [terminology, setTerminology] = useState<'Faculty' | 'Teacher' | 'Educator' | 'Instructor'>('Educator');
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [skipAccounts, setSkipAccounts] = useState<boolean>(false);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Modal & form
   const [showCsvModal, setShowCsvModal] = useState<boolean>(false);
   const [showAddEdu, setShowAddEdu] = useState<boolean>(false);
+  const [showPasteModal, setShowPasteModal] = useState<boolean>(false);
+  const [pasteText, setPasteText] = useState<string>('');
+  const [pasteAccountMode, setPasteAccountMode] = useState<'NONE' | 'GENERATE_TEMP' | 'INVITE_LINK'>('NONE');
+  const [isProvisioningBulk, setIsProvisioningBulk] = useState<boolean>(false);
+
+  // One-time credentials reveal modal
+  const [oneTimeModalData, setOneTimeModalData] = useState<{
+    credentials: any[];
+    csvContent?: string;
+  } | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const [newEdu, setNewEdu] = useState<{
     employeeCode: string;
@@ -39,6 +71,8 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
     departmentId: string;
     maxHoursPerDay: number;
     maxHoursPerWeek: number;
+    accountMode: 'NONE' | 'GENERATE_TEMP' | 'INVITE_LINK' | 'ADMIN_SET';
+    password: string;
     unavailableSlots: Array<{ day: number; slot: number }>;
   }>({
     employeeCode: '',
@@ -47,23 +81,31 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
     departmentId: '',
     maxHoursPerDay: 4,
     maxHoursPerWeek: 18,
+    accountMode: 'NONE',
+    password: '',
     unavailableSlots: [],
   });
 
   const { status, lastSavedAt } = useWizardAutosave({
     stepIndex: 5,
-    data: { educatorsCount: educators.length, terminology },
+    data: { educatorsCount: educators.length, terminology, skipAccounts },
   });
 
   const loadAll = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [edus, depts] = await Promise.all([
+      const [edus, depts, teacherAccts] = await Promise.all([
         fetchEducators().catch(() => []),
         fetchDepartments().catch(() => []),
+        listTeacherAccountsApi().catch(() => ({ educators: [] })),
       ]);
       setEducators(edus);
       setDepartments(depts);
+      const acctMap: Record<string, any> = {};
+      for (const item of teacherAccts?.educators || []) {
+        acctMap[item.educatorId] = item.user;
+      }
+      setAccountStatusByEduId(acctMap);
 
       if (depts.length > 0) {
         setNewEdu((p) => (p.departmentId ? p : { ...p, departmentId: depts[0]._id || depts[0].id }));
@@ -92,29 +134,174 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
   const handleAddEducator = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newEdu.employeeCode || !newEdu.name || !newEdu.departmentId) return;
+    setFeedback(null);
+
+    const cleanEmail = newEdu.email.trim() || undefined;
+    const effectiveMode = skipAccounts ? 'NONE' : newEdu.accountMode;
+
+    if (effectiveMode !== 'NONE' && !cleanEmail) {
+      setFeedback({
+        type: 'error',
+        message: 'Email is required to create a login account, or keep Schedule-Only mode.',
+      });
+      return;
+    }
+    if (effectiveMode === 'ADMIN_SET') {
+      const check = evaluatePasswordStrength(newEdu.password, {
+        name: newEdu.name,
+        email: cleanEmail,
+      });
+      if (!check.valid) {
+        setFeedback({ type: 'error', message: check.reasons[0] || 'Password violates NIST SP 800-63B.' });
+        return;
+      }
+    }
+
     try {
-      await createEducatorApi({
+      const createdEdu = await createEducatorApi({
         employeeCode: newEdu.employeeCode,
         name: newEdu.name,
-        email: newEdu.email || `${newEdu.employeeCode.toLowerCase()}@apextech.edu`,
+        ...(cleanEmail ? { email: cleanEmail } : {}),
         departmentId: newEdu.departmentId,
         maxHoursPerDay: newEdu.maxHoursPerDay,
         maxHoursPerWeek: newEdu.maxHoursPerWeek,
         unavailableSlots: newEdu.unavailableSlots,
       });
 
+      const createdId = createdEdu?._id || createdEdu?.id;
+      if (effectiveMode !== 'NONE' && createdId && cleanEmail) {
+        const provRes = await provisionTeachersApi({
+          skipAccounts: false,
+          teachers: [
+            {
+              educatorId: createdId,
+              employeeCode: newEdu.employeeCode,
+              name: newEdu.name,
+              departmentId: newEdu.departmentId,
+              email: cleanEmail,
+              maxHoursPerDay: newEdu.maxHoursPerDay,
+              maxHoursPerWeek: newEdu.maxHoursPerWeek,
+              accountMode: effectiveMode,
+              ...(effectiveMode === 'ADMIN_SET' ? { password: newEdu.password } : {}),
+            },
+          ],
+        });
+        if (provRes.credentials.length > 0) {
+          setOneTimeModalData({
+            credentials: provRes.credentials,
+            csvContent: provRes.oneTimeCsvContent,
+          });
+        }
+      }
+
       setNewEdu((p) => ({
         ...p,
         employeeCode: '',
         name: '',
         email: '',
+        accountMode: 'NONE',
+        password: '',
         unavailableSlots: [],
       }));
       setShowAddEdu(false);
-      loadAll();
+      await loadAll();
     } catch (err: any) {
-      alert(err.message || 'Failed to add educator');
+      setFeedback({ type: 'error', message: err?.problem?.detail || err?.message || 'Failed to add educator' });
     }
+  };
+
+  const handlePasteProvisionSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const defaultDept = departments[0]?._id || departments[0]?.id;
+    if (!defaultDept) return;
+
+    const lines = pasteText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return;
+
+    const teachers = lines.map((line) => {
+      const parts = line.split(/[,\t;]/).map((p) => p.trim());
+      const name = parts[0];
+      const email = parts[1] || undefined;
+      const mode =
+        skipAccounts || pasteAccountMode === 'NONE' || !email
+          ? ('NONE' as const)
+          : pasteAccountMode;
+      return {
+        name,
+        departmentId: defaultDept,
+        ...(email ? { email } : {}),
+        maxHoursPerDay: 4,
+        maxHoursPerWeek: 18,
+        accountMode: mode,
+      };
+    });
+
+    setIsProvisioningBulk(true);
+    setFeedback(null);
+    try {
+      const res = await provisionTeachersApi({
+        teachers,
+        skipAccounts,
+      });
+      setShowPasteModal(false);
+      setPasteText('');
+      if (res.credentials.length > 0) {
+        setOneTimeModalData({
+          credentials: res.credentials,
+          csvContent: res.oneTimeCsvContent,
+        });
+      }
+      setFeedback({
+        type: 'success',
+        message: `Processed ${res.summary.totalProcessed} ${terminology.toLowerCase()}(s) (${res.summary.accountsCreatedCount} accounts created, ${res.summary.scheduleOnlyCount} schedule-only).`,
+      });
+      await loadAll();
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err?.problem?.detail || err?.message || 'Bulk provision failed.' });
+    } finally {
+      setIsProvisioningBulk(false);
+    }
+  };
+
+  const handleSpreadsheetCredentialsUpload = async (file: File) => {
+    setIsProvisioningBulk(true);
+    setFeedback(null);
+    try {
+      const res = await uploadTeachersSpreadsheetApi(file, {
+        skipAccounts,
+        defaultDepartmentId: departments[0]?._id || departments[0]?.id,
+      });
+      if (res.credentials?.length > 0) {
+        setOneTimeModalData({
+          credentials: res.credentials,
+          csvContent: res.oneTimeCsvContent,
+        });
+      }
+      setFeedback({
+        type: 'success',
+        message: `Uploaded roster in memory: ${res.summary.totalProcessed} processed (${res.summary.accountsCreatedCount} login accounts created).`,
+      });
+      await loadAll();
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err?.problem?.detail || err?.message || 'Spreadsheet import failed.' });
+    } finally {
+      setIsProvisioningBulk(false);
+    }
+  };
+
+  const downloadCsvContent = (csvContent: string, filename: string) => {
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const toggleUnavailableSlot = (day: number, slot: number) => {
@@ -140,7 +327,17 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setShowPasteModal(true)}
+            disabled={departments.length === 0}
+            className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold"
+          >
+            <Users className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
+            <span>Paste List / Provision Logins</span>
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -151,6 +348,51 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
             <span>Upload {terminology} CSV</span>
           </Button>
         </div>
+      </div>
+
+      {/* Feedback Banner */}
+      {feedback && (
+        <div
+          role="alert"
+          className={`rounded-xl border p-3.5 text-xs flex items-center gap-2 ${
+            feedback.type === 'success'
+              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
+              : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+          }`}
+        >
+          <span>{feedback.message}</span>
+        </div>
+      )}
+
+      {/* Prominent Skip Teacher Accounts Card (Optional Accounts Mode) */}
+      <div className="border border-hairline rounded-xl bg-surface p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+            <span className="text-xs font-bold text-primary">
+              Teacher Login Accounts are Optional
+            </span>
+          </div>
+          <p className="text-[11px] text-secondary">
+            {skipAccounts
+              ? 'Schedule-Only mode active — zero login accounts or emails are required. You can provision teacher accounts later from Settings.'
+              : 'Schedule teachers with or without emails, or skip login creation right now and activate accounts after your timetable is ready.'}
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant={skipAccounts ? 'default' : 'outline'}
+          size="sm"
+          aria-pressed={skipAccounts}
+          onClick={() => {
+            const next = !skipAccounts;
+            setSkipAccounts(next);
+            if (next) setNewEdu((p) => ({ ...p, accountMode: 'NONE' }));
+          }}
+          className="min-h-[44px] sm:min-h-[36px] px-3.5 text-xs font-bold shrink-0"
+        >
+          {skipAccounts ? 'Accounts Skipped (Schedule-Only)' : 'Skip Accounts for Now'}
+        </Button>
       </div>
 
       {/* Terminology Selector */}
@@ -250,11 +492,13 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="edu-email-input" className="text-[11px] text-muted block mb-1">Institutional Email</label>
+                  <label htmlFor="edu-email-input" className="text-[11px] text-muted block mb-1">
+                    Email (Optional — leave empty for Schedule-Only)
+                  </label>
                   <input
                     id="edu-email-input"
                     type="email"
-                    placeholder="m.sundaram@apextech.edu"
+                    placeholder="Optional (leave blank if no login needed)"
                     value={newEdu.email}
                     onChange={(e) => setNewEdu((p) => ({ ...p, email: e.target.value }))}
                     className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
@@ -287,6 +531,55 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                   />
                 </div>
               </div>
+
+              {/* Account Provisioning Option */}
+              {!skipAccounts && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-hairline">
+                  <div>
+                    <label htmlFor="edu-account-mode" className="text-[11px] text-muted block mb-1">
+                      Teacher Login Account Option
+                    </label>
+                    <select
+                      id="edu-account-mode"
+                      value={newEdu.accountMode}
+                      onChange={(e) =>
+                        setNewEdu((p) => ({
+                          ...p,
+                          accountMode: e.target.value as any,
+                        }))
+                      }
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                    >
+                      <option value="NONE">Schedule-Only (No Login Account Yet)</option>
+                      <option value="GENERATE_TEMP">Generate One-Time Temporary Password</option>
+                      <option value="INVITE_LINK">Send Self-Setup Invite Link</option>
+                      <option value="ADMIN_SET">Set Initial Passphrase (NIST SP 800-63B)</option>
+                    </select>
+                  </div>
+
+                  {newEdu.accountMode === 'ADMIN_SET' && (
+                    <div>
+                      <label htmlFor="edu-initial-passphrase" className="text-[11px] text-muted block mb-1">
+                        Initial Teacher Passphrase *
+                      </label>
+                      <input
+                        id="edu-initial-passphrase"
+                        type="password"
+                        required
+                        placeholder="e.g. cedar forest river song"
+                        value={newEdu.password}
+                        onChange={(e) => setNewEdu((p) => ({ ...p, password: e.target.value }))}
+                        className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs text-primary"
+                      />
+                      <PasswordStrengthMeter
+                        password={newEdu.password}
+                        context={{ name: newEdu.name, email: newEdu.email }}
+                        className="mt-1.5"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Weekly Availability Mini Grid */}
               <div className="space-y-2 pt-2 border-t border-hairline">
@@ -392,20 +685,35 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                       <th className="py-2 px-3">Emp Code</th>
                       <th className="py-2 px-3">Name</th>
                       <th className="py-2 px-3">Email</th>
+                      <th className="py-2 px-3">Account</th>
                       <th className="py-2 px-3">Max Load</th>
                       <th className="py-2 px-3">Blackout Slots</th>
                       <th className="py-2 px-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-hairline">
-                    {educators.map((edu) => (
-                      <tr key={edu._id || edu.id} className="hover:bg-elevated/20">
-                        <td className="py-2.5 px-3 font-mono font-bold text-primary">{edu.employeeCode}</td>
-                        <td className="py-2.5 px-3 font-medium text-secondary">{edu.name}</td>
-                        <td className="py-2.5 px-3 text-muted">{edu.email || '-'}</td>
-                        <td className="py-2.5 px-3 font-mono text-primary">
-                          {edu.maxHoursPerDay}h/d • {edu.maxHoursPerWeek}h/wk
-                        </td>
+                    {educators.map((edu) => {
+                      const eduKey = edu._id || edu.id;
+                      const linkedUser = accountStatusByEduId[eduKey];
+                      return (
+                        <tr key={eduKey} className="hover:bg-elevated/20">
+                          <td className="py-2.5 px-3 font-mono font-bold text-primary">{edu.employeeCode}</td>
+                          <td className="py-2.5 px-3 font-medium text-secondary">{edu.name}</td>
+                          <td className="py-2.5 px-3 text-muted">{edu.email || 'Schedule-Only'}</td>
+                          <td className="py-2.5 px-3">
+                            {linkedUser ? (
+                              <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono text-[10px] font-bold">
+                                {linkedUser.status}
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded bg-elevated border border-hairline text-muted font-mono text-[10px]">
+                                NONE
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-primary">
+                            {edu.maxHoursPerDay}h/d • {edu.maxHoursPerWeek}h/wk
+                          </td>
                         <td className="py-2.5 px-3 font-mono text-xs">
                           {edu.unavailableSlots && edu.unavailableSlots.length > 0 ? (
                             <span className="text-red-600 dark:text-red-400">
@@ -421,7 +729,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                             variant="ghost"
                             size="icon"
                             onClick={async () => {
-                              await deleteEducatorApi(edu._id || edu.id);
+                              await deleteEducatorApi(eduKey);
                               loadAll();
                             }}
                             aria-label={`Delete educator ${edu.employeeCode}`}
@@ -431,7 +739,8 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                           </Button>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -487,6 +796,181 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
         onClose={() => setShowCsvModal(false)}
         onSuccess={() => loadAll()}
       />
+
+      {/* Paste List / In-Memory Bulk Provision Modal */}
+      {showPasteModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Bulk Provision Faculty Roster"
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-xl rounded-2xl border border-hairline bg-surface p-5 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-primary">
+                Paste List or Upload Spreadsheet with Teacher Credentials
+              </h3>
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setShowPasteModal(false)}
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handlePasteProvisionSubmit} className="space-y-3">
+              <div>
+                <label htmlFor="paste-teachers-area" className="block text-xs font-semibold text-secondary mb-1">
+                  One per line: Name or Name, Email
+                </label>
+                <textarea
+                  id="paste-teachers-area"
+                  rows={5}
+                  placeholder={'Dr. Asha Nair, asha@university.edu\nProf. Vikram Rao'}
+                  value={pasteText}
+                  onChange={(e) => setPasteText(e.target.value)}
+                  className="w-full rounded-lg border border-hairline bg-elevated p-3 text-xs font-mono text-primary"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="paste-mode-select" className="block text-xs font-semibold text-secondary mb-1">
+                  Account Provisioning Mode (for rows with email)
+                </label>
+                <select
+                  id="paste-mode-select"
+                  value={skipAccounts ? 'NONE' : pasteAccountMode}
+                  disabled={skipAccounts}
+                  onChange={(e) => setPasteAccountMode(e.target.value as any)}
+                  className="w-full min-h-[44px] rounded-lg border border-hairline bg-elevated px-2.5 text-xs"
+                >
+                  <option value="NONE">Schedule-Only (No Accounts Created)</option>
+                  <option value="GENERATE_TEMP">Auto-Generate One-Time Passwords</option>
+                  <option value="INVITE_LINK">Send Self-Setup Invite Links</option>
+                </select>
+              </div>
+
+              <div className="rounded-xl border border-dashed border-hairline p-3 text-xs space-y-2">
+                <p className="font-semibold text-primary">
+                  Or upload Excel (.xlsx) / CSV with EmployeeCode, Name, Email, Department, AccountMode, Password (processed in memory only):
+                </p>
+                <input
+                  type="file"
+                  accept=".xlsx,.csv"
+                  aria-label="Upload teacher credentials file"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleSpreadsheetCredentialsUpload(f);
+                  }}
+                  className="block w-full text-xs"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" onClick={() => setShowPasteModal(false)} className="min-h-[44px]">
+                  Cancel
+                </Button>
+                <Button type="submit" loading={isProvisioningBulk} className="min-h-[44px] font-bold">
+                  Provision Roster
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* One-Time Temporary Passwords Modal */}
+      {oneTimeModalData && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="One-Time Teacher Credentials"
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-2xl rounded-2xl border border-hairline bg-surface p-5 space-y-4 shadow-xl max-h-[88vh] flex flex-col">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-primary flex items-center gap-2">
+                  <KeyRound className="w-4 h-4 text-amber-500" aria-hidden="true" />
+                  <span>One-Time Teacher Login Credentials</span>
+                </h3>
+                <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5 font-semibold">
+                  Shown only once — temporary passwords are Argon2id-hashed and not recoverable once closed.
+                </p>
+              </div>
+              {oneTimeModalData.csvContent && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() =>
+                    downloadCsvContent(oneTimeModalData.csvContent!, 'teacher-one-time-credentials.csv')
+                  }
+                  className="min-h-[44px] sm:min-h-[36px] text-xs font-bold shrink-0"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Download CSV</span>
+                </Button>
+              )}
+            </div>
+
+            <div className="overflow-auto border border-hairline rounded-xl">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-hairline bg-elevated font-mono text-[11px]">
+                    <th className="py-2 px-3">Teacher</th>
+                    <th className="py-2 px-3">Email</th>
+                    <th className="py-2 px-3">One-Time Password / Mode</th>
+                    <th className="py-2 px-3 text-right">Copy</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {oneTimeModalData.credentials.map((cred) => (
+                    <tr key={cred.educatorId}>
+                      <td className="py-2 px-3 font-semibold">{cred.name}</td>
+                      <td className="py-2 px-3 font-mono">{cred.email}</td>
+                      <td className="py-2 px-3 font-mono font-bold text-primary">
+                        {cred.tempPassword || cred.debugInviteToken || cred.accountMode}
+                      </td>
+                      <td className="py-2 px-3 text-right">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(
+                              cred.tempPassword || cred.debugInviteToken || cred.email
+                            );
+                            setCopiedId(cred.educatorId);
+                          }}
+                          className="min-h-[44px] sm:min-h-[32px]"
+                        >
+                          {copiedId === cred.educatorId ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                onClick={() => setOneTimeModalData(null)}
+                className="min-h-[44px] font-bold"
+              >
+                I Have Saved These Credentials
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

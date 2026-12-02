@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, AlertCircle, CheckCircle2, ArrowRight, KeyRound } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
+import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
 import { Button } from '@/components/ui/button';
 
 export const ResetPasswordPage: React.FC = () => {
@@ -118,7 +119,10 @@ export const ResetPasswordPage: React.FC = () => {
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="new-password"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (validationError) setValidationError(null);
+                    }}
                     className="block w-full min-h-[44px] sm:min-h-[38px] rounded-lg border border-hairline px-3 py-2 text-xs text-primary bg-canvas pr-11 sm:pr-10 placeholder:text-muted focus:border-focus focus:ring-focus focus:outline-none focus:ring-1"
                     placeholder="••••••••••••"
                   />
@@ -133,6 +137,7 @@ export const ResetPasswordPage: React.FC = () => {
                     {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                   </Button>
                 </div>
+                {!validationError && <PasswordStrengthMeter password={password} className="mt-2" />}
               </div>
 
               <div>
@@ -145,7 +150,10 @@ export const ResetPasswordPage: React.FC = () => {
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="new-password"
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (validationError) setValidationError(null);
+                    }}
                     className="block w-full min-h-[44px] sm:min-h-[38px] rounded-lg border border-hairline px-3 py-2 text-xs text-primary bg-canvas placeholder:text-muted focus:border-focus focus:ring-focus focus:outline-none focus:ring-1"
                     placeholder="••••••••••••"
                   />

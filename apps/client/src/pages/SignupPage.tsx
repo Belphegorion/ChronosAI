@@ -116,7 +116,9 @@ export const SignupPage: React.FC = () => {
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
               <div>
                 <div className="font-semibold">{error.title || 'Registration Error'}</div>
-                {error.detail && <div className="mt-0.5 text-[11px] opacity-90">{error.detail}</div>}
+                {(error.detail || error.message) && (
+                  <div className="mt-0.5 text-[11px] opacity-90">{error.detail || error.message}</div>
+                )}
               </div>
             </div>
           )}

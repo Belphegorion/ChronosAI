@@ -39,30 +39,33 @@ export const ProtectedRoute: React.FC<GuardProps> = ({ children }) => {
  * to /app (if onboarding complete) or /onboarding (if onboarding in progress).
  */
 export const PublicOnlyRoute: React.FC<GuardProps> = ({ children }) => {
-  const { isAuthenticated, institution, isLoading } = useAuth();
+  const { isAuthenticated, user, institution, isLoading } = useAuth();
 
   if (isLoading) return <LoadingScreen />;
   if (isAuthenticated) {
+    if (user?.role === 'TEACHER') {
+      return <Navigate to="/app/teacher" replace />;
+    }
     const isComplete = institution?.onboarding?.status === 'complete';
     return <Navigate to={isComplete ? '/app' : '/onboarding'} replace />;
   }
   return <>{children}</>;
 };
 
-/**
- * Onboarding route guard: requires authentication; if onboarding is already complete,
- * redirects to /app.
- * Enforces step completion: reopening /onboarding automatically redirects to the active
- * uncompleted step (e.g. /onboarding/step-2); attempting to access /onboarding/step-6
- * with status 'step_2' redirects to /onboarding/step-2.
- */
 export const OnboardingGuard: React.FC<GuardProps> = ({ children }) => {
-  const { isAuthenticated, institution, isLoading } = useAuth();
+  const { isAuthenticated, user, institution, isLoading } = useAuth();
   const location = useLocation();
 
   if (isLoading) return <LoadingScreen />;
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+  if (user?.role === 'TEACHER') {
+    return <Navigate to="/app/teacher" replace />;
+  }
+  const pathname = location.pathname.replace(/\/+$/, '');
+  if (pathname === '/onboarding/import') {
+    return <>{children}</>;
   }
   if (institution?.onboarding?.status === 'complete') {
     return <Navigate to="/app" replace />;
@@ -72,7 +75,6 @@ export const OnboardingGuard: React.FC<GuardProps> = ({ children }) => {
   const statusStr = institution?.onboarding?.status || 'step_1';
   const currentStepNum = Math.min(8, Math.max(1, parseInt(statusStr.replace('step_', ''), 10) || 1));
 
-  const pathname = location.pathname.replace(/\/+$/, '');
   const stepMatch = pathname.match(/^\/onboarding\/step-([1-8])$/);
   if (!stepMatch) {
     return <Navigate to={`/onboarding/step-${currentStepNum}`} replace />;
@@ -87,19 +89,36 @@ export const OnboardingGuard: React.FC<GuardProps> = ({ children }) => {
   return <>{children}</>;
 };
 
-/**
- * Workspace route guard: requires authentication; if onboarding is incomplete,
- * redirects to /onboarding.
- */
 export const WorkspaceGuard: React.FC<GuardProps> = ({ children }) => {
-  const { isAuthenticated, institution, isLoading } = useAuth();
+  const { isAuthenticated, user, institution, isLoading } = useAuth();
+  const location = useLocation();
 
   if (isLoading) return <LoadingScreen />;
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
+  if (user?.role === 'TEACHER') {
+    const p = location.pathname.replace(/\/+$/, '');
+    if (p !== '/app/teacher') {
+      return <Navigate to="/app/teacher" replace />;
+    }
+    return <>{children}</>;
+  }
   if (institution?.onboarding?.status && institution.onboarding.status !== 'complete') {
     return <Navigate to="/onboarding" replace />;
+  }
+  return <>{children}</>;
+};
+
+export const TeacherPortalGuard: React.FC<GuardProps> = ({ children }) => {
+  const { isAuthenticated, user, isLoading } = useAuth();
+
+  if (isLoading) return <LoadingScreen />;
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+  if (user?.role !== 'TEACHER') {
+    return <Navigate to="/app" replace />;
   }
   return <>{children}</>;
 };

@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Upload } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { WizardLayout } from '../components/wizard/WizardLayout';
 import type { AutosaveStatus } from '../hooks/useWizardAutosave';
@@ -109,6 +110,26 @@ export const OnboardingPage: React.FC = () => {
       onStepClick={handleStepClick}
       hideFooter={currentStep === 8}
     >
+      {currentStep === 1 && (
+        <div className="max-w-4xl mx-auto mb-6 rounded-xl border border-hairline bg-surface p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div>
+            <p className="text-xs font-bold text-primary">
+              Choose Onboarding Path: Set up from scratch (8 steps) or Import existing spreadsheet
+            </p>
+            <p className="text-[11px] text-secondary mt-0.5">
+              Already have a weekly Excel (.xlsx) or CSV timetable? Import, audit conflicts, repair clashes with OR-Tools, and skip manual setup.
+            </p>
+          </div>
+          <Link
+            to="/onboarding/import"
+            className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg border border-hairline bg-elevated hover:bg-canvas text-xs font-bold text-primary inline-flex items-center justify-center gap-2 shrink-0 transition-colors"
+          >
+            <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Import my current timetable</span>
+          </Link>
+        </div>
+      )}
+
       {currentStep === 1 && (
         <Step1Profile
           initialData={institution as any}
