@@ -152,7 +152,7 @@ async function main() {
           fs.unlinkSync(imp.storagePath);
           await db.collection('importsessions').updateOne(
             { _id: imp._id },
-            { $unset: { storagePath: '' } }
+            { $unset: { storagePath: '', parsedWorkbook: '' } }
           );
         }
       }
