@@ -53,6 +53,15 @@ async function main() {
       summary.expiredDemosPurged++;
       if (!dryRun) {
         const instId = inst._id;
+        const demoImportDocs = await db
+          .collection('importsessions')
+          .find({ institutionId: instId, storagePath: { $type: 'string' } })
+          .toArray();
+        for (const imp of demoImportDocs) {
+          if (imp.storagePath && fs.existsSync(imp.storagePath)) {
+            fs.unlinkSync(imp.storagePath);
+          }
+        }
         for (const colName of [
           'users',
           'refreshtokens',
@@ -73,6 +82,13 @@ async function main() {
           'solverjobs',
           'aiconstraintaudits',
           'auditlogs',
+          'academicyears',
+          'terms',
+          'calendarevents',
+          'calendardayexceptions',
+          'examtimetables',
+          'importsessions',
+          'importissues',
         ]) {
           await db.collection(colName).deleteMany({ institutionId: instId });
         }

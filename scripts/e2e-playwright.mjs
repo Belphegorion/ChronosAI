@@ -595,8 +595,26 @@ async function main() {
         assert.equal(ov, false, `/onboarding/import overflowed at ${width}px`);
       }
 
+      // Journey 3b: Verify 202 PROCESSING background progress bar & auto-polling for >=150KB spreadsheet
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto(`${baseUrl}/app/import`, { waitUntil: 'networkidle' });
+      const largeCsvPath = path.join(SAMPLE_DIR, 'large_async_timetable.csv');
+      const csvHeader = 'Cohort,Day,Period,Duration,Course,Educator,Venue,SessionType\n';
+      const csvRow = 'CSE-9A,Monday,09:00-10:00,1,CS901 Large Scale Systems,Dr. Async Queue,LH-901,LECTURE\n';
+      const repeatN = Math.ceil((160 * 1024) / csvRow.length);
+      fs.writeFileSync(largeCsvPath, csvHeader + csvRow.repeat(repeatN), 'utf-8');
+
+      await page.setInputFiles('#timetable-import-file-input', largeCsvPath);
+      const [uploadResp] = await Promise.all([
+        page.waitForResponse((r) => r.url().includes('/api/v1/import/timetable/sessions') && r.request().method() === 'POST'),
+        page.getByRole('button', { name: /Upload & Analyze/i }).click(),
+      ]);
+      assert.equal(uploadResp.status(), 202, 'Expected HTTP 202 PROCESSING for >=150KB upload');
+      await page.getByText(/Sheet Mapping/i).waitFor({ state: 'visible', timeout: 20000 });
+
       await ctx.close();
       report.journeys.journey3_messyImportAuditRepairCommit = 'PASSED';
+      report.journeys.journey3b_async202ProgressPolling = 'PASSED';
     }
 
     assert.equal(consoleErrors.length, 0, `Unexpected browser errors: ${consoleErrors.join('; ')}`);

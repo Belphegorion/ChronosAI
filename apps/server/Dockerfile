@@ -53,6 +53,9 @@ RUN apk add --no-cache python3 make g++ && \
 COPY --from=builder --chown=chronos:chronos /app/packages/shared-types/dist ./packages/shared-types/dist
 COPY --from=builder --chown=chronos:chronos /app/apps/server/dist ./apps/server/dist
 
+# Ensure private import upload directory exists and is writable by non-root user
+RUN mkdir -p /app/private_uploads/imports && chown -R chronos:chronos /app/private_uploads
+
 # Switch to non-root user
 USER chronos
 

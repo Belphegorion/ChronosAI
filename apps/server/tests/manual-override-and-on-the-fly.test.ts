@@ -616,7 +616,7 @@ describe('Manual Override & On-the-Fly Day Adjustments API Suite', () => {
               },
             },
           },
-          { new: true }
+          { returnDocument: 'after' }
         );
         const added = updated?.sessions.find((s: any) => s.day === 2);
         sess3Id = added?._id.toString() || '';

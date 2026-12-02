@@ -289,17 +289,17 @@ All routes below live under `/api/v1/*` with `/api/*` aliases, RFC 7807 errors, 
    - Admin creates/activates `AcademicYear` and `Term` boundaries in **Academic Calendar → Year Setup**.
    - Endpoints:
      - `PATCH /api/v1/institution` (extended with `workingWeekConfig`)
-     - `GET/POST/PUT/DELETE /api/v1/calendar/academic-years`, `POST /api/v1/calendar/academic-years/:id/activate`
-     - `GET/POST/PUT/DELETE /api/v1/calendar/terms`
+     - `GET/POST/PATCH/DELETE /api/v1/calendar/academic-years`, `POST /api/v1/calendar/academic-years/:id/activate`
+     - `GET/POST/PATCH/DELETE /api/v1/calendar/terms`
    - Validations: single `ACTIVE` `AcademicYear` per institute; non-overlapping `Term` ranges inside an `AcademicYear`; `halfDays.maxSlotCount <= timeConfig.slotsPerDay`.
 
 2. **Manage Calendar Events & Holidays**:
-   - Admin adds single/range events (`HOLIDAY`, `RESTRICTED_HOLIDAY`, `EXAM`, `VACATION`, `INSTITUTE_EVENT`, `COMPENSATORY_DAY`, `WORKING_DAY_OVERRIDE`), imports `.csv`/`.xlsx`/`.ics`, or loads **Reviewable Holiday Suggestions** (`POST /api/v1/calendar/suggestions/preview` → admin edits/deselects → `POST /api/v1/calendar/events/bulk`).
+   - Admin adds single/range events (`HOLIDAY`, `RESTRICTED_HOLIDAY`, `EXAM`, `VACATION`, `INSTITUTE_EVENT`, `COMPENSATORY_DAY`, `WORKING_DAY_OVERRIDE`), imports `.csv`/`.xlsx`/`.ics`, or loads **Reviewable Holiday Suggestions** (`GET /api/v1/calendar/holidays/suggest` → admin edits/deselects → `POST /api/v1/calendar/events/import/commit`).
    - Endpoints:
      - `GET /api/v1/calendar/events?academicYearId=&termId=&from=&to=&type=&scope=&page=&limit=`
-     - `POST/PUT/DELETE /api/v1/calendar/events`
+     - `POST/PATCH/DELETE /api/v1/calendar/events` & `POST /api/v1/calendar/events/batch`
      - `POST /api/v1/calendar/events/import/preview` & `POST /api/v1/calendar/events/import/commit`
-     - `POST /api/v1/calendar/suggestions/preview`
+     - `GET /api/v1/calendar/holidays/suggest`
    - Failure Modes: Reject malformed `.ics`/`.csv` with row-level diagnostics (`422`); never auto-apply suggestions without explicit confirmation.
 
 3. **View Year / Month / Week & Teaching-Days Shortfall Audit**:

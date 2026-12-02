@@ -18,6 +18,10 @@ import {
   CourseOffering,
   DynamicHODRule,
   Timetable,
+  AcademicYear,
+  CalendarEvent,
+  ImportSession,
+  ImportIssue,
 } from '../src/models/index.js';
 import { signAccessToken } from '../src/utils/crypto.js';
 import { purgeExpiredDemoTenants } from '../src/controllers/demoController.js';
@@ -52,6 +56,10 @@ describe('Ephemeral Demo Sandbox Seeder & Lifecycle Suite (/api/demo/*)', () => 
       CourseOffering.deleteMany({}).setOptions({ skipTenantScoping: true }),
       DynamicHODRule.deleteMany({}).setOptions({ skipTenantScoping: true }),
       Timetable.deleteMany({}).setOptions({ skipTenantScoping: true }),
+      AcademicYear.deleteMany({}).setOptions({ skipTenantScoping: true }),
+      CalendarEvent.deleteMany({}).setOptions({ skipTenantScoping: true }),
+      ImportSession.deleteMany({}).setOptions({ skipTenantScoping: true }),
+      ImportIssue.deleteMany({}).setOptions({ skipTenantScoping: true }),
     ]);
   }
 
@@ -372,11 +380,53 @@ describe('Ephemeral Demo Sandbox Seeder & Lifecycle Suite (/api/demo/*)', () => 
       venueTypeId: new Types.ObjectId(),
     });
 
+    const demoYear = await AcademicYear.create({
+      institutionId: orphanedInstId,
+      name: '2026-2027',
+      startDate: new Date('2026-07-01T00:00:00Z'),
+      endDate: new Date('2027-06-30T00:00:00Z'),
+      startDateKey: '2026-07-01',
+      endDateKey: '2027-06-30',
+      status: 'ACTIVE',
+    });
+    await CalendarEvent.create({
+      institutionId: orphanedInstId,
+      academicYearId: demoYear._id,
+      title: 'Demo Holiday',
+      type: 'HOLIDAY',
+      startDate: new Date('2026-08-15T00:00:00Z'),
+      endDate: new Date('2026-08-15T00:00:00Z'),
+      startDateKey: '2026-08-15',
+      endDateKey: '2026-08-15',
+      createdBy: new Types.ObjectId(),
+    });
+    const demoImport = await ImportSession.create({
+      institutionId: orphanedInstId,
+      uploadedBy: new Types.ObjectId(),
+      originalFilename: 'demo.csv',
+      mimeType: 'text/csv',
+      fileSizeBytes: 120,
+      fileSha256: 'demo123',
+      retentionExpiresAt: new Date(Date.now() + 86400_000),
+    });
+    await ImportIssue.create({
+      institutionId: orphanedInstId,
+      importSessionId: demoImport._id,
+      severity: 'WARNING',
+      category: 'DATA_QUALITY',
+      code: 'DEMO_ISSUE',
+      message: 'Demo warning',
+    });
+
     // Ensure the Institution document definitely does NOT exist
     expect(await Institution.findById(orphanedInstId)).toBeNull();
     expect(await User.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(1);
     expect(await Cohort.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(1);
     expect(await Venue.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(1);
+    expect(await AcademicYear.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(1);
+    expect(await CalendarEvent.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(1);
+    expect(await ImportSession.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(1);
+    expect(await ImportIssue.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(1);
 
     // Run purgeExpiredDemoTenants
     const purgedCount = await purgeExpiredDemoTenants();
@@ -386,6 +436,10 @@ describe('Ephemeral Demo Sandbox Seeder & Lifecycle Suite (/api/demo/*)', () => 
     expect(await User.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(0);
     expect(await Cohort.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(0);
     expect(await Venue.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(0);
+    expect(await AcademicYear.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(0);
+    expect(await CalendarEvent.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(0);
+    expect(await ImportSession.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(0);
+    expect(await ImportIssue.countDocuments({ institutionId: orphanedInstId }).setOptions({ skipTenantScoping: true })).toBe(0);
   });
 });
 

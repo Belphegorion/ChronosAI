@@ -20,13 +20,13 @@ function findStage(plan: any, stageName: string): any {
 function summarizeExplain(exp: any) {
   const stats = exp.executionStats || {};
   const winningPlan = exp.queryPlanner?.winningPlan || {};
-  const ixscan = findStage(winningPlan, 'IXSCAN');
+  const ixscan = findStage(winningPlan, 'IXSCAN') || findStage(winningPlan, 'EXPRESS_IXSCAN');
   const sortStage = findStage(winningPlan, 'SORT');
 
   return {
     stage: winningPlan.stage,
     indexUsed: ixscan
-      ? ixscan.indexName
+      ? ixscan.indexName || (ixscan.stage === 'EXPRESS_IXSCAN' ? 'EXPRESS_IXSCAN' : 'IXSCAN')
       : winningPlan.stage === 'COLLSCAN'
         ? 'NONE (COLLSCAN)'
         : 'OTHER',
@@ -83,6 +83,7 @@ async function main() {
   const educatorId = new mongoose.Types.ObjectId();
   const venueId = new mongoose.Types.ObjectId();
 
+  const probeTimetableIds: mongoose.Types.ObjectId[] = [];
   for (let i = 0; i < 6; i++) {
     await Models.Department.collection.insertOne({
       institutionId: tenantId,
@@ -123,6 +124,7 @@ async function main() {
       createdAt: new Date(Date.now() + i * 1000),
       sessions: [],
     });
+    probeTimetableIds.push(ttRes.insertedId);
     await Models.TimetableSlot.collection.insertOne({
       institutionId: tenantId,
       timetableId: ttRes.insertedId,
@@ -318,24 +320,39 @@ async function main() {
     scopeIds: [],
     entries: [],
   });
+  const probeImportSessionId = new mongoose.Types.ObjectId();
+  const probeUserId = new mongoose.Types.ObjectId();
   await Models.ImportSession.collection.insertOne({
+    _id: probeImportSessionId,
     institutionId: tenantId,
-    fileName: 'probe.xlsx',
+    uploadedBy: probeUserId,
+    originalFilename: 'probe.xlsx',
     fileSizeBytes: 1024,
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    sha256: 'abc123probe',
-    status: 'REVIEWED',
+    fileSha256: 'abc123probe',
+    status: 'MAPPED',
     detectedLayout: 'FLAT_LIST',
-    expiresAt: new Date(Date.now() + 86400000 * 90),
-    createdBy: new mongoose.Types.ObjectId(),
+    retentionExpiresAt: new Date(Date.now() - 86400000),
+  });
+  await Models.ImportIssue.collection.insertOne({
+    institutionId: tenantId,
+    importSessionId: probeImportSessionId,
+    severity: 'ERROR',
+    category: 'HARD_CONFLICT',
+    code: 'EDUCATOR_DOUBLE_BOOKED',
+    location: { sheet: 'Sheet1', row: 2, col: 1, cellRef: 'B3' },
+    message: 'Probe double-booking issue',
+    resolutionStatus: 'OPEN',
   });
 
   await Models.User.collection.insertOne({
+    _id: probeUserId,
     institutionId: tenantId,
     email: 'admin@example.edu',
     passwordHash: 'hash',
     name: 'Admin',
     role: 'ADMIN',
+    educatorId,
   });
 
   const explainResults: Record<string, any> = {};
@@ -377,7 +394,7 @@ async function main() {
     );
     explainResults['TimetableSlot.find({ timetableId, day })'] = summarizeExplain(
       await Models.TimetableSlot.find({
-        timetableId: new mongoose.Types.ObjectId(),
+        timetableId: probeTimetableIds[0],
         day: 1,
       }).explain('executionStats')
     );
@@ -416,17 +433,33 @@ async function main() {
     );
     explainResults['ImportIssue.find({ importSessionId, severity, resolutionStatus })'] = summarizeExplain(
       await Models.ImportIssue.find({
-        importSessionId: new mongoose.Types.ObjectId(),
+        importSessionId: probeImportSessionId,
         severity: 'ERROR',
         resolutionStatus: 'OPEN',
       }).explain('executionStats')
     );
     explainResults['Educator.findOne({ email })'] = summarizeExplain(
-      await Models.Educator.findOne({ email: 'faculty@example.edu' }).explain('executionStats')
+      await Models.Educator.findOne({ email: 'edu0@example.edu' }).explain('executionStats')
     );
     explainResults['User.findOne({ educatorId })'] = summarizeExplain(
-      await Models.User.findOne({ educatorId: new mongoose.Types.ObjectId() }).explain('executionStats')
+      await Models.User.findOne({ educatorId }).explain('executionStats')
     );
+  });
+
+  const yearOverviewCold = await resolveDateRange(tenantId.toString(), {
+    from: '2026-07-01',
+    to: '2027-06-30',
+    academicYearId: academicYearId.toString(),
+    timetableId: benchTimetableId.toString(),
+    includeSessions: false,
+    bypassCache: true,
+  });
+  const yearOverviewWarm = await resolveDateRange(tenantId.toString(), {
+    from: '2026-07-01',
+    to: '2027-06-30',
+    academicYearId: academicYearId.toString(),
+    timetableId: benchTimetableId.toString(),
+    includeSessions: false,
   });
 
   const fullYearBenchmarkCold = await resolveDateRange(tenantId.toString(), {
@@ -463,10 +496,23 @@ async function main() {
     explainResults,
     indexCounts,
     totalIndexes,
+    yearOverviewBenchmark: {
+      cohortsCount: 36,
+      educatorsCount: 60,
+      weeklySessionsCount: 720,
+      includeSessions: false,
+      totalDays: yearOverviewCold.meta.totalDays,
+      coldQueryCount: yearOverviewCold.meta.queryCount,
+      coldDurationMs: yearOverviewCold.meta.durationMs,
+      warmCacheHit: yearOverviewWarm.meta.cacheHit,
+      warmQueryCount: yearOverviewWarm.meta.queryCount,
+      warmDurationMs: yearOverviewWarm.meta.durationMs,
+    },
     fullYearBenchmark: {
       cohortsCount: 36,
       educatorsCount: 60,
       weeklySessionsCount: 720,
+      includeSessions: true,
       totalDays: fullYearBenchmarkCold.meta.totalDays,
       coldQueryCount: fullYearBenchmarkCold.meta.queryCount,
       coldDurationMs: fullYearBenchmarkCold.meta.durationMs,

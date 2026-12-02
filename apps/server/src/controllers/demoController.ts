@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
 import { cloneDefaultTimeConfig, type EnvConfig } from '@chronosai/shared-types';
@@ -22,6 +23,13 @@ import {
   SolverJob,
   AIConstraintAudit,
   AuditLog,
+  AcademicYear,
+  Term,
+  CalendarEvent,
+  CalendarDayException,
+  ExamTimetable,
+  ImportSession,
+  ImportIssue,
   syncTimetableSlots,
 } from '../models/index.js';
 import {
@@ -36,6 +44,20 @@ import { TenantContext } from '../tenancy/tenantContext.js';
 
 export async function purgeDemoTenant(institutionId: Types.ObjectId | string): Promise<void> {
   const instId = typeof institutionId === 'string' ? new Types.ObjectId(institutionId) : institutionId;
+
+  const demoImportSessions = await ImportSession.find({ institutionId: instId })
+    .select('storagePath')
+    .setOptions({ skipTenantScoping: true })
+    .lean();
+  for (const sess of demoImportSessions) {
+    if (sess.storagePath && fs.existsSync(sess.storagePath)) {
+      try {
+        fs.unlinkSync(sess.storagePath);
+      } catch {
+        // Best-effort file cleanup
+      }
+    }
+  }
 
   await Promise.all([
     Institution.deleteOne({ _id: instId }),
@@ -58,6 +80,13 @@ export async function purgeDemoTenant(institutionId: Types.ObjectId | string): P
     SolverJob.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
     AIConstraintAudit.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
     AuditLog.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+    AcademicYear.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+    Term.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+    CalendarEvent.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+    CalendarDayException.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+    ExamTimetable.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+    ImportSession.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+    ImportIssue.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
   ]);
 }
 

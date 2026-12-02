@@ -164,6 +164,53 @@ describe('Feature 3 Client UI: Skippable Teacher Accounts, NIST Strength Meter, 
     });
   });
 
+  it('reuses already-created educatorId without duplicate createEducatorApi when provisioning fails and user retries', async () => {
+    (api.createEducatorApi as any).mockResolvedValueOnce({
+      id: 'edu_retry_1',
+      employeeCode: 'FAC-202',
+      name: 'Prof. Retry',
+    });
+    (api.provisionTeachersApi as any)
+      .mockRejectedValueOnce(new Error('Duplicate Account Email'))
+      .mockResolvedValueOnce({
+        educators: [],
+        credentials: [],
+        summary: { totalProcessed: 1, accountsCreatedCount: 1, scheduleOnlyCount: 0, skippedAccounts: false },
+      });
+
+    render(
+      <MemoryRouter>
+        <Step5Educators days={[1, 2]} slotsPerDay={3} />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /add educator/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /add educator/i }));
+    fireEvent.change(screen.getByLabelText(/employee code/i), { target: { value: 'FAC-202' } });
+    fireEvent.change(screen.getByLabelText(/full name & title/i), { target: { value: 'Prof. Retry' } });
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'taken@university.edu' } });
+    fireEvent.change(screen.getByLabelText(/teacher login account option/i), { target: { value: 'GENERATE_TEMP' } });
+    fireEvent.click(screen.getByRole('button', { name: /save educator/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/duplicate account email/i)).toBeInTheDocument();
+    });
+    expect(api.createEducatorApi).toHaveBeenCalledTimes(1);
+
+    // Fix email and retry — must NOT call createEducatorApi a second time
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'fresh@university.edu' } });
+    fireEvent.click(screen.getByRole('button', { name: /save educator/i }));
+
+    await waitFor(() => {
+      expect(api.provisionTeachersApi).toHaveBeenCalledTimes(2);
+    });
+    expect(api.createEducatorApi).toHaveBeenCalledTimes(1);
+    expect((api.provisionTeachersApi as any).mock.calls[1][0].teachers[0].educatorId).toBe('edu_retry_1');
+  });
+
   it('forces first-login passphrase rotation on TeacherDashboardPage and renders read-only schedule after unlock', async () => {
     const refreshSession = vi.fn();
     const updateUser = vi.fn();

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useContext } from 'react';
 import {
   Users,
   Plus,
@@ -25,6 +25,7 @@ import {
   provisionTeachersApi,
   uploadTeachersSpreadsheetApi,
 } from '../../../lib/api';
+import { AuthContext } from '../../../context/AuthContext';
 import { useWizardAutosave } from '../../../hooks/useWizardAutosave';
 import { CsvImportModal } from '../CsvImportModal';
 
@@ -41,6 +42,8 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
   onValidityChange,
   onAutosaveStatusChange,
 }) => {
+  const authCtx = useContext(AuthContext);
+  const institution = authCtx?.institution;
   const [educators, setEducators] = useState<any[]>([]);
   const [accountStatusByEduId, setAccountStatusByEduId] = useState<Record<string, any>>({});
   const [departments, setDepartments] = useState<any[]>([]);
@@ -52,6 +55,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
   // Modal & form
   const [showCsvModal, setShowCsvModal] = useState<boolean>(false);
   const [showAddEdu, setShowAddEdu] = useState<boolean>(false);
+  const [pendingEducatorId, setPendingEducatorId] = useState<string | null>(null);
   const [showPasteModal, setShowPasteModal] = useState<boolean>(false);
   const [pasteText, setPasteText] = useState<string>('');
   const [pasteAccountMode, setPasteAccountMode] = useState<'NONE' | 'GENERATE_TEMP' | 'INVITE_LINK'>('NONE');
@@ -150,6 +154,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
       const check = evaluatePasswordStrength(newEdu.password, {
         name: newEdu.name,
         email: cleanEmail,
+        institutionCode: institution?.code,
       });
       if (!check.valid) {
         setFeedback({ type: 'error', message: check.reasons[0] || 'Password violates NIST SP 800-63B.' });
@@ -157,18 +162,24 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
       }
     }
 
+    let createdId = pendingEducatorId;
     try {
-      const createdEdu = await createEducatorApi({
-        employeeCode: newEdu.employeeCode,
-        name: newEdu.name,
-        ...(cleanEmail ? { email: cleanEmail } : {}),
-        departmentId: newEdu.departmentId,
-        maxHoursPerDay: newEdu.maxHoursPerDay,
-        maxHoursPerWeek: newEdu.maxHoursPerWeek,
-        unavailableSlots: newEdu.unavailableSlots,
-      });
+      if (!createdId) {
+        const createdEdu = await createEducatorApi({
+          employeeCode: newEdu.employeeCode,
+          name: newEdu.name,
+          ...(cleanEmail ? { email: cleanEmail } : {}),
+          departmentId: newEdu.departmentId,
+          maxHoursPerDay: newEdu.maxHoursPerDay,
+          maxHoursPerWeek: newEdu.maxHoursPerWeek,
+          unavailableSlots: newEdu.unavailableSlots,
+        });
+        createdId = createdEdu?._id || createdEdu?.id || null;
+        if (createdId && effectiveMode !== 'NONE') {
+          setPendingEducatorId(createdId);
+        }
+      }
 
-      const createdId = createdEdu?._id || createdEdu?.id;
       if (effectiveMode !== 'NONE' && createdId && cleanEmail) {
         const provRes = await provisionTeachersApi({
           skipAccounts: false,
@@ -194,6 +205,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
         }
       }
 
+      setPendingEducatorId(null);
       setNewEdu((p) => ({
         ...p,
         employeeCode: '',
@@ -206,6 +218,9 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
       setShowAddEdu(false);
       await loadAll();
     } catch (err: any) {
+      if (createdId) {
+        await loadAll().catch(() => undefined);
+      }
       setFeedback({ type: 'error', message: err?.problem?.detail || err?.message || 'Failed to add educator' });
     }
   };
@@ -573,7 +588,7 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                       />
                       <PasswordStrengthMeter
                         password={newEdu.password}
-                        context={{ name: newEdu.name, email: newEdu.email }}
+                        context={{ name: newEdu.name, email: newEdu.email, institutionCode: institution?.code }}
                         className="mt-1.5"
                       />
                     </div>
@@ -650,7 +665,10 @@ export const Step5Educators: React.FC<Step5EducatorsProps> = ({
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setShowAddEdu(false)}
+                  onClick={() => {
+                    setPendingEducatorId(null);
+                    setShowAddEdu(false);
+                  }}
                   className="min-h-[44px] sm:min-h-[38px] px-3 text-xs font-semibold"
                 >
                   Cancel
