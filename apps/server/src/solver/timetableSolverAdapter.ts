@@ -351,7 +351,13 @@ export async function persistSolveResult(
       dayOfWeek: day,
       startSlotIndex: slot,
       durationSlots: duration,
-      sessionType: s.sessionType || (duration > 1 || s.studentGroupId ? 'PRACTICAL' : 'LECTURE'),
+      sessionType: (() => {
+        const raw = String(s.sessionType || '').toUpperCase();
+        if (raw === 'PRACTICAL' || raw === 'LAB') return 'PRACTICAL';
+        if (raw === 'TUTORIAL') return 'TUTORIAL';
+        if (raw === 'LECTURE' || raw === 'THEORY' || raw === 'ELECTIVE') return 'LECTURE';
+        return duration > 1 || s.studentGroupId ? 'PRACTICAL' : 'LECTURE';
+      })(),
     };
   });
 

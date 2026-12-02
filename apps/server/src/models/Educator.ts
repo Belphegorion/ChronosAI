@@ -54,6 +54,11 @@ export const EducatorSchema = new Schema<IEducatorDocument>(
       required: false,
       lowercase: true,
       trim: true,
+      set: (v: unknown) => {
+        if (typeof v !== 'string') return undefined;
+        const trimmed = v.trim().toLowerCase();
+        return trimmed.length > 0 ? trimmed : undefined;
+      },
     },
     departmentId: {
       type: Schema.Types.ObjectId,
@@ -104,11 +109,11 @@ EducatorSchema.plugin(tenantScopingPlugin);
 EducatorSchema.index({ institutionId: 1, employeeCode: 1 }, { unique: true });
 EducatorSchema.index(
   { institutionId: 1, email: 1 },
-  { unique: true, partialFilterExpression: { email: { $type: 'string', $gt: '' } } }
+  { unique: true, partialFilterExpression: { email: { $exists: true } } }
 );
 EducatorSchema.index(
   { institutionId: 1, userId: 1 },
-  { unique: true, partialFilterExpression: { userId: { $type: 'objectId' } } }
+  { unique: true, partialFilterExpression: { userId: { $exists: true } } }
 );
 EducatorSchema.index({ institutionId: 1, departmentId: 1 });
 EducatorSchema.index({ institutionId: 1, name: 1 });

@@ -33,6 +33,7 @@ import {
   getTenantCalendarCacheVersion,
   setCachedCalendarValue,
 } from './calendarCacheService.js';
+import { recordCalendarQueryMetric } from '../utils/metrics.js';
 
 export type EffectiveDayClassification =
   | 'WORKING_FULL'
@@ -326,12 +327,14 @@ export async function resolveDateRange(
   if (!params.bypassCache) {
     const cached = await getCachedCalendarValue<CalendarRangeProjection>(cacheKey, params.redisUrl);
     if (cached) {
+      const durationMs = Math.round((performance.now() - startedAt) * 100) / 100;
+      recordCalendarQueryMetric(durationMs, true);
       return {
         ...cached,
         meta: {
           ...cached.meta,
           cacheHit: true,
-          durationMs: Math.round((performance.now() - startedAt) * 100) / 100,
+          durationMs,
         },
       };
     }
@@ -909,6 +912,9 @@ export async function resolveDateRange(
       });
     }
 
+    const durationMs = Math.round((performance.now() - startedAt) * 100) / 100;
+    recordCalendarQueryMetric(durationMs, false);
+
     const result: CalendarRangeProjection = {
       from: rangeStart,
       to: rangeEnd,
@@ -938,7 +944,7 @@ export async function resolveDateRange(
       meta: {
         cacheHit: false,
         queryCount,
-        durationMs: Math.round((performance.now() - startedAt) * 100) / 100,
+        durationMs,
         totalDays: projectedDays.length,
       },
     };

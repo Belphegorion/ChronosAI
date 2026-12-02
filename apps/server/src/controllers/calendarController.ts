@@ -711,8 +711,11 @@ export function createCalendarController(config: EnvConfig) {
         return problem(res, 400, 'Invalid Range', '`from` must be on or before `to`');
       }
 
+      if (user.role === 'TEACHER' && !user.educatorId) {
+        return problem(res, 403, 'Forbidden', 'Teacher account has no linked educator profile');
+      }
       const forcedEducatorId =
-        user.role === 'TEACHER' && user.educatorId ? user.educatorId : typeof educatorId === 'string' ? educatorId : undefined;
+        user.role === 'TEACHER' ? user.educatorId : typeof educatorId === 'string' ? educatorId : undefined;
 
       const projection = await resolveDateRange(user.institutionId, {
         from: fromKey,
@@ -733,6 +736,9 @@ export function createCalendarController(config: EnvConfig) {
 
     async getTeachingSummary(req: Request, res: Response) {
       const user = getTenantContext(req);
+      if (user.role === 'TEACHER' && !user.educatorId) {
+        return problem(res, 403, 'Forbidden', 'Teacher account has no linked educator profile');
+      }
       const { academicYearId, termId, timetableId, from, to, cohortId, educatorId, departmentId } = req.query;
 
       const report = await evaluateTeachingCompliance(user.institutionId, {
@@ -743,7 +749,7 @@ export function createCalendarController(config: EnvConfig) {
         to: typeof to === 'string' ? to : undefined,
         cohortId: typeof cohortId === 'string' ? cohortId : undefined,
         educatorId:
-          user.role === 'TEACHER' && user.educatorId
+          user.role === 'TEACHER'
             ? user.educatorId
             : typeof educatorId === 'string'
               ? educatorId

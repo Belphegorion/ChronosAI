@@ -124,7 +124,7 @@ UserSchema.index({ institutionId: 1, status: 1, role: 1 });
 UserSchema.index({ institutionId: 1, createdAt: -1 });
 UserSchema.index(
   { institutionId: 1, educatorId: 1 },
-  { unique: true, partialFilterExpression: { educatorId: { $type: 'objectId' } } }
+  { unique: true, partialFilterExpression: { educatorId: { $exists: true } } }
 );
 UserSchema.index(
   { emailVerificationToken: 1 },

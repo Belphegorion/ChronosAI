@@ -87,7 +87,27 @@ export async function saveOnboardingStep(req: Request, res: Response): Promise<v
     if (instData.academicYear) institution.academicYear = instData.academicYear;
     if (instData.term) institution.term = instData.term;
     if (instData.timezone) institution.timezone = instData.timezone;
-    if (instData.signatories) institution.signatories = instData.signatories;
+    if (Array.isArray(instData.signatories)) {
+      const normalizedSignatories = instData.signatories
+        .filter((s: any) => s && typeof s.name === 'string' && s.name.trim().length > 0)
+        .map((s: any, idx: number) => {
+          const titleStr =
+            (typeof s.title === 'string' && s.title.trim()) ||
+            (typeof s.role === 'string' && s.role.trim()) ||
+            `Signatory ${idx + 1}`;
+          const roleStr =
+            (typeof s.role === 'string' && s.role.trim()) ||
+            titleStr;
+          return {
+            role: roleStr,
+            name: s.name.trim(),
+            title: titleStr,
+          };
+        });
+      if (normalizedSignatories.length > 0) {
+        institution.signatories = normalizedSignatories;
+      }
+    }
     if (instData.terminology) institution.terminology = instData.terminology;
   } else if (stepIndex === 2) {
     const tc = req.body.timeConfig || req.body;

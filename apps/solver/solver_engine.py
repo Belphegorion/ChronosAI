@@ -1219,6 +1219,19 @@ class SolverEngine:
             if solver.Value(x_var) == 1:
                 o = self.offering_map[off_id]
                 course_obj = self.course_map.get(o.courseId or "")
+                raw_type = (course_obj.type if course_obj and course_obj.type else "LECTURE").upper()
+                session_type_map = {
+                    "THEORY": "LECTURE",
+                    "ELECTIVE": "LECTURE",
+                    "LAB": "PRACTICAL",
+                    "PRACTICAL": "PRACTICAL",
+                    "TUTORIAL": "TUTORIAL",
+                    "LECTURE": "LECTURE",
+                }
+                mapped_session_type = session_type_map.get(
+                    raw_type,
+                    "PRACTICAL" if (o.sessionDurationSlots > 1 or o.studentGroupId) else "LECTURE",
+                )
                 sessions.append(
                     SolveResultSession(
                         courseOfferingId=off_id,
@@ -1233,7 +1246,7 @@ class SolverEngine:
                         slot=s,
                         durationSlots=o.sessionDurationSlots,
                         duration=o.sessionDurationSlots,
-                        sessionType=(course_obj.type if course_obj and course_obj.type else "LECTURE"),
+                        sessionType=mapped_session_type,
                     )
                 )
         sessions.sort(
