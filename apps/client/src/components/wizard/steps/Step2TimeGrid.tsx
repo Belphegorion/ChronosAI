@@ -2,6 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { Calendar, Clock, Plus, Trash2 } from 'lucide-react';
 import { useWizardAutosave } from '../../../hooks/useWizardAutosave';
 import { MiniTimeGridPreview, BreakConfig } from '../MiniTimeGridPreview';
+import { WorkingWeekEditor } from '../../WorkingWeekEditor';
+import {
+  cloneDefaultWorkingWeekConfig,
+  normalizeWorkingWeekConfig,
+  type WorkingWeekConfig,
+} from '@chronosai/shared-types';
 import { Button } from '@/components/ui/button';
 
 export interface Step2Data {
@@ -10,6 +16,7 @@ export interface Step2Data {
   slotMinutes: number;
   slotsPerDay: number;
   breaks: BreakConfig[];
+  workingWeekConfig?: WorkingWeekConfig;
 }
 
 const DEFAULT_DAYS = [1, 2, 3, 4, 5];
@@ -44,9 +51,21 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
     ],
   }));
 
+  const [workingWeekConfig, setWorkingWeekConfig] = useState<WorkingWeekConfig>(() =>
+    initialData?.workingWeekConfig
+      ? normalizeWorkingWeekConfig(
+          initialData.workingWeekConfig,
+          initialData?.days || DEFAULT_DAYS,
+          initialData?.slotsPerDay || 7
+        )
+      : cloneDefaultWorkingWeekConfig(
+          initialData?.days && initialData.days.length > 0 ? initialData.days : DEFAULT_DAYS
+        )
+  );
+
   const { status, lastSavedAt, getStoredDraft } = useWizardAutosave({
     stepIndex: 2,
-    data: { timeConfig: formData },
+    data: { timeConfig: formData, workingWeekConfig },
   });
 
   useEffect(() => {
@@ -56,6 +75,15 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
         ...prev,
         ...draft.timeConfig,
       }));
+      if (draft.workingWeekConfig) {
+        setWorkingWeekConfig(
+          normalizeWorkingWeekConfig(
+            draft.workingWeekConfig,
+            draft.timeConfig.days || DEFAULT_DAYS,
+            draft.timeConfig.slotsPerDay || 7
+          )
+        );
+      }
     }
   }, [getStoredDraft]);
 
@@ -86,15 +114,45 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
     setFormData((prev) => {
       const exists = prev.days.includes(day);
       const newDays = exists ? prev.days.filter((d) => d !== day) : [...prev.days, day].sort();
+      setWorkingWeekConfig((ww) =>
+        normalizeWorkingWeekConfig(
+          {
+            ...ww,
+            workingDays: newDays,
+            daySchedules: (ww.daySchedules || []).map((s) =>
+              s.day === day ? { day, mode: newDays.includes(day) ? 'FULL_DAY' : 'HOLIDAY' } : s
+            ),
+          },
+          newDays,
+          prev.slotsPerDay
+        )
+      );
       return { ...prev, days: newDays };
     });
   };
 
   const setPresetDays = (preset: 'mon-fri' | 'mon-sat') => {
-    setFormData((prev) => ({
-      ...prev,
-      days: preset === 'mon-fri' ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6],
-    }));
+    const nextDays = preset === 'mon-fri' ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6];
+    setFormData((prev) => {
+      setWorkingWeekConfig((ww) =>
+        normalizeWorkingWeekConfig(
+          {
+            ...ww,
+            workingDays: nextDays,
+            daySchedules: [1, 2, 3, 4, 5, 6, 7].map((d) => ({
+              day: d,
+              mode: nextDays.includes(d) ? 'FULL_DAY' : 'HOLIDAY',
+            })),
+          },
+          nextDays,
+          prev.slotsPerDay
+        )
+      );
+      return {
+        ...prev,
+        days: nextDays,
+      };
+    });
   };
 
   const addBreak = () => {
@@ -382,6 +440,16 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
         )}
       </div>
 
+      {/* Half-Day / Full-Day / Holiday & Alternating Saturday Policy */}
+      <WorkingWeekEditor
+        value={workingWeekConfig}
+        slotsPerDay={formData.slotsPerDay}
+        onChange={(nextWw) => {
+          setWorkingWeekConfig(nextWw);
+          setFormData((prev) => ({ ...prev, days: nextWw.workingDays }));
+        }}
+      />
+
       {/* Live Weekly Matrix Preview */}
       <MiniTimeGridPreview
         days={formData.days}
@@ -389,6 +457,7 @@ export const Step2TimeGrid: React.FC<Step2TimeGridProps> = ({
         slotMinutes={formData.slotMinutes}
         slotsPerDay={formData.slotsPerDay}
         breaks={formData.breaks}
+        workingWeekConfig={workingWeekConfig}
       />
     </div>
   );

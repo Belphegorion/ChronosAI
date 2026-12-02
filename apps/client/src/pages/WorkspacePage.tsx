@@ -17,7 +17,6 @@ import {
 } from '../data/initialTimetableData';
 import { Cohort, DynamicHODRule, PerspectiveMode, Session } from '../types/timetable';
 import { auditSchedule } from '../lib/conflictAuditor';
-import { initLenis, destroyLenis } from '../lib/lenisScroll';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -283,14 +282,6 @@ export const WorkspacePage: React.FC = () => {
 
   const mainContainerRef = useRef<HTMLDivElement>(null);
   const isAdmin = user?.role === 'ADMIN';
-
-  // Initialize Lenis Smooth Scroll on desktop fine pointer
-  useEffect(() => {
-    initLenis();
-    return () => {
-      destroyLenis();
-    };
-  }, []);
 
   // Map server timetable document to client Session[]
   const mapTimetableSessions = useCallback((timetableDoc: any, availableCohorts: Cohort[]): Session[] => {
@@ -1904,6 +1895,16 @@ export const WorkspacePage: React.FC = () => {
                 >
                   <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{isSolving ? 'Solving Constraints...' : 'Generate Conflict-Free Timetable'}</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  asChild
+                  className="w-full sm:w-auto inline-flex items-center justify-center space-x-2 rounded-md border border-hairline bg-elevated px-4 py-2.5 text-xs font-semibold text-primary hover:border-strong transition-colors min-h-[44px]"
+                >
+                  <Link to="/app/import">
+                    <span>Import Baseline Timetable</span>
+                  </Link>
                 </Button>
                 <Button
                   variant="outline"

@@ -57,4 +57,10 @@ export function destroyLenis(): void {
     lenisInstance.destroy();
     lenisInstance = null;
   }
+  if (typeof document !== 'undefined') {
+    document.documentElement.classList.remove('lenis', 'lenis-smooth', 'lenis-scrolling', 'lenis-stopped');
+    document.documentElement.style.removeProperty('scroll-behavior');
+    document.body.classList.remove('lenis', 'lenis-smooth', 'lenis-scrolling', 'lenis-stopped');
+    document.body.style.removeProperty('scroll-behavior');
+  }
 }

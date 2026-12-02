@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Clock, Coffee } from 'lucide-react';
+import type { WorkingWeekConfig } from '@chronosai/shared-types';
 
 const DAY_NAMES: Record<number, string> = {
   1: 'Monday',
@@ -33,6 +34,7 @@ export interface MiniTimeGridPreviewProps {
   slotMinutes: number; // e.g. 60
   slotsPerDay: number; // e.g. 7
   breaks: BreakConfig[];
+  workingWeekConfig?: WorkingWeekConfig;
 }
 
 interface PeriodItem {
@@ -72,6 +74,7 @@ export const MiniTimeGridPreview: React.FC<MiniTimeGridPreviewProps> = ({
   slotMinutes,
   slotsPerDay,
   breaks,
+  workingWeekConfig,
 }) => {
   const timeline: TimelineItem[] = useMemo(() => {
     const items: TimelineItem[] = [];
@@ -217,16 +220,36 @@ export const MiniTimeGridPreview: React.FC<MiniTimeGridPreviewProps> = ({
                   </div>
 
                   {/* Day Cells */}
-                  {activeDays.map((d) => (
-                    <div
-                      key={`cell-${d}-${item.slotNumber}`}
-                      className="p-2.5 border-r last:border-r-0 border-hairline/60 flex items-center justify-center text-center group cursor-default"
-                    >
-                      <span className="text-[10px] text-faint group-hover:text-muted transition-colors font-mono">
-                        Available
-                      </span>
-                    </div>
-                  ))}
+                  {activeDays.map((d) => {
+                    const halfCfg = workingWeekConfig?.halfDays?.find((h) => h.day === d);
+                    const schedCfg = workingWeekConfig?.daySchedules?.find((s) => s.day === d);
+                    const isHalfCap =
+                      (schedCfg?.mode === 'HALF_DAY' &&
+                        item.slotNumber > (schedCfg.maxSlotCount ?? slotsPerDay)) ||
+                      (halfCfg !== undefined && item.slotNumber > halfCfg.maxSlotCount);
+                    const isDayHoliday = schedCfg?.mode === 'HOLIDAY';
+
+                    return (
+                      <div
+                        key={`cell-${d}-${item.slotNumber}`}
+                        className={`p-2.5 border-r last:border-r-0 border-hairline/60 flex items-center justify-center text-center group cursor-default ${
+                          isHalfCap || isDayHoliday ? 'bg-elevated/70' : ''
+                        }`}
+                      >
+                        <span
+                          className={`text-[10px] font-mono transition-colors ${
+                            isHalfCap
+                              ? 'text-amber-600 dark:text-amber-400 font-semibold'
+                              : isDayHoliday
+                                ? 'text-muted'
+                                : 'text-faint group-hover:text-muted'
+                          }`}
+                        >
+                          {isDayHoliday ? 'Holiday' : isHalfCap ? 'Half-Day Off' : 'Available'}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               );
             })}

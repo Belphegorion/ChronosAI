@@ -43,7 +43,7 @@ export const HODRuleAssistant: React.FC<HODRuleAssistantProps> = ({
     try {
       await onAddRulePrompt(text);
       setFeedback(`Constraint resolved and applied: "${text}". Verified with CP-SAT solver!`);
-    } catch (err: any) {
+    } catch {
       setFeedback(null);
     }
 

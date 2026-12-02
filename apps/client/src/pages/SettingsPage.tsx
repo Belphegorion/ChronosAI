@@ -15,8 +15,19 @@ import {
   fetchEducators,
   fetchUsers,
   inviteUserApi,
+  listTeacherAccountsApi,
+  provisionTeachersApi,
+  resetTeacherPasswordApi,
+  updateTeacherStatusApi,
 } from '../lib/api';
 import { MiniTimeGridPreview, BreakConfig } from '../components/wizard/MiniTimeGridPreview';
+import { WorkingWeekEditor } from '../components/WorkingWeekEditor';
+import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
+import {
+  cloneDefaultWorkingWeekConfig,
+  normalizeWorkingWeekConfig,
+  type WorkingWeekConfig,
+} from '@chronosai/shared-types';
 import { Button } from '@/components/ui/button';
 import {
   Shield,
@@ -34,6 +45,9 @@ import {
   Plus,
   Trash2,
   Loader2,
+  KeyRound,
+  Download,
+  Upload,
 } from 'lucide-react';
 
 export type SettingsTabId =
@@ -71,6 +85,9 @@ export const SettingsPage: React.FC = () => {
 
   // Time Structure State
   const [operatingDays, setOperatingDays] = useState<number[]>([1, 2, 3, 4, 5]);
+  const [workingWeekConfig, setWorkingWeekConfig] = useState<WorkingWeekConfig>(() =>
+    cloneDefaultWorkingWeekConfig([1, 2, 3, 4, 5])
+  );
   const [dayStart, setDayStart] = useState('09:00');
   const [slotMinutes, setSlotMinutes] = useState(60);
   const [slotsPerDay, setSlotsPerDay] = useState(7);
@@ -85,12 +102,21 @@ export const SettingsPage: React.FC = () => {
   const [venues, setVenues] = useState<any[]>([]);
   const [venueTypes, setVenueTypes] = useState<any[]>([]);
   const [educators, setEducators] = useState<any[]>([]);
+  const [teacherAccounts, setTeacherAccounts] = useState<any[]>([]);
   const [usersList, setUsersList] = useState<any[]>([]);
+
+  // Teacher Account Management Modals
+  const [accountActionEdu, setAccountActionEdu] = useState<any | null>(null);
+  const [accountActionType, setAccountActionType] = useState<'PROVISION' | 'RESET'>('PROVISION');
+  const [accountActionMode, setAccountActionMode] = useState<'GENERATE_TEMP' | 'INVITE_LINK' | 'ADMIN_SET'>('GENERATE_TEMP');
+  const [accountActionEmail, setAccountActionEmail] = useState('');
+  const [accountActionPw, setAccountActionPw] = useState('');
+  const [oneTimeReveal, setOneTimeReveal] = useState<{ credentials: any[]; csvContent?: string } | null>(null);
 
   // User Invite Form State
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteName, setInviteName] = useState('');
-  const [inviteRole, setInviteRole] = useState<'ADMIN' | 'HOD' | 'COORDINATOR' | 'VIEWER'>('COORDINATOR');
+  const [inviteRole, setInviteRole] = useState<'ADMIN' | 'HOD' | 'COORDINATOR' | 'TEACHER' | 'VIEWER'>('COORDINATOR');
   const [inviteDepartmentId, setInviteDepartmentId] = useState('');
   const [inviteSuccessNotice, setInviteSuccessNotice] = useState<string | null>(null);
   const [inviteDebugToken, setInviteDebugToken] = useState<string | null>(null);
@@ -140,6 +166,7 @@ export const SettingsPage: React.FC = () => {
           vtRes,
           eduRes,
           usersRes,
+          teacherAcctsRes,
         ] = await Promise.allSettled([
           fetchInstitution(),
           fetchDepartments(),
@@ -149,6 +176,7 @@ export const SettingsPage: React.FC = () => {
           fetchVenueTypes(),
           fetchEducators(),
           fetchUsers(),
+          listTeacherAccountsApi(),
         ]);
 
         if (!mounted) return;
@@ -165,11 +193,16 @@ export const SettingsPage: React.FC = () => {
           setAddress(inst.address || '');
 
           if (inst.timeConfig) {
-            setOperatingDays(inst.timeConfig.days || [1, 2, 3, 4, 5]);
+            const loadedDays = inst.timeConfig.days || [1, 2, 3, 4, 5];
+            const loadedSlots = inst.timeConfig.slotsPerDay || 7;
+            setOperatingDays(loadedDays);
             setDayStart(inst.timeConfig.dayStart || '09:00');
             setSlotMinutes(inst.timeConfig.slotMinutes || 60);
-            setSlotsPerDay(inst.timeConfig.slotsPerDay || 7);
+            setSlotsPerDay(loadedSlots);
             setBreaks(inst.timeConfig.breaks || []);
+            setWorkingWeekConfig(
+              normalizeWorkingWeekConfig(inst.workingWeekConfig, loadedDays, loadedSlots)
+            );
           }
         }
 
@@ -187,6 +220,9 @@ export const SettingsPage: React.FC = () => {
         }
         if (eduRes.status === 'fulfilled' && Array.isArray(eduRes.value)) setEducators(eduRes.value);
         if (usersRes.status === 'fulfilled' && Array.isArray(usersRes.value)) setUsersList(usersRes.value);
+        if (teacherAcctsRes.status === 'fulfilled' && Array.isArray(teacherAcctsRes.value?.educators)) {
+          setTeacherAccounts(teacherAcctsRes.value.educators);
+        }
       } catch (err) {
         console.warn('Failed to load settings data:', err);
       } finally {
@@ -370,6 +406,11 @@ export const SettingsPage: React.FC = () => {
 
       const updated = await updateInstitutionApi({
         timeConfig: updatedTimeConfig,
+        workingWeekConfig: normalizeWorkingWeekConfig(
+          workingWeekConfig,
+          operatingDays,
+          Number(slotsPerDay)
+        ),
       });
 
       setInstitution(updated);
@@ -390,11 +431,29 @@ export const SettingsPage: React.FC = () => {
   // Toggle Day
   const handleToggleDay = (dayNum: number) => {
     setOperatingDays((prev) => {
+      let nextDays: number[];
       if (prev.includes(dayNum)) {
         if (prev.length <= 1) return prev; // Keep at least 1 day
-        return prev.filter((d) => d !== dayNum).sort();
+        nextDays = prev.filter((d) => d !== dayNum).sort();
+      } else {
+        nextDays = [...prev, dayNum].sort();
       }
-      return [...prev, dayNum].sort();
+      setWorkingWeekConfig((ww) =>
+        normalizeWorkingWeekConfig(
+          {
+            ...ww,
+            workingDays: nextDays,
+            daySchedules: (ww.daySchedules || []).map((s) =>
+              s.day === dayNum
+                ? { day: dayNum, mode: nextDays.includes(dayNum) ? 'FULL_DAY' : 'HOLIDAY' }
+                : s
+            ),
+          },
+          nextDays,
+          slotsPerDay
+        )
+      );
+      return nextDays;
     });
   };
 
@@ -950,6 +1009,16 @@ export const SettingsPage: React.FC = () => {
                   </div>
                 </div>
 
+                {/* Half-Day / Full-Day / Alternating Saturday Working Week Policy */}
+                <WorkingWeekEditor
+                  value={workingWeekConfig}
+                  slotsPerDay={slotsPerDay}
+                  onChange={(nextWw) => {
+                    setWorkingWeekConfig(nextWw);
+                    setOperatingDays(nextWw.workingDays);
+                  }}
+                />
+
                 {/* Live MiniTimeGridPreview Component */}
                 <div className="rounded-xl border border-hairline bg-surface p-5 sm:p-6 shadow-sm space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-hairline pb-3">
@@ -967,6 +1036,7 @@ export const SettingsPage: React.FC = () => {
                     slotMinutes={slotMinutes}
                     slotsPerDay={slotsPerDay}
                     breaks={breaks}
+                    workingWeekConfig={workingWeekConfig}
                   />
                 </div>
               </section>
@@ -1349,7 +1419,7 @@ export const SettingsPage: React.FC = () => {
             )}
 
             {/* ---------------------------------------------------- */}
-            {/* Tab 5: Educators */}
+            {/* Tab 5: Educators & Teacher Accounts */}
             {/* ---------------------------------------------------- */}
             {activeTab === 'educators' && (
               <section
@@ -1358,13 +1428,143 @@ export const SettingsPage: React.FC = () => {
                 aria-labelledby="tab-educators"
                 className="space-y-6"
               >
-                <div className="rounded-xl border border-hairline bg-surface p-4 shadow-sm flex items-center justify-between">
+                <div className="rounded-xl border border-hairline bg-surface p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <div className="text-xs font-semibold text-muted uppercase tracking-wider">Educator Roster</div>
+                    <div className="text-xs font-semibold text-muted uppercase tracking-wider">Educator Roster &amp; Login Accounts</div>
                     <div className="text-2xl font-black text-primary mt-1 font-mono">{educators.length}</div>
+                    <p className="text-xs text-secondary mt-0.5">
+                      Educators without login accounts stay Schedule-Only. Provision, reset NIST passphrases, or suspend access anytime.
+                    </p>
                   </div>
-                  <span className="text-xs font-mono text-muted">Teaching Staff Members</span>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Link
+                      to="/app/import"
+                      className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-hairline bg-elevated text-xs font-semibold text-primary inline-flex items-center gap-1.5"
+                    >
+                      <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Import Baseline Timetable</span>
+                    </Link>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={educators.length === 0 || isSaving}
+                      onClick={async () => {
+                        const candidates = (teacherAccounts.length ? teacherAccounts : educators).filter(
+                          (item: any) => !item.user && item.email
+                        );
+                        if (candidates.length === 0) {
+                          setFeedback({
+                            type: 'error',
+                            message: 'No schedule-only educators with email addresses found. Add an email via Provision button on any row.',
+                          });
+                          return;
+                        }
+                        setIsSaving(true);
+                        try {
+                          const res = await provisionTeachersApi({
+                            skipAccounts: false,
+                            teachers: candidates.map((c: any) => ({
+                              educatorId: c.educatorId || c._id || c.id,
+                              employeeCode: c.employeeCode,
+                              name: c.name,
+                              departmentId: c.departmentId,
+                              email: c.email,
+                              maxHoursPerDay: c.maxHoursPerDay ?? 4,
+                              maxHoursPerWeek: c.maxHoursPerWeek ?? 18,
+                              accountMode: 'GENERATE_TEMP',
+                            })),
+                          });
+                          const refreshed = await listTeacherAccountsApi().catch(() => ({ educators: [] }));
+                          setTeacherAccounts(refreshed.educators || []);
+                          if (res.credentials.length > 0) {
+                            setOneTimeReveal({ credentials: res.credentials, csvContent: res.oneTimeCsvContent });
+                          }
+                          setFeedback({
+                            type: 'success',
+                            message: `Provisioned ${res.summary.accountsCreatedCount} teacher login account(s).`,
+                          });
+                        } catch (err: any) {
+                          setFeedback({
+                            type: 'error',
+                            message: err?.problem?.detail || err?.message || 'Batch provisioning failed.',
+                          });
+                        } finally {
+                          setIsSaving(false);
+                        }
+                      }}
+                      className="min-h-[44px] sm:min-h-[36px] text-xs font-bold"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Batch Provision Logins</span>
+                    </Button>
+                  </div>
                 </div>
+
+                {oneTimeReveal && (
+                  <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                          One-Time Credentials Created (Save Now — Not Stored Plaintext)
+                        </h3>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {oneTimeReveal.csvContent && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              const blob = new Blob([oneTimeReveal.csvContent!], { type: 'text/csv;charset=utf-8;' });
+                              const url = URL.createObjectURL(blob);
+                              const a = document.createElement('a');
+                              a.href = url;
+                              a.download = 'teacher-credentials-onetime.csv';
+                              document.body.appendChild(a);
+                              a.click();
+                              a.remove();
+                              setTimeout(() => URL.revokeObjectURL(url), 1000);
+                            }}
+                            className="min-h-[44px] sm:min-h-[32px] text-xs"
+                          >
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Download CSV</span>
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setOneTimeReveal(null)}
+                          className="min-h-[44px] sm:min-h-[32px] text-xs"
+                        >
+                          Dismiss
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="overflow-x-auto bg-surface rounded-lg border border-hairline">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-hairline font-mono text-[11px] text-muted">
+                            <th className="py-2 px-3">Teacher</th>
+                            <th className="py-2 px-3">Email</th>
+                            <th className="py-2 px-3">Credential</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-hairline">
+                          {oneTimeReveal.credentials.map((c) => (
+                            <tr key={c.educatorId}>
+                              <td className="py-2 px-3 font-semibold">{c.name}</td>
+                              <td className="py-2 px-3 font-mono">{c.email}</td>
+                              <td className="py-2 px-3 font-mono font-bold">
+                                {c.tempPassword || c.debugInviteToken || 'Set by Admin'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
 
                 <div className="rounded-xl border border-hairline bg-surface p-5 shadow-sm space-y-4">
                   <h3 className="text-sm font-bold text-primary">Educators &amp; Workload Capacity</h3>
@@ -1380,23 +1580,110 @@ export const SettingsPage: React.FC = () => {
                           <th className="py-2.5 px-3">Employee Code</th>
                           <th className="py-2.5 px-3">Name</th>
                           <th className="py-2.5 px-3">Email</th>
+                          <th className="py-2.5 px-3">Account Status</th>
                           <th className="py-2.5 px-3">Max Hours / Day</th>
                           <th className="py-2.5 px-3">Max Hours / Wk</th>
+                          <th className="py-2.5 px-3 text-right">Account Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-hairline">
-                        {educators.map((e) => (
-                          <tr key={e._id || e.id || e.employeeCode} className="hover:bg-elevated/40">
-                            <td className="py-2 px-3 font-mono font-bold text-primary">{e.employeeCode}</td>
-                            <td className="py-2 px-3 text-secondary font-medium">{e.name}</td>
-                            <td className="py-2 px-3 text-muted font-mono">{e.email}</td>
-                            <td className="py-2 px-3 font-mono text-secondary">{e.maxHoursPerDay ?? 4} hrs</td>
-                            <td className="py-2 px-3 font-mono text-secondary">{e.maxHoursPerWeek ?? 18} hrs</td>
-                          </tr>
-                        ))}
+                        {educators.map((e) => {
+                          const edId = e._id || e.id;
+                          const acct = teacherAccounts.find((ta) => ta.educatorId === edId);
+                          const linkedUser = acct?.user;
+                          return (
+                            <tr key={edId || e.employeeCode} className="hover:bg-elevated/40">
+                              <td className="py-2 px-3 font-mono font-bold text-primary">{e.employeeCode}</td>
+                              <td className="py-2 px-3 text-secondary font-medium">{e.name}</td>
+                              <td className="py-2 px-3 text-muted font-mono">{linkedUser?.email || e.email || 'Schedule-Only'}</td>
+                              <td className="py-2 px-3">
+                                {linkedUser ? (
+                                  <span
+                                    className={`inline-flex items-center px-2 py-0.5 rounded font-mono text-[10px] font-bold ${
+                                      linkedUser.status === 'ACTIVE'
+                                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                        : linkedUser.status === 'SUSPENDED' || linkedUser.status === 'DISABLED'
+                                          ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                          : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                    }`}
+                                  >
+                                    {linkedUser.status}
+                                    {linkedUser.mustChangePassword ? ' (Rotate PW)' : ''}
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded border border-hairline bg-elevated font-mono text-[10px] text-muted">
+                                    SCHEDULE-ONLY
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2 px-3 font-mono text-secondary">{e.maxHoursPerDay ?? 4} hrs</td>
+                              <td className="py-2 px-3 font-mono text-secondary">{e.maxHoursPerWeek ?? 18} hrs</td>
+                              <td className="py-2 px-3 text-right">
+                                <div className="inline-flex items-center gap-1.5">
+                                  {!linkedUser ? (
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => {
+                                        setAccountActionEdu({ ...e, educatorId: edId });
+                                        setAccountActionType('PROVISION');
+                                        setAccountActionMode('GENERATE_TEMP');
+                                        setAccountActionEmail(e.email || '');
+                                        setAccountActionPw('');
+                                      }}
+                                      className="min-h-[44px] sm:min-h-[32px] text-[11px]"
+                                    >
+                                      Provision Account
+                                    </Button>
+                                  ) : (
+                                    <>
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => {
+                                          setAccountActionEdu({ ...e, educatorId: edId, linkedUser });
+                                          setAccountActionType('RESET');
+                                          setAccountActionMode('GENERATE_TEMP');
+                                          setAccountActionEmail(linkedUser.email || '');
+                                          setAccountActionPw('');
+                                        }}
+                                        className="min-h-[44px] sm:min-h-[32px] text-[11px]"
+                                      >
+                                        Reset Password
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={async () => {
+                                          const nextStatus =
+                                            linkedUser.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+                                          await updateTeacherStatusApi(edId, nextStatus);
+                                          const refreshed = await listTeacherAccountsApi().catch(() => ({
+                                            educators: [],
+                                          }));
+                                          setTeacherAccounts(refreshed.educators || []);
+                                          setFeedback({
+                                            type: 'success',
+                                            message: `${e.name} status updated to ${nextStatus}.`,
+                                          });
+                                        }}
+                                        className="min-h-[44px] sm:min-h-[32px] text-[11px]"
+                                      >
+                                        {linkedUser.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
+                                      </Button>
+                                    </>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
                         {educators.length === 0 && (
                           <tr>
-                            <td colSpan={5} className="py-4 text-center text-muted">
+                            <td colSpan={7} className="py-4 text-center text-muted">
                               No educators registered yet.
                             </td>
                           </tr>
@@ -1405,6 +1692,147 @@ export const SettingsPage: React.FC = () => {
                     </table>
                   </div>
                 </div>
+
+                {/* Provision / Reset Teacher Password Modal */}
+                {accountActionEdu && (
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Teacher Account Action"
+                    className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+                  >
+                    <form
+                      onSubmit={async (ev) => {
+                        ev.preventDefault();
+                        setIsSaving(true);
+                        setFeedback(null);
+                        try {
+                          if (accountActionType === 'PROVISION') {
+                            const res = await provisionTeachersApi({
+                              skipAccounts: false,
+                              teachers: [
+                                {
+                                  educatorId: accountActionEdu.educatorId,
+                                  employeeCode: accountActionEdu.employeeCode,
+                                  name: accountActionEdu.name,
+                                  departmentId:
+                                    accountActionEdu.departmentId ||
+                                    departments[0]?._id ||
+                                    departments[0]?.id,
+                                  email: accountActionEmail.trim(),
+                                  maxHoursPerDay: accountActionEdu.maxHoursPerDay ?? 4,
+                                  maxHoursPerWeek: accountActionEdu.maxHoursPerWeek ?? 18,
+                                  accountMode: accountActionMode,
+                                  ...(accountActionMode === 'ADMIN_SET' ? { password: accountActionPw } : {}),
+                                },
+                              ],
+                            });
+                            if (res.credentials.length > 0) {
+                              setOneTimeReveal({
+                                credentials: res.credentials,
+                                csvContent: res.oneTimeCsvContent,
+                              });
+                            }
+                          } else {
+                            const res = await resetTeacherPasswordApi(accountActionEdu.educatorId, {
+                              mode: accountActionMode,
+                              ...(accountActionMode === 'ADMIN_SET' ? { newPassword: accountActionPw } : {}),
+                            });
+                            setOneTimeReveal({ credentials: [res.credential] });
+                          }
+                          const refreshed = await listTeacherAccountsApi().catch(() => ({ educators: [] }));
+                          setTeacherAccounts(refreshed.educators || []);
+                          setAccountActionEdu(null);
+                          setFeedback({
+                            type: 'success',
+                            message: `Updated teacher credentials for ${accountActionEdu.name}.`,
+                          });
+                        } catch (err: any) {
+                          setFeedback({
+                            type: 'error',
+                            message: err?.problem?.detail || err?.message || 'Action failed.',
+                          });
+                        } finally {
+                          setIsSaving(false);
+                        }
+                      }}
+                      className="w-full max-w-md rounded-2xl border border-hairline bg-surface p-5 space-y-4 shadow-xl"
+                    >
+                      <h3 className="text-base font-bold text-primary">
+                        {accountActionType === 'PROVISION' ? 'Create Teacher Login' : 'Reset Teacher Passphrase'} —{' '}
+                        {accountActionEdu.name}
+                      </h3>
+
+                      {accountActionType === 'PROVISION' && (
+                        <div>
+                          <label className="block text-xs font-semibold text-secondary mb-1">
+                            Teacher Email *
+                          </label>
+                          <input
+                            type="email"
+                            required
+                            value={accountActionEmail}
+                            onChange={(e) => setAccountActionEmail(e.target.value)}
+                            className="w-full min-h-[44px] rounded-lg border border-hairline bg-elevated px-3 text-xs"
+                          />
+                        </div>
+                      )}
+
+                      <div>
+                        <label className="block text-xs font-semibold text-secondary mb-1">
+                          Credential Mode
+                        </label>
+                        <select
+                          value={accountActionMode}
+                          onChange={(e) => setAccountActionMode(e.target.value as any)}
+                          className="w-full min-h-[44px] rounded-lg border border-hairline bg-elevated px-3 text-xs"
+                        >
+                          <option value="GENERATE_TEMP">Generate One-Time Temporary Password</option>
+                          <option value="INVITE_LINK">Send Self-Setup Invite Link</option>
+                          <option value="ADMIN_SET">Set Initial Passphrase (NIST SP 800-63B)</option>
+                        </select>
+                      </div>
+
+                      {accountActionMode === 'ADMIN_SET' && (
+                        <div>
+                          <label className="block text-xs font-semibold text-secondary mb-1">
+                            Initial Passphrase (min 10 chars)
+                          </label>
+                          <input
+                            type="password"
+                            required
+                            value={accountActionPw}
+                            onChange={(e) => setAccountActionPw(e.target.value)}
+                            className="w-full min-h-[44px] rounded-lg border border-hairline bg-elevated px-3 text-xs"
+                          />
+                          <PasswordStrengthMeter
+                            password={accountActionPw}
+                            context={{
+                              name: accountActionEdu.name,
+                              email: accountActionEmail,
+                              institutionCode: instCode,
+                            }}
+                            className="mt-2"
+                          />
+                        </div>
+                      )}
+
+                      <div className="flex justify-end gap-2 pt-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setAccountActionEdu(null)}
+                          className="min-h-[44px]"
+                        >
+                          Cancel
+                        </Button>
+                        <Button type="submit" loading={isSaving} className="min-h-[44px] font-bold">
+                          Confirm
+                        </Button>
+                      </div>
+                    </form>
+                  </div>
+                )}
               </section>
             )}
 
@@ -1488,6 +1916,7 @@ export const SettingsPage: React.FC = () => {
                         >
                           <option value="COORDINATOR">Coordinator (Edit Schedules &amp; Solve)</option>
                           <option value="HOD">HOD (Head of Department - Scoped Rules)</option>
+                          <option value="TEACHER">Teacher (Read-Only Personal Portal)</option>
                           <option value="ADMIN">Administrator (Full Institutional Governance)</option>
                           <option value="VIEWER">Viewer (Read-Only Wall Charts)</option>
                         </select>
