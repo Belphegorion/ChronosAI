@@ -5,21 +5,64 @@ const memoryCache = new Map<string, { value: string; expiresAt: number }>();
 const memoryTenantVersions = new Map<string, number>();
 
 let sharedRedisClient: Redis | null = null;
+let sharedRedisUrl: string | null = null;
+let pendingRedisConnect: Promise<Redis | null> | null = null;
 let redisUnavailableUntil = 0;
 
-function getRedisClient(redisUrl?: string): Redis | null {
+function waitForRedisReady(client: Redis, timeoutMs = 1000): Promise<boolean> {
+  if (client.status === 'ready') return Promise.resolve(true);
+  return new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => {
+      cleanup();
+      resolve(client.status === 'ready');
+    }, timeoutMs);
+    const onReady = () => {
+      cleanup();
+      resolve(true);
+    };
+    const onFail = () => {
+      cleanup();
+      resolve(false);
+    };
+    const cleanup = () => {
+      clearTimeout(timer);
+      client.off('ready', onReady);
+      client.off('error', onFail);
+      client.off('end', onFail);
+    };
+    client.once('ready', onReady);
+    client.once('error', onFail);
+    client.once('end', onFail);
+  });
+}
+
+async function getRedisClient(redisUrl?: string): Promise<Redis | null> {
   if (process.env.NODE_ENV === 'test' && process.env.ENABLE_REDIS_IN_TEST !== 'true') {
     return null;
   }
   if (!redisUrl) return null;
   if (Date.now() < redisUnavailableUntil) return null;
-  if (!sharedRedisClient) {
+
+  if (sharedRedisClient && sharedRedisUrl !== redisUrl) {
     try {
+      sharedRedisClient.disconnect(false);
+    } catch {
+      // ignore disconnect errors when reconfiguring URL
+    }
+    sharedRedisClient = null;
+    sharedRedisUrl = null;
+    pendingRedisConnect = null;
+  }
+
+  if (!sharedRedisClient || sharedRedisClient.status === 'end') {
+    try {
+      sharedRedisUrl = redisUrl;
       sharedRedisClient = new Redis(redisUrl, {
         lazyConnect: true,
         connectTimeout: 1000,
         maxRetriesPerRequest: 1,
         enableOfflineQueue: false,
+        retryStrategy: () => null,
       });
       sharedRedisClient.on('error', () => {
         redisUnavailableUntil = Date.now() + 30_000;
@@ -29,14 +72,41 @@ function getRedisClient(redisUrl?: string): Redis | null {
       return null;
     }
   }
-  return sharedRedisClient;
+
+  if (sharedRedisClient.status === 'ready') {
+    return sharedRedisClient;
+  }
+
+  if (!pendingRedisConnect) {
+    const client = sharedRedisClient;
+    pendingRedisConnect = (async () => {
+      try {
+        if (client.status === 'wait' || client.status === 'end') {
+          await client.connect();
+        }
+        const isReady = await waitForRedisReady(client, 1000);
+        if (!isReady) {
+          redisUnavailableUntil = Date.now() + 30_000;
+          return null;
+        }
+        return client;
+      } catch {
+        redisUnavailableUntil = Date.now() + 30_000;
+        return null;
+      } finally {
+        pendingRedisConnect = null;
+      }
+    })();
+  }
+
+  return pendingRedisConnect;
 }
 
 export async function getTenantCalendarCacheVersion(
   institutionId: string,
   redisUrl?: string
 ): Promise<number> {
-  const redis = getRedisClient(redisUrl);
+  const redis = await getRedisClient(redisUrl);
   if (redis) {
     try {
       const val = await redis.get(`cal:ver:${institutionId}`);
@@ -63,7 +133,7 @@ export async function invalidateTenantCalendarCache(
     }
   }
 
-  const redis = getRedisClient(redisUrl);
+  const redis = await getRedisClient(redisUrl);
   if (redis) {
     try {
       const nextRemote = await redis.incr(`cal:ver:${institutionId}`);
@@ -80,7 +150,7 @@ export async function getCachedCalendarValue<T>(
   key: string,
   redisUrl?: string
 ): Promise<T | null> {
-  const redis = getRedisClient(redisUrl);
+  const redis = await getRedisClient(redisUrl);
   if (redis) {
     try {
       const raw = await redis.get(key);
@@ -116,7 +186,7 @@ export async function setCachedCalendarValue(
     expiresAt: Date.now() + ttlSeconds * 1000,
   });
 
-  const redis = getRedisClient(redisUrl);
+  const redis = await getRedisClient(redisUrl);
   if (redis) {
     try {
       await redis.set(key, serialized, 'EX', ttlSeconds);

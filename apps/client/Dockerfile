@@ -9,8 +9,12 @@ COPY packages/shared-types/package*.json ./packages/shared-types/
 COPY apps/client/package*.json ./apps/client/
 COPY apps/server/package*.json ./apps/server/
 
-# Install dependencies
-RUN npm ci
+# Install dependencies (including Linux musl optional native packages omitted by Win32-generated lockfile)
+RUN npm ci && \
+    ARCH_SUFFIX="$( [ "$(uname -m)" = "aarch64" ] && echo "arm64-musl" || echo "x64-musl" )" && \
+    npm install --no-save --no-package-lock \
+      "lightningcss-linux-${ARCH_SUFFIX}@1.33.0" \
+      "@tailwindcss/oxide-linux-${ARCH_SUFFIX}@4.3.5"
 
 # Copy source trees
 COPY packages/shared-types ./packages/shared-types
