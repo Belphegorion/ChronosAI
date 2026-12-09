@@ -39,6 +39,7 @@ import {
   DoorOpen,
   Users,
   MailPlus,
+  CalendarClock,
   CheckCircle2,
   AlertCircle,
   Save,
@@ -49,6 +50,7 @@ import {
   Download,
   Upload,
 } from 'lucide-react';
+import { LeavePoliciesSettingsTab } from '../components/LeavePoliciesSettingsTab';
 
 export type SettingsTabId =
   | 'profile'
@@ -56,6 +58,7 @@ export type SettingsTabId =
   | 'academic_units'
   | 'venues'
   | 'educators'
+  | 'leave_policies'
   | 'user_invitations';
 
 const DAYS_META = [
@@ -532,6 +535,7 @@ export const SettingsPage: React.FC = () => {
     { id: 'academic_units', label: 'Academic Units', icon: GraduationCap },
     { id: 'venues', label: 'Venues', icon: DoorOpen },
     { id: 'educators', label: 'Educators', icon: Users },
+    { id: 'leave_policies', label: 'Leave Policies', icon: CalendarClock },
     { id: 'user_invitations', label: 'User Invitations', icon: MailPlus },
   ];
 
@@ -2014,7 +2018,10 @@ export const SettingsPage: React.FC = () => {
                 </div>
               </section>
             )}
-          </>
+            {activeTab === 'leave_policies' && (
+              <LeavePoliciesSettingsTab usersList={usersList} />
+            )}
+            </>
         )}
       </main>
     </div>

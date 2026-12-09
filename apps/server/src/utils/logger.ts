@@ -23,6 +23,10 @@ const SENSITIVE_EXACT_KEYS = new Set([
   'apikey',
 ]);
 
+export function sanitizeLogString(raw: string): string {
+  return raw.replace(/(\/calendar\/feed\/teacher\/)([^/?#\s]+)(\.ics)/gi, '$1[REDACTED]$3');
+}
+
 export function isSensitiveKey(key: string): boolean {
   const lower = key.toLowerCase();
   if (SENSITIVE_EXACT_KEYS.has(lower)) return true;
@@ -36,6 +40,7 @@ export function isSensitiveKey(key: string): boolean {
  */
 export function sanitizeLogData(data: any): any {
   if (data === null || data === undefined) return data;
+  if (typeof data === 'string') return sanitizeLogString(data);
   if (typeof data !== 'object') return data;
   if (Array.isArray(data)) {
     return data.map(sanitizeLogData);
@@ -63,25 +68,29 @@ export function formatLogPrefix(requestId?: string, institutionId?: string): str
 export const logger = {
   info(message: string, meta?: { requestId?: string; institutionId?: string; data?: any }) {
     const prefix = formatLogPrefix(meta?.requestId, meta?.institutionId);
+    const cleanMsg = sanitizeLogString(message);
     if (meta?.data !== undefined) {
-      console.log(`${prefix} ${message}`, sanitizeLogData(meta.data));
+      console.log(`${prefix} ${cleanMsg}`, sanitizeLogData(meta.data));
     } else {
-      console.log(`${prefix} ${message}`);
+      console.log(`${prefix} ${cleanMsg}`);
     }
   },
   warn(message: string, meta?: { requestId?: string; institutionId?: string; data?: any }) {
     const prefix = formatLogPrefix(meta?.requestId, meta?.institutionId);
+    const cleanMsg = sanitizeLogString(message);
     if (meta?.data !== undefined) {
-      console.warn(`${prefix} ${message}`, sanitizeLogData(meta.data));
+      console.warn(`${prefix} ${cleanMsg}`, sanitizeLogData(meta.data));
     } else {
-      console.warn(`${prefix} ${message}`);
+      console.warn(`${prefix} ${cleanMsg}`);
     }
   },
   error(message: string, meta?: { requestId?: string; institutionId?: string; error?: any; data?: any }) {
     const prefix = formatLogPrefix(meta?.requestId, meta?.institutionId);
+    const cleanMsg = sanitizeLogString(message);
+    const errOut = meta?.error ? sanitizeLogString(String(meta.error.message || meta.error)) : '';
     console.error(
-      `${prefix} ${message}`,
-      meta?.error ? (meta.error.message || meta.error) : '',
+      `${prefix} ${cleanMsg}`,
+      errOut,
       meta?.data ? sanitizeLogData(meta.data) : ''
     );
   },

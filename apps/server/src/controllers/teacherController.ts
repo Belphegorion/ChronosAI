@@ -1,9 +1,15 @@
 import type { Request, Response } from 'express';
 import {
   BulkTeacherProvisionRequestSchema,
+  IcsTokenRotateRequestSchema,
   TeacherResetPasswordRequestSchema,
+  cloneDefaultTimeConfig,
+  computeSlotTimeWindow,
+  getMinutesOfDayInTimeZone,
+  getTodayDateKeyInTimeZone,
   type EnvConfig,
 } from '@chronosai/shared-types';
+import { Types } from 'mongoose';
 import { z } from 'zod';
 import {
   AcademicYear,
@@ -12,13 +18,20 @@ import {
   Educator,
   ExamTimetable,
   Institution,
+  LeaveRequest,
+  Notification,
+  SubstitutionAssignment,
   Term,
   Timetable,
   Venue,
 } from '../models/index.js';
 import { TenantContext } from '../tenancy/tenantContext.js';
+import { getTenantCalendarCacheVersion } from '../services/calendarCacheService.js';
 import { isValidObjectId, resolveDateRange } from '../services/calendarProjectionService.js';
+import { ensureEducatorLeaveBalances, getInstitutionLeaveSettings } from '../services/leavePolicyService.js';
 import { evaluateTeachingCompliance } from '../services/teachingComplianceService.js';
+import { generateSecureToken, hashToken } from '../utils/crypto.js';
+import { recordAuditLog } from '../utils/auditLogger.js';
 import {
   listTeacherAccounts,
   parseBulkTeachersSpreadsheetInMemory,
@@ -277,13 +290,14 @@ export function createTeacherController(config: EnvConfig) {
     }
 
     const data = await TenantContext.run(user.institutionId, async () => {
-      const [inst, educator, latestPublished, courses, cohorts, venues] = await Promise.all([
-        Institution.findById(user.institutionId).select('name timeConfig workingWeekConfig').lean(),
+      const [inst, educator, latestPublished, courses, cohorts, venues, calVer] = await Promise.all([
+        Institution.findById(user.institutionId).select('name code logoUrl timezone timeConfig workingWeekConfig').lean(),
         Educator.findById(selfEducatorId).lean(),
         Timetable.findOne({ status: 'PUBLISHED' }).sort({ publishedAt: -1, version: -1 }).lean(),
         Course.find({}).select('code name').lean(),
         Cohort.find({}).select('code name').lean(),
         Venue.find({}).select('code name building').lean(),
+        getTenantCalendarCacheVersion(user.institutionId, config.REDIS_URL),
       ]);
 
       if (!educator) return null;
@@ -325,6 +339,7 @@ export function createTeacherController(config: EnvConfig) {
         });
 
       return {
+        calendarVersion: calVer,
         educator: {
           id: educator._id.toString(),
           employeeCode: educator.employeeCode,
@@ -334,6 +349,9 @@ export function createTeacherController(config: EnvConfig) {
           maxHoursPerWeek: educator.maxHoursPerWeek,
         },
         institutionName: inst?.name || '',
+        institutionCode: inst?.code || '',
+        institutionLogoUrl: inst?.logoUrl || null,
+        timezone: inst?.timezone || 'Asia/Kolkata',
         timeConfig: inst?.timeConfig,
         workingWeekConfig: inst?.workingWeekConfig,
         publishedTimetable: latestPublished
@@ -415,7 +433,7 @@ export function createTeacherController(config: EnvConfig) {
     }
 
     const summary = await TenantContext.run(user.institutionId, async () => {
-      const [educator, report, examDocs, venues] = await Promise.all([
+      const [educator, report, examDocs, venues, approvedSubs, leaveBalanceInfo] = await Promise.all([
         Educator.findById(selfEducatorId).lean(),
         evaluateTeachingCompliance(user.institutionId, {
           educatorId: selfEducatorId,
@@ -425,6 +443,13 @@ export function createTeacherController(config: EnvConfig) {
         }),
         ExamTimetable.find({ status: 'PUBLISHED' }).lean(),
         Venue.find({}).select('code name').lean(),
+        SubstitutionAssignment.find({
+          substituteEducatorId: new Types.ObjectId(selfEducatorId),
+          status: { $in: ['ASSIGNED', 'COMPLETED'] },
+        })
+          .select('dateKey sessionDuration')
+          .lean(),
+        ensureEducatorLeaveBalances(user.institutionId, selfEducatorId),
       ]);
 
       if (!educator) return null;
@@ -471,6 +496,11 @@ export function createTeacherController(config: EnvConfig) {
         compensatoryHours: 0,
       };
 
+      const rangeStart = report.range.from;
+      const rangeEnd = report.range.to;
+      const subsInRange = approvedSubs.filter((s) => s.dateKey >= rangeStart && s.dateKey <= rangeEnd);
+      const substitutionHoursAdded = subsInRange.reduce((acc, s) => acc + (s.sessionDuration || 1), 0);
+
       return {
         educator: {
           id: educator._id.toString(),
@@ -483,8 +513,13 @@ export function createTeacherController(config: EnvConfig) {
         academicYear: report.academicYear,
         term: report.term,
         dayCounts: report.dayCounts,
-        workload: myWorkload,
+        workload: {
+          ...myWorkload,
+          substitutionHoursAdded,
+          substitutionsServedCount: subsInRange.length,
+        },
         invigilationDuties,
+        leaveBalances: leaveBalanceInfo.balances,
       };
     });
 
@@ -496,14 +531,282 @@ export function createTeacherController(config: EnvConfig) {
     res.status(200).json({ data: summary });
   }
 
+  async function getMyBootstrap(req: Request, res: Response): Promise<void> {
+    const user = req.user!;
+    const selfEducatorId = user.educatorId;
+    if (!selfEducatorId || !isValidObjectId(selfEducatorId)) {
+      problem(
+        res,
+        403,
+        'Educator Profile Not Linked',
+        'No educator profile is associated with this teacher account.'
+      );
+      return;
+    }
+
+    const calVer = await getTenantCalendarCacheVersion(user.institutionId, config.REDIS_URL);
+    const etag = `W/"teacher-${user.institutionId}-${selfEducatorId}-v${calVer}"`;
+    if (req.headers['if-none-match'] === etag && req.query.includeUnread !== 'true') {
+      // Check unread notifications cleanly before returning 304 only if zero unread change? Actually include unread in ETag or let bootstrap return fresh fast digest:
+    }
+
+    const data = await TenantContext.run(user.institutionId, async () => {
+      const [inst, educator, leaveSettings, balanceInfo, unreadNotificationCount] = await Promise.all([
+        Institution.findById(user.institutionId)
+          .select('name code slug logoUrl timezone academicYear term timeConfig workingWeekConfig')
+          .lean(),
+        Educator.findById(selfEducatorId).lean(),
+        getInstitutionLeaveSettings(user.institutionId),
+        ensureEducatorLeaveBalances(user.institutionId, selfEducatorId),
+        Notification.countDocuments({
+          institutionId: new Types.ObjectId(user.institutionId),
+          recipientUserId: new Types.ObjectId(user.userId),
+          isRead: false,
+        }),
+      ]);
+
+      if (!educator || !inst) return null;
+
+      const tz = inst.timezone || 'Asia/Kolkata';
+      const todayKey = getTodayDateKeyInTimeZone(tz);
+      const nowMin = getMinutesOfDayInTimeZone(tz);
+      const timeConfig = inst.timeConfig || cloneDefaultTimeConfig();
+
+      const todayProjection = await resolveDateRange(user.institutionId, {
+        from: todayKey,
+        to: todayKey,
+        educatorId: selfEducatorId,
+        includeSessions: true,
+        redisUrl: config.REDIS_URL,
+      });
+
+      const todayDoc = todayProjection.days[0];
+      const sessionsWithClock = (todayDoc?.sessions || []).map((s) => ({
+        ...s,
+        timeWindow: computeSlotTimeWindow(timeConfig, s.slot, s.duration),
+      }));
+
+      const nowSession = sessionsWithClock.find(
+        (s) => nowMin >= s.timeWindow.startMinutes && nowMin < s.timeWindow.endMinutes
+      );
+      const nextSession = sessionsWithClock.find((s) => s.timeWindow.startMinutes > nowMin);
+
+      const activeLeaveToday = await LeaveRequest.findOne({
+        institutionId: new Types.ObjectId(user.institutionId),
+        educatorId: new Types.ObjectId(selfEducatorId),
+        status: 'APPROVED',
+        fromDateKey: { $lte: todayKey },
+        toDateKey: { $gte: todayKey },
+      })
+        .select('leaveCode durationMode halfDaySession')
+        .lean();
+
+      return {
+        calendarVersion: calVer,
+        institution: {
+          id: inst._id.toString(),
+          name: inst.name,
+          code: inst.code,
+          slug: inst.slug,
+          logoUrl: inst.logoUrl || null,
+          timezone: tz,
+          academicYear: inst.academicYear,
+          term: inst.term,
+          timeConfig,
+          workingWeekConfig: inst.workingWeekConfig,
+          leaveSettings,
+        },
+        educator: {
+          id: educator._id.toString(),
+          employeeCode: educator.employeeCode,
+          name: educator.name,
+          email: educator.email,
+          departmentId: educator.departmentId?.toString(),
+          designation: educator.designation,
+          employmentType: educator.employmentType,
+          icsFeedEnabled: Boolean(educator.icsFeedEnabled),
+          maxHoursPerDay: educator.maxHoursPerDay,
+          maxHoursPerWeek: educator.maxHoursPerWeek,
+        },
+        todayDigest: {
+          dateKey: todayKey,
+          classification: todayDoc?.classification || 'WORKING_FULL',
+          isWorkingDay: Boolean(todayDoc?.isWorkingDay),
+          events: todayDoc?.events || [],
+          onApprovedLeaveToday: Boolean(activeLeaveToday),
+          myLeaveStatus: todayDoc?.myLeaveStatus,
+          nowSession: nowSession || null,
+          nextSession: nextSession || null,
+          sessions: sessionsWithClock,
+          cancelledSessions: todayDoc?.cancelledSessions || [],
+          examSessions: todayDoc?.examSessions || [],
+        },
+        unreadNotificationCount,
+        leaveBalances: balanceInfo.balances,
+      };
+    });
+
+    if (!data) {
+      problem(res, 404, 'Profile Not Found', 'Institution or linked educator profile was not found.');
+      return;
+    }
+
+    res.setHeader('ETag', etag);
+    res.status(200).json({ data });
+  }
+
+  async function getMySubstitutions(req: Request, res: Response): Promise<void> {
+    const user = req.user!;
+    if (!user.educatorId || !isValidObjectId(user.educatorId)) {
+      problem(res, 403, 'Educator Profile Not Linked', 'No educator profile is associated with this account.');
+      return;
+    }
+
+    const items = await TenantContext.run(user.institutionId, async () => {
+      const filter: Record<string, any> = {
+        institutionId: new Types.ObjectId(user.institutionId),
+        substituteEducatorId: new Types.ObjectId(user.educatorId!),
+        status: { $in: ['ASSIGNED', 'COMPLETED', 'PROPOSED'] },
+      };
+      if (typeof req.query.from === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.from)) {
+        filter.dateKey = { ...(filter.dateKey || {}), $gte: req.query.from };
+      }
+      if (typeof req.query.to === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.to)) {
+        filter.dateKey = { ...(filter.dateKey || {}), $lte: req.query.to };
+      }
+
+      const docs = await SubstitutionAssignment.find(filter)
+        .populate('leaveEducatorId', 'name employeeCode')
+        .populate('courseId', 'code name')
+        .populate('cohortId', 'code name')
+        .populate('venueId', 'code name')
+        .sort({ dateKey: 1, period: 1 })
+        .lean();
+
+      return docs.map((s) => ({
+        id: s._id.toString(),
+        dateKey: s.dateKey,
+        day: s.day,
+        period: s.period,
+        sessionDuration: s.sessionDuration,
+        sessionType: s.sessionType,
+        status: s.status,
+        courseCode: (s.courseId as any)?.code || 'COURSE',
+        courseName: (s.courseId as any)?.name || '',
+        cohortCode: (s.cohortId as any)?.code || 'SEC',
+        venueCode: (s.venueId as any)?.code || 'RM',
+        coveringForName: (s.leaveEducatorId as any)?.name || 'Colleague',
+        coveringForCode: (s.leaveEducatorId as any)?.employeeCode || '',
+      }));
+    });
+
+    res.status(200).json({ substitutions: items });
+  }
+
+  async function listColleagues(req: Request, res: Response): Promise<void> {
+    const user = req.user!;
+    const educators = await TenantContext.run(user.institutionId, () =>
+      Educator.find({
+        institutionId: new Types.ObjectId(user.institutionId),
+        ...(user.educatorId && isValidObjectId(user.educatorId)
+          ? { _id: { $ne: new Types.ObjectId(user.educatorId) } }
+          : {}),
+      })
+        .select('name employeeCode departmentId')
+        .sort({ name: 1 })
+        .lean()
+    );
+    res.status(200).json({
+      colleagues: educators.map((e) => ({
+        id: e._id.toString(),
+        name: e.name,
+        employeeCode: e.employeeCode,
+        departmentId: e.departmentId?.toString(),
+      })),
+    });
+  }
+
+  async function getMyIcsConfig(req: Request, res: Response): Promise<void> {
+    const user = req.user!;
+    if (!user.educatorId || !isValidObjectId(user.educatorId)) {
+      problem(res, 403, 'Educator Profile Not Linked', 'No educator profile is associated with this account.');
+      return;
+    }
+    const ed = await Educator.findById(user.educatorId)
+      .select('icsFeedEnabled icsFeedTokenHash')
+      .lean();
+    res.status(200).json({
+      enabled: Boolean(ed?.icsFeedEnabled && ed?.icsFeedTokenHash),
+      hasToken: Boolean(ed?.icsFeedTokenHash),
+    });
+  }
+
+  async function rotateMyIcsToken(req: Request, res: Response): Promise<void> {
+    const user = req.user!;
+    if (!user.educatorId || !isValidObjectId(user.educatorId)) {
+      problem(res, 403, 'Educator Profile Not Linked', 'No educator profile is associated with this account.');
+      return;
+    }
+    const parsed = IcsTokenRotateRequestSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      problem(res, 422, 'Validation Error', parsed.error.issues[0]?.message || 'Invalid ICS config payload');
+      return;
+    }
+
+    const ed = await Educator.findById(user.educatorId);
+    if (!ed) {
+      problem(res, 404, 'Educator Not Found', 'Linked educator profile does not exist.');
+      return;
+    }
+
+    let rawToken: string | undefined;
+    if (!parsed.data.enabled) {
+      ed.icsFeedEnabled = false;
+      ed.icsFeedTokenHash = undefined;
+    } else if (parsed.data.rotateToken || !ed.icsFeedTokenHash) {
+      rawToken = generateSecureToken(24);
+      ed.icsFeedTokenHash = hashToken(rawToken);
+      ed.icsFeedEnabled = true;
+    } else {
+      ed.icsFeedEnabled = true;
+    }
+    await ed.save();
+
+    await recordAuditLog({
+      institutionId: user.institutionId,
+      userId: user.userId,
+      action: 'ICS_FEED_ROTATED',
+      resourceType: 'Educator',
+      resourceId: ed._id.toString(),
+      diff: { enabled: ed.icsFeedEnabled, rotated: Boolean(rawToken) },
+      req,
+    });
+
+    res.status(200).json({
+      enabled: ed.icsFeedEnabled,
+      hasToken: Boolean(ed.icsFeedTokenHash),
+      ...(rawToken
+        ? {
+            token: rawToken,
+            feedPath: `/api/v1/calendar/feed/teacher/${rawToken}.ics`,
+          }
+        : {}),
+    });
+  }
+
   return {
     listAccounts,
     provisionTeachers,
     uploadTeachersBulk,
     resetPassword,
     updateStatus,
+    getMyBootstrap,
     getMyTimetable,
     getMyCalendar,
     getMyTeachingSummary,
+    getMySubstitutions,
+    listColleagues,
+    getMyIcsConfig,
+    rotateMyIcsToken,
   };
 }

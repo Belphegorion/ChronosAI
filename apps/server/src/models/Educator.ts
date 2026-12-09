@@ -15,6 +15,12 @@ export interface IEducatorDocument extends Document {
   userId?: Types.ObjectId;
   sourceImportSessionId?: Types.ObjectId;
   qualifiedCourseIds: Types.ObjectId[];
+  employmentType: 'PERMANENT' | 'CONTRACT' | 'VISITING' | 'ADJUNCT';
+  designation?: string;
+  joiningDate?: Date;
+  leaveEligible: boolean;
+  icsFeedTokenHash?: string;
+  icsFeedEnabled: boolean;
   maxHoursPerDay: number;
   maxHoursPerWeek: number;
   unavailableSlots: IEducatorSlot[];
@@ -77,6 +83,30 @@ export const EducatorSchema = new Schema<IEducatorDocument>(
       type: [{ type: Schema.Types.ObjectId, ref: 'Course' }],
       default: [],
     },
+    employmentType: {
+      type: String,
+      enum: ['PERMANENT', 'CONTRACT', 'VISITING', 'ADJUNCT'],
+      default: 'PERMANENT',
+    },
+    designation: {
+      type: String,
+      trim: true,
+      maxlength: 80,
+    },
+    joiningDate: {
+      type: Date,
+    },
+    leaveEligible: {
+      type: Boolean,
+      default: true,
+    },
+    icsFeedTokenHash: {
+      type: String,
+    },
+    icsFeedEnabled: {
+      type: Boolean,
+      default: false,
+    },
     maxHoursPerDay: {
       type: Number,
       required: true,
@@ -117,6 +147,10 @@ EducatorSchema.index(
 );
 EducatorSchema.index({ institutionId: 1, departmentId: 1 });
 EducatorSchema.index({ institutionId: 1, name: 1 });
+EducatorSchema.index(
+  { icsFeedTokenHash: 1 },
+  { unique: true, partialFilterExpression: { icsFeedTokenHash: { $type: 'string' } } }
+);
 
 export const Educator: Model<IEducatorDocument> = model<IEducatorDocument>(
   'Educator',

@@ -1379,6 +1379,154 @@ export async function getMyTeacherTeachingSummaryApi(params: { from?: string; to
   return request<{ data: any }>(`/api/v1/teacher/me/teaching-summary${q}`);
 }
 
+// ==================== Leave Management, Substitutions & Teacher ICS Sync ====================
+
+export async function fetchLeavePoliciesApi(includeInactive = false) {
+  return request<{ policies: any[]; leaveSettings: any }>(
+    `/api/v1/leave/policies${includeInactive ? '?includeInactive=true' : ''}`
+  );
+}
+
+export async function saveLeavePoliciesApi(payload: { leaveSettings?: any; policies: any[] }) {
+  return request<{ policies: any[]; leaveSettings: any }>('/api/v1/leave/policies', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchMyLeaveBalancesApi(academicYearId?: string) {
+  const q = academicYearId ? `?academicYearId=${encodeURIComponent(academicYearId)}` : '';
+  return request<{ data: { academicYear: any; balances: any[] } }>(`/api/v1/leave/me/balances${q}`);
+}
+
+export async function previewMyLeaveApi(payload: Record<string, any>) {
+  return request<{ preview: any }>('/api/v1/leave/me/requests/preview', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function uploadLeaveAttachmentApi(file: File) {
+  const fd = new FormData();
+  fd.append('file', file);
+  return request<{
+    attachment: { attachmentId: string; fileName: string; mimeType: string; sizeBytes: number };
+  }>('/api/v1/leave/attachments', {
+    method: 'POST',
+    body: fd,
+  });
+}
+
+export async function submitMyLeaveApi(payload: Record<string, any>) {
+  return request<{ request: any; deduplicated?: boolean }>('/api/v1/leave/me/requests', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchMyLeaveRequestsApi(status?: string) {
+  const q = status ? `?status=${encodeURIComponent(status)}` : '';
+  return request<{ requests: any[] }>(`/api/v1/leave/me/requests${q}`);
+}
+
+export async function cancelMyLeaveRequestApi(id: string, payload: { reason?: string; returnDateKey?: string } = {}) {
+  return request<{ request: any }>(`/api/v1/leave/me/requests/${id}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchTeacherColleaguesApi() {
+  return request<{ colleagues: Array<{ id: string; name: string; employeeCode: string; departmentId?: string }> }>(
+    '/api/v1/teacher/me/colleagues'
+  );
+}
+
+export async function fetchPeerCoverageRequestsApi() {
+  return request<{ requests: any[] }>('/api/v1/leave/peer-requests');
+}
+
+export async function respondPeerCoverageApi(id: string, decision: 'ACCEPT' | 'DECLINE', note?: string) {
+  return request<{ request: any }>(`/api/v1/leave/peer-requests/${id}/respond`, {
+    method: 'POST',
+    body: JSON.stringify({ decision, note }),
+  });
+}
+
+export async function fetchLeaveApprovalsQueueApi(status = 'PENDING') {
+  return request<{ queue: any[] }>(`/api/v1/leave/approvals?status=${encodeURIComponent(status)}`);
+}
+
+export async function decideLeaveApprovalApi(
+  id: string,
+  payload: {
+    decision: 'APPROVE' | 'REJECT';
+    remarks?: string;
+    inlineSubstitutions?: Array<{
+      dateKey: string;
+      sessionId: string;
+      substituteEducatorId: string;
+      overrideSoftConstraint?: boolean;
+    }>;
+  }
+) {
+  return request<{ request: any }>(`/api/v1/leave/approvals/${id}/decide`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchSubstitutionCandidatesApi(params: {
+  assignmentId?: string;
+  dateKey?: string;
+  period?: number;
+  duration?: number;
+  courseId?: string;
+  cohortId?: string;
+  departmentId?: string;
+  leaveEducatorId?: string;
+}) {
+  const qs = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== '') qs.set(k, String(v));
+  });
+  return request<{ candidates: any[]; sessionSummary: any }>(
+    `/api/v1/substitutions/candidates?${qs.toString()}`
+  );
+}
+
+export async function assignSubstitutionApi(payload: {
+  assignmentId: string;
+  substituteEducatorId: string;
+  overrideSoftConstraint?: boolean;
+  notes?: string;
+}) {
+  return request<{ assignment: any }>('/api/v1/substitutions/assign', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function unassignSubstitutionApi(assignmentId: string) {
+  return request<{ assignment: any }>(`/api/v1/substitutions/${assignmentId}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function fetchMyIcsConfigApi() {
+  return request<{ enabled: boolean; hasToken: boolean }>('/api/v1/teacher/me/ics-config');
+}
+
+export async function rotateMyIcsTokenApi(enabled: boolean, rotateToken = true) {
+  return request<{ enabled: boolean; hasToken: boolean; token?: string; feedPath?: string }>(
+    '/api/v1/teacher/me/ics-token/rotate',
+    {
+      method: 'POST',
+      body: JSON.stringify({ enabled, rotateToken }),
+    }
+  );
+}
+
 
 
 

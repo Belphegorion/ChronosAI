@@ -50,6 +50,17 @@ export type SignupRequest = z.infer<typeof SignupRequestSchema>;
 export const LoginRequestSchema = z.object({
   email: z.string().trim().toLowerCase().email('Invalid email address'),
   password: z.string().min(1, 'Password is required'),
+  institutionCode: z
+    .string()
+    .trim()
+    .min(2)
+    .max(10)
+    .transform((v) => v.toUpperCase())
+    .optional(),
+  deviceId: z.string().trim().min(4).max(64).optional(),
+  deviceName: z.string().trim().max(100).optional(),
+  platform: z.enum(['web', 'android', 'ios']).optional(),
+  appVersion: z.string().trim().max(32).optional(),
 });
 
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
@@ -82,6 +93,11 @@ export const RefreshTokenPayloadSchema = z.object({
   replacedByTokenHash: z.string().optional(),
   ipAddress: z.string().optional(),
   userAgent: z.string().optional(),
+  deviceId: z.string().max(64).optional(),
+  deviceName: z.string().max(100).optional(),
+  platform: z.enum(['web', 'android', 'ios']).optional(),
+  appVersion: z.string().max(32).optional(),
+  lastUsedAt: z.coerce.date().optional(),
   createdAt: z.coerce.date().optional(),
 });
 

@@ -11,6 +11,7 @@ COPY package*.json tsconfig.base.json ./
 COPY packages/shared-types/package*.json ./packages/shared-types/
 COPY apps/server/package*.json ./apps/server/
 COPY apps/client/package*.json ./apps/client/
+COPY apps/mobile/package*.json ./apps/mobile/
 
 # Install full dependencies across workspaces
 RUN npm ci
@@ -41,20 +42,21 @@ COPY package*.json ./
 COPY packages/shared-types/package*.json ./packages/shared-types/
 COPY apps/server/package*.json ./apps/server/
 COPY apps/client/package*.json ./apps/client/
+COPY apps/mobile/package*.json ./apps/mobile/
 
 # Install only production dependencies
 RUN apk add --no-cache python3 make g++ && \
     npm ci --omit=dev && \
     apk del python3 make g++ && \
     npm cache clean --force && \
-    rm -rf apps/client
+    rm -rf apps/client apps/mobile
 
 # Copy compiled code from builder
 COPY --from=builder --chown=chronos:chronos /app/packages/shared-types/dist ./packages/shared-types/dist
 COPY --from=builder --chown=chronos:chronos /app/apps/server/dist ./apps/server/dist
 
-# Ensure private import upload directory exists and is writable by non-root user
-RUN mkdir -p /app/private_uploads/imports && chown -R chronos:chronos /app/private_uploads
+# Ensure private upload directories exist and are writable by non-root user
+RUN mkdir -p /app/private_uploads/imports /app/private_uploads/leaves && chown -R chronos:chronos /app/private_uploads
 
 # Switch to non-root user
 USER chronos

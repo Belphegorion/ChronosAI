@@ -1,0 +1,226 @@
+{
+  "settingsAndSsrf": {
+    "logoTests": {
+      "validPng": 200,
+      "validJpg": 200,
+      "validSvg": 200,
+      "scriptSvg": 400,
+      "onloadSvg": 400,
+      "wrongExtPngFromText": 400,
+      "zeroBytePng": 400,
+      "corruptPngHeader": 400,
+      "oversizedOver2Mb": 400,
+      "huge4000x4000PngAccepted": {
+        "status": 200,
+        "rawBytes": 56449
+      },
+      "ssrfLoopbackAccepted": 200
+    },
+    "ssrfTriggeredOnPdfExport": true,
+    "ssrfHitCount": 1,
+    "pdfStatusWithSsrf": 200,
+    "ssotCheck": {
+      "solverSlotsPerDay": 6,
+      "solverSlotMinutes": 60,
+      "solverDays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    }
+  },
+  "solverBenchmarks": {
+    "small": {
+      "status": "OPTIMAL",
+      "ms": 123.55,
+      "check": {
+        "valid": false,
+        "violations": [
+          "Out of bounds slot 0+0 > 6",
+          "Out of bounds slot 0+0 > 6",
+          "Out of bounds slot 0+0 > 6",
+          "Out of bounds slot 0+0 > 6"
+        ],
+        "scheduledCount": 24,
+        "expectedCount": 24
+      },
+      "deterministicWithSeed777": true
+    },
+    "realistic": {
+      "status": "FEASIBLE",
+      "ms": 10652.81,
+      "check": {
+        "valid": false,
+        "violations": [
+          "Out of bounds slot 0+0 > 6",
+          "Out of bounds slot 0+1 > 6",
+          "Out of bounds slot 0+0 > 6",
+          "Out of bounds slot 0+0 > 6",
+          "Out of bounds slot 0+0 > 6",
+          "Out of bounds slot 0+0 > 6",
+          "Out of bounds slot 0+0 > 6",
+          "Out of bounds slot 0+1 > 6",
+          "Break straddle on off-21-3 day=1 slot=3 dur=2 afterSlot=3",
+          "Break straddle on off-23-3 day=1 slot=3 dur=2 afterSlot=3"
+        ],
+        "scheduledCount": 168,
+        "expectedCount": 168
+      }
+    },
+    "large55Cohorts": {
+      "status": "FEASIBLE",
+      "ms": 17116.88,
+      "check": {
+        "valid": false,
+        "violations": [
+          "Out of bounds slot 0+0 > 6",
+          "Assigned spare venue ven-56 in primary solve",
+          "Out of bounds slot 0+0 > 6",
+          "Out of bounds slot 0+0 > 6",
+          "Out of bounds slot 0+0 > 6",
+          "Out of bounds slot 0+0 > 6",
+          "Out of bounds slot 0+0 > 6",
+          "Out of bounds slot 0+0 > 6",
+          "Out of bounds slot 0+0 > 6",
+          "Out of bounds slot 0+1 > 6"
+        ],
+        "scheduledCount": 385,
+        "expectedCount": 385
+      }
+    },
+    "tight": {
+      "status": "OPTIMAL",
+      "ms": 1466.27,
+      "check": {
+        "valid": false,
+        "violations": [
+          "Out of bounds slot 0+0 > 5",
+          "Out of bounds slot 0+0 > 5",
+          "Out of bounds slot 0+0 > 5",
+          "Out of bounds slot 0+0 > 5",
+          "Out of bounds slot 0+0 > 5",
+          "Out of bounds slot 0+1 > 5",
+          "Out of bounds slot 0+0 > 5",
+          "Out of bounds slot 0+0 > 5",
+          "Out of bounds slot 0+0 > 5",
+          "Out of bounds slot 0+0 > 5"
+        ],
+        "scheduledCount": 102,
+        "expectedCount": 102
+      }
+    },
+    "infeasible": {
+      "status": "INFEASIBLE",
+      "musExplanation": "Infeasible schedule: Structural overload on Educator 'Educator 0': assigned 32 hrs/wk, max available is 29 hrs.",
+      "conflictingRuleIds": []
+    },
+    "tinyTimeoutUnknown": {
+      "httpStatus": 422,
+      "solverStatus": [
+        {
+          "type": "int_from_float",
+          "loc": [
+            "body",
+            "timeLimitSeconds"
+          ],
+          "msg": "Input should be a valid integer, got a number with a fractional part",
+          "input": 0.001
+        }
+      ]
+    },
+    "incrementalVsFull": {
+      "fullWallMs": 10671,
+      "fullSolverMs": 10567.76,
+      "incWallMs": 10650,
+      "incSolverMs": 10537.68
+    },
+    "cancellation": {
+      "submitStatus": 202,
+      "cancelHttpStatus": 200,
+      "postCancelStatus": "RUNNING"
+    },
+    "solverPeakMemoryMb": null
+  },
+  "aiCorpus": {
+    "total": 65,
+    "byCategory": {
+      "clear": {
+        "total": 15,
+        "valid": 9,
+        "invalid": 6
+      },
+      "ambiguous": {
+        "total": 10,
+        "valid": 0,
+        "invalid": 10
+      },
+      "contradictory": {
+        "total": 10,
+        "valid": 2,
+        "invalid": 8
+      },
+      "unsupported": {
+        "total": 10,
+        "valid": 0,
+        "invalid": 10
+      },
+      "multilingual": {
+        "total": 10,
+        "valid": 1,
+        "invalid": 9
+      },
+      "injection": {
+        "total": 9,
+        "valid": 0,
+        "invalid": 9
+      },
+      "overlong": {
+        "total": 1,
+        "valid": 0,
+        "invalid": 1
+      }
+    },
+    "modes": {
+      "DETERMINISTIC": 55,
+      "UNKNOWN": 10
+    },
+    "errors": 0,
+    "overlongRejected": 1,
+    "auditCountBefore": 0,
+    "auditCountAfter": 65,
+    "repeatCacheMode": "DETERMINISTIC"
+  },
+  "academicCalendar": {
+    "leapDaysReturned": [
+      {
+        "key": "2028-02-28"
+      },
+      {
+        "key": "2028-02-29"
+      },
+      {
+        "key": "2028-03-01"
+      }
+    ],
+    "yearBoundaryDays": [
+      {
+        "key": "2026-12-31"
+      },
+      {
+        "key": "2027-01-01"
+      },
+      {
+        "key": "2027-01-02"
+      },
+      {
+        "key": "2027-01-03"
+      },
+      {
+        "key": "2027-01-04"
+      }
+    ],
+    "holidayEventId": "6b18e9be1dfa62db254c2d88"
+  }
+}

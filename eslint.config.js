@@ -13,6 +13,7 @@ export default tseslint.config(
       '**/build_pdf/**',
       '**/*.mjs',
       '*.config.js',
+      '**/*.config.js',
       '*.config.ts',
       'generate_and_export_timetables.py',
     ],

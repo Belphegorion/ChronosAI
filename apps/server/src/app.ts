@@ -17,11 +17,16 @@ import {
   createTeacherSelfServiceRouter,
   createTeachersManagementRouter,
 } from './routes/teacherRoutes.js';
+import {
+  createLeaveRouter,
+  createNotificationRouter,
+  createSubstitutionRouter,
+} from './routes/leaveRoutes.js';
 import type { RateLimiterOptions } from './middleware/rateLimiters.js';
 
 import { randomUUID } from 'node:crypto';
 import { TenantContext } from './tenancy/tenantContext.js';
-import { logger } from './utils/logger.js';
+import { logger, sanitizeLogString } from './utils/logger.js';
 import { getMetricsSnapshot } from './utils/metrics.js';
 import { buildOpenApiSpec, renderOpenApiHtml } from './docs/openapi.js';
 import { authenticate, requireRole } from './middleware/auth.js';
@@ -60,7 +65,7 @@ export function createApp(
         TenantContext.getTenantId() || req.user?.institutionId || 'ANONYMOUS';
       if (config.NODE_ENV !== 'test') {
         logger.info(
-          `${req.method} ${req.originalUrl} - ${res.statusCode} (${duration}ms)`,
+          `${req.method} ${sanitizeLogString(req.originalUrl)} - ${res.statusCode} (${duration}ms)`,
           {
             requestId,
             institutionId: String(tenantId),
@@ -83,7 +88,15 @@ export function createApp(
       origin: config.CLIENT_URL,
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Request-Id'],
+      allowedHeaders: [
+        'Content-Type',
+        'Authorization',
+        'X-Requested-With',
+        'X-Request-Id',
+        'X-Client-Platform',
+        'X-Device-Id',
+        'Idempotency-Key',
+      ],
     })
   );
 
@@ -144,6 +157,9 @@ export function createApp(
   const calendarRouter = createCalendarRouter(config);
   const teachersManagementRouter = createTeachersManagementRouter(config);
   const teacherSelfServiceRouter = createTeacherSelfServiceRouter(config);
+  const leaveRouter = createLeaveRouter(config);
+  const substitutionRouter = createSubstitutionRouter(config);
+  const notificationRouter = createNotificationRouter(config);
 
   // Canonical Versioned API Routes (v1)
   app.use('/api/v1/auth', authRouter);
@@ -155,6 +171,9 @@ export function createApp(
   app.use('/api/v1/calendar', calendarRouter);
   app.use('/api/v1/teachers', teachersManagementRouter);
   app.use('/api/v1/teacher', teacherSelfServiceRouter);
+  app.use('/api/v1/leave', leaveRouter);
+  app.use('/api/v1/substitutions', substitutionRouter);
+  app.use('/api/v1/notifications', notificationRouter);
   app.use('/api/v1', academicRouter);
 
   // Backward-compatible unversioned API aliases
@@ -167,7 +186,33 @@ export function createApp(
   app.use('/api/calendar', calendarRouter);
   app.use('/api/teachers', teachersManagementRouter);
   app.use('/api/teacher', teacherSelfServiceRouter);
+  app.use('/api/leave', leaveRouter);
+  app.use('/api/substitutions', substitutionRouter);
+  app.use('/api/notifications', notificationRouter);
   app.use('/api', academicRouter);
+
+  // Google Play Store Data Safety & Apple 5.1.1(v) Public Account Deletion Disclosure Page
+  app.get('/account-deletion', (_req: Request, res: Response) => {
+    res.status(200).type('html').send(`<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ChronosAI Account &amp; Data Deletion</title></head>
+<body style="font-family:system-ui,-apple-system,sans-serif;max-width:680px;margin:40px auto;padding:0 20px;line-height:1.6;color:#18181b;">
+<h1>ChronosAI Teacher App — Account &amp; Data Deletion</h1>
+<p>Teachers using the ChronosAI mobile app (<code>com.chronosai.teacher</code>) may permanently delete their login credentials and personal session/device tokens at any time:</p>
+<ol>
+<li><strong>In-App:</strong> Open <em>Alerts &amp; Profile &rarr; Request Account Deletion</em> and confirm with your current password.</li>
+<li><strong>Institutional Portal:</strong> Contact your institution administrator to unlink or disable your faculty account.</li>
+</ol>
+<h2>What Is Immediately Deleted</h2>
+<ul>
+<li>Personal login email, password hash, active JWT/refresh tokens, device push notification tokens, and ICS calendar subscription links.</li>
+</ul>
+<h2>What Is Retained by Your Institution</h2>
+<ul>
+<li>Historical published academic timetables, anonymized faculty timetable slot attribution, and leave/substitution ledger audit entries required by college accreditation records.</li>
+</ul>
+</body></html>`);
+  });
 
   // OpenAPI 3.0.3 Documentation & Runtime Observability Metrics
   app.get('/api/docs/openapi.json', (_req: Request, res: Response) => {
@@ -277,7 +322,7 @@ export function createApp(
       title,
       status,
       detail,
-      instance: req.originalUrl,
+      instance: sanitizeLogString(req.originalUrl),
     });
   });
 

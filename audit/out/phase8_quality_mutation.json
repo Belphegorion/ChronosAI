@@ -1,0 +1,28 @@
+{
+  "circularImportsCount": 0,
+  "circularImports": [],
+  "unreferencedFiles": [],
+  "mutations": [
+    {
+      "label": "LeaveEngine: Disable ENCLOSED_ONLY sandwich counting",
+      "applied": true,
+      "killed": true,
+      "exitCode": 1,
+      "failureSnippet": "\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m"
+    },
+    {
+      "label": "LeaveController: Disable anti-self-approval guard",
+      "applied": true,
+      "killed": true,
+      "exitCode": 1,
+      "failureSnippet": "\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m"
+    },
+    {
+      "label": "AIValidator: Disable break-straddle rejection",
+      "applied": true,
+      "killed": true,
+      "exitCode": 1,
+      "failureSnippet": "\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m"
+    }
+  ]
+}

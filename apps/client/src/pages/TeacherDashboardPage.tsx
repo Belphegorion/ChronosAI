@@ -3,6 +3,7 @@ import {
   AlertCircle,
   BookOpen,
   Calendar,
+  CalendarPlus,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -16,6 +17,7 @@ import {
 import { evaluatePasswordStrength } from '@chronosai/shared-types';
 import { Navbar } from '../components/Navbar';
 import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
+import { TeacherLeavePortalPanel } from '../components/TeacherLeavePortalPanel';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -25,7 +27,7 @@ import {
   getMyTeacherTimetableApi,
 } from '../lib/api';
 
-type TeacherTab = 'timetable' | 'calendar' | 'summary';
+type TeacherTab = 'timetable' | 'calendar' | 'summary' | 'leave';
 
 const DAY_NAMES: Record<number, string> = {
   1: 'Monday',
@@ -342,6 +344,7 @@ export const TeacherDashboardPage: React.FC = () => {
               { id: 'timetable', label: 'My Weekly Timetable', icon: BookOpen },
               { id: 'calendar', label: 'Academic Calendar', icon: Calendar },
               { id: 'summary', label: 'Workload & Invigilation', icon: Clock },
+              { id: 'leave', label: 'Leave & Coverage', icon: CalendarPlus },
             ] as const
           ).map((t) => {
             const Icon = t.icon;
@@ -600,6 +603,8 @@ export const TeacherDashboardPage: React.FC = () => {
                 </section>
               </div>
             )}
+
+            {activeTab === 'leave' && <TeacherLeavePortalPanel />}
           </>
         )}
 

@@ -63,6 +63,7 @@ services:
       - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET:-prod_access_secret_chronosai_32_chars_min}
       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-prod_refresh_secret_chronosai_32_chars_min}
       - IMPORT_STORAGE_DIR=/app/private_uploads/imports
+      - LEAVE_STORAGE_DIR=/app/private_uploads/leaves
       - IMPORT_RETENTION_DAYS=90
     volumes:
       - import_uploads_data:/app/private_uploads

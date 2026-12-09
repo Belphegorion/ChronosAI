@@ -117,7 +117,7 @@ export const TeacherPortalGuard: React.FC<GuardProps> = ({ children }) => {
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
-  if (user?.role !== 'TEACHER') {
+  if (user?.role !== 'TEACHER' && !user?.educatorId) {
     return <Navigate to="/app" replace />;
   }
   return <>{children}</>;

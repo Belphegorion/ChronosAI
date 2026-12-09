@@ -1,0 +1,545 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { formatUtcDateToKey } from '@chronosai/shared-types';
+import { useMobileSession } from '../context/MobileSessionContext';
+import { mobileRequest, resolveApiUrl } from '../services/apiClient';
+import { prepareImageForUpload } from '../utils/attachmentPrep';
+import { readTokens } from '../services/secureSession';
+import { ActionButton, BrandHeader, Card, LabeledInput, StatusBadge } from '../components/ChronosComponents';
+import { MIN_TOUCH_TARGET, MONO_FONT_FAMILY, RADII } from '../theme/tokens';
+
+export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen?: () => void }> = ({
+  autoOpenApply,
+  onConsumedAutoOpen,
+}) => {
+  const { palette, institution, bootstrap, queueOrSubmitLeave, refreshBootstrap } = useMobileSession();
+  const [balances, setBalances] = useState<any[]>(bootstrap?.leaveBalances || []);
+  const [requests, setRequests] = useState<any[]>([]);
+  const [peerRequests, setPeerRequests] = useState<any[]>([]);
+  const [policies, setPolicies] = useState<any[]>([]);
+  const [colleagues, setColleagues] = useState<any[]>([]);
+
+  // Apply Wizard modal state
+  const [showApply, setShowApply] = useState(false);
+  const [leaveCode, setLeaveCode] = useState('CL');
+  const [fromDateKey, setFromDateKey] = useState(() => formatUtcDateToKey(new Date()));
+  const [toDateKey, setToDateKey] = useState(() => formatUtcDateToKey(new Date()));
+  const [durationMode, setDurationMode] = useState<'FULL_DAY' | 'HALF_DAY'>('FULL_DAY');
+  const [halfDaySession, setHalfDaySession] = useState<'FIRST_HALF' | 'SECOND_HALF'>('FIRST_HALF');
+  const [reason, setReason] = useState('');
+  const [selectedPeerId, setSelectedPeerId] = useState<string>('');
+  const [attachments, setAttachments] = useState<Array<{ attachmentId: string; fileName: string }>>([]);
+  const [preview, setPreview] = useState<any | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const loadLeaveData = useCallback(async () => {
+    try {
+      const [balRes, reqRes, peerRes, polRes, colRes] = await Promise.all([
+        mobileRequest<{ data: { balances: any[] } }>('/api/v1/leave/me/balances'),
+        mobileRequest<{ requests: any[] }>('/api/v1/leave/me/requests'),
+        mobileRequest<{ requests: any[] }>('/api/v1/leave/peer-requests'),
+        mobileRequest<{ policies: any[] }>('/api/v1/leave/policies'),
+        mobileRequest<{ colleagues: any[] }>('/api/v1/teacher/me/colleagues'),
+      ]);
+      setBalances(balRes.data?.balances || []);
+      setRequests(reqRes.requests || []);
+      setPeerRequests(peerRes.requests || []);
+      setPolicies(polRes.policies || []);
+      setColleagues(colRes.colleagues || []);
+    } catch {
+      // Keep cached balances if offline
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadLeaveData();
+  }, [loadLeaveData]);
+
+  useEffect(() => {
+    if (autoOpenApply) {
+      setShowApply(true);
+      onConsumedAutoOpen?.();
+    }
+  }, [autoOpenApply, onConsumedAutoOpen]);
+
+  const runLivePreview = async () => {
+    setFormError(null);
+    try {
+      const res = await mobileRequest<{ preview: any }>('/api/v1/leave/me/requests/preview', {
+        method: 'POST',
+        body: JSON.stringify({
+          leaveCode,
+          fromDateKey,
+          toDateKey,
+          durationMode,
+          ...(durationMode === 'HALF_DAY' ? { halfDaySession } : {}),
+          ...(selectedPeerId ? { proposedSubstituteEducatorId: selectedPeerId } : {}),
+        }),
+      });
+      setPreview(res.preview);
+    } catch (err: any) {
+      setFormError(err?.detail || err?.message || 'Unable to compute live preview.');
+    }
+  };
+
+  const uploadBinary = async (file: { uri: string; fileName: string; mimeType: string }) => {
+    const tokens = await readTokens();
+    const form = new FormData();
+    form.append('file', {
+      uri: file.uri,
+      name: file.fileName,
+      type: file.mimeType,
+    } as any);
+
+    const res = await fetch(resolveApiUrl('/api/v1/leave/attachments'), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokens?.accessToken || ''}`,
+        'X-Client-Platform': 'mobile',
+      },
+      body: form,
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body?.detail || 'Attachment upload failed');
+    }
+    const data = await res.json();
+    setAttachments((prev) => [...prev, data.attachment]);
+  };
+
+  const handlePickPhotoWithHeicConversion = async () => {
+    setFormError(null);
+    try {
+      const pick = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 1,
+      });
+      if (pick.canceled || !pick.assets?.[0]) return;
+      const asset = pick.assets[0];
+      const converted = await prepareImageForUpload({
+        uri: asset.uri,
+        fileName: asset.fileName || undefined,
+        width: asset.width,
+      });
+      await uploadBinary(converted);
+    } catch (err: any) {
+      setFormError(err?.message || 'Could not process selected photo.');
+    }
+  };
+
+  const handlePickPdf = async () => {
+    setFormError(null);
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: 'application/pdf',
+        copyToCacheDirectory: true,
+      });
+      if (res.canceled || !res.assets?.[0]) return;
+      const doc = res.assets[0];
+      await uploadBinary({
+        uri: doc.uri,
+        fileName: doc.name || 'supporting-document.pdf',
+        mimeType: doc.mimeType || 'application/pdf',
+      });
+    } catch (err: any) {
+      setFormError(err?.message || 'Could not upload PDF document.');
+    }
+  };
+
+  const handleSubmit = async () => {
+    setFormError(null);
+    if (reason.trim().length < 5) {
+      setFormError('Enter a clear reason (at least 5 characters).');
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await queueOrSubmitLeave({
+        leaveCode,
+        fromDateKey,
+        toDateKey,
+        durationMode,
+        ...(durationMode === 'HALF_DAY' ? { halfDaySession } : {}),
+        reason: reason.trim(),
+        attachmentIds: attachments.map((a) => a.attachmentId),
+        ...(selectedPeerId ? { proposedSubstituteEducatorId: selectedPeerId } : {}),
+      });
+      setShowApply(false);
+      setReason('');
+      setAttachments([]);
+      setPreview(null);
+      setStatusMsg(
+        result.queuedOffline
+          ? 'Saved offline! Will submit automatically with idempotency protection when online.'
+          : 'Leave request submitted.'
+      );
+      await loadLeaveData();
+    } catch (err: any) {
+      setFormError(err?.detail || err?.message || 'Leave submission failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePeerDecision = async (reqId: string, decision: 'ACCEPT' | 'DECLINE') => {
+    await mobileRequest(`/api/v1/leave/peer-requests/${reqId}/respond`, {
+      method: 'POST',
+      body: JSON.stringify({ decision }),
+    });
+    await loadLeaveData();
+  };
+
+  const handleCancelLeave = async (reqId: string) => {
+    await mobileRequest(`/api/v1/leave/me/requests/${reqId}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason: 'Cancelled by teacher from mobile app' }),
+    });
+    await loadLeaveData();
+    await refreshBootstrap(true);
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: palette.canvas }}>
+      <BrandHeader
+        palette={palette}
+        institutionName={institution?.name}
+        institutionCode={institution?.code}
+        logoUrl={institution?.logoUrl}
+        subtitle="Leave Balances & Coverage"
+        rightSlot={
+          <ActionButton
+            label="+ Apply"
+            variant="cobalt"
+            palette={palette}
+            onPress={() => setShowApply(true)}
+          />
+        }
+      />
+
+      <ScrollView contentContainerStyle={styles.scroll}>
+        {statusMsg ? (
+          <Card palette={palette} style={{ borderColor: palette.emerald, marginBottom: 12 }}>
+            <Text style={{ color: palette.emerald, fontSize: 13, fontWeight: '700' }}>
+              {statusMsg}
+            </Text>
+          </Card>
+        ) : null}
+
+        <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>LEAVE BALANCES</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, marginBottom: 16 }}>
+          {balances.map((b) => (
+            <Card key={b.leaveCode} palette={palette} style={{ minWidth: 128 }}>
+              <Text style={[styles.mono, { color: palette.accentCobalt }]}>{b.leaveCode}</Text>
+              <Text style={{ color: palette.textPrimary, fontSize: 20, fontWeight: '800', marginTop: 4 }}>
+                {b.isUncapped ? '∞' : b.availableDays}
+              </Text>
+              <Text style={{ color: palette.textMuted, fontSize: 11 }}>
+                {b.leaveName} · Pending {b.pendingDays}
+              </Text>
+            </Card>
+          ))}
+        </ScrollView>
+
+        {peerRequests.length > 0 ? (
+          <View style={{ marginBottom: 16, gap: 8 }}>
+            <Text style={[styles.sectionTitle, { color: palette.amber }]}>
+              COLLEAGUE COVERAGE SUGGESTIONS (DATES & PERIODS ONLY)
+            </Text>
+            {peerRequests.map((pr) => (
+              <Card key={pr.id} palette={palette} style={{ borderColor: palette.amber }}>
+                <Text style={{ color: palette.textPrimary, fontSize: 14, fontWeight: '700' }}>
+                  {pr.applicantName} requested cover ({pr.fromDateKey} – {pr.toDateKey})
+                </Text>
+                <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 4 }}>
+                  {(pr.impactedPeriods || []).length} impacted period(s):{' '}
+                  {(pr.impactedPeriods || [])
+                    .map((p: any) => `${p.dateKey.slice(5)} P${p.period + 1} (${p.courseCode})`)
+                    .join(', ')}
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <ActionButton
+                      label="Decline"
+                      variant="outline"
+                      palette={palette}
+                      onPress={() => void handlePeerDecision(pr.id, 'DECLINE')}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <ActionButton
+                      label="Accept Cover"
+                      variant="cobalt"
+                      palette={palette}
+                      onPress={() => void handlePeerDecision(pr.id, 'ACCEPT')}
+                    />
+                  </View>
+                </View>
+              </Card>
+            ))}
+          </View>
+        ) : null}
+
+        <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>MY REQUESTS</Text>
+        <View style={{ gap: 10 }}>
+          {requests.length === 0 ? (
+            <Card palette={palette}>
+              <Text style={{ color: palette.textMuted, fontSize: 13 }}>No leave requests submitted yet.</Text>
+            </Card>
+          ) : (
+            requests.map((r) => (
+              <Card key={r.id} palette={palette}>
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.mono, { color: palette.textPrimary }]}>
+                    {r.leaveCode} · {r.fromDateKey}
+                    {r.toDateKey !== r.fromDateKey ? ` → ${r.toDateKey}` : ''} ({r.countedDays}d)
+                  </Text>
+                  <StatusBadge
+                    label={r.status}
+                    tone={
+                      r.status === 'APPROVED'
+                        ? 'emerald'
+                        : r.status === 'REJECTED'
+                          ? 'danger'
+                          : r.status.startsWith('PENDING')
+                            ? 'amber'
+                            : 'neutral'
+                    }
+                    palette={palette}
+                  />
+                </View>
+                <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 4 }}>
+                  {r.impactedSessionCount} session(s) impacted · {r.coveredSessionCount} covered
+                </Text>
+                {(r.status.startsWith('PENDING') || r.status === 'APPROVED') ? (
+                  <View style={{ marginTop: 10 }}>
+                    <ActionButton
+                      label={r.status === 'APPROVED' ? 'Cancel Leave' : 'Withdraw Request'}
+                      variant="outline"
+                      palette={palette}
+                      onPress={() => void handleCancelLeave(r.id)}
+                    />
+                  </View>
+                ) : null}
+              </Card>
+            ))
+          )}
+        </View>
+      </ScrollView>
+
+      {/* Apply Leave Modal */}
+      <Modal visible={showApply} animationType="slide" onRequestClose={() => setShowApply(false)}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: palette.canvas }}>
+          <BrandHeader
+            palette={palette}
+            institutionName="Apply for Leave"
+            subtitle="Live Policy & Sandwich Calculator"
+            rightSlot={
+              <ActionButton label="Close" variant="outline" palette={palette} onPress={() => setShowApply(false)} />
+            }
+          />
+          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+            <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>LEAVE TYPE</Text>
+            <View style={styles.chipWrap}>
+              {policies.map((p) => (
+                <Pressable
+                  key={p.code}
+                  onPress={() => setLeaveCode(p.code)}
+                  style={[
+                    styles.selectChip,
+                    {
+                      backgroundColor: leaveCode === p.code ? palette.accentCobalt : palette.surface,
+                      borderColor: leaveCode === p.code ? palette.accentCobalt : palette.borderHairline,
+                    },
+                  ]}
+                >
+                  <Text style={{ color: leaveCode === p.code ? '#FFFFFF' : palette.textPrimary, fontWeight: '700', fontSize: 12 }}>
+                    {p.code} · {p.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, marginBottom: 12 }}>
+              {(['FULL_DAY', 'HALF_DAY'] as const).map((dm) => (
+                <Pressable
+                  key={dm}
+                  onPress={() => setDurationMode(dm)}
+                  style={[
+                    styles.selectChip,
+                    {
+                      flex: 1,
+                      alignItems: 'center',
+                      backgroundColor: durationMode === dm ? palette.accentCobalt : palette.surface,
+                      borderColor: durationMode === dm ? palette.accentCobalt : palette.borderHairline,
+                    },
+                  ]}
+                >
+                  <Text style={{ color: durationMode === dm ? '#FFFFFF' : palette.textPrimary, fontWeight: '700', fontSize: 12 }}>
+                    {dm === 'FULL_DAY' ? 'Full Day(s)' : 'Half Day (0.5)'}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            {durationMode === 'HALF_DAY' ? (
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+                {(['FIRST_HALF', 'SECOND_HALF'] as const).map((hs) => (
+                  <Pressable
+                    key={hs}
+                    onPress={() => setHalfDaySession(hs)}
+                    style={[
+                      styles.selectChip,
+                      {
+                        flex: 1,
+                        alignItems: 'center',
+                        backgroundColor: halfDaySession === hs ? palette.amberSoft : palette.surface,
+                        borderColor: halfDaySession === hs ? palette.amber : palette.borderHairline,
+                      },
+                    ]}
+                  >
+                    <Text style={{ color: palette.textPrimary, fontWeight: '700', fontSize: 12 }}>
+                      {hs === 'FIRST_HALF' ? 'Morning Half' : 'Afternoon Half'}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+
+            <LabeledInput label="From Date (YYYY-MM-DD)" monospace palette={palette} value={fromDateKey} onChangeText={setFromDateKey} />
+            <LabeledInput label="To Date (YYYY-MM-DD)" monospace palette={palette} value={toDateKey} onChangeText={setToDateKey} />
+
+            <ActionButton
+              label="Preview Counted Days & Classes"
+              variant="outline"
+              palette={palette}
+              onPress={() => void runLivePreview()}
+            />
+
+            {preview ? (
+              <Card palette={palette} style={{ marginTop: 12, borderColor: preview.valid ? palette.emerald : palette.danger }}>
+                <Text style={{ color: palette.textPrimary, fontWeight: '800', fontSize: 14 }}>
+                  Deducted: {preview.countedDays} day(s) · Balance: {preview.availableBefore} → {preview.availableAfter}
+                </Text>
+                <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 4 }}>
+                  {(preview.impactedSessions || []).length} scheduled class(es) impacted · Approver tier: {(preview.approvalChainPreview || []).join(' → ')}
+                </Text>
+                {(preview.validationErrors || []).map((err: string, i: number) => (
+                  <Text key={i} style={{ color: palette.danger, fontSize: 12, marginTop: 4 }}>
+                    • {err}
+                  </Text>
+                ))}
+              </Card>
+            ) : null}
+
+            <View style={{ marginTop: 12 }}>
+              <LabeledInput
+                label="Reason"
+                multiline
+                palette={palette}
+                placeholder="Explain purpose of leave..."
+                value={reason}
+                onChangeText={setReason}
+              />
+            </View>
+
+            <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+              SUGGEST COLLEAGUE SUBSTITUTE (OPTIONAL, NON-BINDING)
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: 14 }}>
+              <Pressable
+                onPress={() => setSelectedPeerId('')}
+                style={[
+                  styles.selectChip,
+                  {
+                    backgroundColor: !selectedPeerId ? palette.accentCobalt : palette.surface,
+                    borderColor: !selectedPeerId ? palette.accentCobalt : palette.borderHairline,
+                  },
+                ]}
+              >
+                <Text style={{ color: !selectedPeerId ? '#FFFFFF' : palette.textPrimary, fontSize: 12, fontWeight: '700' }}>
+                  Let HOD Assign
+                </Text>
+              </Pressable>
+              {colleagues.map((c) => (
+                <Pressable
+                  key={c.id}
+                  onPress={() => setSelectedPeerId(c.id)}
+                  style={[
+                    styles.selectChip,
+                    {
+                      backgroundColor: selectedPeerId === c.id ? palette.accentCobalt : palette.surface,
+                      borderColor: selectedPeerId === c.id ? palette.accentCobalt : palette.borderHairline,
+                    },
+                  ]}
+                >
+                  <Text style={{ color: selectedPeerId === c.id ? '#FFFFFF' : palette.textPrimary, fontSize: 12, fontWeight: '700' }}>
+                    {c.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+              <View style={{ flex: 1 }}>
+                <ActionButton
+                  label="Attach Photo (HEIC→JPG)"
+                  variant="outline"
+                  palette={palette}
+                  onPress={() => void handlePickPhotoWithHeicConversion()}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <ActionButton
+                  label="Attach PDF"
+                  variant="outline"
+                  palette={palette}
+                  onPress={() => void handlePickPdf()}
+                />
+              </View>
+            </View>
+
+            {attachments.map((a) => (
+              <Text key={a.attachmentId} style={{ color: palette.emerald, fontSize: 12, marginBottom: 6 }}>
+                ✓ Attached: {a.fileName}
+              </Text>
+            ))}
+
+            {formError ? (
+              <Text style={{ color: palette.danger, fontSize: 13, fontWeight: '700', marginBottom: 10 }}>
+                {formError}
+              </Text>
+            ) : null}
+
+            <ActionButton
+              label="Submit Leave Request"
+              variant="cobalt"
+              palette={palette}
+              loading={busy}
+              onPress={() => void handleSubmit()}
+            />
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  scroll: { padding: 16, paddingBottom: 32 },
+  sectionTitle: { fontSize: 11, fontWeight: '800', letterSpacing: 0.7, marginBottom: 8 },
+  mono: { fontFamily: MONO_FONT_FAMILY, fontSize: 13, fontWeight: '700' },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  selectChip: {
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+    borderRadius: RADII.button,
+    borderWidth: 1,
+  },
+});

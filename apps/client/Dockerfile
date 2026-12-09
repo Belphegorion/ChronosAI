@@ -8,6 +8,7 @@ COPY package*.json tsconfig.base.json ./
 COPY packages/shared-types/package*.json ./packages/shared-types/
 COPY apps/client/package*.json ./apps/client/
 COPY apps/server/package*.json ./apps/server/
+COPY apps/mobile/package*.json ./apps/mobile/
 
 # Install dependencies (including Linux musl optional native packages omitted by Win32-generated lockfile)
 RUN npm ci && \

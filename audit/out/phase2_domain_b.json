@@ -1,0 +1,84 @@
+{
+  "importTests": {
+    "cleanUploadStatus": 201,
+    "cleanAuditIssuesCount": 3,
+    "clashUploadStatus": 201,
+    "clashAuditStatus": 200,
+    "clashIssuesFound": [
+      {
+        "category": "HARD_CONFLICT",
+        "severity": "ERROR",
+        "message": "Educator \"Prof. Faculty AUDIT-A 1\" is double-booked on Day 1 Period 1: Dept 1 Section 1 (Subject 1-1 at D2) vs Dept 1 Section 2 (Subject 1-2 at D3)."
+      },
+      {
+        "category": "WORKLOAD_QUALITY",
+        "severity": "WARNING",
+        "message": "D1SUB100 for dept 1 section 1 has 1 imported periods/week vs 3 required curriculum hours."
+      },
+      {
+        "category": "WORKLOAD_QUALITY",
+        "severity": "WARNING",
+        "message": "D1SUB101 for dept 1 section 2 has 1 imported periods/week vs 3 required curriculum hours."
+      }
+    ],
+    "mergedXlsxStatus": 201,
+    "variantInjectionStatus": 201,
+    "utf16Status": 201,
+    "zeroByteStatus": 422,
+    "corruptZipStatus": 422,
+    "encryptedOleStatus": 422,
+    "over5MbStatus": 413,
+    "xxeHitCount": 0,
+    "xxeUploadStatus": 201,
+    "commitStatus": 200,
+    "rollbackStatus": 200
+  },
+  "leaveAndApprovals": {
+    "previewClBridgeDays": 2,
+    "previewElBridgeDays": 4,
+    "previewHalfDay": 0.5,
+    "previewLeapDayStatus": 200,
+    "previewLeapDayCounted": 3,
+    "submitStatus": 422,
+    "idempotentDupStatus": 422,
+    "sameIdFromIdempotency": true,
+    "balUsedBeforeHoliday": 1,
+    "apiHolidayCreateStatus": 201,
+    "balUsedAfterHolidayOnApprovedDate": 1,
+    "holidayRecalculatedApprovedLeave": false,
+    "leaveBalanceHasLedgerField": false,
+    "leaveBalanceFields": [
+      "_id",
+      "institutionId",
+      "academicYearId",
+      "educatorId",
+      "policyId",
+      "leaveCode",
+      "openingDays",
+      "accruedDays",
+      "adjustmentDays",
+      "pendingDays",
+      "usedDays",
+      "version",
+      "__v",
+      "createdAt",
+      "updatedAt"
+    ],
+    "medicalLeakedInNotif": false
+  },
+  "exportsAndPolicy": {
+    "concurrentExportStatuses": [
+      400,
+      400,
+      400,
+      200,
+      200
+    ],
+    "icsContainsMedicalOrCode": null,
+    "oldAppVersionStatus": 200,
+    "oldAppVersionWarningHeader": null,
+    "rotPwStatus": 200,
+    "oldJwtStill200AfterPasswordRotation": true,
+    "oldJwtStill200AfterUserSuspended": true
+  }
+}

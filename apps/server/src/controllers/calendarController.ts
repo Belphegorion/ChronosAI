@@ -52,6 +52,7 @@ import {
   buildYearCalendarPdf,
   buildYearCalendarXlsx,
 } from '../services/calendarExportService.js';
+import { generateTeacherIcsByToken } from '../services/teacherIcsService.js';
 
 function problem(
   res: Response,
@@ -1154,6 +1155,19 @@ export function createCalendarController(config: EnvConfig) {
       );
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
       return res.send(buffer);
+    },
+
+    async getTeacherTokenIcsFeed(req: Request, res: Response) {
+      const rawParam = String(req.params.tokenFile || '').trim();
+      const rawToken = rawParam.endsWith('.ics') ? rawParam.slice(0, -4) : rawParam;
+      const result = await generateTeacherIcsByToken(rawToken, redisUrl);
+      if (!result) {
+        return problem(res, 404, 'Feed Not Found', 'Calendar subscription token is invalid or revoked.');
+      }
+      res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+      res.setHeader('Cache-Control', 'private, max-age=900');
+      res.setHeader('Content-Disposition', 'inline; filename="chronosai-schedule.ics"');
+      return res.send(result.ics);
     },
   };
 }

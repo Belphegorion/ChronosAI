@@ -1,0 +1,315 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  addDaysToDateKey,
+  cloneDefaultTimeConfig,
+  computeSlotTimeWindow,
+  formatUtcDateToKey,
+  getIsoWeekday,
+} from '@chronosai/shared-types';
+import { useMobileSession } from '../context/MobileSessionContext';
+import { mobileRequest } from '../services/apiClient';
+import { loadSnapshot, saveSnapshot } from '../services/offlineCache';
+import { ActionButton, BrandHeader, Card, StatusBadge } from '../components/ChronosComponents';
+import { MIN_TOUCH_TARGET, MONO_FONT_FAMILY, RADII } from '../theme/tokens';
+
+function getMondayKey(dateKey: string): string {
+  const wd = getIsoWeekday(dateKey);
+  return addDaysToDateKey(dateKey, -(wd - 1));
+}
+
+export const TimetableScreen: React.FC = () => {
+  const { palette, user, institution, bootstrap } = useMobileSession();
+  const todayKey =
+    bootstrap?.todayDigest?.dateKey || formatUtcDateToKey(new Date());
+  const [weekStart, setWeekStart] = useState<string>(() => getMondayKey(todayKey));
+  const [selectedDay, setSelectedDay] = useState<string>(todayKey);
+  const [viewMode, setViewMode] = useState<'DAY' | 'WEEK'>('DAY');
+  const [projectionData, setProjectionData] = useState<any | null>(null);
+  const [offlineUsed, setOfflineUsed] = useState(false);
+
+  const loadWeek = useCallback(async () => {
+    if (!user) return;
+    const weekEnd = addDaysToDateKey(weekStart, 6);
+    const cacheKey = `tt:${weekStart}:${weekEnd}`;
+    try {
+      const res = await mobileRequest<{ data: any }>(
+        `/api/v1/teacher/me/timetable?from=${weekStart}&to=${weekEnd}`
+      );
+      setProjectionData(res.data);
+      setOfflineUsed(false);
+      await saveSnapshot(user.id, cacheKey, res.data);
+    } catch {
+      const cached = await loadSnapshot<any>(user.id, cacheKey);
+      if (cached) {
+        setProjectionData(cached.data);
+        setOfflineUsed(true);
+      }
+    }
+  }, [user, weekStart]);
+
+  useEffect(() => {
+    void loadWeek();
+  }, [loadWeek]);
+
+  const timeConfig =
+    projectionData?.timeConfig ||
+    bootstrap?.institution?.timeConfig ||
+    institution?.timeConfig ||
+    cloneDefaultTimeConfig();
+
+  const days: any[] = projectionData?.projection?.days || [];
+  const activeDay = days.find((d) => d.dateKey === selectedDay) || days[0];
+
+  const renderDaySessions = (dayDoc: any) => {
+    const breaksByAfterSlot = new Map<number, any>();
+    for (const br of timeConfig.breaks || []) {
+      breaksByAfterSlot.set(br.afterSlot, br);
+    }
+
+    return (
+      <View style={{ gap: 8 }}>
+        {!dayDoc.isWorkingDay ? (
+          <StatusBadge
+            label={`${String(dayDoc.classification).replace(/_/g, ' ')} — ${dayDoc.events?.[0]?.title || 'Closed'}`}
+            tone="emerald"
+            palette={palette}
+          />
+        ) : null}
+
+        {(dayDoc.sessions || []).length === 0 && (dayDoc.cancelledSessions || []).length === 0 ? (
+          <Text style={{ color: palette.textMuted, fontSize: 13 }}>
+            No classes scheduled on {dayDoc.dateKey}.
+          </Text>
+        ) : null}
+
+        {(dayDoc.sessions || []).map((s: any) => {
+          const win = computeSlotTimeWindow(timeConfig, s.slot, s.duration);
+          const isSub = s.coverageStatus === 'SUBSTITUTING';
+          const breakAfter = breaksByAfterSlot.get(s.slot + s.duration);
+          return (
+            <React.Fragment key={s.id}>
+              <Card
+                palette={palette}
+                style={isSub ? { borderColor: palette.amber } : undefined}
+              >
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.mono, { color: palette.accentCobalt }]}>
+                    P{s.slot + 1} · {win.rangeLabel}
+                  </Text>
+                  <StatusBadge
+                    label={isSub ? 'SUBSTITUTING' : s.sessionType}
+                    tone={isSub ? 'amber' : 'neutral'}
+                    palette={palette}
+                  />
+                </View>
+                <Text style={[styles.courseTitle, { color: palette.textPrimary }]}>
+                  {s.courseCode} · {s.courseName}
+                </Text>
+                <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
+                  Room {s.venueCode} · {s.cohortCode}
+                  {isSub ? ` · Covering ${s.coveringForEducatorName || 'colleague'}` : ''}
+                </Text>
+              </Card>
+              {breakAfter ? (
+                <View
+                  style={[
+                    styles.breakStrip,
+                    { backgroundColor: palette.elevated, borderColor: palette.borderHairline },
+                  ]}
+                >
+                  <Text style={[styles.mono, { color: palette.textMuted, fontSize: 11 }]}>
+                    BREAK · {breakAfter.label} ({breakAfter.minutes}m)
+                  </Text>
+                </View>
+              ) : null}
+            </React.Fragment>
+          );
+        })}
+
+        {(dayDoc.cancelledSessions || []).map((cs: any) => (
+          <Card key={cs.id} palette={palette} style={{ backgroundColor: palette.elevated }}>
+            <Text style={[styles.mono, { color: palette.textMuted }]}>
+              P{cs.slot + 1} · {cs.courseCode} ({cs.cohortCode})
+            </Text>
+            <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 3 }}>
+              {cs.cancellationReason || 'Covered / Cancelled'}
+            </Text>
+          </Card>
+        ))}
+      </View>
+    );
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: palette.canvas }}>
+      <BrandHeader
+        palette={palette}
+        institutionName={projectionData?.institutionName || institution?.name}
+        institutionCode={institution?.code}
+        logoUrl={projectionData?.institutionLogoUrl || institution?.logoUrl}
+        subtitle="Timetable Schedule"
+        rightSlot={
+          offlineUsed ? (
+            <StatusBadge label="OFFLINE CACHE" tone="amber" palette={palette} />
+          ) : undefined
+        }
+      />
+
+      <View style={[styles.controlsBar, { borderBottomColor: palette.borderHairline }]}>
+        <View style={styles.navRow}>
+          <ActionButton
+            label="< Prev"
+            variant="outline"
+            palette={palette}
+            onPress={() => {
+              const prev = addDaysToDateKey(weekStart, -7);
+              setWeekStart(prev);
+              setSelectedDay(prev);
+            }}
+          />
+          <Text style={[styles.mono, { color: palette.textPrimary }]}>
+            {weekStart}
+          </Text>
+          <ActionButton
+            label="Next >"
+            variant="outline"
+            palette={palette}
+            onPress={() => {
+              const next = addDaysToDateKey(weekStart, 7);
+              setWeekStart(next);
+              setSelectedDay(next);
+            }}
+          />
+        </View>
+
+        <View style={styles.modeRow}>
+          {(['DAY', 'WEEK'] as const).map((m) => (
+            <Pressable
+              key={m}
+              onPress={() => setViewMode(m)}
+              style={[
+                styles.modeBtn,
+                {
+                  backgroundColor: viewMode === m ? palette.accentCobalt : palette.surface,
+                  borderColor: viewMode === m ? palette.accentCobalt : palette.borderHairline,
+                },
+              ]}
+            >
+              <Text
+                style={{
+                  color: viewMode === m ? '#FFFFFF' : palette.textSecondary,
+                  fontSize: 12,
+                  fontWeight: '700',
+                }}
+              >
+                {m} VIEW
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {viewMode === 'DAY' && days.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayChips}>
+            {days.map((d) => {
+              const active = d.dateKey === (activeDay?.dateKey || selectedDay);
+              const badge =
+                d.myLeaveStatus === 'APPROVED'
+                  ? 'LV'
+                  : !d.isWorkingDay
+                    ? d.badgeCode
+                    : d.substitutingCount > 0
+                      ? `+${d.substitutingCount}`
+                      : '';
+              return (
+                <Pressable
+                  key={d.dateKey}
+                  onPress={() => setSelectedDay(d.dateKey)}
+                  style={[
+                    styles.dayChip,
+                    {
+                      backgroundColor: active ? palette.accentCobalt : palette.surface,
+                      borderColor: active ? palette.accentCobalt : palette.borderHairline,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: active ? '#FFFFFF' : palette.textPrimary,
+                      fontFamily: MONO_FONT_FAMILY,
+                      fontSize: 12,
+                      fontWeight: '700',
+                    }}
+                  >
+                    {d.dateKey.slice(5)}
+                  </Text>
+                  {badge ? (
+                    <Text
+                      style={{
+                        color: active ? '#E0E7FF' : palette.amber,
+                        fontSize: 10,
+                        fontWeight: '800',
+                      }}
+                    >
+                      {badge}
+                    </Text>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}>
+        {viewMode === 'DAY' && activeDay ? (
+          renderDaySessions(activeDay)
+        ) : (
+          days.map((d) => (
+            <View key={d.dateKey} style={{ gap: 6 }}>
+              <Text style={[styles.weekDayTitle, { color: palette.textSecondary }]}>
+                {d.dateKey} ({String(d.classification).replace(/_/g, ' ')})
+              </Text>
+              {renderDaySessions(d)}
+            </View>
+          ))
+        )}
+      </ScrollView>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  controlsBar: { padding: 12, borderBottomWidth: 1, gap: 10 },
+  navRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  modeRow: { flexDirection: 'row', gap: 8 },
+  modeBtn: {
+    flex: 1,
+    minHeight: MIN_TOUCH_TARGET,
+    borderRadius: RADII.button,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayChips: { gap: 8, paddingVertical: 2 },
+  dayChip: {
+    minHeight: MIN_TOUCH_TARGET,
+    minWidth: 56,
+    borderRadius: RADII.button,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  mono: { fontFamily: MONO_FONT_FAMILY, fontSize: 12, fontWeight: '700' },
+  courseTitle: { fontSize: 15, fontWeight: '700', marginTop: 4 },
+  breakStrip: {
+    borderRadius: RADII.badge,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    alignItems: 'center',
+  },
+  weekDayTitle: { fontSize: 12, fontWeight: '800', letterSpacing: 0.4 },
+});

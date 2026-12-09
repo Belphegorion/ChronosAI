@@ -10,6 +10,7 @@ export function createAuthRouter(config: EnvConfig, rateLimiterOptions?: RateLim
   const { loginLimiter, signupLimiter, inviteLimiter } = createAuthRateLimiters(config, rateLimiterOptions);
 
   // Public Endpoints
+  router.get('/institution-preview', loginLimiter, controller.institutionPreview);
   router.post('/signup', signupLimiter, controller.signup);
   router.post('/login', loginLimiter, controller.login);
   router.post('/refresh', controller.refresh);
@@ -21,6 +22,10 @@ export function createAuthRouter(config: EnvConfig, rateLimiterOptions?: RateLim
   // Authenticated Endpoints
   router.get('/me', authenticate(config), controller.me);
   router.post('/change-password', authenticate(config), controller.changePassword);
+  router.get('/sessions', authenticate(config), controller.listSessions);
+  router.delete('/sessions/:deviceId', authenticate(config), controller.revokeSession);
+  router.post('/devices/push-token', authenticate(config), controller.registerPushToken);
+  router.post('/account/deletion-request', authenticate(config), controller.requestAccountDeletion);
   router.get('/users', authenticate(config), requireRole('ADMIN'), controller.getUsers);
   router.post('/invite', authenticate(config), requireRole('ADMIN'), inviteLimiter, controller.invite);
 

@@ -18,6 +18,8 @@ import {
   Educator,
   Venue,
   Cohort,
+  SubstitutionAssignment,
+  LeaveRequest,
 } from '../models/index.js';
 import { TenantContext } from '../tenancy/tenantContext.js';
 import {
@@ -69,6 +71,13 @@ export interface ProjectedSessionItem {
   duration: number;
   sessionType: 'LECTURE' | 'TUTORIAL' | 'PRACTICAL';
   status: 'RUNNING' | 'CANCELLED' | 'SUBSTITUTED' | 'RESCHEDULED' | 'COMPENSATORY_ADD';
+  coverageStatus?: 'NORMAL' | 'ON_LEAVE_UNCOVERED' | 'COVERED_BY_SUBSTITUTE' | 'SUBSTITUTING' | 'CANCELLED';
+  substituteEducatorId?: string;
+  substituteEducatorName?: string;
+  coveringForEducatorId?: string;
+  coveringForEducatorName?: string;
+  leaveRequestId?: string;
+  substitutionAssignmentId?: string;
   cancellationReason?: string;
   isCompensatory?: boolean;
 }
@@ -124,6 +133,9 @@ export interface EffectiveCalendarDay {
   examSessions: ProjectedExamItem[];
   blackoutVenueIds: string[];
   blackoutEducatorIds: string[];
+  myLeaveStatus?: 'PENDING' | 'APPROVED';
+  myLeaveCode?: string;
+  substitutingCount?: number;
 }
 
 export interface ResolveDateRangeParams {
@@ -422,12 +434,53 @@ export async function resolveDateRange(
       endDate: { $gte: parseDateKeyToUtcDate(rangeStart) },
     };
 
-    queryCount += 3;
-    const [events, exceptions, publishedExams] = await Promise.all([
+    const substitutionFilter: Record<string, any> = {
+      dateKey: { $gte: rangeStart, $lte: rangeEnd },
+      status: { $in: ['UNASSIGNED', 'PROPOSED', 'ASSIGNED', 'COMPLETED'] },
+    };
+
+    queryCount += 4;
+    const [events, exceptions, publishedExams, activeSubstitutions, educatorLeaves] = await Promise.all([
       CalendarEvent.find(eventFilter).lean(),
       timetableDoc ? CalendarDayException.find(exceptionFilter).lean() : Promise.resolve([]),
       ExamTimetable.find(examFilter).lean(),
+      SubstitutionAssignment.find(substitutionFilter).lean(),
+      params.educatorId && isValidObjectId(params.educatorId)
+        ? LeaveRequest.find({
+            educatorId: new Types.ObjectId(params.educatorId),
+            status: { $in: ['PENDING_PEER', 'PENDING_HOD', 'PENDING_ADMIN', 'APPROVED'] },
+            fromDateKey: { $lte: rangeEnd },
+            toDateKey: { $gte: rangeStart },
+          })
+            .select('leaveCode fromDateKey toDateKey status')
+            .lean()
+        : Promise.resolve([]),
     ]);
+
+    const subsByDateAndSession = new Map<string, any>();
+    const subsCountByDateForEd = new Map<string, number>();
+    for (const sub of activeSubstitutions) {
+      subsByDateAndSession.set(`${sub.dateKey}:${sub.sessionId?.toString()}`, sub);
+      if (
+        params.educatorId &&
+        sub.substituteEducatorId?.toString() === params.educatorId &&
+        ['ASSIGNED', 'COMPLETED'].includes(sub.status)
+      ) {
+        subsCountByDateForEd.set(sub.dateKey, (subsCountByDateForEd.get(sub.dateKey) || 0) + 1);
+      }
+    }
+
+    const leaveMarkerByDate = new Map<string, { status: 'PENDING' | 'APPROVED'; code: string }>();
+    for (const lr of educatorLeaves) {
+      const mStatus: 'PENDING' | 'APPROVED' = lr.status === 'APPROVED' ? 'APPROVED' : 'PENDING';
+      for (const dk of enumerateDateKeys(lr.fromDateKey, lr.toDateKey)) {
+        if (dk < rangeStart || dk > rangeEnd) continue;
+        const prev = leaveMarkerByDate.get(dk);
+        if (!prev || mStatus === 'APPROVED') {
+          leaveMarkerByDate.set(dk, { status: mStatus, code: lr.leaveCode });
+        }
+      }
+    }
 
     // Lookup maps for readable session & exam metadata
     let courseMap = new Map<string, any>();
@@ -703,13 +756,26 @@ export async function resolveDateRange(
           const deptId = cohortDoc?.departmentId?.toString() || courseDoc?.departmentId?.toString() || '';
 
           if (params.cohortId && cohortId !== params.cohortId) continue;
-          if (params.educatorId && educatorId !== params.educatorId) continue;
+
+          const baseSessionId = s._id?.toString() || '';
+          const ex = exceptionByBaseId.get(baseSessionId);
+          const sub = subsByDateAndSession.get(`${dateKey}:${baseSessionId}`);
+
+          if (params.educatorId) {
+            const subEducatorId = sub?.substituteEducatorId?.toString();
+            const exEducatorId = ex?.action === 'SUBSTITUTED' ? ex.educatorId?.toString() : undefined;
+            const matchesOriginal = educatorId === params.educatorId;
+            const matchesSubstitute =
+              (subEducatorId && subEducatorId === params.educatorId && ['ASSIGNED', 'COMPLETED'].includes(sub.status)) ||
+              (exEducatorId && exEducatorId === params.educatorId);
+            if (!matchesOriginal && !matchesSubstitute) continue;
+          }
+
           if (params.venueId && venueId !== params.venueId) continue;
           if (params.departmentId && deptId !== params.departmentId) continue;
 
           const startSlot = s.slot ?? s.startSlotIndex ?? 0;
           const duration = s.duration ?? s.durationSlots ?? 1;
-          const baseSessionId = s._id?.toString() || '';
 
           const mappedBase: ProjectedSessionItem = {
             id: `${dateKey}:${baseSessionId}`,
@@ -800,14 +866,73 @@ export async function resolveDateRange(
             continue;
           }
 
+          // Overlay approved leave / SubstitutionAssignment cleanly ahead of generic CalendarDayException
+          if (sub) {
+            const assignedSubId = sub.substituteEducatorId?.toString();
+            const assignedSubDoc = assignedSubId ? educatorMap.get(assignedSubId) : undefined;
+            const isAssigned = Boolean(assignedSubId && ['ASSIGNED', 'COMPLETED'].includes(sub.status));
+
+            if (params.educatorId && params.educatorId === educatorId) {
+              cancelledSessions.push({
+                ...mappedBase,
+                status: 'CANCELLED',
+                coverageStatus: isAssigned ? 'COVERED_BY_SUBSTITUTE' : 'ON_LEAVE_UNCOVERED',
+                substituteEducatorId: isAssigned ? assignedSubId : undefined,
+                substituteEducatorName: isAssigned ? assignedSubDoc?.name : undefined,
+                leaveRequestId: sub.leaveRequestId?.toString(),
+                substitutionAssignmentId: sub._id?.toString(),
+                cancellationReason: isAssigned
+                  ? `On approved leave (covered by ${assignedSubDoc?.name || 'Substitute'})`
+                  : 'On approved leave (awaiting substitute assignment)',
+              });
+              continue;
+            }
+
+            if (isAssigned) {
+              sessions.push({
+                ...mappedBase,
+                educatorId: assignedSubId!,
+                educatorName: assignedSubDoc?.name || 'Substitute Faculty',
+                educatorCode: assignedSubDoc?.employeeCode || 'SUB',
+                status: 'SUBSTITUTED',
+                coverageStatus:
+                  params.educatorId && params.educatorId === assignedSubId
+                    ? 'SUBSTITUTING'
+                    : 'COVERED_BY_SUBSTITUTE',
+                coveringForEducatorId: educatorId,
+                coveringForEducatorName: mappedBase.educatorName,
+                leaveRequestId: sub.leaveRequestId?.toString(),
+                substitutionAssignmentId: sub._id?.toString(),
+              });
+              continue;
+            }
+          }
+
           // Check explicit date exception
-          const ex = exceptionByBaseId.get(baseSessionId);
           if (ex) {
             if (ex.action === 'CANCELLED') {
               cancelledSessions.push({
                 ...mappedBase,
                 status: 'CANCELLED',
+                coverageStatus: 'CANCELLED',
                 cancellationReason: ex.reason,
+              });
+              continue;
+            }
+            if (
+              ex.action === 'SUBSTITUTED' &&
+              params.educatorId &&
+              params.educatorId === educatorId &&
+              ex.educatorId?.toString() !== educatorId
+            ) {
+              const nextEd = ex.educatorId ? educatorMap.get(ex.educatorId.toString()) : educatorDoc;
+              cancelledSessions.push({
+                ...mappedBase,
+                status: 'CANCELLED',
+                coverageStatus: 'COVERED_BY_SUBSTITUTE',
+                substituteEducatorId: ex.educatorId?.toString(),
+                substituteEducatorName: nextEd?.name,
+                cancellationReason: ex.reason || `Covered by ${nextEd?.name || 'Substitute'}`,
               });
               continue;
             }
@@ -824,6 +949,16 @@ export async function resolveDateRange(
               slot: ex.startSlotIndex ?? mappedBase.slot,
               duration: ex.durationSlots ?? mappedBase.duration,
               status: ex.action === 'SUBSTITUTED' ? 'SUBSTITUTED' : 'RESCHEDULED',
+              coverageStatus:
+                ex.action === 'SUBSTITUTED' && params.educatorId === ex.educatorId?.toString()
+                  ? 'SUBSTITUTING'
+                  : 'NORMAL',
+              ...(ex.action === 'SUBSTITUTED'
+                ? {
+                    coveringForEducatorId: educatorId,
+                    coveringForEducatorName: mappedBase.educatorName,
+                  }
+                : {}),
             });
             continue;
           }
@@ -909,6 +1044,13 @@ export async function resolveDateRange(
         examSessions,
         blackoutVenueIds: Array.from(blackoutVenues),
         blackoutEducatorIds: Array.from(blackoutEducators),
+        ...(leaveMarkerByDate.has(dateKey)
+          ? {
+              myLeaveStatus: leaveMarkerByDate.get(dateKey)!.status,
+              myLeaveCode: leaveMarkerByDate.get(dateKey)!.code,
+            }
+          : {}),
+        ...(params.educatorId ? { substitutingCount: subsCountByDateForEd.get(dateKey) || 0 } : {}),
       });
     }
 

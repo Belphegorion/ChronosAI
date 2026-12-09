@@ -11,6 +11,7 @@ import { SettingsPage } from '../pages/SettingsPage';
 import { AcademicCalendarPage } from '../pages/AcademicCalendarPage';
 import { TimetableImportPage } from '../pages/TimetableImportPage';
 import { TeacherDashboardPage } from '../pages/TeacherDashboardPage';
+import { LeaveApprovalsPage } from '../pages/LeaveApprovalsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import Demo from '../components/ui/demo';
 import {
@@ -116,6 +117,14 @@ export const AppRoutes: React.FC = () => {
       />
 
       {/* Protected Academic Workspace */}
+      <Route
+        path="/app/leaves"
+        element={
+          <WorkspaceGuard>
+            <LeaveApprovalsPage />
+          </WorkspaceGuard>
+        }
+      />
       <Route
         path="/app/calendar"
         element={

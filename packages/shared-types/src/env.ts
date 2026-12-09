@@ -12,6 +12,18 @@ export const EnvConfigSchema = z.object({
   GEMINI_API_KEY: z.string().optional().or(z.literal('')),
   IMPORT_STORAGE_DIR: z.string().optional(),
   IMPORT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
+  LEAVE_STORAGE_PROVIDER: z.enum(['local', 's3']).default('local'),
+  LEAVE_STORAGE_DIR: z.string().optional(),
+  S3_BUCKET: z.string().optional(),
+  S3_REGION: z.string().optional(),
+  S3_ENDPOINT: z.string().optional(),
+  FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional(),
+  FCM_PROJECT_ID: z.string().optional(),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().optional(),
   ENABLE_DNS_MX_CHECK: z
     .union([z.boolean(), z.string()])
     .optional()

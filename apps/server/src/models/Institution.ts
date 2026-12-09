@@ -3,8 +3,10 @@ import {
   DEFAULT_TIME_CONFIG,
   cloneDefaultTimeConfig,
   cloneDefaultWorkingWeekConfig,
+  cloneDefaultInstitutionLeaveSettings,
   type TimeConfig,
   type WorkingWeekConfig,
+  type InstitutionLeaveSettings,
   type Terminology,
   type Signatory,
   type OnboardingStatus,
@@ -22,6 +24,7 @@ export interface IInstitutionDocument extends Document {
   term: AcademicTerm;
   timeConfig: TimeConfig;
   workingWeekConfig?: WorkingWeekConfig;
+  leaveSettings?: InstitutionLeaveSettings;
   terminology: Terminology;
   signatories: Signatory[];
   onboarding: {
@@ -166,6 +169,10 @@ export const InstitutionSchema = new Schema<IInstitutionDocument>(
     workingWeekConfig: {
       type: Schema.Types.Mixed,
       default: () => cloneDefaultWorkingWeekConfig([...DEFAULT_TIME_CONFIG.days]),
+    },
+    leaveSettings: {
+      type: Schema.Types.Mixed,
+      default: () => cloneDefaultInstitutionLeaveSettings(),
     },
     terminology: { type: TerminologySchema, default: () => ({}) },
     signatories: { type: [SignatorySchema], default: [] },

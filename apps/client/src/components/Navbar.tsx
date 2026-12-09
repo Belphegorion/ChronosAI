@@ -12,6 +12,7 @@ import {
   ChevronDown,
   RotateCcw,
   Upload,
+  ClipboardCheck,
 } from 'lucide-react';
 import { ThemeMode } from '../App';
 import { useAuth } from '../context/AuthContext';
@@ -142,6 +143,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Calendar className="h-3 w-3" aria-hidden="true" />
                 <span>Calendar</span>
               </Link>
+              {(user?.role === 'ADMIN' || user?.role === 'HOD' || user?.role === 'COORDINATOR') && (
+                <Link
+                  to="/app/leaves"
+                  className="px-2.5 py-1 text-xs font-medium rounded text-secondary hover:text-primary hover:bg-canvas transition-colors flex items-center space-x-1"
+                >
+                  <ClipboardCheck className="h-3 w-3" aria-hidden="true" />
+                  <span>Leaves &amp; Subs</span>
+                </Link>
+              )}
               {(user?.role === 'ADMIN' || user?.role === 'COORDINATOR') && (
                 <Link
                   to="/app/import"
@@ -303,6 +313,30 @@ export const Navbar: React.FC<NavbarProps> = ({
                           <Calendar className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
                           <span>Academic Calendar</span>
                         </Link>
+
+                        {(user.role === 'ADMIN' || user.role === 'HOD' || user.role === 'COORDINATOR') && (
+                          <Link
+                            to="/app/leaves"
+                            onClick={() => setIsUserMenuOpen(false)}
+                            role="menuitem"
+                            className="flex items-center space-x-2 w-full px-3 py-1.5 rounded-md hover:bg-elevated transition-colors text-secondary hover:text-primary"
+                          >
+                            <ClipboardCheck className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                            <span>Leaves &amp; Substitutions</span>
+                          </Link>
+                        )}
+
+                        {user.educatorId && (
+                          <Link
+                            to="/app/teacher"
+                            onClick={() => setIsUserMenuOpen(false)}
+                            role="menuitem"
+                            className="flex items-center space-x-2 w-full px-3 py-1.5 rounded-md hover:bg-elevated transition-colors text-secondary hover:text-primary"
+                          >
+                            <Calendar className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                            <span>My Teaching &amp; Leave</span>
+                          </Link>
+                        )}
 
                         {(user.role === 'ADMIN' || user.role === 'COORDINATOR') && (
                           <Link

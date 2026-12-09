@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "noEmit": true,
+    "paths": {
+      "@chronosai/shared-types": ["../../packages/shared-types/src/index.ts"]
+    }
+  },
+  "include": ["index.ts", "app.config.ts", "src/**/*", "tests/**/*"],
+  "exclude": ["node_modules"]
+}

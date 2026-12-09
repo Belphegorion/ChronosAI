@@ -17,6 +17,9 @@ export function buildOpenApiSpec(baseUrl = '/api/v1') {
       { name: 'Calendar', description: 'Academic years, terms, events, bulk import, range projection, compliance & exams' },
       { name: 'TimetableImport', description: 'Existing timetable upload, layout detection, reconciliation, audit, solver repair, commit & undo' },
       { name: 'Teachers', description: 'Skippable teacher account provisioning, NIST SP 800-63B passwords & teacher self-service' },
+      { name: 'Leave', description: 'Configurable per-institute leave policies, balances, approvals, attachments & peer swaps' },
+      { name: 'Substitutions', description: 'Conflict-free substitute ranking, assignments & calendar overlays' },
+      { name: 'Notifications', description: 'In-app notifications & FCM/APNs push token management' },
       { name: 'Exports', description: 'PDF (with institutional logo + no-logo fallback), XLSX, CSV & ICS exports' },
       { name: 'Observability', description: 'Health probes and runtime operational metrics' },
     ],
@@ -477,6 +480,142 @@ export function buildOpenApiSpec(baseUrl = '/api/v1') {
           tags: ['Observability'],
           summary: 'Read operational metrics (import duration/failures, calendar query time, login failures, AI usage)',
           responses: { '200': { description: 'Metrics snapshot JSON' } },
+        },
+      },
+      '/auth/institution-preview': {
+        get: {
+          tags: ['Auth'],
+          summary: 'Resolve college name & logoUrl by institutionCode for multi-tenant mobile sign-in',
+          responses: { '200': { description: 'Public institute login branding' } },
+        },
+      },
+      '/auth/sessions': {
+        get: {
+          tags: ['Auth'],
+          summary: 'List active mobile & web refresh sessions for logged-in user',
+          responses: { '200': { description: 'Device sessions array' } },
+        },
+      },
+      '/auth/sessions/{deviceId}': {
+        delete: {
+          tags: ['Auth'],
+          summary: 'Revoke session refresh tokens and push registration for one device',
+          responses: { '200': { description: 'Revocation summary' } },
+        },
+      },
+      '/auth/devices/push-token': {
+        post: {
+          tags: ['Notifications'],
+          summary: 'Register or refresh Android/iOS FCM HTTP v1 device push token',
+          responses: { '200': { description: 'Device push registration updated' } },
+        },
+      },
+      '/auth/account/deletion-request': {
+        post: {
+          tags: ['Auth'],
+          summary: 'Self-service Store-compliant login account deletion preserving historical Educator records',
+          responses: { '200': { description: 'Account deactivated and tokens purged' } },
+        },
+      },
+      '/teacher/me/bootstrap': {
+        get: {
+          tags: ['Teachers'],
+          summary: 'Single-shot mobile teacher sync payload (institution config, today now/next classes, balances, unread count)',
+          responses: { '200': { description: 'Bootstrap bundle' } },
+        },
+      },
+      '/teacher/me/ics-token/rotate': {
+        post: {
+          tags: ['Teachers'],
+          summary: 'Enable, disable, or rotate hashed tokenized read-only ICS calendar subscription URL',
+          responses: { '200': { description: 'ICS subscription state + one-time URL path' } },
+        },
+      },
+      '/calendar/feed/teacher/{token}.ics': {
+        get: {
+          tags: ['Calendar'],
+          summary: 'Public tokenized privacy-redacted RFC 5545 iCalendar feed for a teacher',
+          responses: { '200': { description: 'text/calendar stream' } },
+        },
+      },
+      '/leave/policies': {
+        get: {
+          tags: ['Leave'],
+          summary: 'List configurable institute leave policies & substitution settings',
+          responses: { '200': { description: 'Leave policies array' } },
+        },
+        put: {
+          tags: ['Leave'],
+          summary: 'Configure institute leave types, sandwich rules, escalation threshold & fairness weights',
+          responses: { '200': { description: 'Saved policies and settings' } },
+        },
+      },
+      '/leave/me/balances': {
+        get: {
+          tags: ['Leave'],
+          summary: 'Read logged-in teacher academic year leave ledger balances',
+          responses: { '200': { description: 'Leave balances summary' } },
+        },
+      },
+      '/leave/me/requests/preview': {
+        post: {
+          tags: ['Leave'],
+          summary: 'Compute exact leave days (including sandwich rules), balance impact & impacted classes without persisting',
+          responses: { '200': { description: 'Live preview breakdown' } },
+        },
+      },
+      '/leave/me/requests': {
+        get: {
+          tags: ['Leave'],
+          summary: 'List logged-in teacher leave requests and substitution coverage status',
+          responses: { '200': { description: 'Teacher leave requests' } },
+        },
+        post: {
+          tags: ['Leave'],
+          summary: 'Submit idempotent full-day, half-day, or period-wise leave request',
+          responses: { '201': { description: 'Leave request created and pending balance reserved' } },
+        },
+      },
+      '/leave/peer-requests': {
+        get: {
+          tags: ['Leave'],
+          summary: 'List non-blocking peer coverage suggestions (redacted to dates/periods only)',
+          responses: { '200': { description: 'Redacted peer coverage list' } },
+        },
+      },
+      '/leave/approvals': {
+        get: {
+          tags: ['Leave'],
+          summary: 'HOD/Admin leave approval inbox with impacted class coverage matrix',
+          responses: { '200': { description: 'Approval queue' } },
+        },
+      },
+      '/leave/approvals/{id}/decide': {
+        post: {
+          tags: ['Leave'],
+          summary: 'Approve/escalate/reject leave request with self-approval prevention and inline substitute assignment',
+          responses: { '200': { description: 'Decision recorded' } },
+        },
+      },
+      '/substitutions/candidates': {
+        get: {
+          tags: ['Substitutions'],
+          summary: 'Rank conflict-free substitute faculty accounting for timetable, exam invigilation, leave, and fairness',
+          responses: { '200': { description: 'Scored candidate list' } },
+        },
+      },
+      '/substitutions/assign': {
+        post: {
+          tags: ['Substitutions'],
+          summary: 'Assign substitute teacher to an impacted slot and synchronize calendar overlays',
+          responses: { '200': { description: 'Substitution assigned' } },
+        },
+      },
+      '/notifications/me': {
+        get: {
+          tags: ['Notifications'],
+          summary: 'Fetch paginated in-app notifications and unread count',
+          responses: { '200': { description: 'Notifications list' } },
         },
       },
     },

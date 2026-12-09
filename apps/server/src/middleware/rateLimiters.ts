@@ -97,3 +97,22 @@ export function createAiAssistRateLimiter(config: EnvConfig, options?: RateLimit
     skip: () => shouldSkip,
   });
 }
+
+export function createIcsFeedRateLimiter(config: EnvConfig, options?: RateLimiterOptions) {
+  const isTest = config.NODE_ENV === 'test';
+  const shouldSkip = isTest && !options?.enableInTest;
+
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: options?.importMax ?? (isTest ? 10000 : 120),
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      type: 'https://chronosai.internal/errors/too-many-requests',
+      title: 'Too Many Requests',
+      status: 429,
+      detail: 'Calendar feed rate limit exceeded. Please retry later.',
+    },
+    skip: () => shouldSkip,
+  });
+}

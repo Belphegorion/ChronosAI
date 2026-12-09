@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { TimeConfigSchema } from './timeConfig.js';
 import { WorkingWeekConfigSchema } from './workingWeek.js';
+import { InstitutionLeaveSettingsSchema } from './leave.js';
 
 export const TerminologySchema = z.object({
   educator: z.string().min(1).default('Faculty'),
@@ -55,6 +56,7 @@ export const InstitutionSchema = z.object({
   term: AcademicTermSchema.default('ODD'),
   timeConfig: TimeConfigSchema,
   workingWeekConfig: WorkingWeekConfigSchema.optional(),
+  leaveSettings: InstitutionLeaveSettingsSchema.optional(),
   terminology: TerminologySchema.default({
     educator: 'Faculty',
     cohort: 'Section',

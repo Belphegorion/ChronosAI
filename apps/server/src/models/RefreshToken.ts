@@ -10,6 +10,11 @@ export interface IRefreshTokenDocument extends Document {
   replacedByTokenHash?: string;
   ipAddress?: string;
   userAgent?: string;
+  deviceId?: string;
+  deviceName?: string;
+  platform?: 'web' | 'android' | 'ios';
+  appVersion?: string;
+  lastUsedAt?: Date;
   createdAt: Date;
 }
 
@@ -46,6 +51,30 @@ export const RefreshTokenSchema = new Schema<IRefreshTokenDocument>(
     userAgent: {
       type: String,
     },
+    deviceId: {
+      type: String,
+      trim: true,
+      maxlength: 64,
+    },
+    deviceName: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+    },
+    platform: {
+      type: String,
+      enum: ['web', 'android', 'ios'],
+      default: 'web',
+    },
+    appVersion: {
+      type: String,
+      trim: true,
+      maxlength: 32,
+    },
+    lastUsedAt: {
+      type: Date,
+      default: Date.now,
+    },
   },
   {
     timestamps: { createdAt: true, updatedAt: false },
@@ -57,6 +86,7 @@ RefreshTokenSchema.plugin(tenantScopingPlugin);
 
 // Indexes (tokenHash is indexed by field definition unique: true)
 RefreshTokenSchema.index({ institutionId: 1, userId: 1 });
+RefreshTokenSchema.index({ institutionId: 1, userId: 1, deviceId: 1 });
 RefreshTokenSchema.index({ userId: 1, expiresAt: 1 });
 RefreshTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 }); // MongoDB TTL automated cleanup
 

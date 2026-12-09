@@ -9,10 +9,13 @@ import {
   InviteUserRequestSchema,
   ChangePasswordRequestSchema,
   TeacherPasswordSchema,
+  RegisterPushTokenRequestSchema,
+  AccountDeletionRequestSchema,
   validateTeacherPasswordContext,
   cloneDefaultTimeConfig,
 } from '@chronosai/shared-types';
-import { Institution, User, RefreshToken } from '../models/index.js';
+import { Institution, User, RefreshToken, DevicePushToken, Educator } from '../models/index.js';
+import { dispatchNotification } from '../services/notificationService.js';
 import {
   hashPassword,
   verifyPassword,
@@ -50,8 +53,55 @@ export function generateSlug(name: string, code: string): string {
 
 export function createAuthController(config: EnvConfig) {
   const isProduction = config.NODE_ENV === 'production';
+  const isMobileClient = (req: Request): boolean =>
+    String(req.headers['x-client-platform'] || '').toLowerCase() === 'mobile' ||
+    req.body?.platform === 'android' ||
+    req.body?.platform === 'ios';
 
   return {
+    async institutionPreview(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const rawCode = typeof req.query.code === 'string' ? req.query.code.trim().toUpperCase() : '';
+        if (rawCode.length < 2 || rawCode.length > 16) {
+          res.status(400).json({
+            type: 'https://chronosai.internal/errors/validation',
+            title: 'Invalid Institute Code',
+            status: 400,
+            detail: 'Provide a valid 2-10 character institution code.',
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        const institution = await Institution.findOne({ code: rawCode })
+          .select('name code slug logoUrl timeConfig')
+          .lean();
+
+        if (!institution) {
+          res.status(404).json({
+            type: 'https://chronosai.internal/errors/not-found',
+            title: 'Institution Not Found',
+            status: 404,
+            detail: `No institution matches code '${rawCode}'.`,
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        res.status(200).json({
+          institution: {
+            id: institution._id.toString(),
+            name: institution.name,
+            code: institution.code,
+            slug: institution.slug,
+            logoUrl: institution.logoUrl || null,
+          },
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+
     async signup(req: Request, res: Response, next: NextFunction): Promise<void> {
       let session: mongoose.ClientSession | null = null;
       let useTransaction = false;
@@ -261,7 +311,8 @@ export function createAuthController(config: EnvConfig) {
           return;
         }
 
-        const { email, password } = parseResult.data;
+        const { email, password, institutionCode, deviceId, deviceName, platform, appVersion } =
+          parseResult.data;
 
         // Skip tenant scoping for initial login lookup by global unique email
         const user = await User.findOne({ email }).setOptions({ skipTenantScoping: true });
@@ -375,6 +426,18 @@ export function createAuthController(config: EnvConfig) {
 
         const institution = await Institution.findById(user.institutionId);
 
+        if (institutionCode && (!institution || institution.code.toUpperCase() !== institutionCode)) {
+          recordLoginFailureMetric(false);
+          res.status(401).json({
+            type: 'https://chronosai.internal/errors/unauthorized',
+            title: 'Invalid credentials',
+            status: 401,
+            detail: 'Invalid email, password, or institution code',
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
         // Issue tokens
         const accessToken = signAccessToken(
           {
@@ -400,6 +463,11 @@ export function createAuthController(config: EnvConfig) {
           expiresAt,
           ipAddress: req.ip,
           userAgent: req.headers['user-agent'],
+          deviceId: deviceId || undefined,
+          deviceName: deviceName || undefined,
+          platform: platform || (isMobileClient(req) ? 'android' : 'web'),
+          appVersion: appVersion || undefined,
+          lastUsedAt: new Date(),
         });
 
         setAuthCookies(res, accessToken, rawRefreshToken, isProduction);
@@ -410,10 +478,11 @@ export function createAuthController(config: EnvConfig) {
           action: 'USER_LOGIN',
           resourceType: 'User',
           resourceId: user._id.toString(),
-          diff: { email: user.email, role: user.role },
+          diff: { email: user.email, role: user.role, platform: platform || 'web' },
           req,
         });
 
+        const mobileMode = isMobileClient(req);
         res.status(200).json({
           user: {
             id: user._id.toString(),
@@ -433,6 +502,7 @@ export function createAuthController(config: EnvConfig) {
                 name: institution.name,
                 code: institution.code,
                 slug: institution.slug,
+                logoUrl: institution.logoUrl || null,
                 isDemo: institution.isDemo,
                 expiresAt: institution.expiresAt,
                 onboarding: {
@@ -442,6 +512,15 @@ export function createAuthController(config: EnvConfig) {
               }
             : null,
           onboardingStatus: institution?.onboarding?.status || 'complete',
+          ...(mobileMode
+            ? {
+                tokens: {
+                  accessToken,
+                  refreshToken: rawRefreshToken,
+                  expiresInSeconds: 900,
+                },
+              }
+            : {}),
         });
       } catch (err) {
         next(err);
@@ -450,7 +529,10 @@ export function createAuthController(config: EnvConfig) {
 
     async refresh(req: Request, res: Response, next: NextFunction): Promise<void> {
       try {
-        const rawRefreshToken = req.cookies?.refreshToken;
+        const mobileMode = isMobileClient(req);
+        const rawRefreshToken =
+          req.cookies?.refreshToken ||
+          (typeof req.body?.refreshToken === 'string' ? req.body.refreshToken : undefined);
         if (!rawRefreshToken) {
           res.status(401).json({
             type: 'https://chronosai.internal/errors/unauthorized',
@@ -545,6 +627,11 @@ export function createAuthController(config: EnvConfig) {
           expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
           ipAddress: req.ip,
           userAgent: req.headers['user-agent'],
+          deviceId: tokenDoc.deviceId || (typeof req.body?.deviceId === 'string' ? req.body.deviceId : undefined),
+          deviceName: tokenDoc.deviceName,
+          platform: tokenDoc.platform || (mobileMode ? 'android' : 'web'),
+          appVersion: typeof req.body?.appVersion === 'string' ? req.body.appVersion : tokenDoc.appVersion,
+          lastUsedAt: new Date(),
         });
 
         // Issue new access token
@@ -565,6 +652,15 @@ export function createAuthController(config: EnvConfig) {
 
         res.status(200).json({
           message: 'Token refreshed successfully',
+          ...(mobileMode
+            ? {
+                tokens: {
+                  accessToken: newAccessToken,
+                  refreshToken: newRefreshTokenRaw,
+                  expiresInSeconds: 900,
+                },
+              }
+            : {}),
         });
       } catch (err) {
         next(err);
@@ -573,13 +669,29 @@ export function createAuthController(config: EnvConfig) {
 
     async logout(req: Request, res: Response, next: NextFunction): Promise<void> {
       try {
-        const rawRefreshToken = req.cookies?.refreshToken;
+        const rawRefreshToken =
+          req.cookies?.refreshToken ||
+          (typeof req.body?.refreshToken === 'string' ? req.body.refreshToken : undefined);
+        const bodyDeviceId = typeof req.body?.deviceId === 'string' ? req.body.deviceId.trim() : undefined;
+
         if (rawRefreshToken) {
           const presentedHash = hashToken(rawRefreshToken);
-          await RefreshToken.updateOne(
+          const tokenDoc = await RefreshToken.findOneAndUpdate(
             { tokenHash: presentedHash },
             { revokedAt: new Date() }
           ).setOptions({ skipTenantScoping: true });
+          const targetDeviceId = bodyDeviceId || tokenDoc?.deviceId;
+          if (tokenDoc && targetDeviceId) {
+            await DevicePushToken.updateMany(
+              { userId: tokenDoc.userId, deviceId: targetDeviceId },
+              { $set: { pushEnabled: false, revokedAt: new Date() } }
+            ).setOptions({ skipTenantScoping: true });
+          }
+        } else if (req.user && bodyDeviceId) {
+          await DevicePushToken.updateMany(
+            { userId: new Types.ObjectId(req.user.userId), deviceId: bodyDeviceId },
+            { $set: { pushEnabled: false, revokedAt: new Date() } }
+          );
         }
 
         clearAuthCookies(res, isProduction);
@@ -901,6 +1013,15 @@ export function createAuthController(config: EnvConfig) {
         res.status(200).json({
           message: 'Password updated successfully.',
           mustChangePassword: false,
+          ...(isMobileClient(req)
+            ? {
+                tokens: {
+                  accessToken,
+                  refreshToken: rawRefreshToken,
+                  expiresInSeconds: 900,
+                },
+              }
+            : {}),
         });
       } catch (err) {
         next(err);
@@ -1104,8 +1225,12 @@ export function createAuthController(config: EnvConfig) {
                 name: institution.name,
                 code: institution.code,
                 slug: institution.slug,
+                logoUrl: institution.logoUrl || null,
                 isDemo: institution.isDemo,
                 expiresAt: institution.expiresAt,
+                timeConfig: institution.timeConfig,
+                workingWeekConfig: institution.workingWeekConfig,
+                leaveSettings: institution.leaveSettings,
                 onboarding: {
                   status: institution.onboarding.status,
                 },
@@ -1152,6 +1277,249 @@ export function createAuthController(config: EnvConfig) {
             createdAt: u.createdAt,
           }))
         );
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async listSessions(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const userId = new Types.ObjectId(req.user!.userId);
+        const now = new Date();
+        const activeTokens = await RefreshToken.find({
+          userId,
+          revokedAt: { $exists: false },
+          expiresAt: { $gt: now },
+        })
+          .sort({ lastUsedAt: -1, createdAt: -1 })
+          .lean();
+
+        const currentDeviceId = req.headers['x-device-id']?.toString();
+        const seenDevices = new Map<string, any>();
+        for (const t of activeTokens) {
+          const key = t.deviceId || `web-${t._id.toString().slice(-6)}`;
+          if (!seenDevices.has(key)) {
+            seenDevices.set(key, {
+              sessionId: t._id.toString(),
+              deviceId: t.deviceId || key,
+              deviceName: t.deviceName || (t.platform === 'web' ? 'Web Browser' : 'Mobile Device'),
+              platform: t.platform || 'web',
+              appVersion: t.appVersion,
+              lastUsedAt: t.lastUsedAt || t.createdAt,
+              createdAt: t.createdAt,
+              isCurrent: Boolean(currentDeviceId && t.deviceId === currentDeviceId),
+            });
+          }
+        }
+
+        res.status(200).json({ sessions: Array.from(seenDevices.values()) });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async revokeSession(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const deviceId = String(req.params.deviceId || '').trim();
+        if (!deviceId) {
+          res.status(400).json({
+            type: 'https://chronosai.internal/errors/validation',
+            title: 'Missing Device ID',
+            status: 400,
+            detail: 'deviceId parameter is required',
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        const userId = new Types.ObjectId(req.user!.userId);
+        const filter: Record<string, any> = Types.ObjectId.isValid(deviceId)
+          ? { userId, $or: [{ deviceId }, { _id: new Types.ObjectId(deviceId) }] }
+          : { userId, deviceId };
+
+        const result = await RefreshToken.updateMany(filter, { $set: { revokedAt: new Date() } });
+        await DevicePushToken.updateMany(
+          { userId, deviceId },
+          { $set: { pushEnabled: false, revokedAt: new Date() } }
+        );
+
+        await recordAuditLog({
+          institutionId: req.user!.institutionId,
+          userId: req.user!.userId,
+          action: 'DEVICE_REVOKED',
+          resourceType: 'RefreshToken',
+          resourceId: deviceId,
+          diff: { revokedCount: result.modifiedCount },
+          req,
+        });
+
+        res.status(200).json({ revokedCount: result.modifiedCount });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async registerPushToken(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const parsed = RegisterPushTokenRequestSchema.safeParse(req.body);
+        if (!parsed.success) {
+          res.status(422).json({
+            type: 'https://chronosai.internal/errors/validation',
+            title: 'Invalid Push Token Payload',
+            status: 422,
+            detail: parsed.error.issues[0]?.message || 'Validation failed',
+            errors: parsed.error.flatten().fieldErrors,
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        const { deviceId, deviceName, platform, provider, pushToken, appVersion } = parsed.data;
+        const doc = await DevicePushToken.findOneAndUpdate(
+          {
+            institutionId: new Types.ObjectId(req.user!.institutionId),
+            userId: new Types.ObjectId(req.user!.userId),
+            deviceId,
+          },
+          {
+            $set: {
+              educatorId: req.user!.educatorId ? new Types.ObjectId(req.user!.educatorId) : undefined,
+              deviceName,
+              platform,
+              provider,
+              pushToken,
+              pushEnabled: true,
+              appVersion,
+              lastSeenAt: new Date(),
+            },
+            $unset: { revokedAt: 1 },
+          },
+          { upsert: true, returnDocument: 'after' }
+        );
+
+        res.status(200).json({
+          device: {
+            id: doc._id.toString(),
+            deviceId: doc.deviceId,
+            platform: doc.platform,
+            pushEnabled: doc.pushEnabled,
+          },
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async requestAccountDeletion(req: Request, res: Response, next: NextFunction): Promise<void> {
+      try {
+        const parsed = AccountDeletionRequestSchema.safeParse(req.body);
+        if (!parsed.success) {
+          res.status(422).json({
+            type: 'https://chronosai.internal/errors/validation',
+            title: 'Validation Error',
+            status: 422,
+            detail: parsed.error.issues[0]?.message || 'Current password is required',
+            errors: parsed.error.flatten().fieldErrors,
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        const user = await User.findById(req.user!.userId);
+        if (!user) {
+          res.status(404).json({
+            type: 'https://chronosai.internal/errors/not-found',
+            title: 'User Not Found',
+            status: 404,
+            detail: 'Account not found',
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        const passwordOk = await verifyPassword(user.passwordHash, parsed.data.password);
+        if (!passwordOk) {
+          res.status(401).json({
+            type: 'https://chronosai.internal/errors/unauthorized',
+            title: 'Invalid Password',
+            status: 401,
+            detail: 'Current password is incorrect.',
+            instance: req.originalUrl,
+          });
+          return;
+        }
+
+        const deletedSuffix = `${user._id.toString()}-${Date.now()}`;
+        user.status = 'DISABLED';
+        user.email = `deleted+${deletedSuffix}@redacted.chronosai.local`;
+        user.name = 'Deleted User';
+        user.passwordHash = await hashPassword(generateSecureToken(24) + 'Aa1!');
+        user.emailVerified = false;
+        user.mustChangePassword = false;
+        const linkedEducatorId = user.educatorId;
+        user.educatorId = undefined;
+        await user.save();
+
+        // Keep historical Educator timetables & attendance records intact; only unlink login & disable ICS feed
+        if (linkedEducatorId) {
+          await Educator.updateOne(
+            { _id: linkedEducatorId, institutionId: user.institutionId },
+            {
+              $unset: { userId: 1, icsFeedTokenHash: 1 },
+              $set: { icsFeedEnabled: false },
+            }
+          );
+        }
+
+        await RefreshToken.updateMany({ userId: user._id }, { $set: { revokedAt: new Date() } });
+        await DevicePushToken.updateMany(
+          { userId: user._id },
+          { $set: { pushEnabled: false, revokedAt: new Date() } }
+        );
+
+        await recordAuditLog({
+          institutionId: user.institutionId,
+          userId: user._id,
+          action: 'ACCOUNT_DELETION_REQUESTED',
+          resourceType: 'User',
+          resourceId: user._id.toString(),
+          diff: {
+            unlinkedEducatorId: linkedEducatorId?.toString(),
+            reason: parsed.data.reason,
+          },
+          req,
+        });
+
+        const admins = await User.find({
+          institutionId: user.institutionId,
+          role: 'ADMIN',
+          status: 'ACTIVE',
+          _id: { $ne: user._id },
+        })
+          .select('_id')
+          .lean();
+
+        await Promise.all(
+          admins.map((admin) =>
+            dispatchNotification(
+              {
+                institutionId: user.institutionId.toString(),
+                recipientUserId: admin._id.toString(),
+                type: 'ACCOUNT_DELETION_REQUESTED',
+                title: 'Teacher Account Deactivated & Unlinked',
+                body: `A faculty member deleted their mobile login credentials. Historical timetable schedules remain preserved.`,
+                deepLink: '/app/settings',
+              },
+              config
+            )
+          )
+        );
+
+        clearAuthCookies(res, isProduction);
+        res.status(200).json({
+          message:
+            'Your login account, sessions, and push tokens have been permanently removed. Institutional timetable history remains anonymized per college record policy.',
+        });
       } catch (err) {
         next(err);
       }

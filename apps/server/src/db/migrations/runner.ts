@@ -6,6 +6,7 @@ import { migration0002 } from './0002_sync_optimized_indexes.js';
 import { migration0003 } from './0003_backfill_generation_runs_and_slots.js';
 import { migration0004 } from './0004_calendar_and_working_week.js';
 import { migration0005 } from './0005_educator_optional_email_and_imports.js';
+import { migration0006 } from './0006_teacher_leave_and_substitutions.js';
 
 export const ALL_MIGRATIONS: MigrationDefinition[] = [
   migration0001,
@@ -13,6 +14,7 @@ export const ALL_MIGRATIONS: MigrationDefinition[] = [
   migration0003,
   migration0004,
   migration0005,
+  migration0006,
 ];
 
 export interface MigrationStatusEntry {

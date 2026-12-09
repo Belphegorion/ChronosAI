@@ -3,6 +3,7 @@ import multer from 'multer';
 import type { EnvConfig } from '@chronosai/shared-types';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
+import { createIcsFeedRateLimiter } from '../middleware/rateLimiters.js';
 import { createCalendarController } from '../controllers/calendarController.js';
 
 const upload = multer({
@@ -18,6 +19,10 @@ export function createCalendarRouter(config: EnvConfig): Router {
   const adminCoord = requireRole('ADMIN', 'COORDINATOR');
   const adminCoordHod = requireRole('ADMIN', 'COORDINATOR', 'HOD');
   const readAll = requireRole('ADMIN', 'COORDINATOR', 'HOD', 'VIEWER', 'TEACHER');
+  const icsLimiter = createIcsFeedRateLimiter(config);
+
+  // Public tokenized read-only ICS subscription feed (privacy-redacted, rate-limited, token-scrubbed in logs)
+  router.get('/feed/teacher/:tokenFile', icsLimiter, asyncHandler(controller.getTeacherTokenIcsFeed));
 
   // Academic Years
   router.get('/academic-years', auth, readAll, asyncHandler(controller.listAcademicYears));

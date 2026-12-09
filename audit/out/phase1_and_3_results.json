@@ -1,0 +1,1333 @@
+{
+  "testedEndpoints": 61,
+  "totalFindings": 20,
+  "findings": [
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "AUTH-SESSIONS",
+      "role": "COORDINATOR",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "AUTH-SESSIONS",
+      "role": "HOD",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "AUTH-SESSIONS",
+      "role": "VIEWER",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "DEPT-GET",
+      "role": "VIEWER",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "PROG-LIST",
+      "role": "VIEWER",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "COHORT-LIST",
+      "role": "VIEWER",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "SG-LIST",
+      "role": "VIEWER",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "VT-LIST",
+      "role": "VIEWER",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "VENUE-LIST",
+      "role": "VIEWER",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "EDU-LIST",
+      "role": "VIEWER",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "COURSE-LIST",
+      "role": "VIEWER",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "BASKET-LIST",
+      "role": "VIEWER",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "OFFER-LIST",
+      "role": "VIEWER",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "RULES-LIST",
+      "role": "VIEWER",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "TEACHER-COLS",
+      "role": "ADMIN",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "TEACHER-COLS",
+      "role": "COORDINATOR",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "LEAVE-POLICIES",
+      "role": "VIEWER",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "LEAVE-PEER",
+      "role": "ADMIN",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "LEAVE-PEER",
+      "role": "COORDINATOR",
+      "got": 200,
+      "expected": 403
+    },
+    {
+      "check": "RBAC_BYPASS_OR_DRIFT",
+      "endpointId": "SUB-CANDS",
+      "role": "COORDINATOR",
+      "got": 200,
+      "expected": 403
+    }
+  ],
+  "securityProbes": {
+    "institutionUnvalidatedPatch": {
+      "status": 422,
+      "bodySample": {
+        "type": "https://chronosai.internal/errors/validation-failed",
+        "title": "Validation Failed",
+        "status": 422,
+        "detail": "Institution validation failed: timeConfig.breaks: breaks must have unique afterSlot indices strictly less than slotsPerDay, timeConfig.slotsPerDay: Path `slotsPerDay` (-99) is less than minimum allowed value (1).",
+        "instance": "/api/v1/institution"
+      }
+    },
+    "injectionProbes": {
+      "noSqlLoginStatus": 400,
+      "noSqlDeptStatus": 422,
+      "protoPollutedGlobal": false,
+      "protoStatus": 201
+    },
+    "jwtInvalidationAfterPasswordChange": {
+      "beforeStatus": 200,
+      "changePwStatus": 422,
+      "sameJwtWorksAfterPasswordChange": true,
+      "afterStatus": 200
+    },
+    "headersAndCors": {
+      "acao": "http://localhost:5173",
+      "xFrameOptions": "SAMEORIGIN",
+      "xContentTypeOptions": "nosniff",
+      "strictTransportSecurity": "max-age=31536000; includeSubDomains",
+      "xPoweredBy": null,
+      "csp": "default-src 'self';base-uri 'self';font-src 'self' https: data:;form-action 'self';frame-ancestors 'self';img-src 'self' data:;object-src 'none';script-src 'self';script-src-attr 'none';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests"
+    },
+    "rateLimitXForwardedForTest": {
+      "statusesAcross5DifferentXffIps": [
+        401,
+        401,
+        401,
+        401,
+        401
+      ],
+      "trustProxySetting": 1
+    }
+  },
+  "matrixResults": [
+    {
+      "id": "AUTH-PREVIEW",
+      "method": "GET",
+      "path": "/api/v1/auth/institution-preview?code=AUDIT-A",
+      "roles": {
+        "ANON": 200,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 200,
+        "VIEWER": 200
+      }
+    },
+    {
+      "id": "AUTH-ME",
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 200,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "AUTH-USERS",
+      "method": "GET",
+      "path": "/api/v1/auth/users",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 403,
+        "HOD": 403,
+        "TEACHER": 403,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "AUTH-SESSIONS",
+      "method": "GET",
+      "path": "/api/v1/auth/sessions",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 200,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "AUTH-INVITE",
+      "method": "POST",
+      "path": "/api/v1/auth/invite",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 400,
+        "COORDINATOR": 403,
+        "HOD": 403,
+        "TEACHER": 403,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      },
+      "invalidBody": 400
+    },
+    {
+      "id": "AUTH-SIGNUP-BAD",
+      "method": "POST",
+      "path": "/api/v1/auth/signup",
+      "roles": {
+        "ANON": 400,
+        "ADMIN": 400,
+        "COORDINATOR": 400,
+        "HOD": 400,
+        "TEACHER": 400,
+        "VIEWER": 429
+      },
+      "invalidBody": 429
+    },
+    {
+      "id": "ONBOARD-STATE",
+      "method": "GET",
+      "path": "/api/v1/onboarding/state",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 403,
+        "TEACHER": 403,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "ONBOARD-FEAS",
+      "method": "POST",
+      "path": "/api/v1/onboarding/feasibility-check",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 403,
+        "TEACHER": 403,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "INST-GET",
+      "method": "GET",
+      "path": "/api/v1/institution",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "INST-PATCH",
+      "method": "PATCH",
+      "path": "/api/v1/institution",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 403,
+        "HOD": 403,
+        "TEACHER": 403,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      },
+      "invalidBody": 422
+    },
+    {
+      "id": "DEPT-LIST",
+      "method": "GET",
+      "path": "/api/v1/departments",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "DEPT-GET",
+      "method": "GET",
+      "path": "/api/v1/departments/6b18e7f762957b60de55e570",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      },
+      "crossTenantB": 404,
+      "malformedId": 400,
+      "nonexistentId": 404
+    },
+    {
+      "id": "DEPT-CREATE",
+      "method": "POST",
+      "path": "/api/v1/departments",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 201,
+        "COORDINATOR": 409,
+        "HOD": 403,
+        "TEACHER": 403,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      },
+      "invalidBody": 422
+    },
+    {
+      "id": "PROG-LIST",
+      "method": "GET",
+      "path": "/api/v1/programs",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "COHORT-LIST",
+      "method": "GET",
+      "path": "/api/v1/cohorts",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "SG-LIST",
+      "method": "GET",
+      "path": "/api/v1/student-groups",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "VT-LIST",
+      "method": "GET",
+      "path": "/api/v1/venue-types",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "VENUE-LIST",
+      "method": "GET",
+      "path": "/api/v1/venues",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "EDU-LIST",
+      "method": "GET",
+      "path": "/api/v1/educators",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "COURSE-LIST",
+      "method": "GET",
+      "path": "/api/v1/courses",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "BASKET-LIST",
+      "method": "GET",
+      "path": "/api/v1/elective-baskets",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "OFFER-LIST",
+      "method": "GET",
+      "path": "/api/v1/offerings",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "RULES-LIST",
+      "method": "GET",
+      "path": "/api/v1/rules",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "RULES-AI-AUDITS",
+      "method": "GET",
+      "path": "/api/v1/rules/ai-audits",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 400,
+        "COORDINATOR": 400,
+        "HOD": 400,
+        "TEACHER": 403,
+        "VIEWER": 400
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "TT-LIST",
+      "method": "GET",
+      "path": "/api/v1/timetables",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "TT-ACTIVE",
+      "method": "GET",
+      "path": "/api/v1/timetables/active",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "TT-GET",
+      "method": "GET",
+      "path": "/api/v1/timetables/6b18e7f862957b60de55e7d1",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      },
+      "crossTenantB": 404,
+      "malformedId": 400,
+      "nonexistentId": 404
+    },
+    {
+      "id": "TT-JOBS-LIST",
+      "method": "GET",
+      "path": "/api/v1/timetables/jobs",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      },
+      "paginationEdges": {
+        "p0": 200,
+        "pNeg": 200,
+        "pHuge": {
+          "status": 200,
+          "returnedItems": -1
+        },
+        "pPast": 200,
+        "pAlpha": 200
+      }
+    },
+    {
+      "id": "EXP-PDF",
+      "method": "GET",
+      "path": "/api/v1/exports/pdf/wall-charts",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 400,
+        "COORDINATOR": 400,
+        "HOD": 400,
+        "TEACHER": 403,
+        "VIEWER": 400
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "EXP-CSV",
+      "method": "GET",
+      "path": "/api/v1/exports/csv/master",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 400,
+        "COORDINATOR": 400,
+        "HOD": 400,
+        "TEACHER": 403,
+        "VIEWER": 400
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "EXP-XLSX",
+      "method": "GET",
+      "path": "/api/v1/exports/xlsx/master",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 400,
+        "COORDINATOR": 400,
+        "HOD": 400,
+        "TEACHER": 403,
+        "VIEWER": 400
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "EXP-JSON",
+      "method": "GET",
+      "path": "/api/v1/exports/json",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 400,
+        "COORDINATOR": 400,
+        "HOD": 400,
+        "TEACHER": 403,
+        "VIEWER": 400
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "CAL-YEARS",
+      "method": "GET",
+      "path": "/api/v1/calendar/academic-years",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 200,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "CAL-TERMS",
+      "method": "GET",
+      "path": "/api/v1/calendar/terms",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 200,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "CAL-EVENTS",
+      "method": "GET",
+      "path": "/api/v1/calendar/events",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 200,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      },
+      "paginationEdges": {
+        "p0": 200,
+        "pNeg": 200,
+        "pHuge": {
+          "status": 200,
+          "returnedItems": 22
+        },
+        "pPast": 200,
+        "pAlpha": 200
+      }
+    },
+    {
+      "id": "CAL-RANGE",
+      "method": "GET",
+      "path": "/api/v1/calendar/range?startDate=2026-08-01&endDate=2026-08-15",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 200,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "CAL-SUMMARY",
+      "method": "GET",
+      "path": "/api/v1/calendar/teaching-summary",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 200,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "CAL-PACKS",
+      "method": "GET",
+      "path": "/api/v1/calendar/holiday-packs",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 200,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "CAL-SUGGEST",
+      "method": "GET",
+      "path": "/api/v1/calendar/holidays/suggest?year=2026",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "CAL-EXAMS",
+      "method": "GET",
+      "path": "/api/v1/calendar/exam-timetables",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 200,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "IMP-TT-LIST",
+      "method": "GET",
+      "path": "/api/v1/import/timetable/sessions",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 403,
+        "TEACHER": 403,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "IMP-TPL",
+      "method": "GET",
+      "path": "/api/v1/import/templates/educators",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 403,
+        "TEACHER": 403,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "TEACHER-ACCTS",
+      "method": "GET",
+      "path": "/api/v1/teachers/accounts",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "TEACHER-BOOT",
+      "method": "GET",
+      "path": "/api/v1/teacher/me/bootstrap",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 403,
+        "COORDINATOR": 403,
+        "HOD": 403,
+        "TEACHER": 200,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "TEACHER-TT",
+      "method": "GET",
+      "path": "/api/v1/teacher/me/timetable?startDate=2026-08-01&endDate=2026-08-14",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 403,
+        "COORDINATOR": 403,
+        "HOD": 403,
+        "TEACHER": 200,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "TEACHER-CAL",
+      "method": "GET",
+      "path": "/api/v1/teacher/me/calendar",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 403,
+        "COORDINATOR": 403,
+        "HOD": 403,
+        "TEACHER": 200,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "TEACHER-SUBS",
+      "method": "GET",
+      "path": "/api/v1/teacher/me/substitutions",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 403,
+        "COORDINATOR": 403,
+        "HOD": 403,
+        "TEACHER": 200,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "TEACHER-COLS",
+      "method": "GET",
+      "path": "/api/v1/teacher/me/colleagues",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 200,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "TEACHER-ICS",
+      "method": "GET",
+      "path": "/api/v1/teacher/me/ics-config",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 403,
+        "COORDINATOR": 403,
+        "HOD": 403,
+        "TEACHER": 200,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "LEAVE-POLICIES",
+      "method": "GET",
+      "path": "/api/v1/leave/policies",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 200,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "LEAVE-BAL",
+      "method": "GET",
+      "path": "/api/v1/leave/me/balances",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 403,
+        "COORDINATOR": 403,
+        "HOD": 403,
+        "TEACHER": 200,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "LEAVE-ME-REQS",
+      "method": "GET",
+      "path": "/api/v1/leave/me/requests",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 403,
+        "COORDINATOR": 403,
+        "HOD": 403,
+        "TEACHER": 200,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      },
+      "paginationEdges": {
+        "p0": 200,
+        "pNeg": 200,
+        "pHuge": {
+          "status": 200,
+          "returnedItems": 1
+        },
+        "pPast": 200,
+        "pAlpha": 200
+      }
+    },
+    {
+      "id": "LEAVE-PEER",
+      "method": "GET",
+      "path": "/api/v1/leave/peer-requests",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 200,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "LEAVE-APPROVALS",
+      "method": "GET",
+      "path": "/api/v1/leave/approvals",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 403,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      },
+      "paginationEdges": {
+        "p0": 200,
+        "pNeg": 200,
+        "pHuge": {
+          "status": 200,
+          "returnedItems": -1
+        },
+        "pPast": 200,
+        "pAlpha": 200
+      }
+    },
+    {
+      "id": "SUB-CANDS",
+      "method": "GET",
+      "path": "/api/v1/substitutions/candidates?dateKey=2026-10-12&period=0&duration=1&departmentId=6b18e7f762957b60de55e570&leaveEducatorId=6b18e7f762957b60de55e595",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 403,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "NOTIF-ME",
+      "method": "GET",
+      "path": "/api/v1/notifications/me",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 200,
+        "VIEWER": 200
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      },
+      "paginationEdges": {
+        "p0": 200,
+        "pNeg": 200,
+        "pHuge": {
+          "status": 200,
+          "returnedItems": 0
+        },
+        "pPast": 200,
+        "pAlpha": 200
+      }
+    },
+    {
+      "id": "AUDIT-LOGS",
+      "method": "GET",
+      "path": "/api/v1/audit-logs",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 403,
+        "HOD": 403,
+        "TEACHER": 403,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      },
+      "paginationEdges": {
+        "p0": 200,
+        "pNeg": 200,
+        "pHuge": {
+          "status": 200,
+          "returnedItems": -1
+        },
+        "pPast": 200,
+        "pAlpha": 200
+      }
+    },
+    {
+      "id": "METRICS",
+      "method": "GET",
+      "path": "/api/v1/metrics",
+      "roles": {
+        "ANON": 401,
+        "ADMIN": 200,
+        "COORDINATOR": 403,
+        "HOD": 403,
+        "TEACHER": 403,
+        "VIEWER": 403
+      },
+      "tamperedTokens": {
+        "expired": 401,
+        "wrongSig": 401,
+        "algNone": 401
+      }
+    },
+    {
+      "id": "DOCS-JSON",
+      "method": "GET",
+      "path": "/api/v1/docs/openapi.json",
+      "roles": {
+        "ANON": 200,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 200,
+        "VIEWER": 200
+      }
+    },
+    {
+      "id": "HEALTH",
+      "method": "GET",
+      "path": "/health",
+      "roles": {
+        "ANON": 200,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 200,
+        "VIEWER": 200
+      }
+    },
+    {
+      "id": "ACCT-DEL",
+      "method": "GET",
+      "path": "/account-deletion",
+      "roles": {
+        "ANON": 200,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
+        "TEACHER": 200,
+        "VIEWER": 200
+      }
+    }
+  ]
+}

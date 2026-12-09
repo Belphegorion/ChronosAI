@@ -62,3 +62,84 @@ export function cloneDefaultTimeConfig(): TimeConfig {
     breaks: DEFAULT_TIME_CONFIG.breaks.map((item) => ({ ...item })),
   };
 }
+
+export interface SlotTimeWindow {
+  startMinutes: number;
+  endMinutes: number;
+  startTime: string;
+  endTime: string;
+  rangeLabel: string;
+}
+
+function formatClockMinutes(totalMinutes: number): string {
+  const h = Math.floor(totalMinutes / 60) % 24;
+  const m = totalMinutes % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+export function computeSlotTimeWindow(
+  timeConfig: Pick<TimeConfig, 'dayStart' | 'slotMinutes' | 'breaks'>,
+  slotIdx: number,
+  durationSlots = 1
+): SlotTimeWindow {
+  const [startH, startM] = String(timeConfig?.dayStart || '09:00').split(':').map(Number);
+  const slotMin = Number(timeConfig?.slotMinutes || 60);
+  const breaks = Array.isArray(timeConfig?.breaks) ? timeConfig.breaks : [];
+
+  const getStartMinutes = (idx: number): number => {
+    let total = (Number.isFinite(startH) ? startH : 9) * 60 + (Number.isFinite(startM) ? startM : 0) + idx * slotMin;
+    for (const br of breaks) {
+      if (idx >= br.afterSlot) {
+        total += br.minutes;
+      }
+    }
+    return total;
+  };
+
+  const safeSlotIdx = Math.max(0, slotIdx);
+  const safeDuration = Math.max(1, durationSlots);
+  const s = getStartMinutes(safeSlotIdx);
+  const e = getStartMinutes(safeSlotIdx + safeDuration - 1) + slotMin;
+  const startTime = formatClockMinutes(s);
+  const endTime = formatClockMinutes(e);
+  return {
+    startMinutes: s,
+    endMinutes: e,
+    startTime,
+    endTime,
+    rangeLabel: `${startTime}-${endTime}`,
+  };
+}
+
+/**
+ * Resolves the zero-based slot boundary separating FIRST_HALF and SECOND_HALF leaves.
+ * Periods strictly `< splitSlot` belong to FIRST_HALF; `>= splitSlot` belong to SECOND_HALF.
+ */
+export function resolveHalfDaySplitSlot(
+  timeConfig: Pick<TimeConfig, 'slotsPerDay' | 'breaks'>,
+  explicitSplitSlot?: number
+): number {
+  const slotsPerDay = Math.max(2, timeConfig.slotsPerDay || 7);
+  if (
+    typeof explicitSplitSlot === 'number' &&
+    Number.isInteger(explicitSplitSlot) &&
+    explicitSplitSlot >= 1 &&
+    explicitSplitSlot < slotsPerDay
+  ) {
+    return explicitSplitSlot;
+  }
+
+  const breaks = Array.isArray(timeConfig.breaks) ? timeConfig.breaks : [];
+  if (breaks.length > 0) {
+    const lunchBreak = breaks.find((b) => /lunch|recess|mid|noon/i.test(b.label));
+    if (lunchBreak && lunchBreak.afterSlot >= 1 && lunchBreak.afterSlot < slotsPerDay) {
+      return lunchBreak.afterSlot;
+    }
+    const longestBreak = [...breaks].sort((a, b) => b.minutes - a.minutes)[0];
+    if (longestBreak && longestBreak.afterSlot >= 1 && longestBreak.afterSlot < slotsPerDay) {
+      return longestBreak.afterSlot;
+    }
+  }
+
+  return Math.ceil(slotsPerDay / 2);
+}

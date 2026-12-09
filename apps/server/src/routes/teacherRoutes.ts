@@ -42,12 +42,17 @@ export function createTeachersManagementRouter(config: EnvConfig): Router {
 export function createTeacherSelfServiceRouter(config: EnvConfig): Router {
   const router = Router();
   const auth = authenticate(config);
-  const teacherOnly = requireRole('TEACHER');
+  const teachingRoles = requireRole('TEACHER', 'HOD', 'ADMIN', 'COORDINATOR');
   const ctrl = createTeacherController(config);
 
-  router.get('/me/timetable', auth, teacherOnly, asyncHandler(ctrl.getMyTimetable));
-  router.get('/me/calendar', auth, teacherOnly, asyncHandler(ctrl.getMyCalendar));
-  router.get('/me/teaching-summary', auth, teacherOnly, asyncHandler(ctrl.getMyTeachingSummary));
+  router.get('/me/bootstrap', auth, teachingRoles, asyncHandler(ctrl.getMyBootstrap));
+  router.get('/me/timetable', auth, teachingRoles, asyncHandler(ctrl.getMyTimetable));
+  router.get('/me/calendar', auth, teachingRoles, asyncHandler(ctrl.getMyCalendar));
+  router.get('/me/teaching-summary', auth, teachingRoles, asyncHandler(ctrl.getMyTeachingSummary));
+  router.get('/me/substitutions', auth, teachingRoles, asyncHandler(ctrl.getMySubstitutions));
+  router.get('/me/colleagues', auth, teachingRoles, asyncHandler(ctrl.listColleagues));
+  router.get('/me/ics-config', auth, teachingRoles, asyncHandler(ctrl.getMyIcsConfig));
+  router.post('/me/ics-token/rotate', auth, teachingRoles, asyncHandler(ctrl.rotateMyIcsToken));
 
   return router;
 }
