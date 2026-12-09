@@ -172,7 +172,9 @@ class SolverEngine:
             return self.cohort_map[offering.cohortId].headcount
         return 1
 
-    def _compute_candidate_venues(self, offering: CourseOffering) -> List[Venue]:
+    def _compute_candidate_venues(
+        self, offering: CourseOffering, include_spare: bool = True
+    ) -> List[Venue]:
         if offering.pinnedVenueId:
             pinned = self.venue_map.get(offering.pinnedVenueId)
             return [pinned] if pinned else []
@@ -181,7 +183,9 @@ class SolverEngine:
         req_type = offering.requiredVenueTypeId
         candidates = [
             v for v in self.payload.venues
-            if v.venueTypeId == req_type and v.capacity >= headcount
+            if v.venueTypeId == req_type
+            and v.capacity >= headcount
+            and (include_spare or not v.isSpare)
         ]
         # Prefer base venue first, then non-spare tightest-fit venues
         base_venue_id = None
@@ -279,6 +283,7 @@ class SolverEngine:
         self,
         time_limit: float,
         workers: int,
+        include_spare: bool = False,
     ) -> Tuple[int, "cp_model.CpSolver", "cp_model.CpModel", Dict[Any, Any], Dict[Any, Any], float, Optional[float], List[str]]:
         """
         Builds the clean un-reified CP-SAT formulation and runs primary optimization.
@@ -307,7 +312,18 @@ class SolverEngine:
         structural_issues: List[str] = []
 
         for o in self.payload.offerings:
-            cand_venues = self._get_candidate_venues(o)
+            if self.cancel_event is not None and self.cancel_event.is_set():
+                return (
+                    cp_model.UNKNOWN,
+                    cp_model.CpSolver(),
+                    model,
+                    y_vars,
+                    x_vars,
+                    (time.perf_counter() - build_start) * 1000.0,
+                    None,
+                    structural_issues,
+                )
+            cand_venues = self._compute_candidate_venues(o, include_spare=include_spare)
             if not cand_venues:
                 structural_issues.append(
                     f"Offering '{o.courseCode or o.id}' ({o.id}) has zero venues matching type '{o.requiredVenueTypeId}' and headcount {self._compute_headcount(o)}."
@@ -606,7 +622,36 @@ class SolverEngine:
         solver = cp_model.CpSolver()
         self._configure_solver(solver, time_limit=time_limit, workers=workers)
         cb = _SolveMonitorCallback(self.cancel_event, time.perf_counter())
-        status = solver.Solve(model, cb)
+
+        if self.cancel_event is not None and self.cancel_event.is_set():
+            return cp_model.UNKNOWN, solver, model, y_vars, x_vars, build_ms, None, structural_issues
+
+        stop_watchdog = threading.Event()
+        watchdog_thread: Optional[threading.Thread] = None
+        if self.cancel_event is not None:
+            def _watch_cancel() -> None:
+                while not stop_watchdog.is_set():
+                    if self.cancel_event is not None and self.cancel_event.is_set():
+                        try:
+                            solver.stop_search()
+                        except Exception:
+                            pass
+                    stop_watchdog.wait(timeout=0.05)
+
+            watchdog_thread = threading.Thread(
+                target=_watch_cancel,
+                name="chronos-cancel-watchdog",
+                daemon=True,
+            )
+            watchdog_thread.start()
+
+        try:
+            status = solver.solve(model, cb)
+        finally:
+            stop_watchdog.set()
+            if watchdog_thread is not None:
+                watchdog_thread.join(timeout=0.5)
+
         return status, solver, model, y_vars, x_vars, build_ms, cb.first_solution_ms, structural_issues
 
     def _apply_elective_basket_sync(
@@ -1267,7 +1312,23 @@ class SolverEngine:
         status, solver, model, y_vars, x_vars, build_ms, first_solution_ms, structural_issues = self._build_and_solve_primary(
             time_limit=time_limit,
             workers=workers,
+            include_spare=False,
         )
+
+        # Overflow fallback: only admit isSpare venues if primary capacity proved structurally/CP-SAT infeasible
+        has_spare_venues = any(v.isSpare for v in self.payload.venues)
+        cancelled_early = self.cancel_event is not None and self.cancel_event.is_set()
+        if (
+            not cancelled_early
+            and has_spare_venues
+            and (status == cp_model.INFEASIBLE or bool(structural_issues))
+        ):
+            status, solver, model, y_vars, x_vars, build_ms, first_solution_ms, structural_issues = self._build_and_solve_primary(
+                time_limit=time_limit,
+                workers=workers,
+                include_spare=True,
+            )
+
         solve_ms = (time.perf_counter() - start_ts) * 1000.0
         peak_rss = _get_rss_mb()
 
@@ -1275,10 +1336,7 @@ class SolverEngine:
         num_vars = len(proto.variables)
         num_constraints = len(proto.constraints)
 
-        if self.cancel_event is not None and self.cancel_event.is_set() and status not in (
-            cp_model.OPTIMAL,
-            cp_model.FEASIBLE,
-        ):
+        if self.cancel_event is not None and self.cancel_event.is_set():
             return SolveResult(
                 status="CANCELLED",
                 solveTimeMs=round(solve_ms, 2),

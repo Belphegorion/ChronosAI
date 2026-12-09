@@ -442,10 +442,16 @@ async function pumpSolverQueue(): Promise<void> {
 
       availableSlots -= 1;
       emitJobUpdate(claimed);
-      void executeClaimedJob(claimed, pending).finally(() => {
-        pendingPayloads.delete(qj.jobId);
-        schedulePump();
-      });
+      void executeClaimedJob(claimed, pending)
+        .catch((err: any) => {
+          logger.warn('Background solver job execution trapped error', {
+            data: { jobId: qj.jobId, error: err?.message },
+          });
+        })
+        .finally(() => {
+          pendingPayloads.delete(qj.jobId);
+          schedulePump();
+        });
     }
   } catch (err: any) {
     logger.warn('Solver job pump cycle encountered error', { data: { error: err?.message } });
@@ -477,6 +483,11 @@ async function executeClaimedJob(
       const asyncSubmission = await trySubmitRemoteAsyncJob(solverUrl, solverPayload);
 
       if (asyncSubmission.supported && asyncSubmission.workerJobId) {
+        if (pending.cancelRequested || isShuttingDown) {
+          await cancelRemoteSolverWorkerJob(solverUrl, asyncSubmission.workerJobId).catch(() => undefined);
+          await markJobCancelled(jobId);
+          return;
+        }
         await SolverJob.updateOne(
           { jobId },
           {
@@ -486,7 +497,7 @@ async function executeClaimedJob(
               progress: 25,
             },
           }
-        );
+        ).catch(() => undefined);
         emitJobUpdate({
           jobId,
           status: 'RUNNING',
@@ -523,7 +534,7 @@ async function executeClaimedJob(
       await SolverJob.updateOne(
         { jobId },
         { $set: { phase: 'PERSISTING_TIMETABLE', progress: 85 } }
-      );
+      ).catch(() => undefined);
       emitJobUpdate({
         jobId,
         status: 'RUNNING',
@@ -617,46 +628,58 @@ async function executeClaimedJob(
             detail: err?.message || 'Unexpected solver failure',
           };
 
-      const failed = await SolverJob.findOneAndUpdate(
-        { jobId, status: { $ne: 'CANCELLED' } },
-        {
-          $set: {
-            status: finalStatus,
-            phase: finalStatus,
-            progress: 100,
-            error: structuredError,
-            completedAt: new Date(),
+      try {
+        const failed = await SolverJob.findOneAndUpdate(
+          { jobId, status: { $ne: 'CANCELLED' } },
+          {
+            $set: {
+              status: finalStatus,
+              phase: finalStatus,
+              progress: 100,
+              error: structuredError,
+              completedAt: new Date(),
+            },
           },
-        },
-        { returnDocument: 'after' }
-      );
+          { returnDocument: 'after' }
+        );
 
-      if (failed) {
-        emitJobUpdate(failed);
+        if (failed) {
+          emitJobUpdate(failed);
+        }
+      } catch (dbErr: any) {
+        logger.warn('Failed to persist FAILED solver job status (DB unavailable)', {
+          data: { jobId, originalError: err?.message, dbError: dbErr?.message },
+        });
       }
     }
   });
 }
 
 async function markJobCancelled(jobId: string): Promise<void> {
-  const cancelled = await SolverJob.findOneAndUpdate(
-    { jobId, status: { $in: ['QUEUED', 'RUNNING'] } },
-    {
-      $set: {
-        status: 'CANCELLED',
-        phase: 'CANCELLED',
-        completedAt: new Date(),
-        error: {
-          type: 'https://chronosai.internal/errors/job-cancelled',
-          title: 'Solver Job Cancelled',
-          status: 499,
-          detail: 'Solver job cancelled.',
+  try {
+    const cancelled = await SolverJob.findOneAndUpdate(
+      { jobId, status: { $in: ['QUEUED', 'RUNNING'] } },
+      {
+        $set: {
+          status: 'CANCELLED',
+          phase: 'CANCELLED',
+          completedAt: new Date(),
+          error: {
+            type: 'https://chronosai.internal/errors/job-cancelled',
+            title: 'Solver Job Cancelled',
+            status: 499,
+            detail: 'Solver job cancelled.',
+          },
         },
       },
-    },
-    { returnDocument: 'after' }
-  );
-  if (cancelled) emitJobUpdate(cancelled);
+      { returnDocument: 'after' }
+    );
+    if (cancelled) emitJobUpdate(cancelled);
+  } catch (dbErr: any) {
+    logger.warn('Failed to persist CANCELLED solver job status (DB unavailable)', {
+      data: { jobId, error: dbErr?.message },
+    });
+  }
 }
 
 async function trySubmitRemoteAsyncJob(
@@ -777,7 +800,7 @@ async function pollRemoteSolverJob(
     const nextProgress = Math.min(80, Math.max(lastProgress + 5, Number(statusDoc.progress || lastProgress)));
     if (nextProgress !== lastProgress) {
       lastProgress = nextProgress;
-      await SolverJob.updateOne({ jobId }, { $set: { progress: nextProgress } });
+      await SolverJob.updateOne({ jobId }, { $set: { progress: nextProgress } }).catch(() => undefined);
       emitJobUpdate({
         jobId,
         status: 'RUNNING',
