@@ -18,7 +18,7 @@ import {
   Educator,
   ExamTimetable,
   Institution,
-  LeaveRequest,
+  LeavePolicyConfig,
   Notification,
   SubstitutionAssignment,
   Term,
@@ -28,7 +28,10 @@ import {
 import { TenantContext } from '../tenancy/tenantContext.js';
 import { getTenantCalendarCacheVersion } from '../services/calendarCacheService.js';
 import { isValidObjectId, resolveDateRange } from '../services/calendarProjectionService.js';
-import { ensureEducatorLeaveBalances, getInstitutionLeaveSettings } from '../services/leavePolicyService.js';
+import {
+  ensureEducatorLeaveBalances,
+  normalizeInstitutionLeaveSettings,
+} from '../services/leavePolicyService.js';
 import { evaluateTeachingCompliance } from '../services/teachingComplianceService.js';
 import { generateSecureToken, hashToken } from '../utils/crypto.js';
 import { recordAuditLog } from '../utils/auditLogger.js';
@@ -267,6 +270,158 @@ export function createTeacherController(config: EnvConfig) {
   // CRITICAL: Every /teacher/me/* handler strictly pins educatorId from req.user.educatorId (JWT)
   // and ignores any ?educatorId query parameter to guarantee zero horizontal IDOR.
 
+  async function loadTeacherContextSnapshot(institutionId: string, educatorId: string) {
+    const instObjId = new Types.ObjectId(institutionId);
+    const edObjId = new Types.ObjectId(educatorId);
+    const rows = await Institution.aggregate([
+      { $match: { _id: instObjId } },
+      {
+        $project: {
+          name: 1,
+          code: 1,
+          slug: 1,
+          logoUrl: 1,
+          timezone: 1,
+          academicYear: 1,
+          term: 1,
+          timeConfig: 1,
+          workingWeekConfig: 1,
+          leaveSettings: 1,
+        },
+      },
+      {
+        $lookup: {
+          from: Educator.collection.name,
+          pipeline: [
+            { $match: { _id: edObjId, institutionId: instObjId } },
+          ],
+          as: '_educators',
+        },
+      },
+      {
+        $lookup: {
+          from: AcademicYear.collection.name,
+          pipeline: [
+            { $match: { institutionId: instObjId } },
+            { $sort: { startDate: -1 } },
+          ],
+          as: '_academicYears',
+        },
+      },
+      {
+        $lookup: {
+          from: Term.collection.name,
+          pipeline: [
+            { $match: { institutionId: instObjId } },
+            { $sort: { startDate: 1 } },
+          ],
+          as: '_terms',
+        },
+      },
+      {
+        $lookup: {
+          from: LeavePolicyConfig.collection.name,
+          pipeline: [
+            { $match: { institutionId: instObjId } },
+            { $sort: { sortOrder: 1, code: 1 } },
+          ],
+          as: '_leavePolicies',
+        },
+      },
+      {
+        $lookup: {
+          from: Timetable.collection.name,
+          pipeline: [
+            { $match: { institutionId: instObjId } },
+            { $sort: { publishedAt: -1, version: -1, createdAt: -1 } },
+            { $limit: 5 },
+          ],
+          as: '_timetables',
+        },
+      },
+      {
+        $lookup: {
+          from: Course.collection.name,
+          pipeline: [
+            { $match: { institutionId: instObjId } },
+            { $project: { code: 1, name: 1, departmentId: 1 } },
+          ],
+          as: '_courses',
+        },
+      },
+      {
+        $lookup: {
+          from: Cohort.collection.name,
+          pipeline: [
+            { $match: { institutionId: instObjId } },
+            { $project: { code: 1, name: 1, departmentId: 1, headcount: 1 } },
+          ],
+          as: '_cohorts',
+        },
+      },
+      {
+        $lookup: {
+          from: Venue.collection.name,
+          pipeline: [
+            { $match: { institutionId: instObjId } },
+            { $project: { code: 1, name: 1, building: 1, capacity: 1 } },
+          ],
+          as: '_venues',
+        },
+      },
+    ]);
+
+    const doc = rows[0];
+    if (!doc) return null;
+
+    const educator = doc._educators?.[0] || null;
+    const academicYears: any[] = doc._academicYears || [];
+    const academicYearDoc =
+      academicYears.find((y) => y.status === 'ACTIVE') || academicYears[0] || undefined;
+    const allTerms: any[] = doc._terms || [];
+    const terms = academicYearDoc
+      ? allTerms.filter((t) => t.academicYearId?.toString() === academicYearDoc._id.toString())
+      : allTerms;
+    const activeTerm = terms.find((t) => t.status === 'ACTIVE') || terms[0];
+    const timetables: any[] = doc._timetables || [];
+    let timetableDoc: any = undefined;
+    if (activeTerm?.activeTimetableId) {
+      timetableDoc = timetables.find(
+        (t) => t._id.toString() === activeTerm.activeTimetableId.toString()
+      );
+    } else {
+      timetableDoc =
+        timetables.find((t) => t.status === 'PUBLISHED') || timetables[0] || null;
+    }
+
+    const inst = {
+      _id: doc._id,
+      name: doc.name,
+      code: doc.code,
+      slug: doc.slug,
+      logoUrl: doc.logoUrl,
+      timezone: doc.timezone,
+      academicYear: doc.academicYear,
+      term: doc.term,
+      timeConfig: doc.timeConfig,
+      workingWeekConfig: doc.workingWeekConfig,
+      leaveSettings: doc.leaveSettings,
+    };
+
+    return {
+      inst,
+      educator,
+      academicYearDoc,
+      terms,
+      leavePolicies: (doc._leavePolicies || []) as any[],
+      timetableDoc,
+      latestPublished: timetables.find((t) => t.status === 'PUBLISHED') || null,
+      courses: (doc._courses || []) as any[],
+      cohorts: (doc._cohorts || []) as any[],
+      venues: (doc._venues || []) as any[],
+    };
+  }
+
   async function getMyTimetable(req: Request, res: Response): Promise<void> {
     const user = req.user!;
     const selfEducatorId = user.educatorId;
@@ -298,17 +453,15 @@ export function createTeacherController(config: EnvConfig) {
     }
 
     const data = await TenantContext.run(user.institutionId, async () => {
-      const [inst, educator, latestPublished, courses, cohorts, venues, calVer] = await Promise.all([
-        Institution.findById(user.institutionId).select('name code logoUrl timezone timeConfig workingWeekConfig').lean(),
-        Educator.findById(selfEducatorId).lean(),
-        Timetable.findOne({ status: 'PUBLISHED' }).sort({ publishedAt: -1, version: -1 }).lean(),
-        Course.find({}).select('code name').lean(),
-        Cohort.find({}).select('code name').lean(),
-        Venue.find({}).select('code name building').lean(),
+      const [snapshot, calVer] = await Promise.all([
+        loadTeacherContextSnapshot(user.institutionId, selfEducatorId),
         getTenantCalendarCacheVersion(user.institutionId, config.REDIS_URL),
       ]);
 
-      if (!educator) return null;
+      if (!snapshot?.educator) return null;
+
+      const { inst, educator, academicYearDoc, terms, timetableDoc, latestPublished, courses, cohorts, venues } =
+        snapshot;
 
       const projection = await resolveDateRange(user.institutionId, {
         from: fromKey,
@@ -316,6 +469,16 @@ export function createTeacherController(config: EnvConfig) {
         educatorId: selfEducatorId,
         includeSessions: true,
         redisUrl: config.REDIS_URL,
+        preloaded: {
+          institution: inst,
+          academicYearDoc,
+          terms,
+          timetableDoc,
+          courses,
+          cohorts,
+          venues,
+          educators: [educator],
+        },
       });
 
       const courseMap = new Map(courses.map((c) => [c._id.toString(), c]));
@@ -559,13 +722,8 @@ export function createTeacherController(config: EnvConfig) {
     }
 
     const data = await TenantContext.run(user.institutionId, async () => {
-      const [inst, educator, leaveSettings, balanceInfo, unreadNotificationCount] = await Promise.all([
-        Institution.findById(user.institutionId)
-          .select('name code slug logoUrl timezone academicYear term timeConfig workingWeekConfig')
-          .lean(),
-        Educator.findById(selfEducatorId).lean(),
-        getInstitutionLeaveSettings(user.institutionId),
-        ensureEducatorLeaveBalances(user.institutionId, selfEducatorId),
+      const [snapshot, unreadNotificationCount] = await Promise.all([
+        loadTeacherContextSnapshot(user.institutionId, selfEducatorId),
         Notification.countDocuments({
           institutionId: new Types.ObjectId(user.institutionId),
           recipientUserId: new Types.ObjectId(user.userId),
@@ -573,20 +731,41 @@ export function createTeacherController(config: EnvConfig) {
         }),
       ]);
 
-      if (!educator || !inst) return null;
+      if (!snapshot?.educator || !snapshot?.inst) return null;
 
+      const { inst, educator, academicYearDoc, terms, leavePolicies, timetableDoc, courses, cohorts, venues } =
+        snapshot;
+
+      const leaveSettings = normalizeInstitutionLeaveSettings(inst.leaveSettings);
       const tz = inst.timezone || 'Asia/Kolkata';
       const todayKey = getTodayDateKeyInTimeZone(tz);
       const nowMin = getMinutesOfDayInTimeZone(tz);
       const timeConfig = inst.timeConfig || cloneDefaultTimeConfig();
 
-      const todayProjection = await resolveDateRange(user.institutionId, {
-        from: todayKey,
-        to: todayKey,
-        educatorId: selfEducatorId,
-        includeSessions: true,
-        redisUrl: config.REDIS_URL,
-      });
+      const [balanceInfo, todayProjection] = await Promise.all([
+        ensureEducatorLeaveBalances(user.institutionId, selfEducatorId, academicYearDoc?._id?.toString(), {
+          educator,
+          academicYearDoc,
+          policies: leavePolicies,
+        }),
+        resolveDateRange(user.institutionId, {
+          from: todayKey,
+          to: todayKey,
+          educatorId: selfEducatorId,
+          includeSessions: true,
+          redisUrl: config.REDIS_URL,
+          preloaded: {
+            institution: inst,
+            academicYearDoc,
+            terms,
+            timetableDoc,
+            courses,
+            cohorts,
+            venues,
+            educators: [educator],
+          },
+        }),
+      ]);
 
       const todayDoc = todayProjection.days[0];
       const sessionsWithClock = (todayDoc?.sessions || []).map((s) => ({
@@ -598,16 +777,6 @@ export function createTeacherController(config: EnvConfig) {
         (s) => nowMin >= s.timeWindow.startMinutes && nowMin < s.timeWindow.endMinutes
       );
       const nextSession = sessionsWithClock.find((s) => s.timeWindow.startMinutes > nowMin);
-
-      const activeLeaveToday = await LeaveRequest.findOne({
-        institutionId: new Types.ObjectId(user.institutionId),
-        educatorId: new Types.ObjectId(selfEducatorId),
-        status: 'APPROVED',
-        fromDateKey: { $lte: todayKey },
-        toDateKey: { $gte: todayKey },
-      })
-        .select('leaveCode durationMode halfDaySession')
-        .lean();
 
       return {
         calendarVersion: calVer,
@@ -641,7 +810,7 @@ export function createTeacherController(config: EnvConfig) {
           classification: todayDoc?.classification || 'WORKING_FULL',
           isWorkingDay: Boolean(todayDoc?.isWorkingDay),
           events: todayDoc?.events || [],
-          onApprovedLeaveToday: Boolean(activeLeaveToday),
+          onApprovedLeaveToday: todayDoc?.myLeaveStatus === 'APPROVED',
           myLeaveStatus: todayDoc?.myLeaveStatus,
           nowSession: nowSession || null,
           nextSession: nextSession || null,

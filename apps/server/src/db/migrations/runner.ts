@@ -8,6 +8,7 @@ import { migration0004 } from './0004_calendar_and_working_week.js';
 import { migration0005 } from './0005_educator_optional_email_and_imports.js';
 import { migration0006 } from './0006_teacher_leave_and_substitutions.js';
 import { migration0007 } from './0007_leave_occupancy_and_ledger.js';
+import { migration0008 } from './0008_timetableslot_educator_index.js';
 
 export const ALL_MIGRATIONS: MigrationDefinition[] = [
   migration0001,
@@ -17,6 +18,7 @@ export const ALL_MIGRATIONS: MigrationDefinition[] = [
   migration0005,
   migration0006,
   migration0007,
+  migration0008,
 ];
 
 export interface MigrationStatusEntry {

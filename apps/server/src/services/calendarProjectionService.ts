@@ -138,6 +138,17 @@ export interface EffectiveCalendarDay {
   substitutingCount?: number;
 }
 
+export interface PreloadedCalendarRangeContext {
+  institution?: any;
+  academicYearDoc?: any;
+  terms?: any[];
+  timetableDoc?: any | null;
+  courses?: any[];
+  cohorts?: any[];
+  venues?: any[];
+  educators?: any[];
+}
+
 export interface ResolveDateRangeParams {
   from: string;
   to: string;
@@ -151,6 +162,7 @@ export interface ResolveDateRangeParams {
   includeSessions?: boolean;
   redisUrl?: string;
   bypassCache?: boolean;
+  preloaded?: PreloadedCalendarRangeContext;
 }
 
 export interface CalendarRangeProjection {
@@ -356,8 +368,11 @@ export async function resolveDateRange(
     let queryCount = 0;
 
     // 1. Fetch institution & workingWeekConfig
-    queryCount++;
-    const institution = await Institution.findById(institutionId).lean();
+    let institution = params.preloaded?.institution;
+    if (!institution) {
+      queryCount++;
+      institution = await Institution.findById(institutionId).lean();
+    }
     if (!institution) {
       throw new Error(`Institution '${institutionId}' not found.`);
     }
@@ -370,16 +385,22 @@ export async function resolveDateRange(
     );
 
     // 2. Resolve AcademicYear & Terms
-    queryCount++;
-    const academicYearDoc = params.academicYearId
-      ? await AcademicYear.findById(params.academicYearId).lean()
-      : (await AcademicYear.findOne({ status: 'ACTIVE' }).lean()) ||
-        (await AcademicYear.findOne({}).sort({ startDate: -1 }).lean());
+    let academicYearDoc = params.preloaded?.academicYearDoc;
+    if (academicYearDoc === undefined) {
+      queryCount++;
+      academicYearDoc = params.academicYearId
+        ? await AcademicYear.findById(params.academicYearId).lean()
+        : (await AcademicYear.findOne({ status: 'ACTIVE' }).lean()) ||
+          (await AcademicYear.findOne({}).sort({ startDate: -1 }).lean());
+    }
 
-    queryCount++;
-    const terms = academicYearDoc
-      ? await Term.find({ academicYearId: academicYearDoc._id }).sort({ startDate: 1 }).lean()
-      : await Term.find({}).sort({ startDate: 1 }).lean();
+    let terms = params.preloaded?.terms;
+    if (terms === undefined) {
+      queryCount++;
+      terms = academicYearDoc
+        ? await Term.find({ academicYearId: academicYearDoc._id }).sort({ startDate: 1 }).lean()
+        : await Term.find({}).sort({ startDate: 1 }).lean();
+    }
 
     const activeTerm =
       (params.termId ? terms.find((t) => t._id.toString() === params.termId) : undefined) ||
@@ -401,13 +422,16 @@ export async function resolveDateRange(
     const queryEndDate = parseDateKeyToUtcDate(rangeEnd);
 
     // 4. Resolve Timetable (by param, term activeTimetableId, latest PUBLISHED, or latest DRAFT)
-    queryCount++;
-    const timetableDoc = params.timetableId
-      ? await Timetable.findById(params.timetableId).lean()
-      : activeTerm?.activeTimetableId
-      ? await Timetable.findById(activeTerm.activeTimetableId).lean()
-      : (await Timetable.findOne({ status: 'PUBLISHED' }).sort({ publishedAt: -1, version: -1 }).lean()) ||
-        (await Timetable.findOne({}).sort({ version: -1, createdAt: -1 }).lean());
+    let timetableDoc = params.preloaded?.timetableDoc;
+    if (timetableDoc === undefined) {
+      queryCount++;
+      timetableDoc = params.timetableId
+        ? await Timetable.findById(params.timetableId).lean()
+        : activeTerm?.activeTimetableId
+        ? await Timetable.findById(activeTerm.activeTimetableId).lean()
+        : (await Timetable.findOne({ status: 'PUBLISHED' }).sort({ publishedAt: -1, version: -1 }).lean()) ||
+          (await Timetable.findOne({}).sort({ version: -1, createdAt: -1 }).lean());
+    }
 
     // 5. Batch-fetch CalendarEvents, CalendarDayExceptions, ExamTimetables, and Lookup Entities (zero N+1!)
     const eventFilter: Record<string, any> = {
@@ -488,21 +512,71 @@ export async function resolveDateRange(
     let venueMap = new Map<string, any>();
     let cohortMap = new Map<string, any>();
 
-    if (includeSessions || publishedExams.length > 0) {
-      queryCount += 4;
+    const baseSessions = Array.isArray(timetableDoc?.sessions) ? timetableDoc.sessions : [];
+    const relevantBaseSessions = includeSessions
+      ? baseSessions.filter((s: any) => {
+          if (params.cohortId && s.cohortId?.toString() !== params.cohortId) return false;
+          if (params.educatorId && s.educatorId?.toString() !== params.educatorId) return false;
+          if (params.venueId && s.venueId?.toString() !== params.venueId) return false;
+          return true;
+        })
+      : [];
+
+    const needsMetadata =
+      relevantBaseSessions.length > 0 ||
+      publishedExams.length > 0 ||
+      activeSubstitutions.length > 0 ||
+      exceptions.length > 0;
+
+    if (includeSessions && needsMetadata || publishedExams.length > 0) {
+      const pre = params.preloaded;
+      const preEducatorIds = new Set((pre?.educators || []).map((e) => e._id?.toString()));
+      const neededExternalEducators =
+        !pre?.educators
+          ? true
+          : activeSubstitutions.some(
+              (s) =>
+                (s.substituteEducatorId && !preEducatorIds.has(s.substituteEducatorId.toString())) ||
+                (s.leaveEducatorId && !preEducatorIds.has(s.leaveEducatorId.toString()))
+            ) ||
+            publishedExams.some((ex) =>
+              (ex.entries || []).some((entry: any) =>
+                (entry.invigilatorIds || []).some((id: any) => !preEducatorIds.has(id?.toString()))
+              )
+            ) ||
+            relevantBaseSessions.some(
+              (s: any) => s.educatorId && !preEducatorIds.has(s.educatorId.toString())
+            );
+
+      const needCourses = !pre?.courses;
+      const needVenues = !pre?.venues;
+      const needCohorts = !pre?.cohorts;
+
+      if (needCourses) queryCount++;
+      if (neededExternalEducators) queryCount++;
+      if (needVenues) queryCount++;
+      if (needCohorts) queryCount++;
+
       const [courses, educators, venues, cohorts] = await Promise.all([
-        Course.find({}, { code: 1, name: 1, departmentId: 1 }).lean(),
-        Educator.find({}, { name: 1, employeeCode: 1, departmentId: 1 }).lean(),
-        Venue.find({}, { code: 1, name: 1, capacity: 1 }).lean(),
-        Cohort.find({}, { code: 1, name: 1, departmentId: 1, headcount: 1 }).lean(),
+        needCourses ? Course.find({}, { code: 1, name: 1, departmentId: 1 }).lean() : Promise.resolve(pre!.courses!),
+        neededExternalEducators
+          ? Educator.find({}, { name: 1, employeeCode: 1, departmentId: 1 }).lean()
+          : Promise.resolve(pre!.educators!),
+        needVenues ? Venue.find({}, { code: 1, name: 1, capacity: 1 }).lean() : Promise.resolve(pre!.venues!),
+        needCohorts
+          ? Cohort.find({}, { code: 1, name: 1, departmentId: 1, headcount: 1 }).lean()
+          : Promise.resolve(pre!.cohorts!),
       ]);
       courseMap = new Map(courses.map((c) => [c._id.toString(), c]));
       educatorMap = new Map(educators.map((e) => [e._id.toString(), e]));
       venueMap = new Map(venues.map((v) => [v._id.toString(), v]));
       cohortMap = new Map(cohorts.map((c) => [c._id.toString(), c]));
+    } else if (params.preloaded) {
+      if (params.preloaded.courses) courseMap = new Map(params.preloaded.courses.map((c) => [c._id.toString(), c]));
+      if (params.preloaded.educators) educatorMap = new Map(params.preloaded.educators.map((e) => [e._id.toString(), e]));
+      if (params.preloaded.venues) venueMap = new Map(params.preloaded.venues.map((v) => [v._id.toString(), v]));
+      if (params.preloaded.cohorts) cohortMap = new Map(params.preloaded.cohorts.map((c) => [c._id.toString(), c]));
     }
-
-    const baseSessions = Array.isArray(timetableDoc?.sessions) ? timetableDoc.sessions : [];
 
     // Pre-index exceptions by dateKey
     const exceptionsByDate = new Map<string, any[]>();

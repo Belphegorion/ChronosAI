@@ -262,18 +262,22 @@ export function computeAvailableDays(bal: {
   return Math.round(raw * 100) / 100;
 }
 
-export async function getInstitutionLeaveSettings(institutionId: string): Promise<InstitutionLeaveSettings> {
-  const inst = await Institution.findById(institutionId).select('leaveSettings').lean();
+export function normalizeInstitutionLeaveSettings(rawLeaveSettings?: Partial<InstitutionLeaveSettings>): InstitutionLeaveSettings {
   const base = cloneDefaultInstitutionLeaveSettings();
-  if (!inst?.leaveSettings) return base;
+  if (!rawLeaveSettings) return base;
   return {
     ...base,
-    ...inst.leaveSettings,
+    ...rawLeaveSettings,
     substitutionWeights: {
       ...base.substitutionWeights,
-      ...(inst.leaveSettings.substitutionWeights || {}),
+      ...(rawLeaveSettings.substitutionWeights || {}),
     },
   };
+}
+
+export async function getInstitutionLeaveSettings(institutionId: string): Promise<InstitutionLeaveSettings> {
+  const inst = await Institution.findById(institutionId).select('leaveSettings').lean();
+  return normalizeInstitutionLeaveSettings(inst?.leaveSettings);
 }
 
 export async function ensureDefaultLeavePolicies(
@@ -353,13 +357,24 @@ export async function resolveActiveAcademicYear(institutionId: string, explicitY
 export async function ensureEducatorLeaveBalances(
   institutionId: string,
   educatorId: string,
-  academicYearId?: string
+  academicYearId?: string,
+  preloaded?: {
+    educator?: { employmentType?: string; leaveEligible?: boolean } | null;
+    academicYearDoc?: any;
+    policies?: any[];
+  }
 ) {
   return TenantContext.run(institutionId, async () => {
     const [policies, yearDoc, educator] = await Promise.all([
-      ensureDefaultLeavePolicies(institutionId, false),
-      resolveActiveAcademicYear(institutionId, academicYearId),
-      Educator.findById(educatorId).select('employmentType leaveEligible').lean(),
+      preloaded?.policies && preloaded.policies.length > 0
+        ? Promise.resolve(preloaded.policies.filter((p) => p.isActive !== false))
+        : ensureDefaultLeavePolicies(institutionId, false),
+      preloaded?.academicYearDoc
+        ? Promise.resolve(preloaded.academicYearDoc)
+        : resolveActiveAcademicYear(institutionId, academicYearId),
+      preloaded?.educator
+        ? Promise.resolve(preloaded.educator)
+        : Educator.findById(educatorId).select('employmentType leaveEligible').lean(),
     ]);
     if (!yearDoc || !educator) {
       return { academicYear: yearDoc, balances: [] };
@@ -377,60 +392,71 @@ export async function ensureEducatorLeaveBalances(
         p.eligibleEmploymentTypes.includes(empType)
     );
 
-    await Promise.all(
-      eligiblePolicies.map(async (p) => {
-        const openingDays = p.accrualMode === 'FIXED_ANNUAL' ? p.annualQuotaDays : 0;
-        const accruedDays =
-          p.accrualMode === 'MONTHLY_PRO_RATA' ? Math.round((p.annualQuotaDays / 12) * 10) / 10 : 0;
-        try {
-          const res = await LeaveBalance.findOneAndUpdate(
-            {
-              institutionId: instObjId,
-              academicYearId: yrObjId,
-              educatorId: edObjId,
-              leaveCode: p.code,
-            },
-            {
-              $setOnInsert: {
-                institutionId: instObjId,
-                academicYearId: yrObjId,
-                educatorId: edObjId,
-                policyId: p._id,
-                leaveCode: p.code,
-                openingDays,
-                accruedDays,
-                adjustmentDays: 0,
-                pendingDays: 0,
-                usedDays: 0,
-                version: 1,
-              },
-            },
-            { upsert: true, returnDocument: 'after', includeResultMetadata: true }
-          );
-          if (res?.value && res.lastErrorObject && !res.lastErrorObject.updatedExisting) {
-            await appendLeaveLedgerEntry({
-              institutionId,
-              academicYearId: yrObjId.toString(),
-              balanceId: res.value._id,
-              educatorId,
-              leaveCode: p.code,
-              entryType: 'OPENING',
-              deltaOpening: openingDays,
-              deltaAccrued: accruedDays,
-              reason: 'Initial academic year balance allocation',
-            });
-          }
-        } catch {
-          // Concurrent upsert race handled safely
-        }
-      })
-    );
-
-    const rawBalances = await LeaveBalance.find({
+    let rawBalances = await LeaveBalance.find({
       institutionId: instObjId,
       academicYearId: yrObjId,
       educatorId: edObjId,
     }).lean();
+
+    const existingCodes = new Set(rawBalances.map((b) => b.leaveCode));
+    const missingPolicies = eligiblePolicies.filter((p) => !existingCodes.has(p.code));
+
+    if (missingPolicies.length > 0) {
+      await Promise.all(
+        missingPolicies.map(async (p) => {
+          const openingDays = p.accrualMode === 'FIXED_ANNUAL' ? p.annualQuotaDays : 0;
+          const accruedDays =
+            p.accrualMode === 'MONTHLY_PRO_RATA' ? Math.round((p.annualQuotaDays / 12) * 10) / 10 : 0;
+          try {
+            const res = await LeaveBalance.findOneAndUpdate(
+              {
+                institutionId: instObjId,
+                academicYearId: yrObjId,
+                educatorId: edObjId,
+                leaveCode: p.code,
+              },
+              {
+                $setOnInsert: {
+                  institutionId: instObjId,
+                  academicYearId: yrObjId,
+                  educatorId: edObjId,
+                  policyId: p._id,
+                  leaveCode: p.code,
+                  openingDays,
+                  accruedDays,
+                  adjustmentDays: 0,
+                  pendingDays: 0,
+                  usedDays: 0,
+                  version: 1,
+                },
+              },
+              { upsert: true, returnDocument: 'after', includeResultMetadata: true }
+            );
+            if (res?.value && res.lastErrorObject && !res.lastErrorObject.updatedExisting) {
+              await appendLeaveLedgerEntry({
+                institutionId,
+                academicYearId: yrObjId.toString(),
+                balanceId: res.value._id,
+                educatorId,
+                leaveCode: p.code,
+                entryType: 'OPENING',
+                deltaOpening: openingDays,
+                deltaAccrued: accruedDays,
+                reason: 'Initial academic year balance allocation',
+              });
+            }
+          } catch {
+            // Concurrent upsert race handled safely
+          }
+        })
+      );
+
+      rawBalances = await LeaveBalance.find({
+        institutionId: instObjId,
+        academicYearId: yrObjId,
+        educatorId: edObjId,
+      }).lean();
+    }
 
     const policyByCode = new Map(policies.map((p) => [p.code, p]));
     const balances = rawBalances

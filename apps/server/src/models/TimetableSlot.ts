@@ -125,6 +125,10 @@ TimetableSlotSchema.plugin(tenantScopingPlugin);
 // Lookup & schedule rendering compound indexes
 TimetableSlotSchema.index({ institutionId: 1, timetableId: 1, day: 1, period: 1 });
 TimetableSlotSchema.index({ institutionId: 1, timetableId: 1, cohortId: 1, day: 1, period: 1 });
+TimetableSlotSchema.index(
+  { institutionId: 1, timetableId: 1, educatorId: 1 },
+  { name: 'idx_slot_inst_tt_educator' }
+);
 
 // Hard database-level conflict prevention on non-overridden slots
 TimetableSlotSchema.index(
