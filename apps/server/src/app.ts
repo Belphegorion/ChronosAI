@@ -77,8 +77,8 @@ export function createApp(
     next();
   });
 
-  // Trust proxy for secure cookies and accurate IP rate limiting behind reverse proxies
-  app.set('trust proxy', 1);
+  // Trust proxy strictly opt-in via TRUST_PROXY (default false prevents X-Forwarded-For spoofing)
+  app.set('trust proxy', config.TRUST_PROXY ?? false);
 
   // Security Middleware
   app.use(helmet());

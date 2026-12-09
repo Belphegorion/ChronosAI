@@ -11,6 +11,7 @@ export interface IUserDocument extends Document {
   departmentId?: Types.ObjectId;
   educatorId?: Types.ObjectId;
   status: UserStatus;
+  tokenVersion: number;
   mustChangePassword: boolean;
   invitedBy?: Types.ObjectId;
   invitedAt?: Date;
@@ -67,6 +68,12 @@ export const UserSchema = new Schema<IUserDocument>(
       type: String,
       enum: ['ACTIVE', 'INVITED', 'SUSPENDED', 'DISABLED'],
       default: 'ACTIVE',
+    },
+    tokenVersion: {
+      type: Number,
+      required: true,
+      default: 0,
+      min: 0,
     },
     mustChangePassword: {
       type: Boolean,

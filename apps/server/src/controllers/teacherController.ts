@@ -67,6 +67,9 @@ const StatusPatchSchema = z.object({
 
 export function createTeacherController(config: EnvConfig) {
   const isProduction = config.NODE_ENV === 'production';
+  const exposeDebugTokens =
+    config.NODE_ENV === 'test' &&
+    (config.EXPOSE_DEBUG_TOKENS === true || process.env.EXPOSE_DEBUG_TOKENS === 'true');
 
   // ==================== ADMIN / COORDINATOR / HOD MANAGEMENT ====================
 
@@ -113,6 +116,7 @@ export function createTeacherController(config: EnvConfig) {
         skipAccounts: parsed.data.skipAccounts,
         departmentScopeId: hodDeptId,
         isProduction,
+        exposeDebugTokens,
         ipAddress: req.ip,
         userAgent: req.get('user-agent'),
       }
@@ -169,6 +173,7 @@ export function createTeacherController(config: EnvConfig) {
       skipAccounts,
       departmentScopeId: hodDeptId,
       isProduction,
+      exposeDebugTokens,
       ipAddress: req.ip,
       userAgent: req.get('user-agent'),
     });
@@ -206,6 +211,8 @@ export function createTeacherController(config: EnvConfig) {
       {
         departmentScopeId: hodDeptId,
         isProduction,
+        exposeDebugTokens,
+        redisUrl: config.REDIS_URL,
         ipAddress: req.ip,
         userAgent: req.get('user-agent'),
       }
@@ -247,6 +254,7 @@ export function createTeacherController(config: EnvConfig) {
       parsed.data.status,
       {
         departmentScopeId: hodDeptId,
+        redisUrl: config.REDIS_URL,
         ipAddress: req.ip,
         userAgent: req.get('user-agent'),
       }

@@ -8,8 +8,10 @@ export interface AccessTokenPayload {
   userId: string;
   institutionId: string;
   role: UserRole;
+  email?: string;
   departmentId?: string;
   educatorId?: string;
+  tokenVersion?: number;
   mustChangePassword?: boolean;
   emailVerified?: boolean;
 }

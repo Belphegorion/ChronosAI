@@ -22,6 +22,7 @@ import {
 } from '../utils/crypto.js';
 import { verifyEmail } from '../utils/verifyEmail.js';
 import { extractWorkbook } from './importPipeline/extractors.js';
+import { invalidateUserSessionState } from './sessionAuthCacheService.js';
 
 const SAFE_TEMP_CHARS_UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const SAFE_TEMP_CHARS_LOWER = 'abcdefghijkmnopqrstuvwxyz';
@@ -173,6 +174,7 @@ export async function provisionTeachersBulk(
     skipAccounts: boolean;
     departmentScopeId?: string;
     isProduction?: boolean;
+    exposeDebugTokens?: boolean;
     ipAddress?: string;
     userAgent?: string;
   }
@@ -399,7 +401,7 @@ export async function provisionTeachersBulk(
         email: normalizedEmail,
         accountMode: effectiveMode,
         ...(plainTempPw ? { tempPassword: plainTempPw } : {}),
-        ...(rawInviteToken && !options.isProduction ? { debugInviteToken: rawInviteToken } : {}),
+        ...(rawInviteToken && options.exposeDebugTokens ? { debugInviteToken: rawInviteToken } : {}),
       });
 
       await recordAuditLog({
@@ -448,6 +450,8 @@ export async function resetTeacherAccountPassword(
   options: {
     departmentScopeId?: string;
     isProduction?: boolean;
+    exposeDebugTokens?: boolean;
+    redisUrl?: string;
     ipAddress?: string;
     userAgent?: string;
   } = {}
@@ -521,12 +525,18 @@ export async function resetTeacherAccountPassword(
     user.failedLoginAttempts = 0;
     user.lockedUntil = undefined;
     user.passwordChangedAt = new Date();
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1;
     await user.save();
 
     await RefreshToken.updateMany(
       { userId: user._id },
       { $set: { revokedAt: new Date() } }
     ).setOptions({ skipTenantScoping: true });
+    await invalidateUserSessionState(
+      user._id.toString(),
+      { tokenVersion: user.tokenVersion, status: user.status || 'ACTIVE' },
+      options.redisUrl
+    );
 
     await recordAuditLog({
       institutionId,
@@ -546,7 +556,7 @@ export async function resetTeacherAccountPassword(
       email: user.email,
       accountMode: mode,
       ...(plainTempPw ? { tempPassword: plainTempPw } : {}),
-      ...(rawInviteToken && !options.isProduction ? { debugInviteToken: rawInviteToken } : {}),
+      ...(rawInviteToken && options.exposeDebugTokens ? { debugInviteToken: rawInviteToken } : {}),
     };
   });
 }
@@ -558,6 +568,7 @@ export async function updateTeacherAccountStatus(
   nextStatus: 'ACTIVE' | 'SUSPENDED' | 'DISABLED',
   options: {
     departmentScopeId?: string;
+    redisUrl?: string;
     ipAddress?: string;
     userAgent?: string;
   } = {}
@@ -585,12 +596,18 @@ export async function updateTeacherAccountStatus(
       user.failedLoginAttempts = 0;
       user.lockedUntil = undefined;
     } else {
+      user.tokenVersion = (user.tokenVersion ?? 0) + 1;
       await RefreshToken.updateMany(
         { userId: user._id },
         { $set: { revokedAt: new Date() } }
       ).setOptions({ skipTenantScoping: true });
     }
     await user.save();
+    await invalidateUserSessionState(
+      user._id.toString(),
+      { tokenVersion: user.tokenVersion ?? 0, status: user.status },
+      options.redisUrl
+    );
 
     await recordAuditLog({
       institutionId,

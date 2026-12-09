@@ -7,12 +7,15 @@ import { createAuthRateLimiters, type RateLimiterOptions } from '../middleware/r
 export function createAuthRouter(config: EnvConfig, rateLimiterOptions?: RateLimiterOptions): Router {
   const router = Router();
   const controller = createAuthController(config);
-  const { loginLimiter, signupLimiter, inviteLimiter } = createAuthRateLimiters(config, rateLimiterOptions);
+  const { loginLimiter, accountLoginLimiter, signupLimiter, inviteLimiter } = createAuthRateLimiters(
+    config,
+    rateLimiterOptions
+  );
 
   // Public Endpoints
   router.get('/institution-preview', loginLimiter, controller.institutionPreview);
   router.post('/signup', signupLimiter, controller.signup);
-  router.post('/login', loginLimiter, controller.login);
+  router.post('/login', loginLimiter, accountLoginLimiter, controller.login);
   router.post('/refresh', controller.refresh);
   router.post('/logout', controller.logout);
   router.post('/forgot-password', loginLimiter, controller.forgotPassword);

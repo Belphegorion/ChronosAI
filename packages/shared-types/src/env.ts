@@ -28,6 +28,22 @@ export const EnvConfigSchema = z.object({
     .union([z.boolean(), z.string()])
     .optional()
     .transform((v) => (v === undefined ? undefined : v === true || v === 'true')),
+  TRUST_PROXY: z
+    .union([z.boolean(), z.number().int().min(0), z.string()])
+    .optional()
+    .transform((val) => {
+      if (val === undefined || val === '') return false;
+      if (typeof val === 'boolean' || typeof val === 'number') return val;
+      const trimmed = val.trim().toLowerCase();
+      if (trimmed === 'true') return true;
+      if (trimmed === 'false' || trimmed === '0') return false;
+      if (/^\d+$/.test(trimmed)) return Number(trimmed);
+      return val.trim();
+    }),
+  EXPOSE_DEBUG_TOKENS: z
+    .union([z.boolean(), z.string()])
+    .optional()
+    .transform((v) => v === true || v === 'true'),
 });
 
 export type EnvConfig = z.infer<typeof EnvConfigSchema>;

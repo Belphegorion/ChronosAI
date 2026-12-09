@@ -29,6 +29,7 @@ import { recordAuditLog } from '../utils/auditLogger.js';
 import { logger } from '../utils/logger.js';
 import { recordLoginFailureMetric, recordLoginSuccessMetric } from '../utils/metrics.js';
 import { verifyEmail } from '../utils/verifyEmail.js';
+import { invalidateUserSessionState } from '../services/sessionAuthCacheService.js';
 
 export function generateSlug(name: string, code: string): string {
   const base = name
@@ -53,6 +54,9 @@ export function generateSlug(name: string, code: string): string {
 
 export function createAuthController(config: EnvConfig) {
   const isProduction = config.NODE_ENV === 'production';
+  const exposeDebugTokens = (): boolean =>
+    config.NODE_ENV === 'test' &&
+    (config.EXPOSE_DEBUG_TOKENS === true || process.env.EXPOSE_DEBUG_TOKENS === 'true');
   const isMobileClient = (req: Request): boolean =>
     String(req.headers['x-client-platform'] || '').toLowerCase() === 'mobile' ||
     req.body?.platform === 'android' ||
@@ -232,6 +236,7 @@ export function createAuthController(config: EnvConfig) {
             userId: user._id.toString(),
             institutionId: institution._id.toString(),
             role: 'ADMIN',
+            tokenVersion: user.tokenVersion ?? 0,
             emailVerified: user.emailVerified,
           },
           config.JWT_ACCESS_SECRET
@@ -446,6 +451,7 @@ export function createAuthController(config: EnvConfig) {
             role: user.role,
             departmentId: user.departmentId?.toString(),
             educatorId: user.educatorId?.toString(),
+            tokenVersion: user.tokenVersion ?? 0,
             mustChangePassword: Boolean(user.mustChangePassword),
             emailVerified: user.emailVerified,
           },
@@ -573,11 +579,23 @@ export function createAuthController(config: EnvConfig) {
 
           // Tripwire: Token Reuse Detection
           if (existing && (existing.revokedAt || existing.replacedByTokenHash)) {
-            // Neutralize all active refresh tokens for this user immediately across all sessions
+            // Neutralize all active refresh tokens and bump tokenVersion immediately
             await RefreshToken.updateMany(
               { userId: existing.userId },
               { revokedAt: new Date() }
             ).setOptions({ skipTenantScoping: true });
+            const bumped = await User.findByIdAndUpdate(
+              existing.userId,
+              { $inc: { tokenVersion: 1 } },
+              { returnDocument: 'after' }
+            ).setOptions({ skipTenantScoping: true });
+            if (bumped) {
+              await invalidateUserSessionState(
+                bumped._id.toString(),
+                { tokenVersion: bumped.tokenVersion ?? 1, status: bumped.status || 'ACTIVE' },
+                config.REDIS_URL
+              );
+            }
 
             clearAuthCookies(res, isProduction);
 
@@ -642,6 +660,7 @@ export function createAuthController(config: EnvConfig) {
             role: user.role,
             departmentId: user.departmentId?.toString(),
             educatorId: user.educatorId?.toString(),
+            tokenVersion: user.tokenVersion ?? 0,
             mustChangePassword: Boolean(user.mustChangePassword),
             emailVerified: user.emailVerified,
           },
@@ -730,7 +749,7 @@ export function createAuthController(config: EnvConfig) {
           user.passwordResetExpires = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes
           await user.save();
 
-          if (!isProduction) {
+          if (exposeDebugTokens()) {
             debugToken = rawToken;
           }
         }
@@ -853,6 +872,7 @@ export function createAuthController(config: EnvConfig) {
               passwordChangedAt: new Date(),
               ...(candidateUser.status === 'INVITED' ? { status: 'ACTIVE' } : {}),
             },
+            $inc: { tokenVersion: 1 },
           },
           { returnDocument: 'after' }
         ).setOptions({ skipTenantScoping: true });
@@ -873,6 +893,11 @@ export function createAuthController(config: EnvConfig) {
           { userId: user._id },
           { revokedAt: new Date() }
         ).setOptions({ skipTenantScoping: true });
+        await invalidateUserSessionState(
+          user._id.toString(),
+          { tokenVersion: user.tokenVersion ?? 1, status: user.status || 'ACTIVE' },
+          config.REDIS_URL
+        );
 
         clearAuthCookies(res, isProduction);
 
@@ -969,13 +994,19 @@ export function createAuthController(config: EnvConfig) {
         user.passwordChangedAt = new Date();
         user.failedLoginAttempts = 0;
         user.lockedUntil = undefined;
+        user.tokenVersion = (user.tokenVersion ?? 0) + 1;
         await user.save();
 
-        // Revoke previous refresh tokens and issue fresh rotated session cookies
+        // Revoke previous refresh tokens and invalidate stale access JWTs
         await RefreshToken.updateMany(
           { userId: user._id },
           { revokedAt: new Date() }
         ).setOptions({ skipTenantScoping: true });
+        await invalidateUserSessionState(
+          user._id.toString(),
+          { tokenVersion: user.tokenVersion, status: user.status || 'ACTIVE' },
+          config.REDIS_URL
+        );
 
         const accessToken = signAccessToken(
           {
@@ -984,6 +1015,7 @@ export function createAuthController(config: EnvConfig) {
             role: user.role,
             departmentId: user.departmentId?.toString(),
             educatorId: user.educatorId?.toString(),
+            tokenVersion: user.tokenVersion,
             mustChangePassword: false,
             emailVerified: user.emailVerified,
           },
@@ -1171,7 +1203,7 @@ export function createAuthController(config: EnvConfig) {
             emailVerified: newUser.emailVerified,
           },
           message: 'Invitation dispatched successfully',
-          ...(!isProduction ? { debugInviteToken: rawInviteToken } : {}),
+          ...(exposeDebugTokens() ? { debugInviteToken: rawInviteToken } : {}),
         });
       } catch (err) {
         next(err);
@@ -1456,9 +1488,15 @@ export function createAuthController(config: EnvConfig) {
         user.passwordHash = await hashPassword(generateSecureToken(24) + 'Aa1!');
         user.emailVerified = false;
         user.mustChangePassword = false;
+        user.tokenVersion = (user.tokenVersion ?? 0) + 1;
         const linkedEducatorId = user.educatorId;
         user.educatorId = undefined;
         await user.save();
+        await invalidateUserSessionState(
+          user._id.toString(),
+          { tokenVersion: user.tokenVersion, status: 'DISABLED' },
+          config.REDIS_URL
+        );
 
         // Keep historical Educator timetables & attendance records intact; only unlink login & disable ICS feed
         if (linkedEducatorId) {
