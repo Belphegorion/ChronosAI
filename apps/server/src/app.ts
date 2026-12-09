@@ -30,6 +30,8 @@ import { logger, sanitizeLogString } from './utils/logger.js';
 import { getMetricsSnapshot } from './utils/metrics.js';
 import { buildOpenApiSpec, renderOpenApiHtml } from './docs/openapi.js';
 import { authenticate, requireRole } from './middleware/auth.js';
+import { appVersionCheck } from './middleware/appVersionMiddleware.js';
+import { createSystemRouter } from './routes/systemRoutes.js';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -94,8 +96,17 @@ export function createApp(
         'X-Requested-With',
         'X-Request-Id',
         'X-Client-Platform',
+        'X-App-Version',
         'X-Device-Id',
         'Idempotency-Key',
+      ],
+      exposedHeaders: [
+        'X-App-Update-Recommended',
+        'X-App-Recommended-Version',
+        'X-App-Update-Required',
+        'X-App-Min-Version',
+        'X-App-Update-Url',
+        'X-App-Update-Message',
       ],
     })
   );
@@ -104,6 +115,7 @@ export function createApp(
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
   app.use(cookieParser());
+  app.use(appVersionCheck());
 
   const startTime = Date.now();
 
@@ -160,6 +172,7 @@ export function createApp(
   const leaveRouter = createLeaveRouter(config);
   const substitutionRouter = createSubstitutionRouter(config);
   const notificationRouter = createNotificationRouter(config);
+  const systemRouter = createSystemRouter(config);
 
   // Canonical Versioned API Routes (v1)
   app.use('/api/v1/auth', authRouter);
@@ -174,6 +187,7 @@ export function createApp(
   app.use('/api/v1/leave', leaveRouter);
   app.use('/api/v1/substitutions', substitutionRouter);
   app.use('/api/v1/notifications', notificationRouter);
+  app.use('/api/v1/system', systemRouter);
   app.use('/api/v1', academicRouter);
 
   // Backward-compatible unversioned API aliases
@@ -189,6 +203,7 @@ export function createApp(
   app.use('/api/leave', leaveRouter);
   app.use('/api/substitutions', substitutionRouter);
   app.use('/api/notifications', notificationRouter);
+  app.use('/api/system', systemRouter);
   app.use('/api', academicRouter);
 
   // Google Play Store Data Safety & Apple 5.1.1(v) Public Account Deletion Disclosure Page

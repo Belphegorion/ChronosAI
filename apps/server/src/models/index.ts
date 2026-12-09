@@ -34,3 +34,4 @@ export * from './LeaveRequest.js';
 export * from './LeaveAttachment.js';
 export * from './SubstitutionAssignment.js';
 export * from './Notification.js';
+export * from './AppVersionPolicy.js';

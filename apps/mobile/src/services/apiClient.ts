@@ -54,6 +54,7 @@ async function performTokenRefresh(): Promise<string | null> {
           'Content-Type': 'application/json',
           Accept: 'application/json',
           'X-Client-Platform': 'mobile',
+          'X-App-Version': Constants.expoConfig?.version || '1.0.0',
           'X-Device-Id': deviceId,
         },
         body: JSON.stringify({
@@ -96,6 +97,7 @@ export async function mobileRequest<T = any>(
     const headers = new Headers(options.headers || {});
     headers.set('Accept', 'application/json');
     headers.set('X-Client-Platform', 'mobile');
+    headers.set('X-App-Version', Constants.expoConfig?.version || '1.0.0');
     headers.set('X-Device-Id', deviceId);
     if (!options.isFormData && options.body && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json');
