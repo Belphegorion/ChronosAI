@@ -28,6 +28,7 @@ export * from './ImportIssue.js';
 export * from './DevicePushToken.js';
 export * from './LeavePolicyConfig.js';
 export * from './LeaveBalance.js';
+export * from './LeaveLedgerEntry.js';
 export * from './LeaveDayOccupancy.js';
 export * from './LeaveRequest.js';
 export * from './LeaveAttachment.js';

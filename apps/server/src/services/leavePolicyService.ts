@@ -9,10 +9,74 @@ import {
   Educator,
   Institution,
   LeaveBalance,
+  LeaveLedgerEntry,
   LeavePolicyConfig as LeavePolicyConfigModel,
+  type LeaveLedgerEntryType,
 } from '../models/index.js';
 import { TenantContext } from '../tenancy/tenantContext.js';
 import { recordAuditLog } from '../utils/auditLogger.js';
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+export async function appendLeaveLedgerEntry(params: {
+  institutionId: string;
+  academicYearId: string;
+  balanceId: Types.ObjectId | string;
+  educatorId: string;
+  leaveCode: string;
+  entryType: LeaveLedgerEntryType;
+  deltaOpening?: number;
+  deltaAccrued?: number;
+  deltaAdjustment?: number;
+  deltaPending?: number;
+  deltaUsed?: number;
+  leaveRequestId?: string;
+  actorUserId?: string;
+  reason: string;
+  session?: ClientSession;
+}) {
+  const deltaOpening = round2(params.deltaOpening ?? 0);
+  const deltaAccrued = round2(params.deltaAccrued ?? 0);
+  const deltaAdjustment = round2(params.deltaAdjustment ?? 0);
+  const deltaPending = round2(params.deltaPending ?? 0);
+  const deltaUsed = round2(params.deltaUsed ?? 0);
+  const deltaAvailable = round2(
+    deltaOpening + deltaAccrued + deltaAdjustment - deltaPending - deltaUsed
+  );
+
+  const [entry] = await LeaveLedgerEntry.create(
+    [
+      {
+        institutionId: new Types.ObjectId(params.institutionId),
+        academicYearId: new Types.ObjectId(params.academicYearId),
+        balanceId:
+          typeof params.balanceId === 'string'
+            ? new Types.ObjectId(params.balanceId)
+            : params.balanceId,
+        educatorId: new Types.ObjectId(params.educatorId),
+        leaveCode: params.leaveCode.toUpperCase(),
+        entryType: params.entryType,
+        deltaOpening,
+        deltaAccrued,
+        deltaAdjustment,
+        deltaPending,
+        deltaUsed,
+        deltaAvailable,
+        ...(params.leaveRequestId && Types.ObjectId.isValid(params.leaveRequestId)
+          ? { leaveRequestId: new Types.ObjectId(params.leaveRequestId) }
+          : {}),
+        ...(params.actorUserId && Types.ObjectId.isValid(params.actorUserId)
+          ? { actorUserId: new Types.ObjectId(params.actorUserId) }
+          : {}),
+        reason: params.reason.slice(0, 500),
+      },
+    ],
+    params.session ? { session: params.session } : undefined
+  );
+  return entry;
+}
 
 export const DEFAULT_LEAVE_POLICIES: Array<Omit<LeavePolicyConfig, '_id' | 'id' | 'institutionId'>> = [
   {
@@ -314,32 +378,52 @@ export async function ensureEducatorLeaveBalances(
     );
 
     await Promise.all(
-      eligiblePolicies.map((p) =>
-        LeaveBalance.findOneAndUpdate(
-          {
-            institutionId: instObjId,
-            academicYearId: yrObjId,
-            educatorId: edObjId,
-            leaveCode: p.code,
-          },
-          {
-            $setOnInsert: {
+      eligiblePolicies.map(async (p) => {
+        const openingDays = p.accrualMode === 'FIXED_ANNUAL' ? p.annualQuotaDays : 0;
+        const accruedDays =
+          p.accrualMode === 'MONTHLY_PRO_RATA' ? Math.round((p.annualQuotaDays / 12) * 10) / 10 : 0;
+        try {
+          const res = await LeaveBalance.findOneAndUpdate(
+            {
               institutionId: instObjId,
               academicYearId: yrObjId,
               educatorId: edObjId,
-              policyId: p._id,
               leaveCode: p.code,
-              openingDays: p.accrualMode === 'FIXED_ANNUAL' ? p.annualQuotaDays : 0,
-              accruedDays: p.accrualMode === 'MONTHLY_PRO_RATA' ? Math.round((p.annualQuotaDays / 12) * 10) / 10 : 0,
-              adjustmentDays: 0,
-              pendingDays: 0,
-              usedDays: 0,
-              version: 1,
             },
-          },
-          { upsert: true, returnDocument: 'after' }
-        ).catch(() => undefined)
-      )
+            {
+              $setOnInsert: {
+                institutionId: instObjId,
+                academicYearId: yrObjId,
+                educatorId: edObjId,
+                policyId: p._id,
+                leaveCode: p.code,
+                openingDays,
+                accruedDays,
+                adjustmentDays: 0,
+                pendingDays: 0,
+                usedDays: 0,
+                version: 1,
+              },
+            },
+            { upsert: true, returnDocument: 'after', includeResultMetadata: true }
+          );
+          if (res?.value && res.lastErrorObject && !res.lastErrorObject.updatedExisting) {
+            await appendLeaveLedgerEntry({
+              institutionId,
+              academicYearId: yrObjId.toString(),
+              balanceId: res.value._id,
+              educatorId,
+              leaveCode: p.code,
+              entryType: 'OPENING',
+              deltaOpening: openingDays,
+              deltaAccrued: accruedDays,
+              reason: 'Initial academic year balance allocation',
+            });
+          }
+        } catch {
+          // Concurrent upsert race handled safely
+        }
+      })
     );
 
     const rawBalances = await LeaveBalance.find({
@@ -388,6 +472,9 @@ export async function reservePendingBalance(params: {
   leaveCode: string;
   days: number;
   isUncapped: boolean;
+  leaveRequestId?: string;
+  actorUserId?: string;
+  reason?: string;
   session?: ClientSession;
 }) {
   const filter = {
@@ -419,7 +506,22 @@ export async function reservePendingBalance(params: {
       },
       { returnDocument: 'after', ...(params.session ? { session: params.session } : {}) }
     );
-    if (updated) return updated;
+    if (updated) {
+      await appendLeaveLedgerEntry({
+        institutionId: params.institutionId,
+        academicYearId: params.academicYearId,
+        balanceId: updated._id,
+        educatorId: params.educatorId,
+        leaveCode: updated.leaveCode,
+        entryType: 'RESERVE',
+        deltaPending: params.days,
+        leaveRequestId: params.leaveRequestId,
+        actorUserId: params.actorUserId,
+        reason: params.reason || 'Leave request submitted (pending reservation)',
+        session: params.session,
+      });
+      return updated;
+    }
   }
 
   throw Object.assign(new Error('Concurrent leave balance update; please retry.'), { status: 409 });
@@ -431,6 +533,9 @@ export async function commitPendingToUsed(params: {
   educatorId: string;
   leaveCode: string;
   days: number;
+  leaveRequestId?: string;
+  actorUserId?: string;
+  reason?: string;
   session?: ClientSession;
 }) {
   const filter = {
@@ -443,14 +548,30 @@ export async function commitPendingToUsed(params: {
   for (let attempt = 0; attempt < 12; attempt++) {
     const doc = await LeaveBalance.findOne(filter, null, params.session ? { session: params.session } : undefined);
     if (!doc) return null;
-    const nextPending = Math.max(0, Math.round((doc.pendingDays - params.days) * 100) / 100);
-    const nextUsed = Math.round((doc.usedDays + params.days) * 100) / 100;
+    const nextPending = Math.max(0, round2(doc.pendingDays - params.days));
+    const nextUsed = round2(doc.usedDays + params.days);
     const updated = await LeaveBalance.findOneAndUpdate(
       { _id: doc._id, version: doc.version },
       { $set: { pendingDays: nextPending, usedDays: nextUsed }, $inc: { version: 1 } },
       { returnDocument: 'after', ...(params.session ? { session: params.session } : {}) }
     );
-    if (updated) return updated;
+    if (updated) {
+      await appendLeaveLedgerEntry({
+        institutionId: params.institutionId,
+        academicYearId: params.academicYearId,
+        balanceId: updated._id,
+        educatorId: params.educatorId,
+        leaveCode: updated.leaveCode,
+        entryType: 'COMMIT',
+        deltaPending: round2(nextPending - doc.pendingDays),
+        deltaUsed: round2(nextUsed - doc.usedDays),
+        leaveRequestId: params.leaveRequestId,
+        actorUserId: params.actorUserId,
+        reason: params.reason || 'Leave request approved (pending committed to used)',
+        session: params.session,
+      });
+      return updated;
+    }
   }
   throw Object.assign(new Error('Concurrent leave balance commit; please retry.'), { status: 409 });
 }
@@ -461,6 +582,10 @@ export async function releasePendingBalance(params: {
   educatorId: string;
   leaveCode: string;
   days: number;
+  leaveRequestId?: string;
+  actorUserId?: string;
+  reason?: string;
+  entryType?: 'RELEASE' | 'HOLIDAY_RECALC_ADJUST';
   session?: ClientSession;
 }) {
   const filter = {
@@ -473,13 +598,31 @@ export async function releasePendingBalance(params: {
   for (let attempt = 0; attempt < 12; attempt++) {
     const doc = await LeaveBalance.findOne(filter, null, params.session ? { session: params.session } : undefined);
     if (!doc) return null;
-    const nextPending = Math.max(0, Math.round((doc.pendingDays - params.days) * 100) / 100);
+    const nextPending = Math.max(0, round2(doc.pendingDays - params.days));
     const updated = await LeaveBalance.findOneAndUpdate(
       { _id: doc._id, version: doc.version },
       { $set: { pendingDays: nextPending }, $inc: { version: 1 } },
       { returnDocument: 'after', ...(params.session ? { session: params.session } : {}) }
     );
-    if (updated) return updated;
+    if (updated) {
+      const deltaPending = round2(nextPending - doc.pendingDays);
+      if (deltaPending !== 0) {
+        await appendLeaveLedgerEntry({
+          institutionId: params.institutionId,
+          academicYearId: params.academicYearId,
+          balanceId: updated._id,
+          educatorId: params.educatorId,
+          leaveCode: updated.leaveCode,
+          entryType: params.entryType || 'RELEASE',
+          deltaPending,
+          leaveRequestId: params.leaveRequestId,
+          actorUserId: params.actorUserId,
+          reason: params.reason || 'Pending leave reservation released',
+          session: params.session,
+        });
+      }
+      return updated;
+    }
   }
   throw Object.assign(new Error('Concurrent leave balance release; please retry.'), { status: 409 });
 }
@@ -490,6 +633,10 @@ export async function refundUsedBalance(params: {
   educatorId: string;
   leaveCode: string;
   days: number;
+  leaveRequestId?: string;
+  actorUserId?: string;
+  reason?: string;
+  entryType?: 'REFUND' | 'HOLIDAY_RECALC_ADJUST';
   session?: ClientSession;
 }) {
   const filter = {
@@ -502,13 +649,31 @@ export async function refundUsedBalance(params: {
   for (let attempt = 0; attempt < 12; attempt++) {
     const doc = await LeaveBalance.findOne(filter, null, params.session ? { session: params.session } : undefined);
     if (!doc) return null;
-    const nextUsed = Math.max(0, Math.round((doc.usedDays - params.days) * 100) / 100);
+    const nextUsed = Math.max(0, round2(doc.usedDays - params.days));
     const updated = await LeaveBalance.findOneAndUpdate(
       { _id: doc._id, version: doc.version },
       { $set: { usedDays: nextUsed }, $inc: { version: 1 } },
       { returnDocument: 'after', ...(params.session ? { session: params.session } : {}) }
     );
-    if (updated) return updated;
+    if (updated) {
+      const deltaUsed = round2(nextUsed - doc.usedDays);
+      if (deltaUsed !== 0) {
+        await appendLeaveLedgerEntry({
+          institutionId: params.institutionId,
+          academicYearId: params.academicYearId,
+          balanceId: updated._id,
+          educatorId: params.educatorId,
+          leaveCode: updated.leaveCode,
+          entryType: params.entryType || 'REFUND',
+          deltaUsed,
+          leaveRequestId: params.leaveRequestId,
+          actorUserId: params.actorUserId,
+          reason: params.reason || 'Approved leave days refunded',
+          session: params.session,
+        });
+      }
+      return updated;
+    }
   }
   throw Object.assign(new Error('Concurrent leave balance refund; please retry.'), { status: 409 });
 }
@@ -549,6 +714,18 @@ export async function adjustEducatorBalance(params: {
       });
     }
 
+    await appendLeaveLedgerEntry({
+      institutionId: params.institutionId,
+      academicYearId: academicYear._id.toString(),
+      balanceId: updated._id,
+      educatorId: params.educatorId,
+      leaveCode: updated.leaveCode,
+      entryType: 'ADJUSTMENT',
+      deltaAdjustment: params.adjustmentDelta,
+      actorUserId: params.actorUserId,
+      reason: params.reason,
+    });
+
     await recordAuditLog({
       institutionId: params.institutionId,
       userId: params.actorUserId,
@@ -567,5 +744,89 @@ export async function adjustEducatorBalance(params: {
       ...updated,
       availableDays: computeAvailableDays(updated),
     };
+  });
+}
+
+export interface LedgerDiscrepancy {
+  balanceId: string;
+  educatorId: string;
+  leaveCode: string;
+  expectedAvailable: number;
+  ledgerAvailable: number;
+  expectedPending: number;
+  ledgerPending: number;
+  expectedUsed: number;
+  ledgerUsed: number;
+  entryCount: number;
+}
+
+export async function reconcileLeaveBalanceLedger(
+  institutionId: string,
+  educatorId?: string
+): Promise<{ checkedCount: number; discrepancies: LedgerDiscrepancy[] }> {
+  return TenantContext.run(institutionId, async () => {
+    const instObjId = new Types.ObjectId(institutionId);
+    const balFilter: Record<string, unknown> = { institutionId: instObjId };
+    if (educatorId) balFilter.educatorId = new Types.ObjectId(educatorId);
+
+    const balances = await LeaveBalance.find(balFilter).lean();
+    if (balances.length === 0) {
+      return { checkedCount: 0, discrepancies: [] };
+    }
+
+    const balIds = balances.map((b) => b._id);
+    const agg = await LeaveLedgerEntry.aggregate([
+      { $match: { institutionId: instObjId, balanceId: { $in: balIds } } },
+      {
+        $group: {
+          _id: '$balanceId',
+          sumOpening: { $sum: '$deltaOpening' },
+          sumAccrued: { $sum: '$deltaAccrued' },
+          sumAdjustment: { $sum: '$deltaAdjustment' },
+          sumPending: { $sum: '$deltaPending' },
+          sumUsed: { $sum: '$deltaUsed' },
+          sumAvailable: { $sum: '$deltaAvailable' },
+          entryCount: { $sum: 1 },
+        },
+      },
+    ]);
+
+    const byBalId = new Map(agg.map((a) => [a._id.toString(), a]));
+    const discrepancies: LedgerDiscrepancy[] = [];
+
+    for (const bal of balances) {
+      const sum = byBalId.get(bal._id.toString());
+      const expectedAvailable = computeAvailableDays(bal);
+      const ledgerAvailable = sum ? round2(sum.sumAvailable) : 0;
+      const ledgerPending = sum ? round2(sum.sumPending) : 0;
+      const ledgerUsed = sum ? round2(sum.sumUsed) : 0;
+      const entryCount = sum ? sum.entryCount : 0;
+
+      const mismatch =
+        entryCount === 0 ||
+        Math.abs(expectedAvailable - ledgerAvailable) > 1e-4 ||
+        Math.abs(bal.pendingDays - ledgerPending) > 1e-4 ||
+        Math.abs(bal.usedDays - ledgerUsed) > 1e-4 ||
+        Math.abs(bal.openingDays - round2(sum?.sumOpening ?? 0)) > 1e-4 ||
+        Math.abs(bal.accruedDays - round2(sum?.sumAccrued ?? 0)) > 1e-4 ||
+        Math.abs(bal.adjustmentDays - round2(sum?.sumAdjustment ?? 0)) > 1e-4;
+
+      if (mismatch) {
+        discrepancies.push({
+          balanceId: bal._id.toString(),
+          educatorId: bal.educatorId.toString(),
+          leaveCode: bal.leaveCode,
+          expectedAvailable,
+          ledgerAvailable,
+          expectedPending: bal.pendingDays,
+          ledgerPending,
+          expectedUsed: bal.usedDays,
+          ledgerUsed,
+          entryCount,
+        });
+      }
+    }
+
+    return { checkedCount: balances.length, discrepancies };
   });
 }

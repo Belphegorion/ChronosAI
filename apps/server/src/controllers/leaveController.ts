@@ -437,6 +437,9 @@ export function createLeaveController(config: EnvConfig) {
               leaveCode: preview.policy.code,
               days: preview.countedDays,
               isUncapped: preview.policy.isUncapped,
+              leaveRequestId: requestObjectId.toString(),
+              actorUserId: user.userId,
+              reason: `Submitted leave (${parsed.data.fromDateKey} to ${parsed.data.toDateKey})`,
               session,
             });
           } catch (balErr) {
@@ -759,6 +762,9 @@ export function createLeaveController(config: EnvConfig) {
               educatorId: claimed.educatorId.toString(),
               leaveCode: claimed.leaveCode,
               days: claimed.countedDays,
+              leaveRequestId: claimed._id.toString(),
+              actorUserId: user.userId,
+              reason: `Leave withdrawn: ${reasonText}`,
               session,
             });
             return claimed;
@@ -818,6 +824,11 @@ export function createLeaveController(config: EnvConfig) {
                 educatorId: claimed.educatorId.toString(),
                 leaveCode: claimed.leaveCode,
                 days: refundDays,
+                leaveRequestId: claimed._id.toString(),
+                actorUserId: user.userId,
+                reason: isFullCancel
+                  ? `Approved leave cancelled (${claimed.fromDateKey}..${claimed.toDateKey})`
+                  : `Partial leave cancellation from ${returnFromKey}`,
                 session,
               });
             }
@@ -1319,6 +1330,11 @@ export function createLeaveController(config: EnvConfig) {
               educatorId: claimed.educatorId.toString(),
               leaveCode: claimed.leaveCode,
               days: claimed.countedDays,
+              leaveRequestId: claimed._id.toString(),
+              actorUserId: user.userId,
+              reason: parsed.data.remarks
+                ? `Leave rejected: ${parsed.data.remarks}`
+                : 'Leave rejected by approver',
               session,
             });
             return claimed;
@@ -1474,6 +1490,9 @@ export function createLeaveController(config: EnvConfig) {
               educatorId: claimed.educatorId.toString(),
               leaveCode: claimed.leaveCode,
               days: claimed.countedDays,
+              leaveRequestId: claimed._id.toString(),
+              actorUserId: user.userId,
+              reason: `Leave approved (${claimed.fromDateKey}..${claimed.toDateKey})`,
               session,
             });
           } catch (balErr) {
