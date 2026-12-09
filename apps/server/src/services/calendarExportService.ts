@@ -85,7 +85,12 @@ async function resolveLogoPngBuffer(logoUrl?: string): Promise<Buffer | null> {
 
     if (!raw || raw.length === 0) return null;
 
-    const png = await sharp(raw)
+    const meta = await sharp(raw, { limitInputPixels: 25_000_000 }).metadata();
+    if ((meta.width ?? 0) > 2048 || (meta.height ?? 0) > 2048) {
+      return null;
+    }
+
+    const png = await sharp(raw, { limitInputPixels: 25_000_000 })
       .png()
       .resize({ width: 120, height: 48, fit: 'inside', withoutEnlargement: true })
       .toBuffer();

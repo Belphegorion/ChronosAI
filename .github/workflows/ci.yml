@@ -1,0 +1,92 @@
+name: ChronosAI CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  node-quality-and-tests:
+    name: Lint, Typecheck, Build & Vitest
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+    env:
+      MONGODB_URI: mongodb://localhost:27017/chronosai_ci_test
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: ci-access-secret-minimum-32-characters-placeholder
+      JWT_REFRESH_SECRET: ci-refresh-secret-minimum-32-characters-placeholder
+      ENABLE_DNS_MX_CHECK: 'false'
+      EXPOSE_DEBUG_TOKENS: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build --workspace=@chronosai/shared-types
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test --workspace=@chronosai/shared-types
+      - run: npm run test --workspace=@chronosai/server
+      - run: npm run test --workspace=@chronosai/client
+      - run: npm run build
+      - name: Production Dependency Audit (High/Critical Gate)
+        run: npm audit --workspace=@chronosai/server --omit=dev --audit-level=high
+
+  solver-tests-and-audit:
+    name: Python Solver Unittest & pip-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install locked solver dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r apps/solver/requirements.lock pip-audit
+      - name: Run CP-SAT solver test suite
+        working-directory: apps/solver
+        run: python -m unittest discover -s tests -v
+      - name: Audit Python packages for CVEs
+        run: pip-audit -r apps/solver/requirements.lock
+
+  container-image-scan:
+    name: Docker Build & Trivy CVE Scan
+    runs-on: ubuntu-latest
+    needs: [node-quality-and-tests, solver-tests-and-audit]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build server & solver container images
+        run: |
+          docker build -f apps/server/Dockerfile -t chronosai-server:ci .
+          docker build -f apps/solver/Dockerfile -t chronosai-solver:ci apps/solver
+      - name: Verify server container stays slim (<350 MB)
+        run: |
+          SIZE_BYTES=$(docker image inspect chronosai-server:ci --format='{{.Size}}')
+          echo "chronosai-server:ci size=$SIZE_BYTES bytes"
+          test "$SIZE_BYTES" -lt 367001600
+      - name: Trivy vulnerability scan (server)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: 'chronosai-server:ci'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Trivy vulnerability scan (solver)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: 'chronosai-solver:ci'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '1'

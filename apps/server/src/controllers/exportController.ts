@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
 import PDFDocument from 'pdfkit';
+import sharp from 'sharp';
 import { buildXlsxBuffer, type XlsxRowCellInput } from '../utils/xlsxCodec.js';
 import {
   DEFAULT_TIME_CONFIG,
@@ -166,6 +167,71 @@ async function resolveExportData(timetableIdStr: string, institutionId: string) 
   };
 }
 
+async function resolveTargetExportData(
+  req: Request,
+  res: Response,
+  allowOmittedFallback: boolean
+) {
+  const rawTimetableId =
+    typeof req.query.timetableId === 'string' ? req.query.timetableId.trim() : '';
+  const institutionId = req.user!.institutionId;
+
+  let targetTimetableId = rawTimetableId;
+  if (!targetTimetableId || targetTimetableId === 'active') {
+    if (!targetTimetableId && !allowOmittedFallback) {
+      res.status(400).json({
+        type: 'https://chronosai.internal/errors/bad-request',
+        title: 'Invalid or Missing Timetable ID',
+        status: 400,
+        detail: 'timetableId query parameter is required and must be a valid ObjectId',
+        instance: req.originalUrl,
+      });
+      return null;
+    }
+
+    const latestPublished = await Timetable.findOne({
+      institutionId,
+      status: 'PUBLISHED',
+    })
+      .sort({ publishedAt: -1, version: -1 })
+      .select('_id')
+      .lean();
+    if (!latestPublished) {
+      res.status(404).json({
+        type: 'https://chronosai.internal/errors/not-found',
+        title: 'No Published Timetable Found',
+        status: 404,
+        detail: 'No published timetable exists for this institution.',
+        instance: req.originalUrl,
+      });
+      return null;
+    }
+    targetTimetableId = latestPublished._id.toString();
+  } else if (!Types.ObjectId.isValid(targetTimetableId)) {
+    res.status(400).json({
+      type: 'https://chronosai.internal/errors/bad-request',
+      title: 'Invalid or Missing Timetable ID',
+      status: 400,
+      detail: 'timetableId query parameter is required and must be a valid ObjectId',
+      instance: req.originalUrl,
+    });
+    return null;
+  }
+
+  const data = await resolveExportData(targetTimetableId, institutionId);
+  if (!data) {
+    res.status(404).json({
+      type: 'https://chronosai.internal/errors/not-found',
+      title: 'Timetable Not Found',
+      status: 404,
+      detail: `Timetable '${targetTimetableId}' was not found for this institution.`,
+      instance: req.originalUrl,
+    });
+    return null;
+  }
+  return data;
+}
+
 export function createExportController(_config: EnvConfig) {
   return {
     /**
@@ -173,27 +239,10 @@ export function createExportController(_config: EnvConfig) {
      * Streams publication-ready vector A4 landscape PDF wall charts (1 page per cohort).
      */
     exportWallChartsPdf: async (req: Request, res: Response) => {
-      const timetableId = req.query.timetableId as string;
-      if (!timetableId || !Types.ObjectId.isValid(timetableId)) {
-        return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
-          title: 'Invalid or Missing Timetable ID',
-          status: 400,
-          detail: 'timetableId query parameter is required and must be a valid ObjectId',
-          instance: req.originalUrl,
-        });
-      }
-
-      const data = await resolveExportData(timetableId, req.user!.institutionId);
-      if (!data) {
-        return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
-          title: 'Timetable Not Found',
-          status: 404,
-          detail: `Timetable '${timetableId}' was not found for this institution.`,
-          instance: req.originalUrl,
-        });
-      }
+      // Preserve legacy /api/exports/pdf/wall-charts 400 contract while enabling active published fallback on /api/v1/exports/*
+      const allowOmittedFallback = req.baseUrl.startsWith('/api/v1');
+      const data = await resolveTargetExportData(req, res, allowOmittedFallback);
+      if (!data) return;
 
       const { timetable, institution, cohorts, populatedSessions, departmentMap } = data;
       const timeConfig = institution.timeConfig || cloneDefaultTimeConfig();
@@ -232,6 +281,27 @@ export function createExportController(_config: EnvConfig) {
         } as any,
       ];
 
+      let preValidatedLogoBuffer: Buffer | null = null;
+      if (institution.logoUrl && typeof institution.logoUrl === 'string') {
+        try {
+          const dataMatch = institution.logoUrl.trim().match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+          if (dataMatch) {
+            const rawLogo = Buffer.from(dataMatch[2], 'base64');
+            if (rawLogo.length > 0 && rawLogo.length <= 2 * 1024 * 1024) {
+              const meta = await sharp(rawLogo, { limitInputPixels: 25_000_000 }).metadata();
+              if ((meta.width ?? 0) <= 2048 && (meta.height ?? 0) <= 2048) {
+                preValidatedLogoBuffer = await sharp(rawLogo, { limitInputPixels: 25_000_000 })
+                  .png()
+                  .resize({ width: 72, height: 72, fit: 'inside', withoutEnlargement: true })
+                  .toBuffer();
+              }
+            }
+          }
+        } catch {
+          preValidatedLogoBuffer = null;
+        }
+      }
+
       for (const cohort of cohortsToRender) {
         doc.addPage({ size: 'A4', layout: 'landscape', margin: 25 });
 
@@ -239,13 +309,9 @@ export function createExportController(_config: EnvConfig) {
         const deptName = dept?.name || 'Department of Engineering';
 
         // 1. Institutional Letterhead & Logo Support
-        if (institution.logoUrl && typeof institution.logoUrl === 'string') {
+        if (preValidatedLogoBuffer) {
           try {
-            if (institution.logoUrl.startsWith('data:image/')) {
-              const base64Data = institution.logoUrl.replace(/^data:image\/\w+;base64,/, '');
-              const logoBuffer = Buffer.from(base64Data, 'base64');
-              doc.image(logoBuffer, leftMargin + 4, 18, { fit: [36, 36] });
-            }
+            doc.image(preValidatedLogoBuffer, leftMargin + 4, 18, { fit: [36, 36] });
           } catch {
             // Gracefully ignore invalid or non-raster logo data
           }
@@ -657,27 +723,8 @@ export function createExportController(_config: EnvConfig) {
      * Columns: CohortCode,CohortName,Day,Period,StartTime,EndTime,CourseCode,CourseName,EducatorName,VenueCode
      */
     exportMasterCsv: async (req: Request, res: Response) => {
-      const timetableId = req.query.timetableId as string;
-      if (!timetableId || !Types.ObjectId.isValid(timetableId)) {
-        return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
-          title: 'Invalid or Missing Timetable ID',
-          status: 400,
-          detail: 'timetableId query parameter is required and must be a valid ObjectId',
-          instance: req.originalUrl,
-        });
-      }
-
-      const data = await resolveExportData(timetableId, req.user!.institutionId);
-      if (!data) {
-        return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
-          title: 'Timetable Not Found',
-          status: 404,
-          detail: `Timetable '${timetableId}' was not found for this institution.`,
-          instance: req.originalUrl,
-        });
-      }
+      const data = await resolveTargetExportData(req, res, true);
+      if (!data) return;
 
       const { timetable, institution, populatedSessions } = data;
       const slotWindows = computeSlotTimeWindows(institution.timeConfig);
@@ -744,7 +791,6 @@ export function createExportController(_config: EnvConfig) {
      */
     exportCohortCsv: async (req: Request, res: Response) => {
       const cohortId = Array.isArray(req.params.cohortId) ? req.params.cohortId[0] : req.params.cohortId;
-      const timetableId = req.query.timetableId as string;
 
       if (!cohortId) {
         return res.status(400).json({
@@ -756,26 +802,8 @@ export function createExportController(_config: EnvConfig) {
         });
       }
 
-      if (!timetableId || !Types.ObjectId.isValid(timetableId)) {
-        return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
-          title: 'Invalid or Missing Timetable ID',
-          status: 400,
-          detail: 'timetableId query parameter is required and must be a valid ObjectId',
-          instance: req.originalUrl,
-        });
-      }
-
-      const data = await resolveExportData(timetableId, req.user!.institutionId);
-      if (!data) {
-        return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
-          title: 'Timetable Not Found',
-          status: 404,
-          detail: `Timetable '${timetableId}' was not found for this institution.`,
-          instance: req.originalUrl,
-        });
-      }
+      const data = await resolveTargetExportData(req, res, true);
+      if (!data) return;
 
       const { timetable, institution, cohorts, populatedSessions } = data;
       const isObjectId = Types.ObjectId.isValid(cohortId);
@@ -864,27 +892,8 @@ export function createExportController(_config: EnvConfig) {
      * Generates and streams structured multi-column .xlsx master schedule.
      */
     exportMasterExcel: async (req: Request, res: Response) => {
-      const timetableId = req.query.timetableId as string;
-      if (!timetableId || !Types.ObjectId.isValid(timetableId)) {
-        return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
-          title: 'Invalid or Missing Timetable ID',
-          status: 400,
-          detail: 'timetableId query parameter is required and must be a valid ObjectId',
-          instance: req.originalUrl,
-        });
-      }
-
-      const data = await resolveExportData(timetableId, req.user!.institutionId);
-      if (!data) {
-        return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
-          title: 'Timetable Not Found',
-          status: 404,
-          detail: `Timetable '${timetableId}' was not found for this institution.`,
-          instance: req.originalUrl,
-        });
-      }
+      const data = await resolveTargetExportData(req, res, true);
+      if (!data) return;
 
       const { timetable, institution, populatedSessions } = data;
       const slotWindows = computeSlotTimeWindows(institution.timeConfig);
@@ -976,18 +985,7 @@ export function createExportController(_config: EnvConfig) {
      * Generates and streams targeted single-cohort .xlsx spreadsheet.
      */
     exportCohortExcel: async (req: Request, res: Response) => {
-      const timetableId = req.query.timetableId as string;
       const cohortId = Array.isArray(req.params.cohortId) ? req.params.cohortId[0] : req.params.cohortId;
-
-      if (!timetableId || !Types.ObjectId.isValid(timetableId)) {
-        return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
-          title: 'Invalid or Missing Timetable ID',
-          status: 400,
-          detail: 'timetableId query parameter is required and must be a valid ObjectId',
-          instance: req.originalUrl,
-        });
-      }
 
       if (!cohortId || !Types.ObjectId.isValid(cohortId)) {
         return res.status(400).json({
@@ -999,16 +997,8 @@ export function createExportController(_config: EnvConfig) {
         });
       }
 
-      const data = await resolveExportData(timetableId, req.user!.institutionId);
-      if (!data) {
-        return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
-          title: 'Timetable Not Found',
-          status: 404,
-          detail: `Timetable '${timetableId}' was not found for this institution.`,
-          instance: req.originalUrl,
-        });
-      }
+      const data = await resolveTargetExportData(req, res, true);
+      if (!data) return;
 
       const { timetable, institution, cohorts, populatedSessions } = data;
       const targetCohort = cohorts.find((c) => c._id.toString() === cohortId);
@@ -1109,27 +1099,8 @@ export function createExportController(_config: EnvConfig) {
      * Streams structured JSON archive of timetable, cohorts, and metadata.
      */
     exportJson: async (req: Request, res: Response) => {
-      const timetableId = req.query.timetableId as string;
-      if (!timetableId || !Types.ObjectId.isValid(timetableId)) {
-        return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
-          title: 'Invalid or Missing Timetable ID',
-          status: 400,
-          detail: 'timetableId query parameter is required and must be a valid ObjectId',
-          instance: req.originalUrl,
-        });
-      }
-
-      const data = await resolveExportData(timetableId, req.user!.institutionId);
-      if (!data) {
-        return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
-          title: 'Timetable Not Found',
-          status: 404,
-          detail: `Timetable '${timetableId}' was not found for this institution.`,
-          instance: req.originalUrl,
-        });
-      }
+      const data = await resolveTargetExportData(req, res, true);
+      if (!data) return;
 
       const { timetable, institution, cohorts, populatedSessions, rules } = data;
       const payload = {

@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import type { EnvConfig } from '@chronosai/shared-types';
+import { logger } from '../utils/logger.js';
 
 let listenersAttached = false;
 let intentionalDisconnect = false;
@@ -40,15 +41,15 @@ export async function connectDatabase(
   if (!listenersAttached) {
     listenersAttached = true;
     mongoose.connection.on('error', (err) => {
-      console.error('[ChronosAI Database] Connection error:', err?.message || err);
+      logger.error('MongoDB connection error', { data: { error: err?.message || String(err) } });
     });
     mongoose.connection.on('disconnected', () => {
       if (!intentionalDisconnect && config.NODE_ENV !== 'test') {
-        console.warn('[ChronosAI Database] MongoDB connection lost; awaiting automatic reconnect.');
+        logger.warn('MongoDB connection lost; awaiting automatic reconnect.');
       }
     });
     mongoose.connection.on('reconnected', () => {
-      console.log('[ChronosAI Database] MongoDB connection re-established.');
+      logger.info('MongoDB connection re-established.');
     });
   }
 

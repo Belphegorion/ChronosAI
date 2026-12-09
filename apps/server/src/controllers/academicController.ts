@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import sharp from 'sharp';
 import {
   Department,
   Program,
@@ -2004,6 +2005,46 @@ export async function validateAndSanitizeLogoUrlAsync(
     if (!syntax.valid) return { valid: false, error: syntax.error };
     const dnsCheck = await resolveAndValidatePublicHost(syntax.url);
     if (!dnsCheck.valid) return { valid: false, error: dnsCheck.error };
+  } else {
+    const match = trimmed.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+    if (match) {
+      const lowerSubType = match[1].toLowerCase();
+      if (lowerSubType === 'png' || lowerSubType === 'jpeg' || lowerSubType === 'jpg' || lowerSubType === 'webp') {
+        const buffer = Buffer.from(match[2], 'base64');
+        // Fast O(1) PNG IHDR dimension guard before invoking native decoder
+        if (
+          lowerSubType === 'png' &&
+          buffer.length >= 24 &&
+          buffer.toString('ascii', 12, 16) === 'IHDR'
+        ) {
+          const width = buffer.readUInt32BE(16);
+          const height = buffer.readUInt32BE(20);
+          if (width > 2048 || height > 2048 || width === 0 || height === 0) {
+            return {
+              valid: false,
+              error: `Logo dimensions (${width}x${height}) exceed maximum allowed 2048x2048 pixels.`,
+            };
+          }
+        }
+        try {
+          const meta = await sharp(buffer, { limitInputPixels: 25_000_000 }).metadata();
+          if ((meta.width ?? 0) > 2048 || (meta.height ?? 0) > 2048) {
+            return {
+              valid: false,
+              error: `Logo dimensions (${meta.width}x${meta.height}) exceed maximum allowed 2048x2048 pixels.`,
+            };
+          }
+        } catch (err: any) {
+          const msg = String(err?.message || '');
+          if (buffer.length >= 24 || /pixel limit/i.test(msg)) {
+            return {
+              valid: false,
+              error: 'Logo image failed dimension inspection or exceeds safe pixel bounds.',
+            };
+          }
+        }
+      }
+    }
   }
   return { valid: true };
 }

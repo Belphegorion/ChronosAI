@@ -13,7 +13,10 @@ export function buildOpenApiSpec(baseUrl = '/api/v1') {
     ],
     tags: [
       { name: 'Auth', description: 'Authentication, password rotation, and institutional invitations' },
+      { name: 'Onboarding', description: '8-step institutional setup wizard and pre-solve feasibility' },
       { name: 'Institution', description: 'Settings SSOT (timeConfig, workingWeekConfig, logoUrl)' },
+      { name: 'Academic', description: 'Departments, programs, cohorts, student groups, venues, educators, courses, offerings, rules, and audit logs' },
+      { name: 'Timetables', description: 'OR-Tools CP-SAT synchronous/async solving, publishing, disruption recovery, and manual overrides' },
       { name: 'Calendar', description: 'Academic years, terms, events, bulk import, range projection, compliance & exams' },
       { name: 'TimetableImport', description: 'Existing timetable upload, layout detection, reconciliation, audit, solver repair, commit & undo' },
       { name: 'Teachers', description: 'Skippable teacher account provisioning, NIST SP 800-63B passwords & teacher self-service' },
@@ -21,7 +24,9 @@ export function buildOpenApiSpec(baseUrl = '/api/v1') {
       { name: 'Substitutions', description: 'Conflict-free substitute ranking, assignments & calendar overlays' },
       { name: 'Notifications', description: 'In-app notifications & FCM/APNs push token management' },
       { name: 'Exports', description: 'PDF (with institutional logo + no-logo fallback), XLSX, CSV & ICS exports' },
-      { name: 'Observability', description: 'Health probes and runtime operational metrics' },
+      { name: 'Demo', description: 'Ephemeral demo sandbox seeding, purge, and expired-tenant cleanup' },
+      { name: 'System', description: 'Mobile AppVersionPolicy governance and update enforcement' },
+      { name: 'Observability', description: 'Health probes, OpenAPI docs, and runtime operational metrics' },
     ],
     components: {
       securitySchemes: {
@@ -191,27 +196,6 @@ export function buildOpenApiSpec(baseUrl = '/api/v1') {
           responses: {
             '200': { description: 'Password updated and mustChangePassword cleared' },
             '422': { description: 'NIST SP 800-63B passphrase policy violation' },
-          },
-        },
-      },
-      '/institution': {
-        patch: {
-          tags: ['Institution'],
-          summary: 'Update institution profile, timeConfig, logoUrl, or workingWeekConfig',
-          requestBody: {
-            content: {
-              'application/json': {
-                schema: {
-                  type: 'object',
-                  properties: {
-                    workingWeekConfig: { $ref: '#/components/schemas/WorkingWeekConfig' },
-                  },
-                },
-              },
-            },
-          },
-          responses: {
-            '200': { description: 'Updated institution settings (invalidates tenant calendar cache)' },
           },
         },
       },
@@ -531,10 +515,12 @@ export function buildOpenApiSpec(baseUrl = '/api/v1') {
           responses: { '200': { description: 'ICS subscription state + one-time URL path' } },
         },
       },
-      '/calendar/feed/teacher/{token}.ics': {
+      '/calendar/feed/teacher/{tokenFile}': {
         get: {
           tags: ['Calendar'],
           summary: 'Public tokenized privacy-redacted RFC 5545 iCalendar feed for a teacher',
+          security: [],
+          parameters: [{ name: 'tokenFile', in: 'path', required: true, schema: { type: 'string', example: 'abc123.ics' } }],
           responses: { '200': { description: 'text/calendar stream' } },
         },
       },
@@ -617,6 +603,455 @@ export function buildOpenApiSpec(baseUrl = '/api/v1') {
           summary: 'Fetch paginated in-app notifications and unread count',
           responses: { '200': { description: 'Notifications list' } },
         },
+      },
+      '/notifications/me/read': {
+        patch: {
+          tags: ['Notifications'],
+          summary: 'Mark one or all in-app notifications as read',
+          responses: { '200': { description: 'Updated unread count' } },
+        },
+      },
+      // --- Auth (remaining) ---
+      '/auth/signup': {
+        post: {
+          tags: ['Auth'],
+          summary: 'Register institution and initial ADMIN account',
+          security: [],
+          responses: { '201': { description: 'Institution and ADMIN user created' } },
+        },
+      },
+      '/auth/refresh': {
+        post: {
+          tags: ['Auth'],
+          summary: 'Rotate refresh token and issue fresh JWT cookies (with reuse detection)',
+          security: [],
+          responses: { '200': { description: 'Tokens rotated' }, '401': { description: 'Invalid or reused token' } },
+        },
+      },
+      '/auth/logout': {
+        post: {
+          tags: ['Auth'],
+          summary: 'Revoke active refresh session and clear auth cookies',
+          security: [],
+          responses: { '200': { description: 'Logged out' } },
+        },
+      },
+      '/auth/forgot-password': {
+        post: {
+          tags: ['Auth'],
+          summary: 'Request single-use password reset token (anti-enumeration 200)',
+          security: [],
+          responses: { '200': { description: 'Generic reset confirmation' } },
+        },
+      },
+      '/auth/reset-password': {
+        post: {
+          tags: ['Auth'],
+          summary: 'Consume single-use reset token and rotate password + tokenVersion',
+          security: [],
+          responses: { '200': { description: 'Password reset' }, '400': { description: 'Invalid or expired token' } },
+        },
+      },
+      '/auth/verify-email': {
+        post: {
+          tags: ['Auth'],
+          summary: 'Verify user email with verification token',
+          security: [],
+          responses: { '200': { description: 'Email verified' } },
+        },
+      },
+      '/auth/me': {
+        get: {
+          tags: ['Auth'],
+          summary: 'Get authenticated user profile and tenant metadata',
+          responses: { '200': { description: 'Authenticated user' }, '401': { description: 'Unauthorized' } },
+        },
+      },
+      '/auth/users': {
+        get: {
+          tags: ['Auth'],
+          summary: 'List users within active institution (ADMIN only)',
+          responses: { '200': { description: 'Users list' } },
+        },
+      },
+      '/auth/invite': {
+        post: {
+          tags: ['Auth'],
+          summary: 'Invite staff user to active institution (ADMIN only)',
+          responses: { '201': { description: 'Invitation issued' } },
+        },
+      },
+      // --- Onboarding ---
+      '/onboarding/state': {
+        get: {
+          tags: ['Onboarding'],
+          summary: 'Fetch 8-step setup wizard state and progress',
+          responses: { '200': { description: 'Onboarding state' } },
+        },
+      },
+      '/onboarding/step/{stepIndex}': {
+        patch: {
+          tags: ['Onboarding'],
+          summary: 'Save onboarding step draft data',
+          parameters: [{ name: 'stepIndex', in: 'path', required: true, schema: { type: 'integer' } }],
+          responses: { '200': { description: 'Step saved' } },
+        },
+      },
+      '/onboarding/feasibility-check': {
+        post: {
+          tags: ['Onboarding'],
+          summary: 'Run pre-solve mathematical feasibility bounds check',
+          responses: { '200': { description: 'Feasibility diagnostics' } },
+        },
+      },
+      '/onboarding/complete': {
+        post: {
+          tags: ['Onboarding'],
+          summary: 'Mark institution onboarding complete',
+          responses: { '200': { description: 'Onboarding completed' } },
+        },
+      },
+      // --- Institution & Academic CRUD ---
+      '/institution': {
+        get: {
+          tags: ['Institution'],
+          summary: 'Fetch active institution profile, timeConfig, logoUrl, and workingWeekConfig',
+          responses: { '200': { description: 'Institution profile' } },
+        },
+        patch: {
+          tags: ['Institution'],
+          summary: 'Update institution profile, timeConfig, logoUrl, or workingWeekConfig',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    workingWeekConfig: { $ref: '#/components/schemas/WorkingWeekConfig' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Updated institution settings (invalidates tenant calendar cache)' },
+          },
+        },
+        put: {
+          tags: ['Institution'],
+          summary: 'Replace/update institution profile, timeConfig, logoUrl, or workingWeekConfig',
+          responses: { '200': { description: 'Updated institution settings' } },
+        },
+      },
+      '/departments': {
+        get: { tags: ['Academic'], summary: 'List departments', responses: { '200': { description: 'Departments list' } } },
+        post: { tags: ['Academic'], summary: 'Create department', responses: { '201': { description: 'Department created' } } },
+      },
+      '/departments/{id}': {
+        get: { tags: ['Academic'], summary: 'Get department by ID', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Department' } } },
+        put: { tags: ['Academic'], summary: 'Update department', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Department updated' } } },
+        delete: { tags: ['Academic'], summary: 'Delete department', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Department deleted' } } },
+      },
+      '/programs': {
+        get: { tags: ['Academic'], summary: 'List academic programs', responses: { '200': { description: 'Programs list' } } },
+        post: { tags: ['Academic'], summary: 'Create academic program', responses: { '201': { description: 'Program created' } } },
+      },
+      '/programs/{id}': {
+        get: { tags: ['Academic'], summary: 'Get program by ID', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Program' } } },
+        put: { tags: ['Academic'], summary: 'Update program', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Program updated' } } },
+        delete: { tags: ['Academic'], summary: 'Delete program', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Program deleted' } } },
+      },
+      '/cohorts': {
+        get: { tags: ['Academic'], summary: 'List cohorts', responses: { '200': { description: 'Cohorts list' } } },
+        post: { tags: ['Academic'], summary: 'Create cohort', responses: { '201': { description: 'Cohort created' } } },
+      },
+      '/cohorts/bulk-generate': {
+        post: { tags: ['Academic'], summary: 'Bulk-generate section cohorts for a program', responses: { '201': { description: 'Cohorts generated' } } },
+      },
+      '/cohorts/{id}': {
+        get: { tags: ['Academic'], summary: 'Get cohort by ID', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Cohort' } } },
+        put: { tags: ['Academic'], summary: 'Update cohort', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Cohort updated' } } },
+        delete: { tags: ['Academic'], summary: 'Delete cohort', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Cohort deleted' } } },
+      },
+      '/student-groups': {
+        get: { tags: ['Academic'], summary: 'List student groups', responses: { '200': { description: 'Student groups list' } } },
+        post: { tags: ['Academic'], summary: 'Create student group', responses: { '201': { description: 'Student group created' } } },
+      },
+      '/student-groups/{id}': {
+        get: { tags: ['Academic'], summary: 'Get student group by ID', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Student group' } } },
+        put: { tags: ['Academic'], summary: 'Update student group', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Student group updated' } } },
+        delete: { tags: ['Academic'], summary: 'Delete student group', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Student group deleted' } } },
+      },
+      '/venue-types': {
+        get: { tags: ['Academic'], summary: 'List venue types', responses: { '200': { description: 'Venue types list' } } },
+        post: { tags: ['Academic'], summary: 'Create venue type', responses: { '201': { description: 'Venue type created' } } },
+      },
+      '/venue-types/{id}': {
+        get: { tags: ['Academic'], summary: 'Get venue type by ID', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Venue type' } } },
+        put: { tags: ['Academic'], summary: 'Update venue type', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Venue type updated' } } },
+        delete: { tags: ['Academic'], summary: 'Delete venue type', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Venue type deleted' } } },
+      },
+      '/venues': {
+        get: { tags: ['Academic'], summary: 'List venues', responses: { '200': { description: 'Venues list' } } },
+        post: { tags: ['Academic'], summary: 'Create venue', responses: { '201': { description: 'Venue created' } } },
+      },
+      '/venues/{id}': {
+        get: { tags: ['Academic'], summary: 'Get venue by ID', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Venue' } } },
+        put: { tags: ['Academic'], summary: 'Update venue', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Venue updated' } } },
+        delete: { tags: ['Academic'], summary: 'Delete venue', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Venue deleted' } } },
+      },
+      '/educators': {
+        get: { tags: ['Academic'], summary: 'List educators', responses: { '200': { description: 'Educators list' } } },
+        post: { tags: ['Academic'], summary: 'Create educator', responses: { '201': { description: 'Educator created' } } },
+      },
+      '/educators/{id}': {
+        get: { tags: ['Academic'], summary: 'Get educator by ID', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Educator' } } },
+        put: { tags: ['Academic'], summary: 'Update educator', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Educator updated' } } },
+        delete: { tags: ['Academic'], summary: 'Delete educator', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Educator deleted' } } },
+      },
+      '/courses': {
+        get: { tags: ['Academic'], summary: 'List courses', responses: { '200': { description: 'Courses list' } } },
+        post: { tags: ['Academic'], summary: 'Create course', responses: { '201': { description: 'Course created' } } },
+      },
+      '/courses/{id}': {
+        get: { tags: ['Academic'], summary: 'Get course by ID', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Course' } } },
+        put: { tags: ['Academic'], summary: 'Update course', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Course updated' } } },
+        delete: { tags: ['Academic'], summary: 'Delete course', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Course deleted' } } },
+      },
+      '/elective-baskets': {
+        get: { tags: ['Academic'], summary: 'List elective baskets', responses: { '200': { description: 'Elective baskets list' } } },
+        post: { tags: ['Academic'], summary: 'Create elective basket', responses: { '201': { description: 'Elective basket created' } } },
+      },
+      '/elective-baskets/{id}': {
+        get: { tags: ['Academic'], summary: 'Get elective basket by ID', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Elective basket' } } },
+        put: { tags: ['Academic'], summary: 'Update elective basket', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Elective basket updated' } } },
+        delete: { tags: ['Academic'], summary: 'Delete elective basket', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Elective basket deleted' } } },
+      },
+      '/offerings': {
+        get: { tags: ['Academic'], summary: 'List course offerings', responses: { '200': { description: 'Course offerings list' } } },
+        post: { tags: ['Academic'], summary: 'Create course offering', responses: { '201': { description: 'Course offering created' } } },
+      },
+      '/offerings/{id}': {
+        get: { tags: ['Academic'], summary: 'Get course offering by ID', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Course offering' } } },
+        put: { tags: ['Academic'], summary: 'Update course offering', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Course offering updated' } } },
+        delete: { tags: ['Academic'], summary: 'Delete course offering', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Course offering deleted' } } },
+      },
+      '/rules': {
+        get: { tags: ['Academic'], summary: 'List dynamic HOD rules', responses: { '200': { description: 'Rules list' } } },
+        post: { tags: ['Academic'], summary: 'Create dynamic HOD rule', responses: { '201': { description: 'Rule created' } } },
+      },
+      '/rules/{id}': {
+        get: { tags: ['Academic'], summary: 'Get dynamic HOD rule by ID', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Rule' } } },
+        put: { tags: ['Academic'], summary: 'Update dynamic HOD rule', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Rule updated' } } },
+        delete: { tags: ['Academic'], summary: 'Delete dynamic HOD rule', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Rule deleted' } } },
+      },
+      '/rules/ai-assist': {
+        post: { tags: ['Academic'], summary: 'Translate natural-language constraint into validated DynamicHODRule', responses: { '200': { description: 'Translated rule preview' } } },
+      },
+      '/academic/rules/ai-assist': {
+        post: { tags: ['Academic'], summary: 'Alias: translate natural-language constraint into validated DynamicHODRule', responses: { '200': { description: 'Translated rule preview' } } },
+      },
+      '/rules/ai-audits': {
+        get: { tags: ['Academic'], summary: 'List AI constraint translation audit records', responses: { '200': { description: 'AI constraint audits' } } },
+      },
+      '/academic/rules/ai-audits': {
+        get: { tags: ['Academic'], summary: 'Alias: list AI constraint translation audit records', responses: { '200': { description: 'AI constraint audits' } } },
+      },
+      '/audit-logs': {
+        get: { tags: ['Academic'], summary: 'Query immutable compliance audit logs (ADMIN only)', responses: { '200': { description: 'Paginated audit logs' } } },
+      },
+      // --- Timetables & Solver Jobs ---
+      '/timetables/solve': {
+        post: { tags: ['Timetables'], summary: 'Execute synchronous OR-Tools CP-SAT timetable solve', responses: { '200': { description: 'Solved draft timetable or MUS diagnostics' } } },
+      },
+      '/timetables/jobs': {
+        get: { tags: ['Timetables'], summary: 'List asynchronous solver jobs', responses: { '200': { description: 'Paginated solver jobs' } } },
+        post: { tags: ['Timetables'], summary: 'Enqueue asynchronous OR-Tools solver job (202 Accepted)', responses: { '202': { description: 'Job queued' } } },
+      },
+      '/timetables/jobs/{jobId}': {
+        get: { tags: ['Timetables'], summary: 'Get solver job status and result', parameters: [{ name: 'jobId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Solver job status' } } },
+      },
+      '/timetables/jobs/{jobId}/stream': {
+        get: { tags: ['Timetables'], summary: 'SSE stream of solver job progress and completion', parameters: [{ name: 'jobId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'text/event-stream' } } },
+      },
+      '/timetables/jobs/{jobId}/cancel': {
+        post: { tags: ['Timetables'], summary: 'Cooperatively cancel active solver job via CP-SAT StopSearch', parameters: [{ name: 'jobId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Job cancellation acknowledged' } } },
+      },
+      '/timetables': {
+        get: { tags: ['Timetables'], summary: 'List institution timetables', responses: { '200': { description: 'Timetables list' } } },
+      },
+      '/timetables/active': {
+        get: { tags: ['Timetables'], summary: 'Get active published or latest timetable', responses: { '200': { description: 'Active timetable' } } },
+      },
+      '/timetables/{id}': {
+        get: { tags: ['Timetables'], summary: 'Get timetable by ID with populated metadata', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Timetable detail' } } },
+      },
+      '/timetables/{id}/publish': {
+        patch: { tags: ['Timetables'], summary: 'Publish draft timetable as active official schedule', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Timetable published' } } },
+      },
+      '/timetables/{id}/disrupt': {
+        post: { tags: ['Timetables'], summary: 'Run autonomous disruption recovery for absent faculty or unavailable room', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Disruption recovery plan' } } },
+      },
+      '/timetables/{id}/override': {
+        patch: { tags: ['Timetables'], summary: 'Manually override a timetable slot with clash validation', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Slot overridden' } } },
+      },
+      '/timetables/{id}/on-the-fly-adjustments': {
+        post: { tags: ['Timetables'], summary: 'Create date-specific on-the-fly schedule adjustment', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Adjustment saved' } } },
+      },
+      '/timetables/{id}/revert': {
+        post: { tags: ['Timetables'], summary: 'Revert timetable overrides/adjustments', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Timetable reverted' } } },
+      },
+      // --- Exports (remaining) ---
+      '/exports/pdf/wall-charts': {
+        get: { tags: ['Exports'], summary: 'Stream A4 landscape vector PDF wall charts (defaults to active published timetable on /api/v1)', responses: { '200': { description: 'application/pdf binary stream' } } },
+      },
+      '/exports/csv/master': {
+        get: { tags: ['Exports'], summary: 'Stream master CSV schedule (defaults to active published timetable)', responses: { '200': { description: 'text/csv UTF-8 BOM stream' } } },
+      },
+      '/exports/excel/master': {
+        get: { tags: ['Exports'], summary: 'Stream master XLSX workbook (defaults to active published timetable)', responses: { '200': { description: 'XLSX workbook stream' } } },
+      },
+      '/exports/xlsx/master': {
+        get: { tags: ['Exports'], summary: 'Alias: stream master XLSX workbook (defaults to active published timetable)', responses: { '200': { description: 'XLSX workbook stream' } } },
+      },
+      '/exports/csv/cohort/{cohortId}': {
+        get: { tags: ['Exports'], summary: 'Stream single-cohort CSV schedule', parameters: [{ name: 'cohortId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'text/csv UTF-8 BOM stream' } } },
+      },
+      '/exports/excel/cohort/{cohortId}': {
+        get: { tags: ['Exports'], summary: 'Stream single-cohort XLSX workbook', parameters: [{ name: 'cohortId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'XLSX workbook stream' } } },
+      },
+      '/exports/xlsx/cohort/{cohortId}': {
+        get: { tags: ['Exports'], summary: 'Alias: stream single-cohort XLSX workbook', parameters: [{ name: 'cohortId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'XLSX workbook stream' } } },
+      },
+      '/exports/json': {
+        get: { tags: ['Exports'], summary: 'Stream structured JSON archive of timetable and cohorts', responses: { '200': { description: 'JSON archive' } } },
+      },
+      '/exports/exam-timetable/pdf': {
+        get: { tags: ['Exports'], summary: 'Export published exam datesheet PDF', responses: { '200': { description: 'application/pdf binary stream' } } },
+      },
+      '/exports/exam-timetable/xlsx': {
+        get: { tags: ['Exports'], summary: 'Export published exam datesheet XLSX', responses: { '200': { description: 'XLSX workbook stream' } } },
+      },
+      // --- Demo Sandbox ---
+      '/demo/seed': {
+        post: { tags: ['Demo'], summary: 'Seed ephemeral demo tenant sandbox with 2-hour TTL', security: [], responses: { '201': { description: 'Demo tenant seeded' } } },
+      },
+      '/demo/purge': {
+        delete: { tags: ['Demo'], summary: 'Purge current demo tenant and clear session cookies', responses: { '200': { description: 'Demo tenant purged' } } },
+      },
+      '/demo/cleanup': {
+        post: { tags: ['Demo'], summary: 'Cascade-delete expired demo tenants', responses: { '200': { description: 'Expired demo tenants cleaned' } } },
+      },
+      // --- Calendar (remaining) ---
+      '/calendar/academic-years/{id}': {
+        patch: { tags: ['Calendar'], summary: 'Update academic year', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Academic year updated' } } },
+        delete: { tags: ['Calendar'], summary: 'Delete academic year', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Academic year deleted' } } },
+      },
+      '/calendar/academic-years/{id}/activate': {
+        post: { tags: ['Calendar'], summary: 'Activate academic year for tenant', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Academic year activated' } } },
+      },
+      '/calendar/terms/{id}': {
+        patch: { tags: ['Calendar'], summary: 'Update term', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Term updated' } } },
+        delete: { tags: ['Calendar'], summary: 'Delete term', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Term deleted' } } },
+      },
+      '/calendar/events/{id}': {
+        patch: { tags: ['Calendar'], summary: 'Update calendar event (triggers active/approved leave recalculation)', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Event updated' } } },
+        delete: { tags: ['Calendar'], summary: 'Delete calendar event (triggers active/approved leave recalculation)', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Event deleted' } } },
+      },
+      '/calendar/events/batch': {
+        post: { tags: ['Calendar'], summary: 'Batch create/update/delete calendar events', responses: { '200': { description: 'Batch applied' } } },
+      },
+      '/calendar/holiday-packs': {
+        get: { tags: ['Calendar'], summary: 'List supported regional holiday pack templates', responses: { '200': { description: 'Holiday packs list' } } },
+      },
+      '/calendar/exceptions': {
+        get: { tags: ['Calendar'], summary: 'List calendar day exceptions', responses: { '200': { description: 'Day exceptions list' } } },
+        post: { tags: ['Calendar'], summary: 'Create calendar day exception (triggers leave recalculation)', responses: { '201': { description: 'Day exception created' } } },
+      },
+      '/calendar/exceptions/{id}': {
+        delete: { tags: ['Calendar'], summary: 'Delete calendar day exception (triggers leave recalculation)', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Day exception deleted' } } },
+      },
+      '/calendar/exam-timetables': {
+        get: { tags: ['Calendar'], summary: 'List exam timetables', responses: { '200': { description: 'Exam timetables list' } } },
+        post: { tags: ['Calendar'], summary: 'Create draft exam timetable', responses: { '201': { description: 'Exam timetable created' } } },
+      },
+      '/calendar/exam-timetables/{id}': {
+        get: { tags: ['Calendar'], summary: 'Get exam timetable by ID', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Exam timetable' } } },
+        patch: { tags: ['Calendar'], summary: 'Update draft exam timetable', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Exam timetable updated' } } },
+        delete: { tags: ['Calendar'], summary: 'Delete exam timetable', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Exam timetable deleted' } } },
+      },
+      '/calendar/exam-timetables/validate': {
+        post: { tags: ['Calendar'], summary: 'Validate exam timetable slots for cohort/venue/invigilator clashes', responses: { '200': { description: 'Validation report' } } },
+      },
+      // --- Import (remaining) ---
+      '/import/timetable/sessions/{id}': {
+        get: { tags: ['TimetableImport'], summary: 'Get import session status, sheets, issues, and repair diff', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Import session' } } },
+        delete: { tags: ['TimetableImport'], summary: 'Cancel/delete import session', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Import session deleted' } } },
+      },
+      '/import/timetable/sessions/{id}/issues/{issueId}': {
+        patch: { tags: ['TimetableImport'], summary: 'Resolve or acknowledge an audit issue on an import session', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }, { name: 'issueId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Issue updated' } } },
+      },
+      '/import/templates/{entityType}': {
+        get: { tags: ['TimetableImport'], summary: 'Download CSV import template for entity type', parameters: [{ name: 'entityType', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'text/csv template' } } },
+      },
+      '/import/csv/{entityType}': {
+        post: { tags: ['TimetableImport'], summary: 'Bulk import academic entities from CSV', parameters: [{ name: 'entityType', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Import summary' } } },
+      },
+      // --- Teachers & Self-Service (remaining) ---
+      '/teachers/accounts': {
+        get: { tags: ['Teachers'], summary: 'List educator accounts and provisioning statuses', responses: { '200': { description: 'Teacher accounts list' } } },
+      },
+      '/teachers/{educatorId}/reset-password': {
+        post: { tags: ['Teachers'], summary: 'Reset teacher password and revoke active tokens', parameters: [{ name: 'educatorId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Password reset' } } },
+      },
+      '/teachers/{educatorId}/status': {
+        patch: { tags: ['Teachers'], summary: 'Activate or suspend teacher account (immediately revokes JWTs)', parameters: [{ name: 'educatorId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Status updated' } } },
+      },
+      '/teacher/me/teaching-summary': {
+        get: { tags: ['Teachers'], summary: 'Teacher self-service teaching compliance summary', responses: { '200': { description: 'Teaching summary' } } },
+      },
+      '/teacher/me/substitutions': {
+        get: { tags: ['Teachers'], summary: 'List teacher substitution assignments (given & received)', responses: { '200': { description: 'Substitutions list' } } },
+      },
+      '/teacher/me/colleagues': {
+        get: { tags: ['Teachers'], summary: 'List department colleagues for non-blocking peer swap suggestions', responses: { '200': { description: 'Colleagues list' } } },
+      },
+      '/teacher/me/ics-config': {
+        get: { tags: ['Teachers'], summary: 'Read teacher ICS calendar feed subscription configuration', responses: { '200': { description: 'ICS configuration' } } },
+      },
+      // --- Leave & Substitutions (remaining) ---
+      '/leave/balances/{educatorId}': {
+        patch: { tags: ['Leave'], summary: 'Manually adjust educator leave balance (appends immutable LeaveLedgerEntry)', parameters: [{ name: 'educatorId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Balance adjusted' } } },
+      },
+      '/leave/me/requests/{id}/cancel': {
+        post: { tags: ['Leave'], summary: 'Withdraw or cancel leave request atomically and refund ledger balance', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Leave cancelled' }, '409': { description: 'Concurrent state conflict' } } },
+      },
+      '/leave/attachments': {
+        post: { tags: ['Leave'], summary: 'Upload leave supporting attachment (max 5MB)', responses: { '201': { description: 'Attachment stored' } } },
+      },
+      '/leave/attachments/{attachmentId}': {
+        get: { tags: ['Leave'], summary: 'Download tenant-authorized leave supporting attachment', parameters: [{ name: 'attachmentId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Attachment binary stream' } } },
+      },
+      '/leave/peer-requests/{id}/respond': {
+        post: { tags: ['Leave'], summary: 'Accept or decline peer coverage suggestion', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Peer response recorded' } } },
+      },
+      '/substitutions/{assignmentId}': {
+        delete: { tags: ['Substitutions'], summary: 'Remove/cancel a substitution assignment', parameters: [{ name: 'assignmentId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Substitution removed' } } },
+      },
+      // --- System (AppVersionPolicy) ---
+      '/system/app-versions': {
+        get: { tags: ['System'], summary: 'List mobile AppVersionPolicy rules across platforms', security: [], responses: { '200': { description: 'App version policies' } } },
+      },
+      '/system/app-versions/{platform}': {
+        put: { tags: ['System'], summary: 'Create or update AppVersionPolicy for android/ios/web (ADMIN only)', parameters: [{ name: 'platform', in: 'path', required: true, schema: { type: 'string', enum: ['android', 'ios', 'web'] } }], responses: { '200': { description: 'Policy saved' } } },
+        delete: { tags: ['System'], summary: 'Delete AppVersionPolicy for platform (ADMIN only)', parameters: [{ name: 'platform', in: 'path', required: true, schema: { type: 'string', enum: ['android', 'ios', 'web'] } }], responses: { '200': { description: 'Policy deleted' } } },
+      },
+      // --- Docs (Observability) ---
+      '/docs': {
+        get: { tags: ['Observability'], summary: 'Render interactive OpenAPI 3.0.3 HTML documentation', security: [], responses: { '200': { description: 'text/html' } } },
+      },
+      '/docs/openapi.json': {
+        get: { tags: ['Observability'], summary: 'Fetch OpenAPI 3.0.3 JSON specification', security: [], responses: { '200': { description: 'OpenAPI JSON document' } } },
       },
     },
   };

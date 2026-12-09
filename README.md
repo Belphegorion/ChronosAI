@@ -26,6 +26,8 @@ ChronosAI v2 transforms the platform into an **Enterprise Multi-Tenant Universit
 - **Year-Round Academic Calendar & Exam Timetables**: Configurable working week (full day, half-day slot caps, 2nd & 4th Saturday off, optional Day-Order mode), holiday & vacation range overlays, reviewable holiday packs, bulk `.csv`/`.xlsx`/`.ics` import, live UGC/AICTE teaching-day shortfall detection, compensatory make-up scheduling, and clash-free exam datesheets.
 - **Existing-Timetable Import & Audit**: Auto-detects Class/Educator/Venue grids or flat lists (`.xlsx`/`.csv`/`.tsv`), proposes Jaro-Winkler entity merges, audits across 5 categories, repairs clashes via OR-Tools with a before/after diff, and supports transactional commit + undo rollback with 90-day private storage retention.
 - **Skippable Teacher Accounts & Portal**: Optional per-teacher or full-step skip in setup, NIST SP 800-63B passphrase policy, Argon2id hashing, one-time temporary credentials sheet, in-memory bulk uploads, and a read-only `/app/teacher` self-service portal.
+- **Teacher & HOD Mobile Companion (`apps/mobile`)**: Expo / React Native (`@chronosai/mobile`) app with offline SQLite schedule cache, biometric/secure-store session handling, FCM push alerts, leave application & approval flows, and backend `AppVersionPolicy` governance (`X-App-Version` / `X-Client-Platform`).
+- **Leave Ledger, Substitution & Privacy-Redacted ICS Feeds**: Transactional `LeaveDayOccupancy` overlap locks, append-only `LeaveLedgerEntry` balance accounting, automatic active/approved leave recalculation on calendar holiday updates, conflict-free substitute ranking, and tokenized privacy-redacted `.ics` calendar feeds.
 - **Multi-Class Administrative Wall Charts**: Publication-grade A4 landscape vector PDF wall charts and dated year calendars with official institutional letterheads (and clean no-logo fallback), consolidated Excel/CSV spreadsheets, and `.ics` calendar feeds.
 
 ```
@@ -87,7 +89,8 @@ cp .env.example .env
 ```
 Key variables in `.env`:
 - **Required**: `MONGODB_URI`, `REDIS_URL`, `JWT_ACCESS_SECRET` (>=32 chars), `JWT_REFRESH_SECRET` (>=32 chars), `CLIENT_URL`, `SOLVER_URL`
-- **Optional**: `GEMINI_API_KEY` (NLP rule / AI layout assist), `IMPORT_STORAGE_DIR` (private upload path outside web root, defaults to `private_uploads/imports`), `IMPORT_RETENTION_DAYS` (default `90`), `ENABLE_DNS_MX_CHECK` (`false` for offline/airgapped networks)
+- **Security & Proxy**: `TRUST_PROXY` (`false` default; set hop count/CIDR only behind a trusted reverse proxy), `ENABLE_DNS_MX_CHECK` (`false` for offline/airgapped networks), `EXPOSE_DEBUG_TOKENS` (`false` default; `true` only in isolated `NODE_ENV=test` E2E)
+- **Storage, AI & Notifications (Optional)**: `GEMINI_API_KEY`, `IMPORT_STORAGE_DIR`, `IMPORT_RETENTION_DAYS` (default `90`), `LEAVE_STORAGE_PROVIDER` (`local` or `s3`), `LEAVE_STORAGE_DIR`, `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `FIREBASE_SERVICE_ACCOUNT_JSON`, `FCM_PROJECT_ID`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`
 *(In production, ensure `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` are generated with `openssl rand -hex 32`)*.
 
 ### 2.4 Start Supporting Services (MongoDB, Redis & Solver)
@@ -130,6 +133,17 @@ From the monorepo root:
 npm run dev:all
 ```
 Visit **`http://localhost:5173`** to access the web application.
+
+### 2.8 Mobile Companion (`apps/mobile`)
+```bash
+# Typecheck and run mobile unit/contract tests
+npm run typecheck --workspace=@chronosai/mobile
+npm run test --workspace=@chronosai/mobile
+
+# Start Expo Metro bundler (configure EXPO_PUBLIC_API_URL to your gateway URL)
+npm run start --workspace=@chronosai/mobile
+```
+Mobile clients send `X-App-Version` and `X-Client-Platform` headers checked against `AppVersionPolicy` (`/api/v1/system/app-versions`), returning `X-App-Update-Recommended` soft headers or `426 Upgrade Required` below `minSupportedVersion`.
 
 ---
 
@@ -188,6 +202,8 @@ All API endpoints follow RFC 7807 Problem Details for standardized error diagnos
 | **Calendar** | `GET/POST /api/v1/calendar/*` | Authenticated | Academic years, terms, events, bulk import, range projection & exam datesheets |
 | **Timetable Import** | `POST /api/v1/import/timetable/*` | ADMIN/COORD | Existing-timetable upload, layout detection, 5-category audit, solver repair & rollback |
 | **Teachers** | `POST /api/v1/teachers/provision` | ADMIN/HOD | Skippable teacher account provisioning, NIST SP 800-63B passwords & `/api/v1/teacher/me/*` |
+| **Leave & Substitutions** | `GET/POST /api/v1/leave/*`, `/api/v1/substitutions/*` | Teaching / HOD / ADMIN | Transactional leave requests (`LeaveDayOccupancy` + `LeaveLedgerEntry`), approvals, holiday recalc, substitute ranking & notifications |
+| **Mobile Version Policy** | `GET/PUT/DELETE /api/v1/system/app-versions` | Public GET / ADMIN write | Platform `AppVersionPolicy` rules (`android`, `ios`, `web`) with `426` & update headers |
 | **OpenAPI Docs** | `GET /api/docs` | Public | Interactive OpenAPI 3.0.3 API reference and machine-readable JSON (`/api/docs/openapi.json`) |
 | **Demo** | `POST /api/demo/seed` | Public | Seeds instant ephemeral demo sandbox with 2-hour TTL auto-expiry |
 | **Audit** | `GET /api/audit-logs` | ADMIN | Query compliance audit logs scoped to active tenant |
@@ -228,13 +244,17 @@ minor project/
 │   │   ├── src/                     # Pages, Components, Hooks, Contexts
 │   │   ├── nginx.conf               # Production Nginx SPA configuration
 │   │   └── Dockerfile               # Multi-stage client Dockerfile
+│   ├── mobile/                      # Expo / React Native Teacher & HOD Mobile App
+│   │   ├── src/                     # Offline SQLite store, API client, screens
+│   │   └── tests/                   # Mobile API & offline store tests
 │   ├── server/                      # Node.js 22 + Express 5 API Gateway
 │   │   ├── src/                     # Controllers, Models, Routes, Tenancy, Utils
-│   │   ├── tests/                   # 24 unit & integration test suites
-│   │   └── Dockerfile               # Multi-stage production server Dockerfile
+│   │   ├── tests/                   # Unit & integration test suites
+│   │   └── Dockerfile               # Workspace-scoped multi-stage production Dockerfile
 │   └── solver/                      # Python 3.12 + FastAPI + Google OR-Tools CP-SAT
 │       ├── engine/                  # Model builder, HOD encoders, MUS extractor
 │       ├── tests/                   # Invariant test suite
+│       ├── requirements.lock        # Pinned dependencies including psutil
 │       └── Dockerfile               # Production solver microservice Dockerfile
 ├── packages/
 │   └── shared-types/                # Shared TypeScript types, enums & Zod validation schemas
