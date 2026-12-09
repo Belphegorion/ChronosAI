@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
-import ExcelJS from 'exceljs';
 import type { EnvConfig } from '@chronosai/shared-types';
 import { TeacherPasswordSchema, validateTeacherPasswordContext } from '@chronosai/shared-types';
 import { createApp } from '../src/app.js';
+import { buildXlsxBuffer } from '../src/utils/xlsxCodec.js';
 import {
   AcademicYear,
   AuditLog,
@@ -345,12 +345,16 @@ describe('Feature 3: Skippable Teacher Accounts, NIST SP 800-63B Policy, Lockout
   });
 
   it('imports bulk teacher CSV/XLSX credentials purely in-memory without leaking passwords', async () => {
-    const wb = new ExcelJS.Workbook();
-    const s = wb.addWorksheet('Faculty');
-    s.addRow(['EmployeeCode', 'Name', 'Email', 'Department', 'AccountMode', 'Password']);
-    s.addRow(['FAC-301', 'Dr. Ritu Verma', 'ritu@hpt.edu', 'CSE', 'ADMIN_SET', 'blue ocean waves 2026']);
-    s.addRow(['FAC-302', 'Prof. Optional Mail', '', 'CSE', 'NONE', '']);
-    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    const buf = buildXlsxBuffer([
+      {
+        name: 'Faculty',
+        rows: [
+          ['EmployeeCode', 'Name', 'Email', 'Department', 'AccountMode', 'Password'],
+          ['FAC-301', 'Dr. Ritu Verma', 'ritu@hpt.edu', 'CSE', 'ADMIN_SET', 'blue ocean waves 2026'],
+          ['FAC-302', 'Prof. Optional Mail', '', 'CSE', 'NONE', ''],
+        ],
+      },
+    ]);
 
     const dryRes = await request(app)
       .post('/api/v1/teachers/provision/upload?dryRun=true')

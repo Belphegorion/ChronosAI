@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import ExcelJS from 'exceljs';
+import { readXlsxWorkbook } from '../utils/xlsxCodec.js';
 import {
   CalendarEventScopeSchema,
   CalendarEventTypeSchema,
@@ -197,35 +197,32 @@ function parseIcsEvents(text: string): Array<Record<string, unknown>> {
 }
 
 async function parseXlsxEvents(buffer: Buffer): Promise<Array<Record<string, unknown>>> {
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(buffer as any);
+  const workbook = readXlsxWorkbook(buffer);
   const sheet = workbook.worksheets[0];
-  if (!sheet) return [];
+  if (!sheet || sheet.rowCount === 0) return [];
+
+  const headerMap = sheet.rows.get(1);
+  if (!headerMap) return [];
+
+  const headers: string[] = [];
+  for (let c = 1; c <= sheet.columnCount; c++) {
+    headers.push(String(headerMap.get(c) ?? '').trim());
+  }
 
   const rows: Array<Record<string, unknown>> = [];
-  const headers: string[] = [];
-  sheet.eachRow({ includeEmpty: false }, (row, rowIdx) => {
-    const vals = row.values as unknown[];
-    if (rowIdx === 1) {
-      for (let i = 1; i < vals.length; i++) {
-        headers.push(String(vals[i] ?? '').trim());
-      }
-      return;
-    }
+  const sortedRowNums = Array.from(sheet.rows.keys()).sort((a, b) => a - b);
+  for (const rowIdx of sortedRowNums) {
+    if (rowIdx <= 1) continue;
+    const rowMap = sheet.rows.get(rowIdx);
+    if (!rowMap || rowMap.size === 0) continue;
     const obj: Record<string, unknown> = {};
     for (let i = 1; i <= headers.length; i++) {
       const h = headers[i - 1];
       if (!h) continue;
-      let cellVal = vals[i];
-      if (cellVal && typeof cellVal === 'object' && 'result' in (cellVal as any)) {
-        cellVal = (cellVal as any).result;
-      } else if (cellVal && typeof cellVal === 'object' && 'text' in (cellVal as any)) {
-        cellVal = (cellVal as any).text;
-      }
-      obj[h] = cellVal;
+      obj[h] = rowMap.get(i);
     }
     rows.push(obj);
-  });
+  }
   return rows;
 }
 

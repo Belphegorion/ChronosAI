@@ -60,8 +60,8 @@ services:
       - REDIS_URL=redis://chronosai-redis:6379
       - SOLVER_URL=http://chronosai-solver:8000
       - CLIENT_URL=http://localhost
-      - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET:-prod_access_secret_chronosai_32_chars_min}
-      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-prod_refresh_secret_chronosai_32_chars_min}
+      - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET must be set}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET must be set}
       - IMPORT_STORAGE_DIR=/app/private_uploads/imports
       - LEAVE_STORAGE_DIR=/app/private_uploads/leaves
       - IMPORT_RETENTION_DAYS=90

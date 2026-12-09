@@ -5,9 +5,9 @@ import { execFileSync } from 'node:child_process';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
-import ExcelJS from 'exceljs';
 import type { EnvConfig } from '@chronosai/shared-types';
 import { createApp } from '../src/app.js';
+import { buildXlsxBuffer } from '../src/utils/xlsxCodec.js';
 import {
   AcademicYear,
   Department,
@@ -225,14 +225,18 @@ describe('Feature 2: Existing-Timetable Import, Audit, Solver Repair, Commit/Rol
     expect(parsedCsv.sheets[0].rows[2][3].rawText).toContain('CS302');
 
     // Part B: Complex XLSX Class Grid with merged 2-hr practical & Lunch break column + DAYS_AS_COLS flipped sheet
-    const wb = new ExcelJS.Workbook();
-    const sheet1 = wb.addWorksheet('CSE-4A');
-    sheet1.addRow(['Timetable for CSE-4A']);
-    sheet1.addRow(['Day', '09:00-10:00', '10:00-11:00', '11:00-12:00', '12:00-13:00 (Lunch)', '13:00-14:00']);
-    sheet1.addRow(['Monday', 'CS401\nDr. Meera\nLH-201', 'CS402\nProf. Rao\nLH-201', 'CS403\nDr. Sen\nLH-202', 'LUNCH BREAK', 'CS404\nDr. Das\nLH-201']);
-    sheet1.addRow(['Tuesday', 'CS491 (Lab)\nDr. Meera\nLAB-1', '', 'CS402\nProf. Rao\nLH-201', 'LUNCH BREAK', '']);
-    sheet1.mergeCells('B4:C4'); // Merged 2-period practical spanning periods 0 and 1
-    const xlsxBuf = Buffer.from(await wb.xlsx.writeBuffer());
+    const xlsxBuf = buildXlsxBuffer([
+      {
+        name: 'CSE-4A',
+        rows: [
+          ['Timetable for CSE-4A'],
+          ['Day', '09:00-10:00', '10:00-11:00', '11:00-12:00', '12:00-13:00 (Lunch)', '13:00-14:00'],
+          ['Monday', 'CS401\nDr. Meera\nLH-201', 'CS402\nProf. Rao\nLH-201', 'CS403\nDr. Sen\nLH-202', 'LUNCH BREAK', 'CS404\nDr. Das\nLH-201'],
+          ['Tuesday', 'CS491 (Lab)\nDr. Meera\nLAB-1', '', 'CS402\nProf. Rao\nLH-201', 'LUNCH BREAK', ''],
+        ],
+        merges: ['B4:C4'],
+      },
+    ]);
 
     const upRes = await request(app)
       .post('/api/v1/import/timetable/sessions')
@@ -275,22 +279,32 @@ describe('Feature 2: Existing-Timetable Import, Audit, Solver Repair, Commit/Rol
   });
 
   it('detects DAYS_AS_COLS, EDUCATOR_GRID, VENUE_GRID and fences untrusted AI mapping samples safely', async () => {
-    const wbFlipped = new ExcelJS.Workbook();
-    const sFlipped = wbFlipped.addWorksheet('ECE-2A');
-    sFlipped.addRow(['Period / Day', 'Monday', 'Tuesday']);
-    sFlipped.addRow(['09:00-10:00', 'EC201\nDr. Bose\nLH-10', 'EC202\nDr. Paul\nLH-11']);
-    sFlipped.addRow(['10:00-11:00', 'EC203\nDr. Jain\nLH-10', '']);
-    const parsedFlipped = await extractWorkbook(Buffer.from(await wbFlipped.xlsx.writeBuffer()), 'flipped.xlsx');
+    const flippedBuf = buildXlsxBuffer([
+      {
+        name: 'ECE-2A',
+        rows: [
+          ['Period / Day', 'Monday', 'Tuesday'],
+          ['09:00-10:00', 'EC201\nDr. Bose\nLH-10', 'EC202\nDr. Paul\nLH-11'],
+          ['10:00-11:00', 'EC203\nDr. Jain\nLH-10', ''],
+        ],
+      },
+    ]);
+    const parsedFlipped = await extractWorkbook(flippedBuf, 'flipped.xlsx');
     const mapFlipped = await inferAndMapWorkbook(parsedFlipped, { useAiAssist: false });
     expect(mapFlipped.mapping.orientation).toBe('DAYS_AS_COLS');
     expect(mapFlipped.mappedSlots.length).toBe(3);
 
-    const wbEdu = new ExcelJS.Workbook();
-    const sEdu = wbEdu.addWorksheet('Dr. Priya Nair');
-    sEdu.addRow(['Educator: Dr. Priya Nair']);
-    sEdu.addRow(['Day', '09:00-10:00', '10:00-11:00']);
-    sEdu.addRow(['Monday', 'CSE-3A\nCS301\nLH-101', 'CSE-3B\nCS301\nLH-102']);
-    const parsedEdu = await extractWorkbook(Buffer.from(await wbEdu.xlsx.writeBuffer()), 'faculty-wise.xlsx');
+    const eduBuf = buildXlsxBuffer([
+      {
+        name: 'Dr. Priya Nair',
+        rows: [
+          ['Educator: Dr. Priya Nair'],
+          ['Day', '09:00-10:00', '10:00-11:00'],
+          ['Monday', 'CSE-3A\nCS301\nLH-101', 'CSE-3B\nCS301\nLH-102'],
+        ],
+      },
+    ]);
+    const parsedEdu = await extractWorkbook(eduBuf, 'faculty-wise.xlsx');
     const mapEdu = await inferAndMapWorkbook(parsedEdu, { useAiAssist: false });
     expect(mapEdu.detectedLayout).toBe('EDUCATOR_GRID');
     expect(mapEdu.mappedSlots[0].educatorRaw).toContain('Priya Nair');

@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
 import PDFDocument from 'pdfkit';
-import ExcelJS from 'exceljs';
+import { buildXlsxBuffer, type XlsxRowCellInput } from '../utils/xlsxCodec.js';
 import {
   DEFAULT_TIME_CONFIG,
   cloneDefaultTimeConfig,
@@ -896,28 +896,6 @@ export function createExportController(_config: EnvConfig) {
         return a.slot - b.slot;
       });
 
-      const workbook = new ExcelJS.Workbook();
-      workbook.creator = 'ChronosAI Timetable Generator';
-      workbook.created = new Date();
-
-      const worksheet = workbook.addWorksheet('Master Timetable', {
-        views: [{ state: 'frozen', ySplit: 2 }],
-      });
-
-      // Title row
-      worksheet.mergeCells('A1:J1');
-      const titleCell = worksheet.getCell('A1');
-      titleCell.value = `${(institution.name || 'INSTITUTION').toUpperCase()} - MASTER TIMETABLE (${timetable.academicYear} ${timetable.term})`;
-      titleCell.font = { name: 'Arial', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
-      titleCell.fill = {
-        type: 'pattern',
-        pattern: 'solid',
-        fgColor: { argb: 'FF1E293B' },
-      };
-      titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
-      worksheet.getRow(1).height = 32;
-
-      // Header row
       const headers = [
         'Cohort Code',
         'Cohort Name',
@@ -930,30 +908,21 @@ export function createExportController(_config: EnvConfig) {
         'Educator',
         'Venue',
       ];
-      worksheet.getRow(2).values = headers;
-      worksheet.getRow(2).height = 24;
-
-      const headerRow = worksheet.getRow(2);
-      headerRow.eachCell((cell) => {
-        cell.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
-        cell.fill = {
-          type: 'pattern',
-          pattern: 'solid',
-          fgColor: { argb: 'FF2563EB' },
-        };
-        cell.alignment = { vertical: 'middle', horizontal: 'center' };
-        cell.border = {
-          top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-          left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-          bottom: { style: 'medium', color: { argb: 'FF1D4ED8' } },
-          right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-        };
-      });
 
       const safeVal = (v: any) => {
         const str = String(v ?? '');
         return /^[\s]*[=+\-@\t\r]/.test(str) ? `'${str}` : str;
       };
+
+      const sheetRows: XlsxRowCellInput[][] = [
+        [
+          {
+            value: `${(institution.name || 'INSTITUTION').toUpperCase()} - MASTER TIMETABLE (${timetable.academicYear} ${timetable.term})`,
+            style: 'title',
+          },
+        ],
+        headers.map((h) => ({ value: h, style: 'header' })),
+      ];
 
       for (const s of sorted) {
         const startWin = slotMap.get(s.slot);
@@ -962,40 +931,32 @@ export function createExportController(_config: EnvConfig) {
         const startStr = startWin?.startTime || '09:00';
         const endStr = endWin?.endTime || '10:00';
 
-        const row = worksheet.addRow([
-          safeVal(s.cohortCode),
-          safeVal(s.cohortName),
-          safeVal(getDayName(s.day)),
-          safeVal(periodStr),
-          safeVal(startStr),
-          safeVal(endStr),
-          safeVal(s.courseCode),
-          safeVal(s.courseName),
-          safeVal(s.educatorName),
-          safeVal(s.venueCode),
+        sheetRows.push([
+          { value: safeVal(s.cohortCode), style: 'cell' },
+          { value: safeVal(s.cohortName), style: 'cell' },
+          { value: safeVal(getDayName(s.day)), style: 'cell' },
+          { value: safeVal(periodStr), style: 'cell' },
+          { value: safeVal(startStr), style: 'cell' },
+          { value: safeVal(endStr), style: 'cell' },
+          { value: safeVal(s.courseCode), style: 'cell' },
+          { value: safeVal(s.courseName), style: 'cell' },
+          { value: safeVal(s.educatorName), style: 'cell' },
+          { value: safeVal(s.venueCode), style: 'cell' },
         ]);
-
-        row.eachCell((cell) => {
-          cell.font = { name: 'Arial', size: 10 };
-          cell.border = {
-            top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-            left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-            bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-            right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-          };
-        });
       }
 
-      worksheet.columns.forEach((column) => {
-        let maxLen = 12;
-        column.eachCell?.({ includeEmpty: false }, (cell, rowNum) => {
-          if (rowNum > 1) {
-            const len = String(cell.value || '').length;
-            if (len > maxLen) maxLen = len;
-          }
-        });
-        column.width = Math.min(42, maxLen + 3);
-      });
+      const xlsxBuffer = buildXlsxBuffer(
+        [
+          {
+            name: 'Master Timetable',
+            rows: sheetRows,
+            merges: ['A1:J1'],
+            freezeRows: 2,
+            rowHeights: { 1: 32, 2: 24 },
+          },
+        ],
+        { creator: 'ChronosAI Timetable Generator' }
+      );
 
       const instCode = (institution.code || 'INST').toUpperCase();
       const filename = `${instCode}_Master_Timetable_${timetable.academicYear.replace(/[^a-zA-Z0-9-]/g, '_')}_${timetable.term}.xlsx`;
@@ -1006,8 +967,8 @@ export function createExportController(_config: EnvConfig) {
       );
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
 
-      await workbook.xlsx.write(res);
-      res.end();
+      res.send(xlsxBuffer);
+      return;
     },
 
     /**
@@ -1071,27 +1032,7 @@ export function createExportController(_config: EnvConfig) {
       const slotWindows = computeSlotTimeWindows(institution.timeConfig);
       const slotMap = new Map(slotWindows.map((w) => [w.slotIndex, w]));
 
-      const workbook = new ExcelJS.Workbook();
-      workbook.creator = 'ChronosAI Timetable Generator';
-      workbook.created = new Date();
-
       const sheetName = (targetCohort.code || 'Cohort').slice(0, 31);
-      const worksheet = workbook.addWorksheet(sheetName, {
-        views: [{ state: 'frozen', ySplit: 2 }],
-      });
-
-      worksheet.mergeCells('A1:H1');
-      const titleCell = worksheet.getCell('A1');
-      titleCell.value = `${(institution.name || 'INSTITUTION').toUpperCase()} - ${targetCohort.name} (${targetCohort.code}) - ${timetable.academicYear}`;
-      titleCell.font = { name: 'Arial', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
-      titleCell.fill = {
-        type: 'pattern',
-        pattern: 'solid',
-        fgColor: { argb: 'FF1E293B' },
-      };
-      titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
-      worksheet.getRow(1).height = 30;
-
       const headers = [
         'Day',
         'Period',
@@ -1102,30 +1043,21 @@ export function createExportController(_config: EnvConfig) {
         'Educator',
         'Venue',
       ];
-      worksheet.getRow(2).values = headers;
-      worksheet.getRow(2).height = 24;
-
-      const headerRow = worksheet.getRow(2);
-      headerRow.eachCell((cell) => {
-        cell.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
-        cell.fill = {
-          type: 'pattern',
-          pattern: 'solid',
-          fgColor: { argb: 'FF2563EB' },
-        };
-        cell.alignment = { vertical: 'middle', horizontal: 'center' };
-        cell.border = {
-          top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-          left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-          bottom: { style: 'medium', color: { argb: 'FF1D4ED8' } },
-          right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-        };
-      });
 
       const safeVal = (v: any) => {
         const str = String(v ?? '');
         return /^[\s]*[=+\-@\t\r]/.test(str) ? `'${str}` : str;
       };
+
+      const sheetRows: XlsxRowCellInput[][] = [
+        [
+          {
+            value: `${(institution.name || 'INSTITUTION').toUpperCase()} - ${targetCohort.name} (${targetCohort.code}) - ${timetable.academicYear}`,
+            style: 'title',
+          },
+        ],
+        headers.map((h) => ({ value: h, style: 'header' })),
+      ];
 
       for (const s of cohortSessions) {
         const startWin = slotMap.get(s.slot);
@@ -1134,38 +1066,30 @@ export function createExportController(_config: EnvConfig) {
         const startStr = startWin?.startTime || '09:00';
         const endStr = endWin?.endTime || '10:00';
 
-        const row = worksheet.addRow([
-          safeVal(getDayName(s.day)),
-          safeVal(periodStr),
-          safeVal(startStr),
-          safeVal(endStr),
-          safeVal(s.courseCode),
-          safeVal(s.courseName),
-          safeVal(s.educatorName),
-          safeVal(s.venueCode),
+        sheetRows.push([
+          { value: safeVal(getDayName(s.day)), style: 'cell' },
+          { value: safeVal(periodStr), style: 'cell' },
+          { value: safeVal(startStr), style: 'cell' },
+          { value: safeVal(endStr), style: 'cell' },
+          { value: safeVal(s.courseCode), style: 'cell' },
+          { value: safeVal(s.courseName), style: 'cell' },
+          { value: safeVal(s.educatorName), style: 'cell' },
+          { value: safeVal(s.venueCode), style: 'cell' },
         ]);
-
-        row.eachCell((cell) => {
-          cell.font = { name: 'Arial', size: 10 };
-          cell.border = {
-            top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-            left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-            bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-            right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-          };
-        });
       }
 
-      worksheet.columns.forEach((column) => {
-        let maxLen = 12;
-        column.eachCell?.({ includeEmpty: false }, (cell, rowNum) => {
-          if (rowNum > 1) {
-            const len = String(cell.value || '').length;
-            if (len > maxLen) maxLen = len;
-          }
-        });
-        column.width = Math.min(42, maxLen + 3);
-      });
+      const xlsxBuffer = buildXlsxBuffer(
+        [
+          {
+            name: sheetName,
+            rows: sheetRows,
+            merges: ['A1:H1'],
+            freezeRows: 2,
+            rowHeights: { 1: 30, 2: 24 },
+          },
+        ],
+        { creator: 'ChronosAI Timetable Generator' }
+      );
 
       const instCode = (institution.code || 'INST').toUpperCase();
       const filename = `${instCode}_Timetable_${targetCohort.code}_${timetable.academicYear.replace(/[^a-zA-Z0-9-]/g, '_')}.xlsx`;
@@ -1176,8 +1100,8 @@ export function createExportController(_config: EnvConfig) {
       );
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
 
-      await workbook.xlsx.write(res);
-      res.end();
+      res.send(xlsxBuffer);
+      return;
     },
 
     /**

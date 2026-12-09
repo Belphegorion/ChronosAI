@@ -1,6 +1,6 @@
 import PDFDocument from 'pdfkit';
-import ExcelJS from 'exceljs';
 import sharp from 'sharp';
+import { buildXlsxBuffer, type XlsxRowCellInput } from '../utils/xlsxCodec.js';
 import {
   Cohort,
   Educator,
@@ -383,37 +383,25 @@ export async function buildYearCalendarXlsx(
       resolveLogoPngBuffer(inst.logoUrl),
     ]);
 
-    const wb = new ExcelJS.Workbook();
-    wb.creator = 'ChronosAI';
-    wb.created = new Date();
-
-    const overview = wb.addWorksheet('Calendar Overview');
-    overview.getCell('B1').value = `${inst.name} — Academic Calendar`;
-    overview.getCell('B1').font = { bold: true, size: 14 };
-    overview.getCell('B2').value = `Period: ${projection.from} to ${projection.to} | Effective Teaching Days: ${compliance.dayCounts.effectiveTeachingDays} / ${compliance.dayCounts.minTeachingDaysRequired}`;
-    if (logoPng) {
-      const imageId = wb.addImage({ buffer: logoPng as any, extension: 'png' });
-      overview.addImage(imageId, {
-        tl: { col: 0, row: 0 },
-        ext: { width: 56, height: 34 },
-      });
-    }
-
-    overview.addRow([]);
-    const headerRow = overview.addRow([
-      'Date',
-      'Weekday',
-      'Term',
-      'Classification',
-      'Badge',
-      'Working Day',
-      'Teaching Weight',
-      'Day Order',
-      'Events',
-    ]);
-    headerRow.font = { bold: true };
-    for (const day of projection.days) {
-      overview.addRow([
+    const overviewRows: XlsxRowCellInput[][] = [
+      [null, { value: `${inst.name} — Academic Calendar`, style: 'bold' }],
+      [
+        null,
+        `Period: ${projection.from} to ${projection.to} | Effective Teaching Days: ${compliance.dayCounts.effectiveTeachingDays} / ${compliance.dayCounts.minTeachingDaysRequired}`,
+      ],
+      [],
+      [
+        'Date',
+        'Weekday',
+        'Term',
+        'Classification',
+        'Badge',
+        'Working Day',
+        'Teaching Weight',
+        'Day Order',
+        'Events',
+      ].map((h) => ({ value: h, style: 'bold' })),
+      ...projection.days.map((day) => [
         day.dateKey,
         WEEKDAY_SHORT[day.isoWeekday - 1] || day.isoWeekday,
         day.termName || '',
@@ -423,28 +411,50 @@ export async function buildYearCalendarXlsx(
         day.teachingWeight,
         day.dayOrderIndex ?? '',
         day.events.map((e) => `${e.title} (${e.type})`).join('; '),
-      ]);
-    }
-    overview.columns.forEach((col) => {
-      col.width = 18;
-    });
+      ]),
+    ];
 
-    const complianceSheet = wb.addWorksheet('Teaching Compliance');
-    complianceSheet.addRow(['Entity Type', 'Code', 'Name', 'Required Hours', 'Projected Hours', 'Lost Hours', 'Shortfall Hours', 'Compliant']);
-    complianceSheet.getRow(1).font = { bold: true };
-    for (const c of compliance.cohorts) {
-      complianceSheet.addRow(['COHORT', c.cohortCode, c.cohortName, c.requiredHours, c.scheduledHours, c.lostHours, c.shortfallHours, c.compliant ? 'YES' : 'NO']);
-    }
-    for (const cr of compliance.courses) {
-      complianceSheet.addRow(['COURSE', cr.courseCode, cr.courseName, cr.requiredHours, cr.projectedHours, cr.lostHours, cr.shortfallHours, cr.compliant ? 'YES' : 'NO']);
-    }
+    const complianceRows: XlsxRowCellInput[][] = [
+      [
+        'Entity Type',
+        'Code',
+        'Name',
+        'Required Hours',
+        'Projected Hours',
+        'Lost Hours',
+        'Shortfall Hours',
+        'Compliant',
+      ].map((h) => ({ value: h, style: 'bold' })),
+      ...compliance.cohorts.map((c) => [
+        'COHORT',
+        c.cohortCode,
+        c.cohortName,
+        c.requiredHours,
+        c.scheduledHours,
+        c.lostHours,
+        c.shortfallHours,
+        c.compliant ? 'YES' : 'NO',
+      ]),
+      ...compliance.courses.map((cr) => [
+        'COURSE',
+        cr.courseCode,
+        cr.courseName,
+        cr.requiredHours,
+        cr.projectedHours,
+        cr.lostHours,
+        cr.shortfallHours,
+        cr.compliant ? 'YES' : 'NO',
+      ]),
+    ];
 
-    const sessionsSheet = wb.addWorksheet('Dated Schedule');
-    sessionsSheet.addRow(['Date', 'Timing', 'Course Code', 'Course Name', 'Cohort', 'Educator', 'Venue', 'Type', 'Status']);
-    sessionsSheet.getRow(1).font = { bold: true };
+    const sessionsRows: XlsxRowCellInput[][] = [
+      ['Date', 'Timing', 'Course Code', 'Course Name', 'Cohort', 'Educator', 'Venue', 'Type', 'Status'].map(
+        (h) => ({ value: h, style: 'bold' })
+      ),
+    ];
     for (const day of projection.days) {
       for (const s of day.sessions) {
-        sessionsSheet.addRow([
+        sessionsRows.push([
           day.dateKey,
           computeSlotTimeRange(projection.timeConfig, s.slot, s.duration),
           s.courseCode,
@@ -458,9 +468,23 @@ export async function buildYearCalendarXlsx(
       }
     }
 
-    const raw = await wb.xlsx.writeBuffer();
+    const buffer = buildXlsxBuffer(
+      [
+        {
+          name: 'Calendar Overview',
+          rows: overviewRows,
+          colWidths: Array(9).fill(18),
+          image: logoPng
+            ? { buffer: logoPng, col: 0, row: 0, widthPx: 56, heightPx: 34 }
+            : undefined,
+        },
+        { name: 'Teaching Compliance', rows: complianceRows },
+        { name: 'Dated Schedule', rows: sessionsRows },
+      ],
+      { creator: 'ChronosAI' }
+    );
     return {
-      buffer: Buffer.isBuffer(raw) ? raw : Buffer.from(raw),
+      buffer,
       filename: `${inst.code || 'chronos'}_calendar_${projection.from}_${projection.to}.xlsx`,
     };
   });
@@ -659,19 +683,17 @@ export async function buildExamTimetableXlsx(
     const venueMap = new Map(venues.map((v) => [v._id.toString(), v.code]));
     const educatorMap = new Map(educators.map((e) => [e._id.toString(), e.name]));
 
-    const wb = new ExcelJS.Workbook();
-    const sheet = wb.addWorksheet('Exam Datesheet');
-    sheet.addRow([`${inst.name} — ${examDoc.name} (${examDoc.examType})`]).font = { bold: true, size: 13 };
-    sheet.addRow([`Window: ${examDoc.startDateKey} to ${examDoc.endDateKey}`]);
-    sheet.addRow([]);
-    const hdr = sheet.addRow(['Date', 'Start', 'End', 'Shift', 'Course Code', 'Course Name', 'Cohorts', 'Venues', 'Invigilators', 'Notes']);
-    hdr.font = { bold: true };
-
     const sortedEntries = [...(examDoc.entries || [])].sort(
       (a, b) => a.dateKey.localeCompare(b.dateKey) || a.startTime.localeCompare(b.startTime)
     );
-    for (const e of sortedEntries) {
-      sheet.addRow([
+    const rows: XlsxRowCellInput[][] = [
+      [{ value: `${inst.name} — ${examDoc.name} (${examDoc.examType})`, style: 'bold' }],
+      [`Window: ${examDoc.startDateKey} to ${examDoc.endDateKey}`],
+      [],
+      ['Date', 'Start', 'End', 'Shift', 'Course Code', 'Course Name', 'Cohorts', 'Venues', 'Invigilators', 'Notes'].map(
+        (h) => ({ value: h, style: 'bold' })
+      ),
+      ...sortedEntries.map((e) => [
         e.dateKey,
         e.startTime,
         e.endTime,
@@ -682,15 +704,18 @@ export async function buildExamTimetableXlsx(
         (e.venueIds || []).map((id) => venueMap.get(id.toString()) || id.toString()).join(', '),
         (e.invigilatorIds || []).map((id) => educatorMap.get(id.toString()) || id.toString()).join(', '),
         e.notes || '',
-      ]);
-    }
-    sheet.columns.forEach((col) => {
-      col.width = 18;
-    });
+      ]),
+    ];
 
-    const raw = await wb.xlsx.writeBuffer();
+    const buffer = buildXlsxBuffer([
+      {
+        name: 'Exam Datesheet',
+        rows,
+        colWidths: Array(10).fill(18),
+      },
+    ]);
     return {
-      buffer: Buffer.isBuffer(raw) ? raw : Buffer.from(raw),
+      buffer,
       filename: `${inst.code || 'chronos'}_exam_datesheet_${examDoc.startDateKey}.xlsx`,
     };
   });

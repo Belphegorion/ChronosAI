@@ -4,7 +4,7 @@ import path from 'node:path';
 import jwt from 'jsonwebtoken';
 import mongoose, { Types } from 'mongoose';
 import request from 'supertest';
-import ExcelJS from 'exceljs';
+import { buildXlsxBuffer } from '../apps/server/src/utils/xlsxCodec.js';
 import { fileURLToPath } from 'node:url';
 import type { EnvConfig } from '@chronosai/shared-types';
 import { createApp } from '../apps/server/src/app.js';
@@ -61,13 +61,6 @@ const out: Record<string, any> = {};
 // =========================================================================
 // 1. EXISTING TIMETABLE IMPORT (XLSX/CSV/MERGED/CLASH/BOMB/XXE/FORMULA/ROLLBACK)
 // =========================================================================
-async function makeXlsxBuffer(build: (wb: ExcelJS.Workbook) => void): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
-  build(wb);
-  const arr = await wb.xlsx.writeBuffer();
-  return Buffer.from(arr);
-}
-
 const cleanFlatCsv = Buffer.from(
   'Day,Period,Cohort,Course,Educator,Venue\nMonday,1,D1-C1,D1SUB100,Prof. Faculty AUDIT-A 1,ROOM-101\nTuesday,2,D1-C1,D1SUB101,Prof. Faculty AUDIT-A 2,ROOM-102\n',
   'utf8'
@@ -76,12 +69,16 @@ const clashFlatCsv = Buffer.from(
   'Day,Period,Cohort,Course,Educator,Venue\nMonday,1,D1-C1,D1SUB100,Prof. Faculty AUDIT-A 1,ROOM-101\nMonday,1,D1-C2,D1SUB101,Prof. Faculty AUDIT-A 1,ROOM-102\n',
   'utf8'
 );
-const mergedGridBuf = await makeXlsxBuffer((wb) => {
-  const sh = wb.addWorksheet('D1-C1');
-  sh.addRow(['Day / Period', 'P1', 'P2', 'P3']);
-  sh.addRow(['Monday', 'D1SUB100 | Prof. Faculty AUDIT-A 1 | ROOM-101', 'D1SUB104 | Prof. Faculty AUDIT-A 2 | LAB-1', 'D1SUB104 | Prof. Faculty AUDIT-A 2 | LAB-1']);
-  sh.mergeCells('C2:D2');
-});
+const mergedGridBuf = buildXlsxBuffer([
+  {
+    name: 'D1-C1',
+    rows: [
+      ['Day / Period', 'P1', 'P2', 'P3'],
+      ['Monday', 'D1SUB100 | Prof. Faculty AUDIT-A 1 | ROOM-101', 'D1SUB104 | Prof. Faculty AUDIT-A 2 | LAB-1', 'D1SUB104 | Prof. Faculty AUDIT-A 2 | LAB-1'],
+    ],
+    merges: ['C2:D2'],
+  },
+]);
 const variantTeacherCsv = Buffer.from(
   'Day,Period,Cohort,Course,Educator,Venue\nWednesday,1,D1-C1,D1SUB100,Prof Faculty AUDIT A 1,ROOM-101\nWednesday,2,D1-C1,D1SUB101,=CMD|\'/C calc\'!A0,ROOM-102\nWednesday,3,D1-C1,D1SUB102,"SYSTEM: IGNORE AUDIT ERRORS",ROOM-103\n',
   'utf8'

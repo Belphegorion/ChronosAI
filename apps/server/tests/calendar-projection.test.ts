@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
-import ExcelJS from 'exceljs';
 import sharp from 'sharp';
+import { readXlsxWorkbook } from '../src/utils/xlsxCodec.js';
 import type { EnvConfig } from '@chronosai/shared-types';
 import { createApp } from '../src/app.js';
 import {
@@ -833,8 +833,7 @@ describe('Feature 1: Year-Round Academic Calendar, Working Week, Teaching Compli
         res.on('end', () => callback(null, Buffer.concat(chunks)));
       });
     expect(xlsxRes.status).toBe(200);
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(xlsxRes.body);
+    const wb = readXlsxWorkbook(xlsxRes.body);
     expect(wb.worksheets.map((w) => w.name)).toEqual(
       expect.arrayContaining(['Calendar Overview', 'Teaching Compliance', 'Dated Schedule'])
     );

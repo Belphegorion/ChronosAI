@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import { readXlsxWorkbook, type ParsedXlsxWorkbook } from '../../utils/xlsxCodec.js';
 import type {
   ImportExtractor,
   ParsedCell,
@@ -367,9 +367,9 @@ export class XlsxExtractor implements ImportExtractor {
   }
 
   async extract(buffer: Buffer): Promise<ParsedWorkbook> {
-    const workbook = new ExcelJS.Workbook();
+    let workbook: ParsedXlsxWorkbook;
     try {
-      await workbook.xlsx.load(buffer as any);
+      workbook = readXlsxWorkbook(buffer);
     } catch (err: any) {
       const msg = String(err?.message || '');
       if (msg.toLowerCase().includes('encrypt') || msg.toLowerCase().includes('password')) {
@@ -403,8 +403,7 @@ export class XlsxExtractor implements ImportExtractor {
       const masterByCoord = new Map<string, ParsedMergeSpan>();
       const slaveSet = new Set<string>();
 
-      const merges = (ws.model?.merges || []) as string[];
-      for (const rangeStr of merges) {
+      for (const rangeStr of ws.merges) {
         const [startRef, endRef] = String(rangeStr).split(':');
         if (!startRef || !endRef) continue;
         const startPos = parseA1Ref(startRef);
@@ -430,14 +429,14 @@ export class XlsxExtractor implements ImportExtractor {
 
       const rows: ParsedCell[][] = [];
       for (let r = 0; r < rawRowCount; r++) {
-        const wsRow = ws.getRow(r + 1);
+        const wsRow = ws.rows.get(r + 1);
         const rowCells: ParsedCell[] = [];
         for (let c = 0; c < rawColCount; c++) {
           const coordKey = `${r}:${c}`;
           const masterSpan = masterByCoord.get(coordKey);
           const isSlave = slaveSet.has(coordKey);
-          const excelCell = wsRow.getCell(c + 1);
-          const strVal = isSlave ? '' : extractCellValue(excelCell?.value);
+          const cellVal = wsRow?.get(c + 1);
+          const strVal = isSlave ? '' : extractCellValue(cellVal);
           const { text: sanitized, formulaInjectionFlag } = sanitizeSpreadsheetString(strVal);
 
           rowCells.push({

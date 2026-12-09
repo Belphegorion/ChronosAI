@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import ExcelJS from 'exceljs';
 import mongoose, { Types } from 'mongoose';
 import {
   cloneDefaultTimeConfig,
@@ -30,6 +29,7 @@ import {
 } from '../../models/index.js';
 import { TenantContext } from '../../tenancy/tenantContext.js';
 import { recordAuditLog } from '../../utils/auditLogger.js';
+import { buildXlsxBuffer } from '../../utils/xlsxCodec.js';
 import { invalidateTenantCalendarCache } from '../calendarCacheService.js';
 import type { MappedSlotDraft } from './types.js';
 
@@ -875,53 +875,53 @@ export function buildTimetableCsvTemplate(): string {
 }
 
 export async function buildTimetableXlsxTemplate(): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'ChronosAI Timetable OS';
-
-  // Sheet 1: Class Grid with merged 2-hour practical block & lunch break column
-  const grid = wb.addWorksheet('CSE-3A');
-  grid.addRow(['Class: CSE-3A']);
-  grid.addRow([
-    'Day / Period',
-    '09:00-10:00',
-    '10:00-11:00',
-    '11:00-12:00',
-    '12:00-13:00 (Lunch)',
-    '13:00-14:00',
-    '14:00-15:00',
-  ]);
-  grid.addRow([
-    'Monday',
-    'CS301\nDr. Asha Nair\nLH-101',
-    'CS302\nProf. R. Verma\nLH-101',
-    'CS303\nDr. K. Iyer\nLH-101',
-    'LUNCH',
-    'CS304\nProf. M. Sen\nLH-101',
-    '',
-  ]);
-  grid.addRow([
-    'Tuesday',
-    'CS391 (Lab)\nDr. Asha Nair\nLAB-AI',
-    '',
-    'CS301\nDr. Asha Nair\nLH-101',
-    'LUNCH',
-    'CS302\nProf. R. Verma\nLH-101',
-    '',
-  ]);
-  grid.mergeCells('B4:C4'); // 2-period contiguous lab
-  grid.columns.forEach((col) => {
-    col.width = 22;
-  });
-
-  // Sheet 2: Flat List example
-  const flat = wb.addWorksheet('Flat_List_Reference');
-  flat.addRow(['Cohort', 'Day', 'Period', 'Duration', 'Course', 'Educator', 'Venue', 'SessionType']);
-  flat.addRow(['CSE-3B', 'Monday', '09:00-10:00', 1, 'CS302 - Operating Systems', 'Prof. R. Verma', 'LH-102', 'LECTURE']);
-  flat.addRow(['CSE-3B', 'Tuesday', '10:00-11:00', 2, 'CS392 - OS Lab', 'Prof. R. Verma', 'LAB-SYS', 'PRACTICAL']);
-  flat.columns.forEach((col) => {
-    col.width = 20;
-  });
-
-  const arrBuf = await wb.xlsx.writeBuffer();
-  return Buffer.from(arrBuf);
+  return buildXlsxBuffer(
+    [
+      {
+        name: 'CSE-3A',
+        rows: [
+          ['Class: CSE-3A'],
+          [
+            'Day / Period',
+            '09:00-10:00',
+            '10:00-11:00',
+            '11:00-12:00',
+            '12:00-13:00 (Lunch)',
+            '13:00-14:00',
+            '14:00-15:00',
+          ],
+          [
+            'Monday',
+            'CS301\nDr. Asha Nair\nLH-101',
+            'CS302\nProf. R. Verma\nLH-101',
+            'CS303\nDr. K. Iyer\nLH-101',
+            'LUNCH',
+            'CS304\nProf. M. Sen\nLH-101',
+            '',
+          ],
+          [
+            'Tuesday',
+            'CS391 (Lab)\nDr. Asha Nair\nLAB-AI',
+            '',
+            'CS301\nDr. Asha Nair\nLH-101',
+            'LUNCH',
+            'CS302\nProf. R. Verma\nLH-101',
+            '',
+          ],
+        ],
+        merges: ['B4:C4'],
+        colWidths: Array(7).fill(22),
+      },
+      {
+        name: 'Flat_List_Reference',
+        rows: [
+          ['Cohort', 'Day', 'Period', 'Duration', 'Course', 'Educator', 'Venue', 'SessionType'],
+          ['CSE-3B', 'Monday', '09:00-10:00', 1, 'CS302 - Operating Systems', 'Prof. R. Verma', 'LH-102', 'LECTURE'],
+          ['CSE-3B', 'Tuesday', '10:00-11:00', 2, 'CS392 - OS Lab', 'Prof. R. Verma', 'LAB-SYS', 'PRACTICAL'],
+        ],
+        colWidths: Array(8).fill(20),
+      },
+    ],
+    { creator: 'ChronosAI Timetable OS' }
+  );
 }
