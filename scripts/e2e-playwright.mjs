@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import express from 'express';
 import mongoose from 'mongoose';
-import ExcelJS from 'exceljs';
+import { buildXlsxBuffer } from '../apps/server/src/utils/xlsxCodec.js';
 import { chromium } from '@playwright/test';
 import { createApp } from '../apps/server/src/app.js';
 import {
@@ -78,64 +78,69 @@ async function startSolverProcess() {
 }
 
 async function buildMessyTimetableXlsx(filePath) {
-  const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('CSE-3A');
-
-  ws.addRow(['Timetable for CSE-3A']);
-  ws.addRow([
-    'Day',
-    '09:00-10:00',
-    '10:00-11:00',
-    '11:00-12:00',
-    '12:00-12:30 (Lunch)',
-    '12:30-13:30',
+  const buf = await buildXlsxBuffer([
+    {
+      name: 'CSE-3A',
+      rows: [
+        ['Timetable for CSE-3A'],
+        [
+          'Day',
+          '09:00-10:00',
+          '10:00-11:00',
+          '11:00-12:00',
+          '12:00-12:30 (Lunch)',
+          '12:30-13:30',
+        ],
+        [
+          'Monday',
+          'CS301 Algorithms / Dr. A. Kumar / LH-101',
+          'CS301 Algorithms / A Kumar / LH-101',
+          'CS302 OS / Prof. Meera / LH-102',
+          'LUNCH',
+          'CS303 DBMS / Dr. R. Verma / LH-101',
+        ],
+        [
+          'Tuesday',
+          'CS304 Networks / Prof. Meera / LH-101',
+          'CS302 OS / Prof. Meera / LH-102',
+          'CS305 Lab / Dr. A. Kumar / LAB-1 (LAB)',
+          'LUNCH',
+          'CS305 Lab / Dr. A. Kumar / LAB-1 (LAB)',
+        ],
+        [
+          'Wednesday',
+          'CS301 Algorithms / Dr. A. Kumar / LH-101',
+          'CS303 DBMS / Dr. R. Verma / LH-102',
+          'CS304 Networks / Prof. Meera / LH-101',
+          'LUNCH',
+          '',
+        ],
+      ],
+    },
+    {
+      name: 'CSE-3B',
+      rows: [
+        ['Timetable for CSE-3B'],
+        [
+          'Day',
+          '09:00-10:00',
+          '10:00-11:00',
+          '11:00-12:00',
+          '12:00-12:30 (Lunch)',
+          '12:30-13:30',
+        ],
+        [
+          'Monday',
+          'CS301 Algorithms / Dr. A. Kumar / LH-102',
+          'CS302 OS / Prof. Meera / LH-102',
+          '',
+          'LUNCH',
+          'CS304 Networks / Prof. Meera / LH-102',
+        ],
+      ],
+    },
   ]);
-  ws.addRow([
-    'Monday',
-    'CS301 Algorithms / Dr. A. Kumar / LH-101',
-    'CS301 Algorithms / A Kumar / LH-101',
-    'CS302 OS / Prof. Meera / LH-102',
-    'LUNCH',
-    'CS303 DBMS / Dr. R. Verma / LH-101',
-  ]);
-  ws.addRow([
-    'Tuesday',
-    'CS304 Networks / Prof. Meera / LH-101',
-    'CS302 OS / Prof. Meera / LH-102',
-    'CS305 Lab / Dr. A. Kumar / LAB-1 (LAB)',
-    'LUNCH',
-    'CS305 Lab / Dr. A. Kumar / LAB-1 (LAB)',
-  ]);
-  ws.addRow([
-    'Wednesday',
-    'CS301 Algorithms / Dr. A. Kumar / LH-101',
-    'CS303 DBMS / Dr. R. Verma / LH-102',
-    'CS304 Networks / Prof. Meera / LH-101',
-    'LUNCH',
-    '',
-  ]);
-
-  // Second sheet CSE-3B creates a deliberate Monday Period 1 teacher double-booking for Dr. A. Kumar
-  const ws2 = wb.addWorksheet('CSE-3B');
-  ws2.addRow(['Timetable for CSE-3B']);
-  ws2.addRow([
-    'Day',
-    '09:00-10:00',
-    '10:00-11:00',
-    '11:00-12:00',
-    '12:00-12:30 (Lunch)',
-    '12:30-13:30',
-  ]);
-  ws2.addRow([
-    'Monday',
-    'CS301 Algorithms / Dr. A. Kumar / LH-102',
-    'CS302 OS / Prof. Meera / LH-102',
-    '',
-    'LUNCH',
-    'CS304 Networks / Prof. Meera / LH-102',
-  ]);
-
-  await wb.xlsx.writeFile(filePath);
+  fs.writeFileSync(filePath, buf);
 }
 
 async function launchBrowser() {

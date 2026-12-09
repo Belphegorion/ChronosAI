@@ -336,4 +336,57 @@ describe('BE-03: Immutable LeaveLedgerEntry & Zero-Discrepancy Reconciliation', 
       .countDocuments({ _migrated0007: true });
     expect(remainingBackfill).toBe(0);
   });
+
+  it('updates dayBreakdown/toDateKey on partial cancellation and prevents double-refund on repeat cancel', async () => {
+    const fix = await seedFixture();
+
+    const submitRes = await request(app)
+      .post('/api/v1/leave/me/requests')
+      .set('Authorization', `Bearer ${fix.tokens.teacher}`)
+      .send({
+        leaveCode: 'CL',
+        fromDateKey: '2027-02-08',
+        toDateKey: '2027-02-10',
+        durationMode: 'FULL_DAY',
+        reason: 'Three-day conference trip',
+      })
+      .expect(201);
+
+    const reqId = submitRes.body.request.id;
+    await request(app)
+      .post(`/api/v1/leave/approvals/${reqId}/decide`)
+      .set('Authorization', `Bearer ${fix.tokens.hod}`)
+      .send({ decision: 'APPROVE' })
+      .expect(200);
+
+    // Partial cancel from 2027-02-09 onward -> refunds 2 days, keeps 1 day (2027-02-08)
+    const partialCancel1 = await request(app)
+      .post(`/api/v1/leave/me/requests/${reqId}/cancel`)
+      .set('Authorization', `Bearer ${fix.tokens.teacher}`)
+      .send({ returnDateKey: '2027-02-09', reason: 'Returning early' })
+      .expect(200);
+
+    expect(partialCancel1.body.request.status).toBe('APPROVED');
+    expect(partialCancel1.body.request.countedDays).toBe(1);
+    expect(partialCancel1.body.request.toDateKey).toBe('2027-02-08');
+
+    // Repeating partial cancel for the already-cancelled suffix must fail with 409 and NOT refund again
+    const partialCancel2 = await request(app)
+      .post(`/api/v1/leave/me/requests/${reqId}/cancel`)
+      .set('Authorization', `Bearer ${fix.tokens.teacher}`)
+      .send({ returnDateKey: '2027-02-09', reason: 'Duplicate cancel' });
+    expect(partialCancel2.status).toBe(409);
+
+    await TenantContext.run(fix.institutionId, async () => {
+      const bal = await LeaveBalance.findOne({
+        educatorId: new mongoose.Types.ObjectId(fix.educatorId),
+        leaveCode: 'CL',
+      }).lean();
+      expect(bal?.usedDays).toBe(1);
+      expect(bal?.pendingDays).toBe(0);
+    });
+
+    const rec = await reconcileLeaveBalanceLedger(fix.institutionId, fix.educatorId);
+    expect(rec.discrepancies).toEqual([]);
+  });
 });

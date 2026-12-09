@@ -377,4 +377,113 @@ describe('BE-01 & BE-02: Leave Occupancy Locking & Atomic Approve/Cancel State T
       }
     });
   });
+
+  it('prevents HALF_DAY vs overlapping PERIOD_WISE double-booking sequentially and concurrently while allowing disjoint halves', async () => {
+    const fix = await seedConcurrencyFixture();
+
+    // Concurrent race between CL FIRST_HALF (slots 0..2) and DL PERIOD_WISE period 0 on 2027-01-25
+    const [halfRes, periodOverlapRes] = await Promise.all([
+      request(app)
+        .post('/api/v1/leave/me/requests')
+        .set('Authorization', `Bearer ${fix.tokens.teacher}`)
+        .send({
+          leaveCode: 'CL',
+          fromDateKey: '2027-01-25',
+          toDateKey: '2027-01-25',
+          durationMode: 'HALF_DAY',
+          halfDaySession: 'FIRST_HALF',
+          reason: 'Morning half-day leave',
+        }),
+      request(app)
+        .post('/api/v1/leave/me/requests')
+        .set('Authorization', `Bearer ${fix.tokens.teacher}`)
+        .send({
+          leaveCode: 'CL',
+          fromDateKey: '2027-01-25',
+          toDateKey: '2027-01-25',
+          durationMode: 'PERIOD_WISE',
+          periodSelections: [{ dateKey: '2027-01-25', periods: [0] }],
+          reason: 'Overlapping period 0',
+        }),
+    ]);
+
+    // Note: CL has allowPeriodWise=false, so test with DL (allowHalfDay=true, allowPeriodWise=true, requiresDocument=false in custom policy)
+    expect([halfRes.status, periodOverlapRes.status].filter((s) => s === 201).length).toBeLessThanOrEqual(1);
+
+    // Enable allowPeriodWise on CL temporarily to test true concurrent HALF_DAY vs PERIOD_WISE mutual exclusion
+    await TenantContext.run(fix.institutionId, async () => {
+      const { LeavePolicyConfig } = await import('../src/models/index.js');
+      await LeavePolicyConfig.updateOne(
+        { institutionId: new mongoose.Types.ObjectId(fix.institutionId), code: 'CL' },
+        { $set: { allowPeriodWise: true } }
+      );
+    });
+
+    const [c1, c2] = await Promise.all([
+      request(app)
+        .post('/api/v1/leave/me/requests')
+        .set('Authorization', `Bearer ${fix.tokens.teacher}`)
+        .send({
+          leaveCode: 'CL',
+          fromDateKey: '2027-01-26',
+          toDateKey: '2027-01-26',
+          durationMode: 'HALF_DAY',
+          halfDaySession: 'FIRST_HALF',
+          reason: 'Concurrent first half',
+        }),
+      request(app)
+        .post('/api/v1/leave/me/requests')
+        .set('Authorization', `Bearer ${fix.tokens.teacher}`)
+        .send({
+          leaveCode: 'CL',
+          fromDateKey: '2027-01-26',
+          toDateKey: '2027-01-26',
+          durationMode: 'PERIOD_WISE',
+          periodSelections: [{ dateKey: '2027-01-26', periods: [1] }],
+          reason: 'Concurrent overlapping period 1',
+        }),
+    ]);
+
+    expect([c1.status, c2.status].sort((a, b) => a - b)).toEqual([201, 409]);
+
+    // Sequential check: if FIRST_HALF won, PERIOD_WISE on afternoon slot (slot 4) is disjoint & allowed; slot 0 is rejected (409)
+    const seqBase = await request(app)
+      .post('/api/v1/leave/me/requests')
+      .set('Authorization', `Bearer ${fix.tokens.teacher}`)
+      .send({
+        leaveCode: 'CL',
+        fromDateKey: '2027-01-27',
+        toDateKey: '2027-01-27',
+        durationMode: 'HALF_DAY',
+        halfDaySession: 'FIRST_HALF',
+        reason: 'Morning half',
+      });
+    expect(seqBase.status).toBe(201);
+
+    const seqOverlap = await request(app)
+      .post('/api/v1/leave/me/requests')
+      .set('Authorization', `Bearer ${fix.tokens.teacher}`)
+      .send({
+        leaveCode: 'CL',
+        fromDateKey: '2027-01-27',
+        toDateKey: '2027-01-27',
+        durationMode: 'PERIOD_WISE',
+        periodSelections: [{ dateKey: '2027-01-27', periods: [0] }],
+        reason: 'Overlaps morning half',
+      });
+    expect(seqOverlap.status).toBe(409);
+
+    const seqDisjoint = await request(app)
+      .post('/api/v1/leave/me/requests')
+      .set('Authorization', `Bearer ${fix.tokens.teacher}`)
+      .send({
+        leaveCode: 'CL',
+        fromDateKey: '2027-01-27',
+        toDateKey: '2027-01-27',
+        durationMode: 'PERIOD_WISE',
+        periodSelections: [{ dateKey: '2027-01-27', periods: [4] }],
+        reason: 'Disjoint afternoon period',
+      });
+    expect(seqDisjoint.status).toBe(201);
+  });
 });

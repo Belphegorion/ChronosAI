@@ -60,6 +60,16 @@ function normalizePlatformHeader(raw?: string): AppClientPlatform | null {
   return null;
 }
 
+function sanitizeHeaderValue(raw: string): string {
+  // HTTP header field-value must contain only visible US-ASCII (0x20..0x7E)
+  return raw
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/[^\x20-\x7E]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 500);
+}
+
 const CACHE_TTL_MS = 5000;
 let policyCache: {
   expiresAt: number;
@@ -146,10 +156,11 @@ export function appVersionCheck() {
 
     if (compareSemver(clientVersion, policy.minSupportedVersion) < 0) {
       res.setHeader('X-App-Update-Required', 'true');
-      res.setHeader('X-App-Min-Version', policy.minSupportedVersion);
-      res.setHeader('X-App-Recommended-Version', policy.recommendedVersion);
+      res.setHeader('X-App-Min-Version', sanitizeHeaderValue(policy.minSupportedVersion));
+      res.setHeader('X-App-Recommended-Version', sanitizeHeaderValue(policy.recommendedVersion));
       if (policy.updateUrl) {
-        res.setHeader('X-App-Update-Url', policy.updateUrl);
+        const safeUrl = sanitizeHeaderValue(policy.updateUrl);
+        if (safeUrl) res.setHeader('X-App-Update-Url', safeUrl);
       }
       res.status(426).json({
         type: 'https://chronosai.internal/errors/upgrade-required',
@@ -170,12 +181,14 @@ export function appVersionCheck() {
 
     if (compareSemver(clientVersion, policy.recommendedVersion) < 0) {
       res.setHeader('X-App-Update-Recommended', 'true');
-      res.setHeader('X-App-Recommended-Version', policy.recommendedVersion);
+      res.setHeader('X-App-Recommended-Version', sanitizeHeaderValue(policy.recommendedVersion));
       if (policy.updateUrl) {
-        res.setHeader('X-App-Update-Url', policy.updateUrl);
+        const safeUrl = sanitizeHeaderValue(policy.updateUrl);
+        if (safeUrl) res.setHeader('X-App-Update-Url', safeUrl);
       }
       if (policy.message) {
-        res.setHeader('X-App-Update-Message', policy.message);
+        const safeMsg = sanitizeHeaderValue(policy.message);
+        if (safeMsg) res.setHeader('X-App-Update-Message', safeMsg);
       }
     }
 

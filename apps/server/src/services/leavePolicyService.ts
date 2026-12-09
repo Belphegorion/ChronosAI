@@ -362,6 +362,7 @@ export async function ensureEducatorLeaveBalances(
     educator?: { employmentType?: string; leaveEligible?: boolean } | null;
     academicYearDoc?: any;
     policies?: any[];
+    existingBalances?: any[];
   }
 ) {
   return TenantContext.run(institutionId, async () => {
@@ -392,70 +393,83 @@ export async function ensureEducatorLeaveBalances(
         p.eligibleEmploymentTypes.includes(empType)
     );
 
-    let rawBalances = await LeaveBalance.find({
-      institutionId: instObjId,
-      academicYearId: yrObjId,
-      educatorId: edObjId,
-    }).lean();
+    let rawBalances = Array.isArray(preloaded?.existingBalances)
+      ? preloaded.existingBalances.filter(
+          (b) => b.academicYearId?.toString() === yrObjId.toString()
+        )
+      : await LeaveBalance.find({
+          institutionId: instObjId,
+          academicYearId: yrObjId,
+          educatorId: edObjId,
+        }).lean();
 
     const existingCodes = new Set(rawBalances.map((b) => b.leaveCode));
     const missingPolicies = eligiblePolicies.filter((p) => !existingCodes.has(p.code));
 
     if (missingPolicies.length > 0) {
-      await Promise.all(
-        missingPolicies.map(async (p) => {
-          const openingDays = p.accrualMode === 'FIXED_ANNUAL' ? p.annualQuotaDays : 0;
-          const accruedDays =
-            p.accrualMode === 'MONTHLY_PRO_RATA' ? Math.round((p.annualQuotaDays / 12) * 10) / 10 : 0;
-          try {
-            const res = await LeaveBalance.findOneAndUpdate(
-              {
-                institutionId: instObjId,
-                academicYearId: yrObjId,
-                educatorId: edObjId,
-                leaveCode: p.code,
-              },
-              {
-                $setOnInsert: {
-                  institutionId: instObjId,
-                  academicYearId: yrObjId,
-                  educatorId: edObjId,
-                  policyId: p._id,
-                  leaveCode: p.code,
-                  openingDays,
-                  accruedDays,
-                  adjustmentDays: 0,
-                  pendingDays: 0,
-                  usedDays: 0,
-                  version: 1,
-                },
-              },
-              { upsert: true, returnDocument: 'after', includeResultMetadata: true }
-            );
-            if (res?.value && res.lastErrorObject && !res.lastErrorObject.updatedExisting) {
-              await appendLeaveLedgerEntry({
-                institutionId,
-                academicYearId: yrObjId.toString(),
-                balanceId: res.value._id,
-                educatorId,
-                leaveCode: p.code,
-                entryType: 'OPENING',
-                deltaOpening: openingDays,
-                deltaAccrued: accruedDays,
-                reason: 'Initial academic year balance allocation',
-              });
-            }
-          } catch {
-            // Concurrent upsert race handled safely
-          }
-        })
-      );
+      const balancePayloads = missingPolicies.map((p) => {
+        const openingDays = p.accrualMode === 'FIXED_ANNUAL' ? p.annualQuotaDays : 0;
+        const accruedDays =
+          p.accrualMode === 'MONTHLY_PRO_RATA' ? Math.round((p.annualQuotaDays / 12) * 10) / 10 : 0;
+        return {
+          _id: new Types.ObjectId(),
+          institutionId: instObjId,
+          academicYearId: yrObjId,
+          educatorId: edObjId,
+          policyId: p._id,
+          leaveCode: p.code,
+          openingDays,
+          accruedDays,
+          adjustmentDays: 0,
+          pendingDays: 0,
+          usedDays: 0,
+          version: 1,
+        };
+      });
 
-      rawBalances = await LeaveBalance.find({
-        institutionId: instObjId,
-        academicYearId: yrObjId,
-        educatorId: edObjId,
-      }).lean();
+      let insertedDocs: typeof balancePayloads = [];
+      let hadRace = false;
+      try {
+        await LeaveBalance.insertMany(balancePayloads, { ordered: false });
+        insertedDocs = balancePayloads;
+      } catch (err: any) {
+        hadRace = true;
+        if (Array.isArray(err?.insertedDocs) && err.insertedDocs.length > 0) {
+          const okIds = new Set(err.insertedDocs.map((d: any) => String(d._id)));
+          insertedDocs = balancePayloads.filter((b) => okIds.has(b._id.toString()));
+        }
+      }
+
+      if (insertedDocs.length > 0) {
+        await LeaveLedgerEntry.insertMany(
+          insertedDocs.map((b) => ({
+            institutionId: instObjId,
+            academicYearId: yrObjId,
+            balanceId: b._id,
+            educatorId: edObjId,
+            leaveCode: b.leaveCode,
+            entryType: 'OPENING' as const,
+            deltaOpening: b.openingDays,
+            deltaAccrued: b.accruedDays,
+            deltaAdjustment: 0,
+            deltaPending: 0,
+            deltaUsed: 0,
+            deltaAvailable: round2(b.openingDays + b.accruedDays),
+            reason: 'Initial academic year balance allocation',
+          })),
+          { ordered: false }
+        ).catch(() => undefined);
+      }
+
+      if (hadRace) {
+        rawBalances = await LeaveBalance.find({
+          institutionId: instObjId,
+          academicYearId: yrObjId,
+          educatorId: edObjId,
+        }).lean();
+      } else {
+        rawBalances = [...rawBalances, ...(insertedDocs as any[])];
+      }
     }
 
     const policyByCode = new Map(policies.map((p) => [p.code, p]));
@@ -714,6 +728,7 @@ export async function increaseBalanceForRecalc(params: {
   leaveRequestId?: string;
   actorUserId?: string;
   reason: string;
+  session?: ClientSession;
 }) {
   if (params.days <= 0) return null;
   const filter = {
@@ -724,12 +739,12 @@ export async function increaseBalanceForRecalc(params: {
   };
 
   for (let attempt = 0; attempt < 12; attempt++) {
-    const doc = await LeaveBalance.findOne(filter);
+    const doc = await LeaveBalance.findOne(filter, null, params.session ? { session: params.session } : undefined);
     if (!doc) return null;
     const updated = await LeaveBalance.findOneAndUpdate(
       { _id: doc._id, version: doc.version },
       { $inc: { [params.targetField]: params.days, version: 1 } },
-      { returnDocument: 'after' }
+      { returnDocument: 'after', ...(params.session ? { session: params.session } : {}) }
     );
     if (updated) {
       await appendLeaveLedgerEntry({
@@ -745,11 +760,12 @@ export async function increaseBalanceForRecalc(params: {
         leaveRequestId: params.leaveRequestId,
         actorUserId: params.actorUserId,
         reason: params.reason,
+        session: params.session,
       });
       return updated;
     }
   }
-  return null;
+  throw Object.assign(new Error('Concurrent leave balance recalculation; please retry.'), { status: 409 });
 }
 
 export async function adjustEducatorBalance(params: {

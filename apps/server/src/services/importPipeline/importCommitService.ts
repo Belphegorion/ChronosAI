@@ -712,6 +712,22 @@ async function executeCommit(
             },
           }
         ).catch(() => undefined);
+        if (
+          Array.isArray(previousInstitutionSnapshot.archivedTimetableIds) &&
+          previousInstitutionSnapshot.archivedTimetableIds.length > 0
+        ) {
+          await Timetable.updateMany(
+            {
+              _id: {
+                $in: previousInstitutionSnapshot.archivedTimetableIds.map(
+                  (tid: string) => new Types.ObjectId(tid)
+                ),
+              },
+              status: 'ARCHIVED',
+            },
+            { $set: { status: 'PUBLISHED' } }
+          ).catch(() => undefined);
+        }
       }
 
       const errMsg = String(err?.message || '');

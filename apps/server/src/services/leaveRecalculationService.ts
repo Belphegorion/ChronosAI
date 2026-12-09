@@ -25,6 +25,7 @@ import {
   releasePendingBalance,
 } from './leavePolicyService.js';
 import { evaluateLeaveSpanBreakdown } from './leaveRulesEngine.js';
+import { runWithOptionalTransaction } from './leaveOccupancyService.js';
 import { dispatchNotification } from './notificationService.js';
 
 function round2(n: number): number {
@@ -173,66 +174,74 @@ export async function recalculateLeavesForCalendarChange(params: {
           continue;
         }
 
-        // Update LeaveRequest with optimistic CAS guard
-        const updatedReq = await LeaveRequest.findOneAndUpdate(
-          { _id: req._id, institutionId: instObjId, status: req.status },
-          {
-            $set: {
-              dayBreakdown: evaluated.dayBreakdown,
-              countedDays: newCounted,
-              impactedSessionCount: evaluated.impactedSessions.length,
-            },
-            $inc: { __v: 1 },
-          },
-          { returnDocument: 'after' }
-        );
-        if (!updatedReq) continue;
-
-        adjustedRequestIds.push(req._id.toString());
-
+        // Update LeaveRequest + LeaveBalance + LeaveLedgerEntry atomically
         const recalcReason =
           params.reason || `Calendar update recalculated ${req.leaveCode} (${req.fromDateKey}..${req.toDateKey})`;
 
-        if (delta < 0) {
-          const refundDays = Math.abs(delta);
-          if (req.status === 'APPROVED') {
-            await refundUsedBalance({
+        const updatedReq = await runWithOptionalTransaction(async (session) => {
+          const claimed = await LeaveRequest.findOneAndUpdate(
+            { _id: req._id, institutionId: instObjId, status: req.status, __v: req.__v },
+            {
+              $set: {
+                dayBreakdown: evaluated.dayBreakdown,
+                countedDays: newCounted,
+                impactedSessionCount: evaluated.impactedSessions.length,
+              },
+              $inc: { __v: 1 },
+            },
+            { returnDocument: 'after', ...(session ? { session } : {}) }
+          );
+          if (!claimed) return null;
+
+          if (delta < 0) {
+            const refundDays = Math.abs(delta);
+            if (req.status === 'APPROVED') {
+              await refundUsedBalance({
+                institutionId: params.institutionId,
+                academicYearId: req.academicYearId.toString(),
+                educatorId,
+                leaveCode: req.leaveCode,
+                days: refundDays,
+                leaveRequestId: req._id.toString(),
+                actorUserId: params.actorUserId,
+                reason: recalcReason,
+                entryType: 'HOLIDAY_RECALC_ADJUST',
+                session,
+              });
+            } else {
+              await releasePendingBalance({
+                institutionId: params.institutionId,
+                academicYearId: req.academicYearId.toString(),
+                educatorId,
+                leaveCode: req.leaveCode,
+                days: refundDays,
+                leaveRequestId: req._id.toString(),
+                actorUserId: params.actorUserId,
+                reason: recalcReason,
+                entryType: 'HOLIDAY_RECALC_ADJUST',
+                session,
+              });
+            }
+          } else if (delta > 0) {
+            await increaseBalanceForRecalc({
               institutionId: params.institutionId,
               academicYearId: req.academicYearId.toString(),
               educatorId,
               leaveCode: req.leaveCode,
-              days: refundDays,
+              targetField: req.status === 'APPROVED' ? 'usedDays' : 'pendingDays',
+              days: delta,
               leaveRequestId: req._id.toString(),
               actorUserId: params.actorUserId,
               reason: recalcReason,
-              entryType: 'HOLIDAY_RECALC_ADJUST',
-            });
-          } else {
-            await releasePendingBalance({
-              institutionId: params.institutionId,
-              academicYearId: req.academicYearId.toString(),
-              educatorId,
-              leaveCode: req.leaveCode,
-              days: refundDays,
-              leaveRequestId: req._id.toString(),
-              actorUserId: params.actorUserId,
-              reason: recalcReason,
-              entryType: 'HOLIDAY_RECALC_ADJUST',
+              session,
             });
           }
-        } else if (delta > 0) {
-          await increaseBalanceForRecalc({
-            institutionId: params.institutionId,
-            academicYearId: req.academicYearId.toString(),
-            educatorId,
-            leaveCode: req.leaveCode,
-            targetField: req.status === 'APPROVED' ? 'usedDays' : 'pendingDays',
-            days: delta,
-            leaveRequestId: req._id.toString(),
-            actorUserId: params.actorUserId,
-            reason: recalcReason,
-          });
-        }
+
+          return claimed;
+        });
+        if (!updatedReq) continue;
+
+        adjustedRequestIds.push(req._id.toString());
 
         // Cancel SubstitutionAssignments on dates that are now non-working / 0 weight
         const zeroWeightDates = evaluated.dayBreakdown

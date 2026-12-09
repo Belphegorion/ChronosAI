@@ -34,7 +34,7 @@
   "solverBenchmarks": {
     "small": {
       "status": "OPTIMAL",
-      "ms": 157.91,
+      "ms": 133.21,
       "check": {
         "valid": true,
         "violations": [],
@@ -45,7 +45,7 @@
     },
     "realistic": {
       "status": "OPTIMAL",
-      "ms": 9757.47,
+      "ms": 10275.63,
       "check": {
         "valid": true,
         "violations": [],
@@ -55,7 +55,7 @@
     },
     "large55Cohorts": {
       "status": "FEASIBLE",
-      "ms": 17103.76,
+      "ms": 16878.27,
       "check": {
         "valid": true,
         "violations": [],
@@ -65,7 +65,7 @@
     },
     "tight": {
       "status": "OPTIMAL",
-      "ms": 1895.62,
+      "ms": 2210.04,
       "check": {
         "valid": true,
         "violations": [],
@@ -93,17 +93,17 @@
       ]
     },
     "incrementalVsFull": {
-      "fullWallMs": 10193,
-      "fullSolverMs": 10120.62,
-      "incWallMs": 9757,
-      "incSolverMs": 9670.02
+      "fullWallMs": 9436,
+      "fullSolverMs": 9351.44,
+      "incWallMs": 9365,
+      "incSolverMs": 9286.31
     },
     "cancellation": {
       "submitStatus": 202,
       "cancelHttpStatus": 200,
       "postCancelStatus": "CANCELLED"
     },
-    "solverPeakMemoryMb": 1704.81
+    "solverPeakMemoryMb": 1361.79
   },
   "aiCorpus": {
     "total": 65,
@@ -183,6 +183,6 @@
         "key": "2027-01-04"
       }
     ],
-    "holidayEventId": "6b1907042313f829b216ca99"
+    "holidayEventId": "6b190e090d77a271b083add5"
   }
 }

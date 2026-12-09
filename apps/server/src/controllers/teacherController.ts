@@ -18,6 +18,7 @@ import {
   Educator,
   ExamTimetable,
   Institution,
+  LeaveBalance,
   LeavePolicyConfig,
   Notification,
   SubstitutionAssignment,
@@ -369,6 +370,15 @@ export function createTeacherController(config: EnvConfig) {
           as: '_venues',
         },
       },
+      {
+        $lookup: {
+          from: LeaveBalance.collection.name,
+          pipeline: [
+            { $match: { institutionId: instObjId, educatorId: edObjId } },
+          ],
+          as: '_leaveBalances',
+        },
+      },
     ]);
 
     const doc = rows[0];
@@ -419,6 +429,7 @@ export function createTeacherController(config: EnvConfig) {
       courses: (doc._courses || []) as any[],
       cohorts: (doc._cohorts || []) as any[],
       venues: (doc._venues || []) as any[],
+      leaveBalances: (doc._leaveBalances || []) as any[],
     };
   }
 
@@ -747,6 +758,7 @@ export function createTeacherController(config: EnvConfig) {
           educator,
           academicYearDoc,
           policies: leavePolicies,
+          existingBalances: snapshot.leaveBalances,
         }),
         resolveDateRange(user.institutionId, {
           from: todayKey,

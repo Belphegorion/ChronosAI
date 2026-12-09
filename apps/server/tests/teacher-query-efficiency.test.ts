@@ -22,7 +22,7 @@ import {
   syncTimetableSlots,
 } from '../src/models/index.js';
 import { TenantContext } from '../src/tenancy/tenantContext.js';
-import { ensureEducatorLeaveBalances } from '../src/services/leavePolicyService.js';
+import { ensureDefaultLeavePolicies } from '../src/services/leavePolicyService.js';
 
 const MONGODB_URI =
   process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_be13';
@@ -298,9 +298,9 @@ describe('BE-13: TimetableSlot Non-Partial Index & Teacher Endpoint Query Dedupl
       });
       await Term.findByIdAndUpdate(term._id, { activeTimetableId: tt._id });
 
-      // Pre-seed default policies + balances (steady-state portal usage)
+      // Pre-seed default policies only (balances intentionally NOT pre-seeded to verify true cold-start bulk insert <= 10 queries)
       await LeavePolicyConfig.syncIndexes();
-      await ensureEducatorLeaveBalances(inst._id.toString(), educator._id.toString(), year._id.toString());
+      await ensureDefaultLeavePolicies(inst._id.toString(), false);
 
       teacherJwt = jwt.sign(
         {

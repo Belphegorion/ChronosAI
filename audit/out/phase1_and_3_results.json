@@ -380,7 +380,7 @@
     {
       "id": "DEPT-GET",
       "method": "GET",
-      "path": "/api/v1/departments/6b1907af67f9dca240ca927e",
+      "path": "/api/v1/departments/6b190ada710a03a5970304d1",
       "roles": {
         "ANON": 401,
         "ADMIN": 200,
@@ -654,7 +654,7 @@
     {
       "id": "TT-GET",
       "method": "GET",
-      "path": "/api/v1/timetables/6b1907af67f9dca240ca94df",
+      "path": "/api/v1/timetables/6b190ada710a03a597030732",
       "roles": {
         "ANON": 401,
         "ADMIN": 200,
@@ -1201,7 +1201,7 @@
     {
       "id": "SUB-CANDS",
       "method": "GET",
-      "path": "/api/v1/substitutions/candidates?dateKey=2026-10-12&period=0&duration=1&departmentId=6b1907af67f9dca240ca927e&leaveEducatorId=6b1907af67f9dca240ca92a3",
+      "path": "/api/v1/substitutions/candidates?dateKey=2026-10-12&period=0&duration=1&departmentId=6b190ada710a03a5970304d1&leaveEducatorId=6b190ada710a03a5970304f6",
       "roles": {
         "ANON": 401,
         "ADMIN": 200,

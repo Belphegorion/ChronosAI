@@ -627,6 +627,34 @@ export async function previewLeaveApplication(params: {
             errors.push(`Period(s) ${clash.join(', ')} already covered by ${exReq.leaveCode} on ${dk}.`);
           }
         }
+        if (
+          (durationMode === 'HALF_DAY' && exReq.durationMode === 'PERIOD_WISE') ||
+          (durationMode === 'PERIOD_WISE' && exReq.durationMode === 'HALF_DAY')
+        ) {
+          const targetHalf = durationMode === 'HALF_DAY' ? halfDaySession : exReq.halfDaySession;
+          const targetPeriods =
+            durationMode === 'PERIOD_WISE'
+              ? (periodSelections || []).find((p) => p.dateKey === dk)?.periods || []
+              : (exReq.periodSelections || []).find((p: any) => p.dateKey === dk)?.periods || [];
+          const overlapsHalf = targetPeriods.some((p: number) =>
+            targetHalf === 'FIRST_HALF' ? p < splitSlot : p >= splitSlot
+          );
+          if (overlapsHalf) {
+            errors.push(
+              `Overlaps existing ${exReq.leaveCode} (${exReq.durationMode}) leave on ${dk}.`
+            );
+            break;
+          }
+          if (
+            exReq.leaveCode !== policy.code &&
+            (!Array.isArray(policy.allowCombineWithCodes) ||
+              !policy.allowCombineWithCodes.includes(exReq.leaveCode))
+          ) {
+            errors.push(
+              `${policy.code} cannot be combined with existing ${exReq.leaveCode} on ${dk}.`
+            );
+          }
+        }
       }
     }
 

@@ -10,8 +10,10 @@ import {
   MarkNotificationsReadSchema,
   PeerRespondRequestSchema,
   UpsertLeavePoliciesRequestSchema,
+  cloneDefaultTimeConfig,
   enumerateDateKeys,
   getTodayDateKeyInTimeZone,
+  resolveHalfDaySplitSlot,
   type EnvConfig,
 } from '@chronosai/shared-types';
 import {
@@ -398,6 +400,11 @@ export function createLeaveController(config: EnvConfig) {
 
         const requestObjectId = new Types.ObjectId();
 
+        const splitSlot = resolveHalfDaySplitSlot(
+          instConfig?.timeConfig || cloneDefaultTimeConfig(),
+          settings.halfDaySplitSlot
+        );
+
         const txResult = await runWithOptionalTransaction<
           { deduplicated: true; doc: Record<string, any> } | { deduplicated: false; doc: any }
         >(async (session) => {
@@ -412,6 +419,7 @@ export function createLeaveController(config: EnvConfig) {
               halfDaySession: parsed.data.halfDaySession,
               periodSelections: parsed.data.periodSelections,
               slotsPerDay: instConfig?.timeConfig?.slotsPerDay,
+              splitSlot,
               session,
             });
           } catch (lockErr: any) {
@@ -787,9 +795,30 @@ export function createLeaveController(config: EnvConfig) {
             .reduce((acc, b) => acc + b.countedWeight, 0);
           const refundDays = Math.min(doc.countedDays, Math.round(refundDaysRaw * 100) / 100);
           const isFullCancel = returnFromKey <= doc.fromDateKey || refundDays >= doc.countedDays - 0.01;
+          if (!isFullCancel && refundDays <= 0) {
+            throw Object.assign(
+              new Error(`No remaining chargeable days to cancel from ${returnFromKey} onward.`),
+              { status: 409 }
+            );
+          }
           const nextCountedDays = isFullCancel
             ? doc.countedDays
             : Math.max(0, Math.round((doc.countedDays - refundDays) * 100) / 100);
+          const nextDayBreakdown = isFullCancel
+            ? doc.dayBreakdown
+            : (doc.dayBreakdown || []).map((b: any) => {
+                const plain = typeof b?.toObject === 'function' ? b.toObject() : { ...b };
+                return plain.dateKey >= returnFromKey
+                  ? { ...plain, baseWeight: 0, countedWeight: 0, impactSlotCount: 0 }
+                  : plain;
+              });
+          const remainingActiveDates = !isFullCancel
+            ? nextDayBreakdown.filter((b) => b.dateKey < returnFromKey).map((b) => b.dateKey)
+            : [];
+          const nextToDateKey =
+            !isFullCancel && remainingActiveDates.length > 0
+              ? remainingActiveDates[remainingActiveDates.length - 1]
+              : doc.toDateKey;
 
           finalizedDoc = await runWithOptionalTransaction(async (session) => {
             const claimed = (await LeaveRequest.findOneAndUpdate(
@@ -801,7 +830,14 @@ export function createLeaveController(config: EnvConfig) {
               } as Record<string, unknown>,
               {
                 $set: {
-                  ...(isFullCancel ? { status: 'CANCELLED' } : { countedDays: nextCountedDays }),
+                  ...(isFullCancel
+                    ? { status: 'CANCELLED' }
+                    : {
+                        countedDays: nextCountedDays,
+                        dayBreakdown: nextDayBreakdown,
+                        toDateKey: nextToDateKey,
+                        endDate: parseDateKeyToUtcDate(nextToDateKey),
+                      }),
                   cancelledAt: new Date(),
                   cancelledByUserId: new Types.ObjectId(user.userId),
                   cancellationReason: parsed.data.reason || 'Cancelled by teacher',

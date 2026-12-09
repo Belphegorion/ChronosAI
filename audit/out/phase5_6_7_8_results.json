@@ -6,10 +6,10 @@
         "concurrency": 5,
         "totalRequests": 10,
         "elapsedSec": 0.34,
-        "rps": 29.2,
-        "p50Ms": 179.12,
-        "p95Ms": 205.23,
-        "p99Ms": 205.23,
+        "rps": 29.1,
+        "p50Ms": 160.87,
+        "p95Ms": 207.89,
+        "p99Ms": 207.89,
         "statusCounts": {
           "200": 10
         }
@@ -18,11 +18,11 @@
         "name": "teacher_schedule_14d",
         "concurrency": 5,
         "totalRequests": 25,
-        "elapsedSec": 0.14,
-        "rps": 181.9,
-        "p50Ms": 26.04,
-        "p95Ms": 44.07,
-        "p99Ms": 48.17,
+        "elapsedSec": 0.13,
+        "rps": 197.4,
+        "p50Ms": 19.17,
+        "p95Ms": 48.86,
+        "p99Ms": 49.54,
         "statusCounts": {
           "200": 25
         }
@@ -31,11 +31,11 @@
         "name": "calendar_year_365d",
         "concurrency": 5,
         "totalRequests": 15,
-        "elapsedSec": 0.67,
-        "rps": 22.2,
-        "p50Ms": 178.58,
-        "p95Ms": 324.18,
-        "p99Ms": 324.18,
+        "elapsedSec": 0.68,
+        "rps": 22.1,
+        "p50Ms": 191.92,
+        "p95Ms": 362.29,
+        "p99Ms": 362.29,
         "statusCounts": {
           "200": 15
         }
@@ -44,11 +44,11 @@
         "name": "login",
         "concurrency": 20,
         "totalRequests": 40,
-        "elapsedSec": 1.07,
-        "rps": 37.5,
-        "p50Ms": 485.51,
-        "p95Ms": 586.59,
-        "p99Ms": 591.65,
+        "elapsedSec": 1.1,
+        "rps": 36.3,
+        "p50Ms": 504.62,
+        "p95Ms": 618.19,
+        "p99Ms": 625.85,
         "statusCounts": {
           "200": 40
         }
@@ -57,11 +57,11 @@
         "name": "teacher_schedule_14d",
         "concurrency": 20,
         "totalRequests": 100,
-        "elapsedSec": 0.27,
-        "rps": 377,
-        "p50Ms": 51.4,
-        "p95Ms": 62.78,
-        "p99Ms": 62.92,
+        "elapsedSec": 0.28,
+        "rps": 360.2,
+        "p50Ms": 53.49,
+        "p95Ms": 69.78,
+        "p99Ms": 76.18,
         "statusCounts": {
           "200": 100
         }
@@ -70,11 +70,11 @@
         "name": "calendar_year_365d",
         "concurrency": 20,
         "totalRequests": 60,
-        "elapsedSec": 2.02,
-        "rps": 29.6,
-        "p50Ms": 673.04,
-        "p95Ms": 692.47,
-        "p99Ms": 701.93,
+        "elapsedSec": 2.12,
+        "rps": 28.3,
+        "p50Ms": 699.65,
+        "p95Ms": 791.29,
+        "p99Ms": 796.68,
         "statusCounts": {
           "200": 60
         }
@@ -83,11 +83,11 @@
         "name": "login",
         "concurrency": 40,
         "totalRequests": 80,
-        "elapsedSec": 2.33,
-        "rps": 34.3,
-        "p50Ms": 1039.74,
-        "p95Ms": 1295.08,
-        "p99Ms": 1356.09,
+        "elapsedSec": 2.5,
+        "rps": 32,
+        "p50Ms": 1091.3,
+        "p95Ms": 1334.82,
+        "p99Ms": 1402.84,
         "statusCounts": {
           "200": 80
         }
@@ -96,11 +96,11 @@
         "name": "teacher_schedule_14d",
         "concurrency": 40,
         "totalRequests": 200,
-        "elapsedSec": 0.56,
-        "rps": 357.7,
-        "p50Ms": 107.52,
-        "p95Ms": 120.82,
-        "p99Ms": 144.09,
+        "elapsedSec": 0.52,
+        "rps": 383.1,
+        "p50Ms": 93.19,
+        "p95Ms": 137.94,
+        "p99Ms": 140.36,
         "statusCounts": {
           "200": 200
         }
@@ -109,11 +109,11 @@
         "name": "calendar_year_365d",
         "concurrency": 40,
         "totalRequests": 120,
-        "elapsedSec": 4.26,
-        "rps": 28.2,
-        "p50Ms": 1394.62,
-        "p95Ms": 1471.5,
-        "p99Ms": 1486.28,
+        "elapsedSec": 4.05,
+        "rps": 29.6,
+        "p50Ms": 1325.88,
+        "p95Ms": 1913.11,
+        "p99Ms": 1922.58,
         "statusCounts": {
           "200": 120
         }
@@ -124,26 +124,26 @@
       "name": "schedule_during_solve",
       "concurrency": 10,
       "totalRequests": 30,
-      "elapsedSec": 0.2,
-      "rps": 153.8,
-      "p50Ms": 54.42,
-      "p95Ms": 103.22,
-      "p99Ms": 131.92,
+      "elapsedSec": 0.24,
+      "rps": 125.6,
+      "p50Ms": 48.44,
+      "p95Ms": 149.03,
+      "p99Ms": 188.32,
       "statusCounts": {
         "200": 30
       }
     },
     "eventLoopDelayP99Ms": {
-      "baseline": 255.2,
-      "duringSolve": 255.2
+      "baseline": 176.42,
+      "duringSolve": 176.42
     },
     "boundedSoak20s": {
       "durationSeconds": 20,
-      "totalRequests": 2031,
+      "totalRequests": 2028,
       "errors5xx": 0,
-      "rssStartMb": 346,
-      "rssEndMb": 402.1,
-      "rssDeltaMb": 56.1
+      "rssStartMb": 326.5,
+      "rssEndMb": 405.5,
+      "rssDeltaMb": 79
     }
   },
   "phase6Resilience": {
@@ -162,7 +162,7 @@
       "readyBody": {
         "status": "degraded",
         "uptimeSeconds": 0,
-        "timestamp": "2026-12-09T07:46:38.274Z",
+        "timestamp": "2026-12-09T08:15:52.462Z",
         "version": "2.0.0",
         "environment": "production",
         "services": {

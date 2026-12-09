@@ -38,8 +38,13 @@ export function buildOccupancySlotKeys(params: {
   halfDaySession?: HalfDaySession;
   periodSelections?: Array<{ dateKey: string; periods: number[] }>;
   slotsPerDay?: number;
+  splitSlot?: number;
 }): Array<{ dateKey: string; slotKey: string }> {
   const slotsPerDay = Math.max(1, Math.min(24, Number(params.slotsPerDay || 8)));
+  const splitSlot = Math.max(
+    1,
+    Math.min(slotsPerDay, Number(params.splitSlot ?? Math.ceil(slotsPerDay / 2)))
+  );
   const rows: Array<{ dateKey: string; slotKey: string }> = [];
 
   if (params.durationMode === 'FULL_DAY') {
@@ -54,9 +59,15 @@ export function buildOccupancySlotKeys(params: {
   }
 
   if (params.durationMode === 'HALF_DAY') {
-    const halfKey = `HALF:${params.halfDaySession || 'FIRST_HALF'}`;
+    const sessionType = params.halfDaySession || 'FIRST_HALF';
+    const halfKey = `HALF:${sessionType}`;
+    const pStart = sessionType === 'FIRST_HALF' ? 0 : splitSlot;
+    const pEnd = sessionType === 'FIRST_HALF' ? splitSlot : slotsPerDay;
     for (const dk of enumerateDateKeys(params.fromDateKey, params.toDateKey)) {
       rows.push({ dateKey: dk, slotKey: halfKey });
+      for (let p = pStart; p < pEnd; p++) {
+        rows.push({ dateKey: dk, slotKey: `PERIOD:${p}` });
+      }
     }
     return rows;
   }
@@ -92,6 +103,7 @@ export async function acquireLeaveOccupancyLocks(params: {
   halfDaySession?: HalfDaySession;
   periodSelections?: Array<{ dateKey: string; periods: number[] }>;
   slotsPerDay?: number;
+  splitSlot?: number;
   session?: ClientSession;
 }): Promise<void> {
   const entries = buildOccupancySlotKeys(params);

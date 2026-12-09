@@ -209,6 +209,27 @@ describe('BE-11: Mobile AppVersionPolicy Enforcement & Admin CRUD', () => {
     expect(iosSoft.status).toBe(200);
     expect(iosSoft.headers['x-app-update-recommended']).toBe('true');
 
+    // Verify Unicode punctuation & newlines in policy.message do not trigger ERR_INVALID_CHAR 500
+    await request(app)
+      .put('/api/v1/system/app-versions/ios')
+      .set('Authorization', `Bearer ${adminJwt}`)
+      .send({
+        minSupportedVersion: '1.2.0',
+        recommendedVersion: '1.5.0',
+        updateUrl: 'https://apps.apple.com/app/id0000000',
+        message: 'Upgrade available — please update\nfor instant push alerts 🚀',
+      })
+      .expect(200);
+
+    const iosUnicodeSoft = await request(app)
+      .get('/api/v1/teacher/me/bootstrap')
+      .set('Authorization', `Bearer ${teacherJwt}`)
+      .set('X-Client-Platform', 'ios')
+      .set('X-App-Version', '1.3.0');
+    expect(iosUnicodeSoft.status).toBe(200);
+    expect(iosUnicodeSoft.headers['x-app-update-recommended']).toBe('true');
+    expect(iosUnicodeSoft.headers['x-app-update-message']).toContain('Upgrade available');
+
     const listRes = await request(app).get('/api/v1/system/app-versions');
     expect(listRes.status).toBe(200);
     expect(listRes.body.policies.find((p: any) => p.platform === 'IOS')?.isDefault).toBe(false);
