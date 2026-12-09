@@ -175,7 +175,7 @@ async function executeCommit(
       throw err;
     }
 
-    const previousInstitutionSnapshot = {
+    const previousInstitutionSnapshot: Record<string, any> = {
       timeConfig: inst.timeConfig ? JSON.parse(JSON.stringify(inst.timeConfig)) : undefined,
       workingWeekConfig: inst.workingWeekConfig
         ? JSON.parse(JSON.stringify(inst.workingWeekConfig))
@@ -183,6 +183,7 @@ async function executeCommit(
       academicYear: inst.academicYear,
       term: inst.term,
       onboarding: inst.onboarding ? JSON.parse(JSON.stringify(inst.onboarding)) : undefined,
+      archivedTimetableIds: [] as string[],
     };
 
     const ledger = {
@@ -554,6 +555,14 @@ async function executeCommit(
 
       const shouldPublish = Boolean(options.publishImmediately && openErrors === 0);
       if (shouldPublish) {
+        const previouslyPublished = await Timetable.find({ academicYear, term, status: 'PUBLISHED' })
+          .select('_id')
+          .lean();
+        if (previouslyPublished.length > 0) {
+          previousInstitutionSnapshot.archivedTimetableIds = previouslyPublished.map((t) =>
+            t._id.toString()
+          );
+        }
         await Timetable.updateMany(
           { academicYear, term, status: 'PUBLISHED' },
           { $set: { status: 'ARCHIVED' } },
@@ -841,6 +850,20 @@ export async function rollbackImportSession(
           },
         }
       );
+      if (
+        Array.isArray(snap.archivedTimetableIds) &&
+        snap.archivedTimetableIds.length > 0
+      ) {
+        await Timetable.updateMany(
+          {
+            _id: {
+              $in: snap.archivedTimetableIds.map((tid: string) => new Types.ObjectId(tid)),
+            },
+            status: 'ARCHIVED',
+          },
+          { $set: { status: 'PUBLISHED' } }
+        );
+      }
     }
 
     importSess.status = 'ROLLED_BACK';

@@ -749,4 +749,66 @@ describe('Feature 2: Existing-Timetable Import, Audit, Solver Repair, Commit/Rol
     expect(failPolled.session.status).toBe('FAILED');
     expect(failPolled.session.errorDetail).toBeTruthy();
   });
+
+  it('restores previously PUBLISHED timetable when rolling back a published import commit', async () => {
+    const priorPublished = await Timetable.create({
+      institutionId: instAId,
+      academicYear: '2026-2027',
+      term: 'ODD',
+      version: 1,
+      status: 'PUBLISHED',
+      sessions: [],
+      publishedAt: new Date(),
+    });
+
+    const cleanCsv = [
+      'Cohort,Day,Period,Course,Educator,Venue',
+      'CSE-RB1,Monday,09:00-10:00,CS501,Dr. Rollback,LH-501',
+    ].join('\n');
+
+    const up = await request(app)
+      .post('/api/v1/import/timetable/sessions')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .attach('file', Buffer.from(cleanCsv, 'utf-8'), 'restore-pub.csv');
+    expect(up.status).toBe(201);
+    const sid = up.body.session.id;
+
+    await request(app)
+      .post(`/api/v1/import/timetable/sessions/${sid}/map`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({})
+      .expect(200);
+    await request(app)
+      .post(`/api/v1/import/timetable/sessions/${sid}/reconcile`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({})
+      .expect(200);
+    await request(app)
+      .post(`/api/v1/import/timetable/sessions/${sid}/audit`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({})
+      .expect(200);
+
+    const commitRes = await request(app)
+      .post(`/api/v1/import/timetable/sessions/${sid}/commit`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ publishImmediately: true });
+    expect(commitRes.status).toBe(200);
+
+    const archivedPrior = await Timetable.findById(priorPublished._id)
+      .setOptions({ skipTenantScoping: true })
+      .lean();
+    expect(archivedPrior?.status).toBe('ARCHIVED');
+
+    const rbRes = await request(app)
+      .post(`/api/v1/import/timetable/sessions/${sid}/rollback`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({});
+    expect(rbRes.status).toBe(200);
+
+    const restoredPrior = await Timetable.findById(priorPublished._id)
+      .setOptions({ skipTenantScoping: true })
+      .lean();
+    expect(restoredPrior?.status).toBe('PUBLISHED');
+  });
 });
