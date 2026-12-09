@@ -205,6 +205,256 @@ export async function resolveApprovalChain(params: {
   return { chain, fallbackApproverUserId };
 }
 
+export interface EvaluateSpanBreakdownParams {
+  fromDateKey: string;
+  toDateKey: string;
+  durationMode: 'FULL_DAY' | 'HALF_DAY' | 'PERIOD_WISE';
+  halfDaySession?: 'FIRST_HALF' | 'SECOND_HALF';
+  periodSelections?: Array<{ dateKey: string; periods: number[] }>;
+  policy: {
+    sandwichMode: string;
+    includeHalfWorkingDayAs?: string;
+    requiresMatchingRestrictedHoliday?: boolean;
+  };
+  timeConfig: { slotsPerDay: number };
+  splitSlot: number;
+  dayByKey: Map<string, any>;
+  existingCoveredDates: Map<string, any[]>;
+  timetableId: string;
+}
+
+export function evaluateLeaveSpanBreakdown(params: EvaluateSpanBreakdownParams): {
+  dayBreakdown: ILeaveDayBreakdownEntry[];
+  impactedSessions: ImpactedSessionSummary[];
+  countedDays: number;
+  errors: string[];
+} {
+  const {
+    fromDateKey,
+    toDateKey,
+    durationMode,
+    halfDaySession,
+    periodSelections,
+    policy,
+    timeConfig,
+    splitSlot,
+    dayByKey,
+    existingCoveredDates,
+    timetableId,
+  } = params;
+  const errors: string[] = [];
+  const requestedKeys = fromDateKey <= toDateKey ? enumerateDateKeys(fromDateKey, toDateKey) : [];
+  const dayBreakdown: ILeaveDayBreakdownEntry[] = [];
+  const impactedSessions: ImpactedSessionSummary[] = [];
+
+  for (const dk of requestedKeys) {
+    const dayDoc = dayByKey.get(dk);
+    const classification = dayDoc?.classification || 'WORKING_FULL';
+    const sessionsOnDay = (dayDoc?.sessions || []).filter(
+      (s: ProjectedSessionItem) =>
+        s.status !== 'CANCELLED' && s.coverageStatus !== 'SUBSTITUTING'
+    );
+
+    if (policy.requiresMatchingRestrictedHoliday && classification !== 'RESTRICTED_HOLIDAY') {
+      const hasRhEvent = (dayDoc?.events || []).some((e: any) => e.type === 'RESTRICTED_HOLIDAY');
+      if (!hasRhEvent) {
+        errors.push(`${dk} is not marked as a Restricted Holiday in the academic calendar.`);
+      }
+    }
+
+    const impactedOnDay = sessionsOnDay.filter((s: ProjectedSessionItem) =>
+      doesLeaveSlotOverlapSession({
+        durationMode,
+        halfDaySession,
+        splitSlot,
+        periodSelections,
+        dateKey: dk,
+        sessionSlot: s.slot,
+        sessionDuration: s.duration,
+      })
+    );
+
+    for (const s of impactedOnDay) {
+      impactedSessions.push({
+        dateKey: dk,
+        sessionId: s.baseSessionId || s.id,
+        timetableId,
+        day: s.day,
+        slot: s.slot,
+        duration: s.duration,
+        sessionType: s.sessionType,
+        courseId: s.courseId,
+        courseCode: s.courseCode,
+        courseName: s.courseName,
+        cohortId: s.cohortId,
+        cohortCode: s.cohortCode,
+        venueId: s.venueId,
+        venueCode: s.venueCode,
+      });
+    }
+
+    if (durationMode === 'HALF_DAY') {
+      const working = isWorkingDayClassification(classification);
+      if (!working) {
+        errors.push(`Cannot apply half-day leave on non-working day ${dk} (${classification}).`);
+      }
+      const isHoliday =
+        classification === 'HOLIDAY' ||
+        classification === 'RESTRICTED_HOLIDAY' ||
+        classification === 'VACATION';
+      dayBreakdown.push({
+        dateKey: dk,
+        dayStatus: classification,
+        baseWeight: working ? 0.5 : 0,
+        countedWeight: working ? 0.5 : 0,
+        reason: working
+          ? 'HALF_WORKING_DAY'
+          : isHoliday
+            ? 'HOLIDAY_EXCLUDED'
+            : 'WEEKLY_OFF_EXCLUDED',
+        impactSlotCount: working ? impactedOnDay.length : 0,
+      });
+      continue;
+    }
+
+    if (durationMode === 'PERIOD_WISE') {
+      const working = isWorkingDayClassification(classification);
+      if (!working) {
+        errors.push(`Cannot apply period-wise leave on non-working day ${dk} (${classification}).`);
+      }
+      const selectedCount =
+        (periodSelections || []).find((p) => p.dateKey === dk)?.periods.length || 0;
+      const fraction =
+        Math.round(
+          (Math.min(timeConfig.slotsPerDay, selectedCount) / Math.max(1, timeConfig.slotsPerDay)) * 100
+        ) / 100;
+      const isHoliday =
+        classification === 'HOLIDAY' ||
+        classification === 'RESTRICTED_HOLIDAY' ||
+        classification === 'VACATION';
+      dayBreakdown.push({
+        dateKey: dk,
+        dayStatus: classification,
+        baseWeight: working ? fraction : 0,
+        countedWeight: working ? fraction : 0,
+        reason: working
+          ? 'PERIOD_WISE'
+          : isHoliday
+            ? 'HOLIDAY_EXCLUDED'
+            : 'WEEKLY_OFF_EXCLUDED',
+        impactSlotCount: working ? impactedOnDay.length : 0,
+      });
+      continue;
+    }
+
+    // FULL_DAY
+    if (isWorkingDayClassification(classification)) {
+      const w =
+        classification === 'WORKING_HALF' && policy.includeHalfWorkingDayAs === 'HALF' ? 0.5 : 1;
+      dayBreakdown.push({
+        dateKey: dk,
+        dayStatus: classification,
+        baseWeight: w,
+        countedWeight: w,
+        reason:
+          classification === 'EXAM'
+            ? 'EXAM_DAY'
+            : classification === 'WORKING_HALF'
+              ? 'HALF_WORKING_DAY'
+              : 'WORKING_DAY',
+        impactSlotCount: impactedOnDay.length,
+      });
+    } else {
+      const isHoliday =
+        classification === 'HOLIDAY' ||
+        classification === 'RESTRICTED_HOLIDAY' ||
+        classification === 'VACATION';
+      dayBreakdown.push({
+        dateKey: dk,
+        dayStatus: classification,
+        baseWeight: 0,
+        countedWeight: 0,
+        reason: isHoliday ? 'HOLIDAY_EXCLUDED' : 'WEEKLY_OFF_EXCLUDED',
+        impactSlotCount: 0,
+      });
+    }
+  }
+
+  // Apply Sandwich Rule for FULL_DAY leave spans
+  if (durationMode === 'FULL_DAY' && requestedKeys.length > 0) {
+    if (policy.sandwichMode === 'ENCLOSED_ONLY' || policy.sandwichMode === 'ENCLOSED_AND_ADJACENT') {
+      let firstWorkIdx = -1;
+      let lastWorkIdx = -1;
+      dayBreakdown.forEach((entry, idx) => {
+        if (entry.baseWeight > 0) {
+          if (firstWorkIdx === -1) firstWorkIdx = idx;
+          lastWorkIdx = idx;
+        }
+      });
+      if (firstWorkIdx !== -1 && lastWorkIdx > firstWorkIdx) {
+        for (let i = firstWorkIdx + 1; i < lastWorkIdx; i++) {
+          const entry = dayBreakdown[i];
+          if (entry.baseWeight === 0 && isNonWorkingBridgeClassification(entry.dayStatus)) {
+            entry.countedWeight = 1;
+            entry.reason =
+              entry.dayStatus === 'HOLIDAY' ||
+              entry.dayStatus === 'RESTRICTED_HOLIDAY' ||
+              entry.dayStatus === 'VACATION'
+                ? 'SANDWICH_HOLIDAY'
+                : 'SANDWICH_WEEKLY_OFF';
+          }
+        }
+      }
+    }
+
+    // ENCLOSED_AND_ADJACENT also bridges trailing/leading off-days between this request & abutting active leaves
+    if (policy.sandwichMode === 'ENCLOSED_AND_ADJACENT') {
+      const bridgeList: ILeaveDayBreakdownEntry[] = [];
+      const backGap: string[] = [];
+      for (let step = 1; step <= 7; step++) {
+        const checkKey = addDaysToDateKey(fromDateKey, -step);
+        const dStatus = dayByKey.get(checkKey)?.classification || 'WORKING_FULL';
+        if (isNonWorkingBridgeClassification(dStatus)) {
+          backGap.push(checkKey);
+        } else {
+          if (backGap.length > 0 && (existingCoveredDates.get(checkKey)?.length || 0) > 0) {
+            for (const gKey of backGap) {
+              const gStatus = dayByKey.get(gKey)?.classification || 'WEEKLY_OFF';
+              const alreadyInReq = dayBreakdown.find((b) => b.dateKey === gKey);
+              if (alreadyInReq) {
+                alreadyInReq.countedWeight = 1;
+                alreadyInReq.reason =
+                  gStatus === 'HOLIDAY' ? 'SANDWICH_HOLIDAY' : 'SANDWICH_WEEKLY_OFF';
+              } else {
+                bridgeList.push({
+                  dateKey: gKey,
+                  dayStatus: gStatus,
+                  baseWeight: 0,
+                  countedWeight: 1,
+                  reason:
+                    gStatus === 'HOLIDAY' || gStatus === 'VACATION'
+                      ? 'SANDWICH_HOLIDAY'
+                      : 'SANDWICH_WEEKLY_OFF',
+                  impactSlotCount: 0,
+                });
+              }
+            }
+          }
+          break;
+        }
+      }
+      if (bridgeList.length > 0) {
+        dayBreakdown.unshift(...bridgeList.reverse());
+      }
+    }
+  }
+
+  const countedDays =
+    Math.round(dayBreakdown.reduce((acc, item) => acc + item.countedWeight, 0) * 100) / 100;
+
+  return { dayBreakdown, impactedSessions, countedDays, errors };
+}
+
 export async function previewLeaveApplication(params: {
   institutionId: string;
   educatorId: string;
@@ -380,197 +630,29 @@ export async function previewLeaveApplication(params: {
       }
     }
 
-    // Evaluate day-by-day base weights & impacted sessions
+    // Evaluate day-by-day base weights & impacted sessions via shared single source of truth
     const requestedKeys = fromDateKey <= toDateKey ? enumerateDateKeys(fromDateKey, toDateKey) : [];
-    const dayBreakdown: ILeaveDayBreakdownEntry[] = [];
-    const impactedSessions: ImpactedSessionSummary[] = [];
     const activeTt = await Timetable.findOne({ institutionId: new Types.ObjectId(params.institutionId), status: 'PUBLISHED' })
       .sort({ publishedAt: -1, version: -1 })
       .select('_id')
       .lean();
     const timetableId = activeTt?._id?.toString() || '';
 
-    for (const dk of requestedKeys) {
-      const dayDoc = dayByKey.get(dk);
-      const classification = dayDoc?.classification || 'WORKING_FULL';
-      const sessionsOnDay = (dayDoc?.sessions || []).filter(
-        (s: ProjectedSessionItem) =>
-          s.status !== 'CANCELLED' && s.coverageStatus !== 'SUBSTITUTING'
-      );
-
-      if (policy.requiresMatchingRestrictedHoliday && classification !== 'RESTRICTED_HOLIDAY') {
-        const hasRhEvent = (dayDoc?.events || []).some((e) => e.type === 'RESTRICTED_HOLIDAY');
-        if (!hasRhEvent) {
-          errors.push(`${dk} is not marked as a Restricted Holiday in the academic calendar.`);
-        }
-      }
-
-      const impactedOnDay = sessionsOnDay.filter((s) =>
-        doesLeaveSlotOverlapSession({
-          durationMode,
-          halfDaySession,
-          splitSlot,
-          periodSelections,
-          dateKey: dk,
-          sessionSlot: s.slot,
-          sessionDuration: s.duration,
-        })
-      );
-
-      for (const s of impactedOnDay) {
-        impactedSessions.push({
-          dateKey: dk,
-          sessionId: s.baseSessionId || s.id,
-          timetableId,
-          day: s.day,
-          slot: s.slot,
-          duration: s.duration,
-          sessionType: s.sessionType,
-          courseId: s.courseId,
-          courseCode: s.courseCode,
-          courseName: s.courseName,
-          cohortId: s.cohortId,
-          cohortCode: s.cohortCode,
-          venueId: s.venueId,
-          venueCode: s.venueCode,
-        });
-      }
-
-      if (durationMode === 'HALF_DAY') {
-        if (!isWorkingDayClassification(classification)) {
-          errors.push(`Cannot apply half-day leave on non-working day ${dk} (${classification}).`);
-        }
-        dayBreakdown.push({
-          dateKey: dk,
-          dayStatus: classification,
-          baseWeight: isWorkingDayClassification(classification) ? 0.5 : 0,
-          countedWeight: isWorkingDayClassification(classification) ? 0.5 : 0,
-          reason: 'HALF_WORKING_DAY',
-          impactSlotCount: impactedOnDay.length,
-        });
-        continue;
-      }
-
-      if (durationMode === 'PERIOD_WISE') {
-        if (!isWorkingDayClassification(classification)) {
-          errors.push(`Cannot apply period-wise leave on non-working day ${dk} (${classification}).`);
-        }
-        const selectedCount =
-          (periodSelections || []).find((p) => p.dateKey === dk)?.periods.length || 0;
-        const fraction =
-          Math.round((Math.min(timeConfig.slotsPerDay, selectedCount) / Math.max(1, timeConfig.slotsPerDay)) * 100) /
-          100;
-        dayBreakdown.push({
-          dateKey: dk,
-          dayStatus: classification,
-          baseWeight: isWorkingDayClassification(classification) ? fraction : 0,
-          countedWeight: isWorkingDayClassification(classification) ? fraction : 0,
-          reason: 'PERIOD_WISE',
-          impactSlotCount: impactedOnDay.length,
-        });
-        continue;
-      }
-
-      // FULL_DAY
-      if (isWorkingDayClassification(classification)) {
-        const w =
-          classification === 'WORKING_HALF' && policy.includeHalfWorkingDayAs === 'HALF' ? 0.5 : 1;
-        dayBreakdown.push({
-          dateKey: dk,
-          dayStatus: classification,
-          baseWeight: w,
-          countedWeight: w,
-          reason:
-            classification === 'EXAM'
-              ? 'EXAM_DAY'
-              : classification === 'WORKING_HALF'
-                ? 'HALF_WORKING_DAY'
-                : 'WORKING_DAY',
-          impactSlotCount: impactedOnDay.length,
-        });
-      } else {
-        const isHoliday = classification === 'HOLIDAY' || classification === 'RESTRICTED_HOLIDAY' || classification === 'VACATION';
-        dayBreakdown.push({
-          dateKey: dk,
-          dayStatus: classification,
-          baseWeight: 0,
-          countedWeight: 0,
-          reason: isHoliday ? 'HOLIDAY_EXCLUDED' : 'WEEKLY_OFF_EXCLUDED',
-          impactSlotCount: 0,
-        });
-      }
-    }
-
-    // Apply Sandwich Rule for FULL_DAY leave spans
-    if (durationMode === 'FULL_DAY' && requestedKeys.length > 0) {
-      if (policy.sandwichMode === 'ENCLOSED_ONLY' || policy.sandwichMode === 'ENCLOSED_AND_ADJACENT') {
-        let firstWorkIdx = -1;
-        let lastWorkIdx = -1;
-        dayBreakdown.forEach((entry, idx) => {
-          if (entry.baseWeight > 0) {
-            if (firstWorkIdx === -1) firstWorkIdx = idx;
-            lastWorkIdx = idx;
-          }
-        });
-        if (firstWorkIdx !== -1 && lastWorkIdx > firstWorkIdx) {
-          for (let i = firstWorkIdx + 1; i < lastWorkIdx; i++) {
-            const entry = dayBreakdown[i];
-            if (entry.baseWeight === 0 && isNonWorkingBridgeClassification(entry.dayStatus)) {
-              entry.countedWeight = 1;
-              entry.reason =
-                entry.dayStatus === 'HOLIDAY' || entry.dayStatus === 'RESTRICTED_HOLIDAY' || entry.dayStatus === 'VACATION'
-                  ? 'SANDWICH_HOLIDAY'
-                  : 'SANDWICH_WEEKLY_OFF';
-            }
-          }
-        }
-      }
-
-      // ENCLOSED_AND_ADJACENT also bridges trailing/leading off-days between this request & abutting active leaves
-      if (policy.sandwichMode === 'ENCLOSED_AND_ADJACENT') {
-        const bridgeList: ILeaveDayBreakdownEntry[] = [];
-        // Check backward up to 7 days
-        const backGap: string[] = [];
-        for (let step = 1; step <= 7; step++) {
-          const checkKey = addDaysToDateKey(fromDateKey, -step);
-          const dStatus = dayByKey.get(checkKey)?.classification || 'WORKING_FULL';
-          if (isNonWorkingBridgeClassification(dStatus)) {
-            backGap.push(checkKey);
-          } else {
-            if (backGap.length > 0 && (existingCoveredDates.get(checkKey)?.length || 0) > 0) {
-              for (const gKey of backGap) {
-                const gStatus = dayByKey.get(gKey)?.classification || 'WEEKLY_OFF';
-                const alreadyInReq = dayBreakdown.find((b) => b.dateKey === gKey);
-                if (alreadyInReq) {
-                  alreadyInReq.countedWeight = 1;
-                  alreadyInReq.reason =
-                    gStatus === 'HOLIDAY' ? 'SANDWICH_HOLIDAY' : 'SANDWICH_WEEKLY_OFF';
-                } else {
-                  bridgeList.push({
-                    dateKey: gKey,
-                    dayStatus: gStatus,
-                    baseWeight: 0,
-                    countedWeight: 1,
-                    reason:
-                      gStatus === 'HOLIDAY' || gStatus === 'VACATION'
-                        ? 'SANDWICH_HOLIDAY'
-                        : 'SANDWICH_WEEKLY_OFF',
-                    impactSlotCount: 0,
-                  });
-                }
-              }
-            }
-            break;
-          }
-        }
-        if (bridgeList.length > 0) {
-          dayBreakdown.unshift(...bridgeList.reverse());
-        }
-      }
-    }
-
-    const countedDays =
-      Math.round(dayBreakdown.reduce((acc, item) => acc + item.countedWeight, 0) * 100) / 100;
+    const evaluated = evaluateLeaveSpanBreakdown({
+      fromDateKey,
+      toDateKey,
+      durationMode,
+      halfDaySession,
+      periodSelections,
+      policy,
+      timeConfig,
+      splitSlot,
+      dayByKey,
+      existingCoveredDates,
+      timetableId,
+    });
+    const { dayBreakdown, impactedSessions, countedDays } = evaluated;
+    errors.push(...evaluated.errors);
 
     if (countedDays <= 0 && requestedKeys.length > 0 && errors.length === 0) {
       errors.push(

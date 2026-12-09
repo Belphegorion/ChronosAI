@@ -678,6 +678,54 @@ export async function refundUsedBalance(params: {
   throw Object.assign(new Error('Concurrent leave balance refund; please retry.'), { status: 409 });
 }
 
+export async function increaseBalanceForRecalc(params: {
+  institutionId: string;
+  academicYearId: string;
+  educatorId: string;
+  leaveCode: string;
+  targetField: 'pendingDays' | 'usedDays';
+  days: number;
+  leaveRequestId?: string;
+  actorUserId?: string;
+  reason: string;
+}) {
+  if (params.days <= 0) return null;
+  const filter = {
+    institutionId: new Types.ObjectId(params.institutionId),
+    academicYearId: new Types.ObjectId(params.academicYearId),
+    educatorId: new Types.ObjectId(params.educatorId),
+    leaveCode: params.leaveCode.toUpperCase(),
+  };
+
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const doc = await LeaveBalance.findOne(filter);
+    if (!doc) return null;
+    const updated = await LeaveBalance.findOneAndUpdate(
+      { _id: doc._id, version: doc.version },
+      { $inc: { [params.targetField]: params.days, version: 1 } },
+      { returnDocument: 'after' }
+    );
+    if (updated) {
+      await appendLeaveLedgerEntry({
+        institutionId: params.institutionId,
+        academicYearId: params.academicYearId,
+        balanceId: updated._id,
+        educatorId: params.educatorId,
+        leaveCode: updated.leaveCode,
+        entryType: 'HOLIDAY_RECALC_ADJUST',
+        ...(params.targetField === 'pendingDays'
+          ? { deltaPending: params.days }
+          : { deltaUsed: params.days }),
+        leaveRequestId: params.leaveRequestId,
+        actorUserId: params.actorUserId,
+        reason: params.reason,
+      });
+      return updated;
+    }
+  }
+  return null;
+}
+
 export async function adjustEducatorBalance(params: {
   institutionId: string;
   actorUserId: string;

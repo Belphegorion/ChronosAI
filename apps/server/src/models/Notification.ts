@@ -31,6 +31,7 @@ export const NotificationSchema = new Schema<INotificationDocument>(
         'LEAVE_APPROVED',
         'LEAVE_REJECTED',
         'LEAVE_CANCELLED',
+        'LEAVE_RECALCULATED',
         'PEER_SUB_REQUEST',
         'PEER_SUB_RESPONSE',
         'SUBSTITUTION_ASSIGNED',

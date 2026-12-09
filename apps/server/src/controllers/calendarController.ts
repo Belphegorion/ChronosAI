@@ -53,6 +53,7 @@ import {
   buildYearCalendarXlsx,
 } from '../services/calendarExportService.js';
 import { generateTeacherIcsByToken } from '../services/teacherIcsService.js';
+import { recalculateLeavesForCalendarChange } from '../services/leaveRecalculationService.js';
 
 function problem(
   res: Response,
@@ -516,6 +517,14 @@ export function createCalendarController(config: EnvConfig) {
         });
 
         await invalidateTenantCalendarCache(institutionId, redisUrl);
+        await recalculateLeavesForCalendarChange({
+          institutionId,
+          fromDateKey: created.startDateKey,
+          toDateKey: created.endDateKey,
+          actorUserId: userId,
+          config,
+          reason: `Calendar event '${created.title}' (${created.type}) added`,
+        });
         await recordAuditLog({
           institutionId,
           userId,
@@ -561,12 +570,22 @@ export function createCalendarController(config: EnvConfig) {
           return problem(res, 400, 'Invalid Range', 'Event startDateKey must be on or before endDateKey');
         }
 
+        const prevStart = doc.startDateKey;
+        const prevEnd = doc.endDateKey;
         Object.assign(doc, parsed.data);
         doc.startDate = parseDateKeyToUtcDate(doc.startDateKey);
         doc.endDate = parseDateKeyToUtcDate(doc.endDateKey);
         await doc.save();
 
         await invalidateTenantCalendarCache(institutionId, redisUrl);
+        await recalculateLeavesForCalendarChange({
+          institutionId,
+          fromDateKey: prevStart < doc.startDateKey ? prevStart : doc.startDateKey,
+          toDateKey: prevEnd > doc.endDateKey ? prevEnd : doc.endDateKey,
+          actorUserId: userId,
+          config,
+          reason: `Calendar event '${doc.title}' (${doc.type}) updated`,
+        });
         await recordAuditLog({
           institutionId,
           userId,
@@ -600,6 +619,14 @@ export function createCalendarController(config: EnvConfig) {
           { $unset: { calendarEventId: 1 } }
         );
         await invalidateTenantCalendarCache(institutionId, redisUrl);
+        await recalculateLeavesForCalendarChange({
+          institutionId,
+          fromDateKey: doc.startDateKey,
+          toDateKey: doc.endDateKey,
+          actorUserId: userId,
+          config,
+          reason: `Calendar event '${doc.title}' (${doc.type}) removed`,
+        });
         await recordAuditLog({
           institutionId,
           userId,
@@ -634,8 +661,26 @@ export function createCalendarController(config: EnvConfig) {
           await invalidateTenantCalendarCache(institutionId, redisUrl);
           return res.json({ modifiedCount: r.modifiedCount });
         }
+        const toDelete = await CalendarEvent.find({ institutionId, _id: { $in: validIds } })
+          .select('startDateKey endDateKey')
+          .lean();
         const r = await CalendarEvent.deleteMany({ institutionId, _id: { $in: validIds } });
         await invalidateTenantCalendarCache(institutionId, redisUrl);
+        if (toDelete.length > 0) {
+          let minK = toDelete[0].startDateKey;
+          let maxK = toDelete[0].endDateKey;
+          for (const ev of toDelete) {
+            if (ev.startDateKey < minK) minK = ev.startDateKey;
+            if (ev.endDateKey > maxK) maxK = ev.endDateKey;
+          }
+          await recalculateLeavesForCalendarChange({
+            institutionId,
+            fromDateKey: minK,
+            toDateKey: maxK,
+            config,
+            reason: 'Batch calendar events deleted',
+          });
+        }
         return res.json({ deletedCount: r.deletedCount });
       });
     },
@@ -664,6 +709,22 @@ export function createCalendarController(config: EnvConfig) {
         ...parsed.data,
         redisUrl,
       });
+      if (result.insertedCount > 0 && parsed.data.items.length > 0) {
+        let minK = parsed.data.items[0].startDateKey;
+        let maxK = parsed.data.items[0].endDateKey;
+        for (const it of parsed.data.items) {
+          if (it.startDateKey < minK) minK = it.startDateKey;
+          if (it.endDateKey > maxK) maxK = it.endDateKey;
+        }
+        await recalculateLeavesForCalendarChange({
+          institutionId,
+          fromDateKey: minK,
+          toDateKey: maxK,
+          actorUserId: userId,
+          config,
+          reason: `Calendar import added ${result.insertedCount} event(s)`,
+        });
+      }
       await recordAuditLog({
         institutionId,
         userId,
@@ -802,6 +863,14 @@ export function createCalendarController(config: EnvConfig) {
         });
 
         await invalidateTenantCalendarCache(institutionId, redisUrl);
+        await recalculateLeavesForCalendarChange({
+          institutionId,
+          fromDateKey: created.dateKey,
+          toDateKey: created.dateKey,
+          actorUserId: userId,
+          config,
+          reason: `Calendar day exception (${created.action}) created on ${created.dateKey}`,
+        });
         await recordAuditLog({
           institutionId,
           userId,
@@ -825,6 +894,13 @@ export function createCalendarController(config: EnvConfig) {
         const deleted = await CalendarDayException.findOneAndDelete({ _id: id, institutionId });
         if (!deleted) return problem(res, 404, 'Not Found', 'Day exception not found');
         await invalidateTenantCalendarCache(institutionId, redisUrl);
+        await recalculateLeavesForCalendarChange({
+          institutionId,
+          fromDateKey: deleted.dateKey,
+          toDateKey: deleted.dateKey,
+          config,
+          reason: `Calendar day exception removed on ${deleted.dateKey}`,
+        });
         return res.json({ deleted: true });
       });
     },
