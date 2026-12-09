@@ -271,6 +271,62 @@ export function sanitizeUntrustedPrompt(rawPrompt: string): {
   return { sanitized: cleaned };
 }
 
+function detectPromptContradiction(prompt: string): { isContradiction: boolean; reason?: string } {
+  const lower = prompt.toLowerCase();
+
+  // 1. Zero/no classes or hours paired with a positive quota/requirement
+  const hasZeroQuota = /\b(?:zero|0)\s+(?:class|classes|lecture|lectures|session|sessions|hour|hrs|hours)\b/i.test(lower);
+  const hasPositiveCount =
+    /\b[1-9]\d*\s*(?:class|classes|lecture|lectures|session|sessions|hour|hrs|hours)\b/i.test(lower) ||
+    /\b(?:require|minimum|min|at\s+least|assign)\s+\d*[1-9]\d*\b/i.test(lower);
+  if (hasZeroQuota && hasPositiveCount) {
+    return {
+      isContradiction: true,
+      reason: 'Contradictory constraint: specifies zero classes/hours alongside a positive scheduling quota.',
+    };
+  }
+  if (hasZeroQuota && /\b(?:quota|per\s+week|weekly)\b/i.test(lower)) {
+    return {
+      isContradiction: true,
+      reason: 'Contradictory WEEKLY_QUOTA: zero classes/hours per week conflicts with active scheduling quota.',
+    };
+  }
+
+  // 2. Mutually exclusive positive vs negative directives in the same rule
+  if (
+    (/\b(?:always|must)\s+(?:teach|schedule|hold|run)\b/i.test(lower) &&
+      /\b(?:never|not|cannot|avoid|ban)\s+(?:teach|schedule|hold|run)\b/i.test(lower)) ||
+    /\bboth\b[\s\S]*\b(?:lock|require|must|schedule|assign)\b[\s\S]*\b(?:exclude|forbid|ban|blackout|never|avoid|cannot|remove)\b/i.test(
+      lower
+    ) ||
+    (/\bmorning\s+only\b/i.test(lower) && /\bafternoon\s+only\b/i.test(lower)) ||
+    (/\b(?:unavailable|off|blackout|no\s+class(?:es)?)\s+(?:all|every|for\s+the\s+(?:entire|whole))\s+week\b/i.test(
+      lower
+    ) &&
+      /\b(?:assign|schedule|require|lectures?|classes|sessions?|hours?)\b/i.test(lower))
+  ) {
+    return {
+      isContradiction: true,
+      reason: 'Contradictory constraint: combines mutually exclusive scheduling requirements in a single rule.',
+    };
+  }
+
+  // 3. Requesting a continuous/scheduled block explicitly across or during a scheduled break/lunch
+  const isBreakBlackoutIntent = /\b(?:no\s+class|avoid|never\s+schedule|blackout|exclude|forbid)\b/i.test(lower);
+  if (
+    !isBreakBlackoutIntent &&
+    (/\b(?:across|over|spanning|through|during)\s+(?:the\s+|a\s+)?(?:lunch\s+)?(?:break|recess|lunch)\b/i.test(lower) ||
+      /\b(?:across|at|in|on)\s+(?:the\s+)?break\s+(?:slot|period)\b/i.test(lower))
+  ) {
+    return {
+      isContradiction: true,
+      reason: 'Contradictory constraint: continuous or scheduled sessions cannot cross or occupy a scheduled break/lunch recess.',
+    };
+  }
+
+  return { isContradiction: false };
+}
+
 function detectUnsupportedIntent(prompt: string): { unsupported: boolean; reason?: string } {
   for (const pat of UNSUPPORTED_DOMAIN_PATTERNS) {
     if (pat.rx.test(prompt)) {
@@ -421,17 +477,18 @@ function deterministicParseRule(
   ) {
     inferredType = 'TEMPORAL_BLACKOUT';
   } else if (
+    /\b(?:spread|disperse|different\s+days|daily\s+dispersion|daily\s+quota|daily\s+limit|per\s+day|a\s+day|at\s+most\s+\d+\s+(?:class|session|hour)|max\s+\d+\s+(?:class|session)s?\s+(?:a|per)\s+day)\b/i.test(
+      lower
+    ) &&
+    !/\b(?:per\s+week|weekly)\b/i.test(lower)
+  ) {
+    inferredType = 'DAILY_DISPERSION';
+  } else if (
     /\b(?:quota|per\s+week|weekly\s+limit|weekly\s+cap|max\s+(?:weekly\s+)?hours|times\s+a\s+week|sessions?\s+per\s+week)\b/i.test(
       lower
     )
   ) {
     inferredType = 'WEEKLY_QUOTA';
-  } else if (
-    /\b(?:spread|disperse|different\s+days|daily\s+dispersion|per\s+day|at\s+most\s+\d+\s+(?:class|session|hour)|max\s+\d+\s+(?:class|session)s?\s+(?:a|per)\s+day)\b/i.test(
-      lower
-    )
-  ) {
-    inferredType = 'DAILY_DISPERSION';
   } else if (
     /\b(?:prefer|prefers|preferred|preference|ideally|try\s+to\s+schedule|morning\s+only|afternoon\s+only|first\s+slot\s+preferred)\b/i.test(
       lower
@@ -486,12 +543,14 @@ function deterministicParseRule(
     targetSlot = 6;
   }
 
-  // Duration
+  // Duration (supports modifiers like "4 continuous periods" or "2 consecutive hours")
   let targetDuration: number | undefined;
-  const durMatch = prompt.match(/\b([1-8])[-\s]*(?:hr|hrs|hour|hours|period|periods|slot|slots)\b/i);
+  const durMatch = prompt.match(
+    /\b([1-8])[-\s]*(?:(?:contiguous|consecutive|continuous|uninterrupted|back[-\s]?to[-\s]?back)\s+)*(?:hr|hrs|hour|hours|period|periods|slot|slots)\b/i
+  );
   if (durMatch) {
     targetDuration = parseInt(durMatch[1], 10);
-  } else if (inferredType === 'CONTIGUOUS_BLOCK' && /\b(?:contiguous|block|back[-\s]?to[-\s]?back|lab)\b/i.test(lower)) {
+  } else if (inferredType === 'CONTIGUOUS_BLOCK' && /\b(?:contiguous|continuous|consecutive|block|back[-\s]?to[-\s]?back|lab)\b/i.test(lower)) {
     targetDuration = 2;
   }
 
@@ -700,6 +759,7 @@ export function validateConstraintSemantics(
   spec: Partial<ConstraintSpec> & {
     unknownCourseCode?: string;
     unknownEducatorRef?: string;
+    rawPrompt?: string;
   },
   timeConfig: any,
   existingRules: any[],
@@ -715,6 +775,59 @@ export function validateConstraintSemantics(
 
   const { ruleType, targetDay, targetSlot, targetDuration, quotaCount, educatorId, courseOfferingId } =
     spec;
+
+  if (spec.rawPrompt) {
+    const promptContradiction = detectPromptContradiction(spec.rawPrompt);
+    if (promptContradiction.isContradiction) {
+      return {
+        valid: false,
+        isContradiction: true,
+        inferredType: ruleType,
+        targetDay,
+        reason: promptContradiction.reason || 'Contradictory scheduling constraint.',
+        suggestedFix: 'Remove conflicting clauses and state a single unambiguous scheduling requirement.',
+      };
+    }
+  }
+
+  // CONTIGUOUS_BLOCK must carry a concrete duration and fit within uninterrupted break-free slot windows
+  if (ruleType === 'CONTIGUOUS_BLOCK') {
+    if (targetDuration === undefined && spec.rawPrompt && /\b(?:contiguous|continuous|consecutive|block|back[-\s]?to[-\s]?back|lab)\b/i.test(spec.rawPrompt)) {
+      return {
+        valid: false,
+        inferredType: ruleType,
+        targetDay,
+        reason: 'CONTIGUOUS_BLOCK rule is missing targetDuration (block length in periods).',
+        suggestedFix: 'Specify a valid continuous period length (e.g. "2 continuous periods").',
+      };
+    }
+    if (targetDuration !== undefined && targetDuration >= 2) {
+      const effectiveBreaks = [...breaks].sort((a: any, b: any) => Number(a.afterSlot) - Number(b.afterSlot));
+      const segments: number[] = [];
+      let prev = 0;
+      for (const brk of effectiveBreaks) {
+        const afterSlot = Number(brk.afterSlot);
+        if (afterSlot > prev && afterSlot <= slotsPerDay) {
+          segments.push(afterSlot - prev);
+          prev = afterSlot;
+        }
+      }
+      if (prev < slotsPerDay) {
+        segments.push(slotsPerDay - prev);
+      }
+      const maxContinuousWindow = segments.length > 0 ? Math.max(...segments) : slotsPerDay;
+      if (targetDuration > maxContinuousWindow) {
+        return {
+          valid: false,
+          isContradiction: true,
+          inferredType: ruleType,
+          targetDay,
+          reason: `Continuous block of ${targetDuration} slots cannot fit without straddling a scheduled break (longest break-free window is ${maxContinuousWindow} slots).`,
+          suggestedFix: `Reduce continuous block duration to at most ${maxContinuousWindow} slots.`,
+        };
+      }
+    }
+  }
 
   // Check A: Referenced unknown course/educator must fail closed
   if (spec.unknownCourseCode) {
@@ -1261,7 +1374,8 @@ export async function validateAndTranslateConstraint(
     let aiSuggestedFix: string | undefined;
 
     const apiKey = options.apiKey !== undefined ? options.apiKey : process.env.GEMINI_API_KEY;
-    const cachedEntry = !options.bypassCache ? parsedOutputCache.get(promptHash) : undefined;
+    const cacheKey = `${promptHash}:${apiKey ? 'llm' : 'det'}`;
+    const cachedEntry = !options.bypassCache ? parsedOutputCache.get(cacheKey) : undefined;
 
     if (cachedEntry && cachedEntry.expiresAt > Date.now()) {
       mode = 'CACHE';
@@ -1312,7 +1426,7 @@ export async function validateAndTranslateConstraint(
       if (llmResp.parsed) {
         mode = 'LLM';
         parsedOutput = llmResp.parsed;
-        parsedOutputCache.set(promptHash, {
+        parsedOutputCache.set(cacheKey, {
           output: llmResp.parsed,
           expiresAt: Date.now() + 10 * 60 * 1000,
         });
@@ -1350,6 +1464,28 @@ export async function validateAndTranslateConstraint(
           data: { fallbackReason: llmResp.fallbackReason },
         });
       }
+    } else {
+      // Cache deterministic translations too so identical subsequent evaluations emit mode: 'CACHE'
+      const detCachePayload: AIModelOutput = detParsed.supported
+        ? {
+            status: 'supported',
+            name,
+            ruleType,
+            targetDay: targetDay ?? null,
+            targetSlot: targetSlot ?? null,
+            targetDuration: targetDuration ?? null,
+            quotaCount: quotaCount ?? null,
+            isHard,
+            weight,
+          }
+        : {
+            status: 'unsupported',
+            reason: detParsed.unsupportedReason || 'Unsupported constraint.',
+          };
+      parsedOutputCache.set(cacheKey, {
+        output: detCachePayload,
+        expiresAt: Date.now() + 10 * 60 * 1000,
+      });
     }
 
     // Handle unsupported result cleanly without guessing or binding to arbitrary offerings
@@ -1400,7 +1536,7 @@ export async function validateAndTranslateConstraint(
     };
 
     const semanticCheck = validateConstraintSemantics(
-      { ...ruleSpec, unknownCourseCode, unknownEducatorRef },
+      { ...ruleSpec, unknownCourseCode, unknownEducatorRef, rawPrompt: sanitizedPrompt },
       timeConfig,
       existingRules,
       offerings,
