@@ -21,6 +21,7 @@ import {
   validateSlotIndices,
 } from '../utils/timeConfigValidator.js';
 import { recordAuditLog } from '../utils/auditLogger.js';
+import { resolveAndValidatePublicHost, validateExternalUrlSyntax } from '../utils/ssrfGuard.js';
 import { validateAndTranslateConstraint } from '../services/aiConstraintService.js';
 import {
   DepartmentSchema,
@@ -1891,14 +1892,13 @@ export function validateAndSanitizeLogoUrl(logoUrl: unknown): { valid: boolean; 
     return { valid: false, error: 'Logo payload exceeds maximum size limit of 2MB.' };
   }
 
-  // Web URL: https:// or http://
+  // Web URL: https:// only, strictly rejecting loopback, private, and internal addresses (SSRF defense)
   if (/^https?:\/\//i.test(trimmed)) {
-    try {
-      new URL(trimmed);
-      return { valid: true };
-    } catch {
-      return { valid: false, error: 'Malformed logo URL.' };
+    const syntax = validateExternalUrlSyntax(trimmed, { allowHttp: false });
+    if (!syntax.valid) {
+      return { valid: false, error: syntax.error };
     }
+    return { valid: true };
   }
 
   // Data URI: data:image/<type>;base64,...
@@ -1991,6 +1991,23 @@ export function validateAndSanitizeLogoUrl(logoUrl: unknown): { valid: boolean; 
   };
 }
 
+export async function validateAndSanitizeLogoUrlAsync(
+  logoUrl: unknown
+): Promise<{ valid: boolean; error?: string }> {
+  const syncResult = validateAndSanitizeLogoUrl(logoUrl);
+  if (!syncResult.valid) return syncResult;
+  if (typeof logoUrl !== 'string') return syncResult;
+
+  const trimmed = logoUrl.trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    const syntax = validateExternalUrlSyntax(trimmed, { allowHttp: false });
+    if (!syntax.valid) return { valid: false, error: syntax.error };
+    const dnsCheck = await resolveAndValidatePublicHost(syntax.url);
+    if (!dnsCheck.valid) return { valid: false, error: dnsCheck.error };
+  }
+  return { valid: true };
+}
+
 export const updateInstitution = async (req: Request, res: Response) => {
   const institutionId = req.user?.institutionId;
   if (!institutionId) {
@@ -2033,7 +2050,7 @@ export const updateInstitution = async (req: Request, res: Response) => {
   if (name !== undefined) institution.name = name;
   if (code !== undefined) institution.code = code;
   if (logoUrl !== undefined) {
-    const logoValidation = validateAndSanitizeLogoUrl(logoUrl);
+    const logoValidation = await validateAndSanitizeLogoUrlAsync(logoUrl);
     if (!logoValidation.valid) {
       res.status(400).json({
         type: 'https://chronosai.internal/errors/invalid-logo',

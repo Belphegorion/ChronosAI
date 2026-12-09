@@ -10,6 +10,7 @@ import {
 } from '../models/index.js';
 import { TenantContext } from '../tenancy/tenantContext.js';
 import { addDaysToDateKey } from '../utils/dateKeys.js';
+import { ssrfSafeFetchBuffer } from '../utils/ssrfGuard.js';
 import { resolveDateRange, isValidObjectId } from './calendarProjectionService.js';
 import { evaluateTeachingCompliance } from './teachingComplianceService.js';
 
@@ -75,19 +76,11 @@ async function resolveLogoPngBuffer(logoUrl?: string): Promise<Buffer | null> {
     if (dataUriMatch) {
       raw = Buffer.from(dataUriMatch[2], 'base64');
     } else if (/^https?:\/\//i.test(trimmed)) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 2500);
-      try {
-        const resp = await fetch(trimmed, { signal: controller.signal });
-        if (resp.ok) {
-          const arr = await resp.arrayBuffer();
-          if (arr.byteLength <= 2 * 1024 * 1024) {
-            raw = Buffer.from(arr);
-          }
-        }
-      } finally {
-        clearTimeout(timer);
-      }
+      raw = await ssrfSafeFetchBuffer(trimmed, {
+        timeoutMs: 2500,
+        maxBytes: 2 * 1024 * 1024,
+        allowHttp: false,
+      });
     }
 
     if (!raw || raw.length === 0) return null;
