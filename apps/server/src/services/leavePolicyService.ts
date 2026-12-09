@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import { Types, type ClientSession } from 'mongoose';
 import {
   cloneDefaultInstitutionLeaveSettings,
   type InstitutionLeaveSettings,
@@ -388,6 +388,7 @@ export async function reservePendingBalance(params: {
   leaveCode: string;
   days: number;
   isUncapped: boolean;
+  session?: ClientSession;
 }) {
   const filter = {
     institutionId: new Types.ObjectId(params.institutionId),
@@ -396,8 +397,8 @@ export async function reservePendingBalance(params: {
     leaveCode: params.leaveCode.toUpperCase(),
   };
 
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const doc = await LeaveBalance.findOne(filter);
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const doc = await LeaveBalance.findOne(filter, null, params.session ? { session: params.session } : undefined);
     if (!doc) {
       throw Object.assign(new Error(`No leave balance ledger found for ${params.leaveCode}.`), { status: 404 });
     }
@@ -416,7 +417,7 @@ export async function reservePendingBalance(params: {
       {
         $inc: { pendingDays: params.days, version: 1 },
       },
-      { returnDocument: 'after' }
+      { returnDocument: 'after', ...(params.session ? { session: params.session } : {}) }
     );
     if (updated) return updated;
   }
@@ -430,6 +431,7 @@ export async function commitPendingToUsed(params: {
   educatorId: string;
   leaveCode: string;
   days: number;
+  session?: ClientSession;
 }) {
   const filter = {
     institutionId: new Types.ObjectId(params.institutionId),
@@ -438,15 +440,15 @@ export async function commitPendingToUsed(params: {
     leaveCode: params.leaveCode.toUpperCase(),
   };
 
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const doc = await LeaveBalance.findOne(filter);
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const doc = await LeaveBalance.findOne(filter, null, params.session ? { session: params.session } : undefined);
     if (!doc) return null;
     const nextPending = Math.max(0, Math.round((doc.pendingDays - params.days) * 100) / 100);
     const nextUsed = Math.round((doc.usedDays + params.days) * 100) / 100;
     const updated = await LeaveBalance.findOneAndUpdate(
       { _id: doc._id, version: doc.version },
       { $set: { pendingDays: nextPending, usedDays: nextUsed }, $inc: { version: 1 } },
-      { returnDocument: 'after' }
+      { returnDocument: 'after', ...(params.session ? { session: params.session } : {}) }
     );
     if (updated) return updated;
   }
@@ -459,6 +461,7 @@ export async function releasePendingBalance(params: {
   educatorId: string;
   leaveCode: string;
   days: number;
+  session?: ClientSession;
 }) {
   const filter = {
     institutionId: new Types.ObjectId(params.institutionId),
@@ -467,18 +470,18 @@ export async function releasePendingBalance(params: {
     leaveCode: params.leaveCode.toUpperCase(),
   };
 
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const doc = await LeaveBalance.findOne(filter);
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const doc = await LeaveBalance.findOne(filter, null, params.session ? { session: params.session } : undefined);
     if (!doc) return null;
     const nextPending = Math.max(0, Math.round((doc.pendingDays - params.days) * 100) / 100);
     const updated = await LeaveBalance.findOneAndUpdate(
       { _id: doc._id, version: doc.version },
       { $set: { pendingDays: nextPending }, $inc: { version: 1 } },
-      { returnDocument: 'after' }
+      { returnDocument: 'after', ...(params.session ? { session: params.session } : {}) }
     );
     if (updated) return updated;
   }
-  return null;
+  throw Object.assign(new Error('Concurrent leave balance release; please retry.'), { status: 409 });
 }
 
 export async function refundUsedBalance(params: {
@@ -487,6 +490,7 @@ export async function refundUsedBalance(params: {
   educatorId: string;
   leaveCode: string;
   days: number;
+  session?: ClientSession;
 }) {
   const filter = {
     institutionId: new Types.ObjectId(params.institutionId),
@@ -495,18 +499,18 @@ export async function refundUsedBalance(params: {
     leaveCode: params.leaveCode.toUpperCase(),
   };
 
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const doc = await LeaveBalance.findOne(filter);
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const doc = await LeaveBalance.findOne(filter, null, params.session ? { session: params.session } : undefined);
     if (!doc) return null;
     const nextUsed = Math.max(0, Math.round((doc.usedDays - params.days) * 100) / 100);
     const updated = await LeaveBalance.findOneAndUpdate(
       { _id: doc._id, version: doc.version },
       { $set: { usedDays: nextUsed }, $inc: { version: 1 } },
-      { returnDocument: 'after' }
+      { returnDocument: 'after', ...(params.session ? { session: params.session } : {}) }
     );
     if (updated) return updated;
   }
-  return null;
+  throw Object.assign(new Error('Concurrent leave balance refund; please retry.'), { status: 409 });
 }
 
 export async function adjustEducatorBalance(params: {

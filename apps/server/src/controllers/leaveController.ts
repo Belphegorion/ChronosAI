@@ -15,6 +15,7 @@ import {
   type EnvConfig,
 } from '@chronosai/shared-types';
 import {
+  type ILeaveRequestDocument,
   CalendarDayException,
   Course,
   Cohort,
@@ -42,6 +43,11 @@ import {
   reservePendingBalance,
 } from '../services/leavePolicyService.js';
 import { previewLeaveApplication } from '../services/leaveRulesEngine.js';
+import {
+  acquireLeaveOccupancyLocks,
+  releaseLeaveOccupancyLocks,
+  runWithOptionalTransaction,
+} from '../services/leaveOccupancyService.js';
 import { dispatchNotification } from '../services/notificationService.js';
 import { createLeaveStorageProvider } from '../services/storageService.js';
 import {
@@ -373,19 +379,13 @@ export function createLeaveController(config: EnvConfig) {
         }
 
         const settings = await getInstitutionLeaveSettings(user.institutionId);
-        const educator = await Educator.findById(user.educatorId).select('departmentId name').lean();
+        const [educator, instConfig] = await Promise.all([
+          Educator.findById(user.educatorId).select('departmentId name').lean(),
+          Institution.findById(user.institutionId).select('timeConfig').lean(),
+        ]);
         if (!educator) {
           throw Object.assign(new Error('Educator profile missing.'), { status: 404 });
         }
-
-        await reservePendingBalance({
-          institutionId: user.institutionId,
-          academicYearId: preview.academicYearId,
-          educatorId: user.educatorId!,
-          leaveCode: preview.policy.code,
-          days: preview.countedDays,
-          isUncapped: preview.policy.isUncapped,
-        });
 
         const hasPeer = Boolean(parsed.data.proposedSubstituteEducatorId && preview.peerValidation?.eligible);
         const peerRequired = Boolean(hasPeer && settings.peerAcceptanceRequired);
@@ -396,60 +396,140 @@ export function createLeaveController(config: EnvConfig) {
             ? 'PENDING_ADMIN'
             : 'PENDING_HOD';
 
-        let created;
-        try {
-          created = await LeaveRequest.create({
-            institutionId: new Types.ObjectId(user.institutionId),
-            academicYearId: new Types.ObjectId(preview.academicYearId),
-            termId: preview.termId ? new Types.ObjectId(preview.termId) : undefined,
-            educatorId: new Types.ObjectId(user.educatorId!),
-            departmentId: educator.departmentId,
-            submittedByUserId: new Types.ObjectId(user.userId),
-            leaveCode: preview.policy.code,
-            policyId: new Types.ObjectId(preview.policy.id),
-            fromDateKey: parsed.data.fromDateKey,
-            toDateKey: parsed.data.toDateKey,
-            startDate: parseDateKeyToUtcDate(parsed.data.fromDateKey),
-            endDate: parseDateKeyToUtcDate(parsed.data.toDateKey),
-            durationMode: parsed.data.durationMode,
-            halfDaySession: parsed.data.halfDaySession,
-            periodSelections: parsed.data.periodSelections,
-            dayBreakdown: preview.dayBreakdown,
-            countedDays: preview.countedDays,
-            reason: parsed.data.reason,
-            contactDuringLeave: parsed.data.contactDuringLeave,
-            attachments: attachedDocs.map((a) => ({
-              attachmentId: a.attachmentId,
-              fileName: a.fileName,
-              mimeType: a.mimeType,
-              sizeBytes: a.sizeBytes,
-              storageKey: a.storageKey,
-              uploadedAt: a.createdAt,
-            })),
-            proposedSubstituteEducatorId: parsed.data.proposedSubstituteEducatorId
-              ? new Types.ObjectId(parsed.data.proposedSubstituteEducatorId)
-              : undefined,
-            peerAcceptanceStatus: hasPeer ? 'PENDING_PEER' : 'NOT_APPLICABLE',
-            status: initialStatus,
-            currentApproverRole: initialRole,
-            fallbackApproverUserId: preview.fallbackApproverUserId
-              ? new Types.ObjectId(preview.fallbackApproverUserId)
-              : undefined,
-            impactedSessionCount: preview.impactedSessions.length,
-            coveredSessionCount: 0,
-            idempotencyKey,
-          });
-        } catch (err) {
-          // Roll back reserved balance on failure
-          await releasePendingBalance({
-            institutionId: user.institutionId,
-            academicYearId: preview.academicYearId,
-            educatorId: user.educatorId!,
-            leaveCode: preview.policy.code,
-            days: preview.countedDays,
-          });
-          throw err;
+        const requestObjectId = new Types.ObjectId();
+
+        const txResult = await runWithOptionalTransaction<
+          { deduplicated: true; doc: Record<string, any> } | { deduplicated: false; doc: any }
+        >(async (session) => {
+          try {
+            await acquireLeaveOccupancyLocks({
+              institutionId: user.institutionId,
+              educatorId: user.educatorId!,
+              leaveRequestId: requestObjectId,
+              fromDateKey: parsed.data.fromDateKey,
+              toDateKey: parsed.data.toDateKey,
+              durationMode: parsed.data.durationMode,
+              halfDaySession: parsed.data.halfDaySession,
+              periodSelections: parsed.data.periodSelections,
+              slotsPerDay: instConfig?.timeConfig?.slotsPerDay,
+              session,
+            });
+          } catch (lockErr: any) {
+            if (idempotencyKey && lockErr?.status === 409) {
+              await new Promise((r) => setTimeout(r, 25));
+              const dup = await LeaveRequest.findOne({
+                institutionId: new Types.ObjectId(user.institutionId),
+                submittedByUserId: new Types.ObjectId(user.userId),
+                idempotencyKey,
+              }).lean();
+              if (dup) {
+                return { deduplicated: true, doc: dup };
+              }
+            }
+            throw lockErr;
+          }
+
+          try {
+            await reservePendingBalance({
+              institutionId: user.institutionId,
+              academicYearId: preview.academicYearId,
+              educatorId: user.educatorId!,
+              leaveCode: preview.policy.code,
+              days: preview.countedDays,
+              isUncapped: preview.policy.isUncapped,
+              session,
+            });
+          } catch (balErr) {
+            if (!session) {
+              await releaseLeaveOccupancyLocks({
+                institutionId: user.institutionId,
+                leaveRequestId: requestObjectId,
+              }).catch(() => undefined);
+            }
+            throw balErr;
+          }
+
+          try {
+            const [doc] = await LeaveRequest.create(
+              [
+                {
+                  _id: requestObjectId,
+                  institutionId: new Types.ObjectId(user.institutionId),
+                  academicYearId: new Types.ObjectId(preview.academicYearId),
+                  termId: preview.termId ? new Types.ObjectId(preview.termId) : undefined,
+                  educatorId: new Types.ObjectId(user.educatorId!),
+                  departmentId: educator.departmentId,
+                  submittedByUserId: new Types.ObjectId(user.userId),
+                  leaveCode: preview.policy.code,
+                  policyId: new Types.ObjectId(preview.policy.id),
+                  fromDateKey: parsed.data.fromDateKey,
+                  toDateKey: parsed.data.toDateKey,
+                  startDate: parseDateKeyToUtcDate(parsed.data.fromDateKey),
+                  endDate: parseDateKeyToUtcDate(parsed.data.toDateKey),
+                  durationMode: parsed.data.durationMode,
+                  halfDaySession: parsed.data.halfDaySession,
+                  periodSelections: parsed.data.periodSelections,
+                  dayBreakdown: preview.dayBreakdown,
+                  countedDays: preview.countedDays,
+                  reason: parsed.data.reason,
+                  contactDuringLeave: parsed.data.contactDuringLeave,
+                  attachments: attachedDocs.map((a) => ({
+                    attachmentId: a.attachmentId,
+                    fileName: a.fileName,
+                    mimeType: a.mimeType,
+                    sizeBytes: a.sizeBytes,
+                    storageKey: a.storageKey,
+                    uploadedAt: a.createdAt,
+                  })),
+                  proposedSubstituteEducatorId: parsed.data.proposedSubstituteEducatorId
+                    ? new Types.ObjectId(parsed.data.proposedSubstituteEducatorId)
+                    : undefined,
+                  peerAcceptanceStatus: hasPeer ? 'PENDING_PEER' : 'NOT_APPLICABLE',
+                  status: initialStatus,
+                  currentApproverRole: initialRole,
+                  fallbackApproverUserId: preview.fallbackApproverUserId
+                    ? new Types.ObjectId(preview.fallbackApproverUserId)
+                    : undefined,
+                  impactedSessionCount: preview.impactedSessions.length,
+                  coveredSessionCount: 0,
+                  idempotencyKey,
+                },
+              ],
+              session ? { session } : undefined
+            );
+            return { deduplicated: false, doc };
+          } catch (err: any) {
+            if (!session) {
+              await releasePendingBalance({
+                institutionId: user.institutionId,
+                academicYearId: preview.academicYearId,
+                educatorId: user.educatorId!,
+                leaveCode: preview.policy.code,
+                days: preview.countedDays,
+              }).catch(() => undefined);
+              await releaseLeaveOccupancyLocks({
+                institutionId: user.institutionId,
+                leaveRequestId: requestObjectId,
+              }).catch(() => undefined);
+            }
+            if (idempotencyKey && err?.code === 11000) {
+              const dup = await LeaveRequest.findOne({
+                institutionId: new Types.ObjectId(user.institutionId),
+                submittedByUserId: new Types.ObjectId(user.userId),
+                idempotencyKey,
+              }).lean();
+              if (dup) {
+                return { deduplicated: true, doc: dup };
+              }
+            }
+            throw err;
+          }
+        });
+
+        if (txResult.deduplicated) {
+          return { deduplicated: true as const, doc: txResult.doc };
         }
+        const created = txResult.doc;
 
         if (attachedDocs.length > 0) {
           await LeaveAttachment.updateMany(
@@ -532,10 +612,15 @@ export function createLeaveController(config: EnvConfig) {
           req,
         });
 
-        return created.toObject();
+        return { deduplicated: false as const, doc: created.toObject() };
       });
 
-      res.status(201).json({ request: { ...outcome, id: outcome._id.toString() } });
+      if (outcome.deduplicated) {
+        res.status(200).json({ request: { ...outcome.doc, id: outcome.doc._id.toString() }, deduplicated: true });
+        return;
+      }
+
+      res.status(201).json({ request: { ...outcome.doc, id: outcome.doc._id.toString() } });
     } catch (err: any) {
       problem(
         res,
@@ -633,19 +718,51 @@ export function createLeaveController(config: EnvConfig) {
           throw Object.assign(new Error(`Leave request is already '${doc.status}'.`), { status: 409 });
         }
 
+        let finalizedDoc: any;
+
         if (doc.status.startsWith('PENDING')) {
-          await releasePendingBalance({
-            institutionId: user.institutionId,
-            academicYearId: doc.academicYearId.toString(),
-            educatorId: doc.educatorId.toString(),
-            leaveCode: doc.leaveCode,
-            days: doc.countedDays,
+          const reasonText = parsed.data.reason || 'Withdrawn before approval';
+          finalizedDoc = await runWithOptionalTransaction(async (session) => {
+            const claimed = (await LeaveRequest.findOneAndUpdate(
+              {
+                _id: doc._id,
+                institutionId: doc.institutionId,
+                status: doc.status,
+                __v: doc.__v,
+              } as Record<string, unknown>,
+              {
+                $set: {
+                  status: 'WITHDRAWN',
+                  cancelledAt: new Date(),
+                  cancelledByUserId: new Types.ObjectId(user.userId),
+                  cancellationReason: reasonText,
+                },
+                $inc: { __v: 1 },
+              },
+              { returnDocument: 'after', session }
+            )) as ILeaveRequestDocument | null;
+            if (!claimed) {
+              throw Object.assign(
+                new Error('Leave request was updated or decided concurrently; please refresh.'),
+                { status: 409 }
+              );
+            }
+
+            await releaseLeaveOccupancyLocks({
+              institutionId: user.institutionId,
+              leaveRequestId: claimed._id,
+              session,
+            });
+            await releasePendingBalance({
+              institutionId: user.institutionId,
+              academicYearId: claimed.academicYearId.toString(),
+              educatorId: claimed.educatorId.toString(),
+              leaveCode: claimed.leaveCode,
+              days: claimed.countedDays,
+              session,
+            });
+            return claimed;
           });
-          doc.status = 'WITHDRAWN';
-          doc.cancelledAt = new Date();
-          doc.cancelledByUserId = new Types.ObjectId(user.userId);
-          doc.cancellationReason = parsed.data.reason || 'Withdrawn before approval';
-          await doc.save();
         } else if (doc.status === 'APPROVED') {
           const inst = await Institution.findById(user.institutionId).select('timezone').lean();
           const todayKey = getTodayDateKeyInTimeZone(inst?.timezone || 'Asia/Kolkata');
@@ -663,16 +780,56 @@ export function createLeaveController(config: EnvConfig) {
             .filter((b) => b.dateKey >= returnFromKey)
             .reduce((acc, b) => acc + b.countedWeight, 0);
           const refundDays = Math.min(doc.countedDays, Math.round(refundDaysRaw * 100) / 100);
+          const isFullCancel = returnFromKey <= doc.fromDateKey || refundDays >= doc.countedDays - 0.01;
+          const nextCountedDays = isFullCancel
+            ? doc.countedDays
+            : Math.max(0, Math.round((doc.countedDays - refundDays) * 100) / 100);
 
-          if (refundDays > 0) {
-            await refundUsedBalance({
+          finalizedDoc = await runWithOptionalTransaction(async (session) => {
+            const claimed = (await LeaveRequest.findOneAndUpdate(
+              {
+                _id: doc._id,
+                institutionId: doc.institutionId,
+                status: 'APPROVED',
+                __v: doc.__v,
+              } as Record<string, unknown>,
+              {
+                $set: {
+                  ...(isFullCancel ? { status: 'CANCELLED' } : { countedDays: nextCountedDays }),
+                  cancelledAt: new Date(),
+                  cancelledByUserId: new Types.ObjectId(user.userId),
+                  cancellationReason: parsed.data.reason || 'Cancelled by teacher',
+                },
+                $inc: { __v: 1 },
+              },
+              { returnDocument: 'after', session }
+            )) as ILeaveRequestDocument | null;
+            if (!claimed) {
+              throw Object.assign(
+                new Error('Leave request was modified concurrently; please refresh.'),
+                { status: 409 }
+              );
+            }
+
+            if (refundDays > 0) {
+              await refundUsedBalance({
+                institutionId: user.institutionId,
+                academicYearId: claimed.academicYearId.toString(),
+                educatorId: claimed.educatorId.toString(),
+                leaveCode: claimed.leaveCode,
+                days: refundDays,
+                session,
+              });
+            }
+
+            await releaseLeaveOccupancyLocks({
               institutionId: user.institutionId,
-              academicYearId: doc.academicYearId.toString(),
-              educatorId: doc.educatorId.toString(),
-              leaveCode: doc.leaveCode,
-              days: refundDays,
+              leaveRequestId: claimed._id,
+              ...(isFullCancel ? {} : { fromDateKeyInclusive: returnFromKey }),
+              session,
             });
-          }
+            return claimed;
+          });
 
           // Cancel future SubstitutionAssignments & remove their CalendarDayExceptions
           const impactedSubs = await SubstitutionAssignment.find({
@@ -702,16 +859,6 @@ export function createLeaveController(config: EnvConfig) {
             { $set: { status: 'CANCELLED' }, $unset: { calendarDayExceptionId: 1 } }
           );
 
-          if (returnFromKey <= doc.fromDateKey || refundDays >= doc.countedDays - 0.01) {
-            doc.status = 'CANCELLED';
-          } else {
-            doc.countedDays = Math.max(0, Math.round((doc.countedDays - refundDays) * 100) / 100);
-          }
-          doc.cancelledAt = new Date();
-          doc.cancelledByUserId = new Types.ObjectId(user.userId);
-          doc.cancellationReason = parsed.data.reason || 'Cancelled by teacher';
-          await doc.save();
-
           await invalidateTenantCalendarCache(user.institutionId, config.REDIS_URL);
 
           if (notifySubIds.length > 0) {
@@ -739,6 +886,8 @@ export function createLeaveController(config: EnvConfig) {
               )
             );
           }
+        } else {
+          throw Object.assign(new Error(`Leave request in status '${doc.status}' cannot be cancelled.`), { status: 409 });
         }
 
         await recordAuditLog({
@@ -746,12 +895,12 @@ export function createLeaveController(config: EnvConfig) {
           userId: user.userId,
           action: 'LEAVE_REQUEST_CANCELLED',
           resourceType: 'LeaveRequest',
-          resourceId: doc._id.toString(),
-          diff: { status: doc.status, reason: doc.cancellationReason },
+          resourceId: finalizedDoc._id.toString(),
+          diff: { status: finalizedDoc.status, reason: finalizedDoc.cancellationReason },
           req,
         });
 
-        return doc.toObject();
+        return finalizedDoc.toObject();
       });
 
       res.status(200).json({ request: { ...updated, id: updated._id.toString() } });
@@ -855,29 +1004,51 @@ export function createLeaveController(config: EnvConfig) {
         }
 
         const accepted = parsed.data.decision === 'ACCEPT';
-        doc.peerAcceptanceStatus = accepted ? 'ACCEPTED' : 'DECLINED';
-        doc.peerRespondedAt = new Date();
-        doc.peerNote = parsed.data.note;
+        const nextStatus =
+          doc.status === 'PENDING_PEER'
+            ? doc.currentApproverRole === 'ADMIN'
+              ? 'PENDING_ADMIN'
+              : 'PENDING_HOD'
+            : doc.status;
+
+        const updateOps: Record<string, any> = {
+          $set: {
+            peerAcceptanceStatus: accepted ? 'ACCEPTED' : 'DECLINED',
+            peerRespondedAt: new Date(),
+            peerNote: parsed.data.note,
+            status: nextStatus,
+          },
+          $inc: { __v: 1 },
+        };
         if (!accepted) {
-          // Clear suggestion on decline so HOD/re-ranking uses best eligible candidate without blocking
-          doc.proposedSubstituteEducatorId = undefined;
+          updateOps.$unset = { proposedSubstituteEducatorId: 1 };
         }
-        if (doc.status === 'PENDING_PEER') {
-          doc.status = doc.currentApproverRole === 'ADMIN' ? 'PENDING_ADMIN' : 'PENDING_HOD';
+
+        const updatedDoc = (await LeaveRequest.findOneAndUpdate(
+          {
+            _id: doc._id,
+            institutionId: doc.institutionId,
+            status: { $in: ['PENDING_PEER', 'PENDING_HOD', 'PENDING_ADMIN'] },
+            __v: doc.__v,
+          } as Record<string, unknown>,
+          updateOps,
+          { returnDocument: 'after' }
+        )) as ILeaveRequestDocument | null;
+        if (!updatedDoc) {
+          throw Object.assign(new Error('Leave request state changed concurrently; please refresh.'), { status: 409 });
         }
-        await doc.save();
 
         await dispatchNotification(
           {
             institutionId: user.institutionId,
-            recipientUserId: doc.submittedByUserId.toString(),
+            recipientUserId: updatedDoc.submittedByUserId.toString(),
             type: 'PEER_SUB_RESPONSE',
             title: accepted ? 'Peer Accepted Coverage' : 'Peer Declined Coverage',
             body: accepted
-              ? `Your suggested colleague accepted substitute coverage for ${doc.fromDateKey}.`
-              : `Your suggested colleague declined coverage for ${doc.fromDateKey}; HOD will select another substitute.`,
+              ? `Your suggested colleague accepted substitute coverage for ${updatedDoc.fromDateKey}.`
+              : `Your suggested colleague declined coverage for ${updatedDoc.fromDateKey}; HOD will select another substitute.`,
             deepLink: '/app/teacher?tab=leave',
-            metadata: { leaveRequestId: doc._id.toString() },
+            metadata: { leaveRequestId: updatedDoc._id.toString() },
           },
           config
         );
@@ -887,12 +1058,12 @@ export function createLeaveController(config: EnvConfig) {
           userId: user.userId,
           action: 'LEAVE_PEER_RESPONDED',
           resourceType: 'LeaveRequest',
-          resourceId: doc._id.toString(),
-          diff: { decision: parsed.data.decision, nextStatus: doc.status },
+          resourceId: updatedDoc._id.toString(),
+          diff: { decision: parsed.data.decision, nextStatus: updatedDoc.status },
           req,
         });
 
-        return doc.toObject();
+        return updatedDoc.toObject();
       });
 
       res.status(200).json({ request: { ...updated, id: updated._id.toString() } });
@@ -1094,6 +1265,11 @@ export function createLeaveController(config: EnvConfig) {
           throw Object.assign(new Error('Insufficient permissions to decide leave requests.'), { status: 403 });
         }
 
+        const allowedFromStatuses =
+          user.role === 'HOD' && !isDesignatedFallback
+            ? ['PENDING_HOD', 'PENDING_PEER']
+            : ['PENDING_ADMIN', 'PENDING_HOD', 'PENDING_PEER'];
+
         const settings = await getInstitutionLeaveSettings(user.institutionId);
         const policy = await LeavePolicyConfig.findById(doc.policyId).lean();
         const threshold =
@@ -1101,37 +1277,65 @@ export function createLeaveController(config: EnvConfig) {
             ? policy.multiTierThresholdDaysOverride
             : settings.multiTierThresholdDays ?? 5;
 
-        doc.approvals.push({
-          stepRole: user.role === 'HOD' ? 'HOD' : 'ADMIN',
-          decision: parsed.data.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED',
+        const approvalStep = {
+          stepRole: (user.role === 'HOD' ? 'HOD' : 'ADMIN') as 'HOD' | 'ADMIN',
+          decision: (parsed.data.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED') as 'APPROVED' | 'REJECTED',
           decidedByUserId: new Types.ObjectId(user.userId),
           decidedAt: new Date(),
           remarks: parsed.data.remarks,
-        });
+        };
 
         if (parsed.data.decision === 'REJECT') {
-          await releasePendingBalance({
-            institutionId: user.institutionId,
-            academicYearId: doc.academicYearId.toString(),
-            educatorId: doc.educatorId.toString(),
-            leaveCode: doc.leaveCode,
-            days: doc.countedDays,
+          const claimedReject = await runWithOptionalTransaction(async (session) => {
+            const claimed = (await LeaveRequest.findOneAndUpdate(
+              {
+                _id: doc._id,
+                institutionId: doc.institutionId,
+                status: { $in: allowedFromStatuses },
+                __v: doc.__v,
+              } as Record<string, unknown>,
+              {
+                $set: { status: 'REJECTED' },
+                $push: { approvals: approvalStep },
+                $inc: { __v: 1 },
+              },
+              { returnDocument: 'after', session }
+            )) as ILeaveRequestDocument | null;
+            if (!claimed) {
+              throw Object.assign(
+                new Error('Leave request was modified or cancelled concurrently; please refresh.'),
+                { status: 409 }
+              );
+            }
+
+            await releaseLeaveOccupancyLocks({
+              institutionId: user.institutionId,
+              leaveRequestId: claimed._id,
+              session,
+            });
+            await releasePendingBalance({
+              institutionId: user.institutionId,
+              academicYearId: claimed.academicYearId.toString(),
+              educatorId: claimed.educatorId.toString(),
+              leaveCode: claimed.leaveCode,
+              days: claimed.countedDays,
+              session,
+            });
+            return claimed;
           });
-          doc.status = 'REJECTED';
-          await doc.save();
 
           await dispatchNotification(
             {
               institutionId: user.institutionId,
-              recipientUserId: doc.submittedByUserId.toString(),
-              educatorId: doc.educatorId.toString(),
+              recipientUserId: claimedReject.submittedByUserId.toString(),
+              educatorId: claimedReject.educatorId.toString(),
               type: 'LEAVE_REJECTED',
-              title: `Leave Request Rejected (${doc.leaveCode})`,
+              title: `Leave Request Rejected (${claimedReject.leaveCode})`,
               body: parsed.data.remarks
-                ? `Your ${doc.fromDateKey} leave request was declined: ${parsed.data.remarks}`
-                : `Your ${doc.fromDateKey} leave request was declined.`,
+                ? `Your ${claimedReject.fromDateKey} leave request was declined: ${parsed.data.remarks}`
+                : `Your ${claimedReject.fromDateKey} leave request was declined.`,
               deepLink: '/app/teacher?tab=leave',
-              metadata: { leaveRequestId: doc._id.toString() },
+              metadata: { leaveRequestId: claimedReject._id.toString() },
             },
             config
           );
@@ -1141,11 +1345,11 @@ export function createLeaveController(config: EnvConfig) {
             userId: user.userId,
             action: 'LEAVE_REQUEST_REJECTED',
             resourceType: 'LeaveRequest',
-            resourceId: doc._id.toString(),
+            resourceId: claimedReject._id.toString(),
             diff: { remarks: parsed.data.remarks },
             req,
           });
-          return doc.toObject();
+          return claimedReject.toObject();
         }
 
         // APPROVE path: check if multi-tier ADMIN escalation is needed after HOD step
@@ -1155,15 +1359,32 @@ export function createLeaveController(config: EnvConfig) {
           (doc.countedDays > threshold || (policy?.approvalChain || []).includes('ADMIN'));
 
         if (needsAdminStep) {
-          doc.status = 'PENDING_ADMIN';
-          doc.currentApproverRole = 'ADMIN';
-          await doc.save();
+          const claimedEscalate = (await LeaveRequest.findOneAndUpdate(
+            {
+              _id: doc._id,
+              institutionId: doc.institutionId,
+              status: { $in: ['PENDING_HOD', 'PENDING_PEER'] },
+              __v: doc.__v,
+            } as Record<string, unknown>,
+            {
+              $set: { status: 'PENDING_ADMIN', currentApproverRole: 'ADMIN' },
+              $push: { approvals: approvalStep },
+              $inc: { __v: 1 },
+            },
+            { returnDocument: 'after' }
+          )) as ILeaveRequestDocument | null;
+          if (!claimedEscalate) {
+            throw Object.assign(
+              new Error('Leave request was modified or cancelled concurrently; please refresh.'),
+              { status: 409 }
+            );
+          }
 
           const admins = await User.find({
-            institutionId: doc.institutionId,
+            institutionId: claimedEscalate.institutionId,
             role: 'ADMIN',
             status: 'ACTIVE',
-            _id: { $ne: doc.submittedByUserId },
+            _id: { $ne: claimedEscalate.submittedByUserId },
           })
             .select('_id')
             .lean();
@@ -1174,19 +1395,19 @@ export function createLeaveController(config: EnvConfig) {
                   institutionId: user.institutionId,
                   recipientUserId: ad._id.toString(),
                   type: 'LEAVE_SUBMITTED',
-                  title: `Escalated Leave Approval Required (${doc.leaveCode})`,
-                  body: `HOD endorsed ${doc.countedDays}-day ${doc.leaveCode} (${doc.fromDateKey}–${doc.toDateKey}) exceeding threshold (${threshold}d).`,
+                  title: `Escalated Leave Approval Required (${claimedEscalate.leaveCode})`,
+                  body: `HOD endorsed ${claimedEscalate.countedDays}-day ${claimedEscalate.leaveCode} (${claimedEscalate.fromDateKey}–${claimedEscalate.toDateKey}) exceeding threshold (${threshold}d).`,
                   deepLink: '/app/leaves',
-                  metadata: { leaveRequestId: doc._id.toString() },
+                  metadata: { leaveRequestId: claimedEscalate._id.toString() },
                 },
                 config
               )
             )
           );
-          return doc.toObject();
+          return claimedEscalate.toObject();
         }
 
-        // Final Approval: compute impacted timetable sessions -> enforce requireSubstituteBeforeApproval if set -> commit balance -> spawn SubstitutionAssignments
+        // Final Approval: compute impacted timetable sessions -> enforce requireSubstituteBeforeApproval if set -> CAS claim -> commit balance -> spawn SubstitutionAssignments
         const preview = await previewLeaveApplication({
           institutionId: user.institutionId,
           educatorId: doc.educatorId.toString(),
@@ -1221,35 +1442,69 @@ export function createLeaveController(config: EnvConfig) {
           }
         }
 
-        await commitPendingToUsed({
-          institutionId: user.institutionId,
-          academicYearId: doc.academicYearId.toString(),
-          educatorId: doc.educatorId.toString(),
-          leaveCode: doc.leaveCode,
-          days: doc.countedDays,
-        });
+        const claimedApprove = await runWithOptionalTransaction(async (session) => {
+          const claimed = (await LeaveRequest.findOneAndUpdate(
+            {
+              _id: doc._id,
+              institutionId: doc.institutionId,
+              status: { $in: allowedFromStatuses },
+              __v: doc.__v,
+            } as Record<string, unknown>,
+            {
+              $set: {
+                status: 'APPROVED',
+                impactedSessionCount: preview.impactedSessions.length,
+              },
+              $push: { approvals: approvalStep },
+              $inc: { __v: 1 },
+            },
+            { returnDocument: 'after', session }
+          )) as ILeaveRequestDocument | null;
+          if (!claimed) {
+            throw Object.assign(
+              new Error('Leave request was modified or cancelled concurrently; please refresh.'),
+              { status: 409 }
+            );
+          }
 
-        doc.status = 'APPROVED';
-        doc.impactedSessionCount = preview.impactedSessions.length;
-        await doc.save();
+          try {
+            await commitPendingToUsed({
+              institutionId: user.institutionId,
+              academicYearId: claimed.academicYearId.toString(),
+              educatorId: claimed.educatorId.toString(),
+              leaveCode: claimed.leaveCode,
+              days: claimed.countedDays,
+              session,
+            });
+          } catch (balErr) {
+            if (!session) {
+              await LeaveRequest.updateOne(
+                { _id: claimed._id, status: 'APPROVED' },
+                { $set: { status: doc.status }, $pop: { approvals: 1 }, $inc: { __v: 1 } }
+              ).catch(() => undefined);
+            }
+            throw balErr;
+          }
+          return claimed;
+        });
 
         // Create SubstitutionAssignment docs per impacted session
         for (const imp of preview.impactedSessions) {
           if (!imp.timetableId || !Types.ObjectId.isValid(imp.timetableId)) continue;
           const createdSub = await SubstitutionAssignment.findOneAndUpdate(
             {
-              institutionId: doc.institutionId,
-              leaveRequestId: doc._id,
+              institutionId: claimedApprove.institutionId,
+              leaveRequestId: claimedApprove._id,
               dateKey: imp.dateKey,
               sessionId: new Types.ObjectId(imp.sessionId),
             },
             {
               $setOnInsert: {
-                institutionId: doc.institutionId,
+                institutionId: claimedApprove.institutionId,
                 timetableId: new Types.ObjectId(imp.timetableId),
-                leaveRequestId: doc._id,
-                leaveEducatorId: doc.educatorId,
-                departmentId: doc.departmentId,
+                leaveRequestId: claimedApprove._id,
+                leaveEducatorId: claimedApprove.educatorId,
+                departmentId: claimedApprove.departmentId,
                 dateKey: imp.dateKey,
                 date: parseDateKeyToUtcDate(imp.dateKey),
                 day: imp.day,
@@ -1269,8 +1524,9 @@ export function createLeaveController(config: EnvConfig) {
           const inlinePick = inlineMap.get(`${imp.dateKey}:${imp.sessionId}`);
           const targetSubId =
             inlinePick?.substituteEducatorId ||
-            (doc.proposedSubstituteEducatorId && doc.peerAcceptanceStatus === 'ACCEPTED'
-              ? doc.proposedSubstituteEducatorId.toString()
+            (claimedApprove.proposedSubstituteEducatorId &&
+            claimedApprove.peerAcceptanceStatus === 'ACCEPTED'
+              ? claimedApprove.proposedSubstituteEducatorId.toString()
               : undefined);
 
           if (targetSubId) {
@@ -1289,25 +1545,28 @@ export function createLeaveController(config: EnvConfig) {
         }
 
         const coveredFinal = await SubstitutionAssignment.countDocuments({
-          institutionId: doc.institutionId,
-          leaveRequestId: doc._id,
+          institutionId: claimedApprove.institutionId,
+          leaveRequestId: claimedApprove._id,
           status: { $in: ['ASSIGNED', 'COMPLETED'] },
         });
-        doc.coveredSessionCount = coveredFinal;
-        await doc.save();
+        await LeaveRequest.updateOne(
+          { _id: claimedApprove._id },
+          { $set: { coveredSessionCount: coveredFinal } }
+        );
+        claimedApprove.coveredSessionCount = coveredFinal;
 
         await invalidateTenantCalendarCache(user.institutionId, config.REDIS_URL);
 
         await dispatchNotification(
           {
             institutionId: user.institutionId,
-            recipientUserId: doc.submittedByUserId.toString(),
-            educatorId: doc.educatorId.toString(),
+            recipientUserId: claimedApprove.submittedByUserId.toString(),
+            educatorId: claimedApprove.educatorId.toString(),
             type: 'LEAVE_APPROVED',
-            title: `Leave Approved (${doc.leaveCode})`,
-            body: `Your ${doc.countedDays}-day leave (${doc.fromDateKey} to ${doc.toDateKey}) has been approved.`,
+            title: `Leave Approved (${claimedApprove.leaveCode})`,
+            body: `Your ${claimedApprove.countedDays}-day leave (${claimedApprove.fromDateKey} to ${claimedApprove.toDateKey}) has been approved.`,
             deepLink: '/app/teacher?tab=leave',
-            metadata: { leaveRequestId: doc._id.toString() },
+            metadata: { leaveRequestId: claimedApprove._id.toString() },
           },
           config
         );
@@ -1317,16 +1576,16 @@ export function createLeaveController(config: EnvConfig) {
           userId: user.userId,
           action: 'LEAVE_REQUEST_APPROVED',
           resourceType: 'LeaveRequest',
-          resourceId: doc._id.toString(),
+          resourceId: claimedApprove._id.toString(),
           diff: {
-            countedDays: doc.countedDays,
-            impactedSessionCount: doc.impactedSessionCount,
+            countedDays: claimedApprove.countedDays,
+            impactedSessionCount: claimedApprove.impactedSessionCount,
             coveredSessionCount: coveredFinal,
           },
           req,
         });
 
-        return doc.toObject();
+        return claimedApprove.toObject();
       });
 
       res.status(200).json({ request: { ...updated, id: updated._id.toString() } });
