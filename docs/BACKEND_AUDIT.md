@@ -1,7 +1,7 @@
 # ChronosAI — Full Backend Audit & Test Campaign Report
 
-> **Audit Status:** Phases 0–8 Complete (Evidence-Only). **Production source code untouched** (`audit/` contains reproducible harnesses & raw outputs under `audit/out/`).  
-> **Decision Gate:** Awaiting approval before Phase 9 remediation commits.
+> **Audit Status:** Phases 0–9 Complete (All 18 Findings Remediated & Verified).  
+> **Post-Fix Verification:** Re-executed full Vitest (`shared-types`, `server`, `client`, `mobile`), Python solver `unittest`, live MongoDB + Docker solver `audit/` campaign, Docker production builds, migrations (`0001`–`0008`), and production `npm audit`. See **Section 10** below.
 
 ---
 
@@ -411,7 +411,7 @@ Executed against live Express + `chronosai_audit` (`AUDIT-B` 10x dataset) and `c
 
 ## 9. Prioritized Phase 9 Fix Plan (1 Commit = 1 Issue + Regression Test)
 
-> **Awaiting user approval before modifying any production files.**
+> **Phase 9 Status:** Executed across commits `adce85a` through `faabf8b` (all 18 findings closed + import rollback restoration fix).
 
 1. **Commit 1 (`BE-04`):** SSRF-safe `logoUrl` validation + IP/DNS/redirect guard in `academicController.ts` & `calendarExportService.ts` + regression test.
 2. **Commit 2 (`BE-01`, `BE-02`):** Transactional `LeaveDayOccupancy` unique constraint & atomic compare-and-set state machine transitions on submit/decide/cancel + concurrency regression tests.
@@ -425,3 +425,45 @@ Executed against live Express + `chronosai_audit` (`AUDIT-B` 10x dataset) and `c
 10. **Commit 10 (`BE-11`):** Implement `AppVersionPolicy` model, middleware (`X-App-Version`/`X-Client-Platform` soft warning & `426` block), admin endpoints, and oldest-version OpenAPI contract test.
 11. **Commit 11 (`BE-16`, `BE-17`, `BE-18`, `BE-15`):** Image dimension limit (`<=2048px`), server workspace-scoped Dockerfile (`<350 MB`), solver `psutil` + lockfile, default active timetable on exports, `.github/workflows/ci.yml`, logger cleanup, and OpenAPI/`.env.example`/`README.md` sync.
 12. **Final Verification Re-Run:** Re-execute the entire audit harness + Vitest + Pytest against post-fix builds and append a **Before/After** delta table to this report.
+
+---
+
+## 10. Post-Fix Verification & Before/After Delta (`BE-01` – `BE-18`)
+
+### 10.1 Finding-by-Finding Before/After Evidence Table
+
+| ID | Severity | Commit(s) | Before (Baseline) | After (Post-Fix Verified) | Verification Source |
+| :--- | :---: | :---: | :--- | :--- | :--- |
+| **BE-01** | **Critical** | `3855bc1` | 5 concurrent overlapping submissions: `[201, 201, 409, 409, 201]` (`3` overlapping active requests) | `[201, 409, 409, 409, 409]` (`1` created on Dec 15) & `[409, 201, 409, 409, 409]` (`1` created on Dec 22); 8-way concurrency test `1/8` | `leave-concurrency.test.ts`, `phase2_followup.json`, `phase4_db_results.json` |
+| **BE-02** | **Critical** | `3855bc1` | Approve vs. Cancel race returned `[200, 200]` and corrupted `LeaveBalance` (`pending=0` vs `1`, `used=1` vs `0`) | Approve vs. Cancel serialized as `[409, 200]` (`WITHDRAWN`); dual-approver race serialized as `[200, 409]` with exact balance deltas | `leave-concurrency.test.ts`, `phase2_followup.json`, `phase4_db_results.json` |
+| **BE-03** | **Critical** | `981d632` | Flat mutable counters only on `LeaveBalance`; zero immutable ledger history | Append-only `LeaveLedgerEntry` (`leaveledgerentries`) + `migration0007` backfill + `reconcileLeaveBalanceLedger`: **`84/84` Tenant A & `80/80` Tenant B balances with `0` discrepancies** | `leave-ledger.test.ts`, `phase2_domain_b.json`, `phase4_db_results.json` |
+| **BE-04** | **Critical** | `adce85a` | `PATCH /institution` accepted `http://127.0.0.1` (`200`); PDF export hit loopback probe (`ssrfHitCount: 1`) | Loopback/RFC1918/HTTP rejected (`400`); legacy DB `logoUrl` blocked at export fetch (`ssrfTriggeredOnPdfExport: false`, `ssrfHitCount: 0`, PDF `200`) | `ssrf-logo.test.ts`, `phase2_domain_a.json` |
+| **BE-05** | **High** | `2ec5fdb` | Old 15m Access JWT returned `200` after password rotation and `SUSPENDED` status | `tokenVersion` + Redis/DB session check immediately rejects stale JWTs with `401` (`sameJwtWorksAfterPasswordChange: false`, `oldJwtStill200AfterUserSuspended: false`) | `auth-hardening.test.ts`, `phase1_and_3_results.json`, `phase2_domain_b.json` |
+| **BE-06** | **High** | `2ec5fdb` | Spoofed `X-Forwarded-For` bypassed login limiter (`[401, 401, 401, 401, 401]`, `trustProxy=1`) | `TRUST_PROXY` defaults to `false` + compound account limiter; 5 XFF requests throttled at `[401, 401, 401, 429, 429]` | `auth-hardening.test.ts`, `phase1_and_3_results.json` |
+| **BE-07** | **High** | `c1836a5` | Adding `HOLIDAY` inside approved leave left `countedDays=1`, `usedDays` unchanged | `POST /calendar/events` recalculates active/approved leaves (`countedDays: 1 -> 0`, `usedDays: 2 -> 1`), appends refund ledger entry, cancels substitutions, notifies users | `leave-holiday-recalc.test.ts`, `phase2_followup.json`, `phase2_domain_b.json` |
+| **BE-08** | **High** | `bb69adb` | Active solve ignored `/cancel`, assigned spare `ven-56` in primary solve, threw unhandled rejection on DB disconnect | Cooperative `StopSearch()` returns `CANCELLED` (`202 -> 200 -> CANCELLED`); `spareVenuesUsedInPrimarySolve: []` across small/realistic/large; defensive DB-loss `try/catch` | `solver-resilience.test.ts`, `test_solver_be08.py`, `phase2_domain_a.json`, `phase2_followup.json` |
+| **BE-09** | **High** | `ce41d0c` | Direct prod dependency `exceljs` had high-severity transitive vulns (`unzipper`/`fstream`) | Replaced `exceljs` with pure-TS `fflate` `xlsxCodec`; `npm audit --workspace=@chronosai/server --omit=dev --audit-level=high` reports **`0` vulnerabilities** | `xlsx-codec-and-secrets.test.ts`, `npm audit` |
+| **BE-10** | **High** | `ce41d0c` | Hardcoded JWT fallback strings in `docker-compose.prod.yml` | Replaced `:-...` with fail-closed `:?JWT_*_SECRET must be set` assertions (historical pre-Phase-9 commits remain in git log unless history is rewritten) | `xlsx-codec-and-secrets.test.ts`, `docker-compose.prod.yml` |
+| **BE-11** | **Medium** | `94cea6f` | No `AppVersionPolicy`; `X-App-Version: 0.0.1` returned `200` with no headers | `AppVersionPolicy` model + middleware + Admin CRUD; `X-App-Version: 0.0.1` (`android`) returns **`426`** with `X-App-Update-Required: true` | `app-version-policy.test.ts`, `phase2_domain_b.json` |
+| **BE-12** | **Medium** | `2ec5fdb` | Plaintext `debugResetToken`/`debugInviteToken` returned whenever `NODE_ENV !== 'production'` | Strictly gated behind `NODE_ENV === 'test' && EXPOSE_DEBUG_TOKENS === 'true'` (`HAS_DEBUG_TOKEN: false` by default) | `auth-hardening.test.ts`, `audit/check_micro.ts` |
+| **BE-13** | **Medium** | `03dfbbe` | `TimetableSlot_by_educator` scanned `600/600` docs; `/teacher/me/bootstrap` ran `28` queries, `/timetable` ran `19` | Non-partial index (`migration0008`) scans **`1/1` doc (`0ms`)**; `/teacher/me/timetable` reduced **`19 -> 6` queries**; `/bootstrap` cold-cache `28 -> 18` (creates missing balances once; `<=10` steady-state) | `teacher-query-efficiency.test.ts`, `phase4_db_results.json` |
+| **BE-14** | **Medium** | `bf4b8bd` | Deterministic validator accepted `2/10` (`3/10` post-seed) contradictory inputs; cache logged `DETERMINISTIC` | Contradictory corpus **`0/10` valid (`10/10` rejected)**; repeat hits emit **`repeatCacheMode: "CACHE"`** | `ai-contradiction-and-cache.test.ts`, `phase2_domain_a.json`, `audit/check_micro.ts` |
+| **BE-15** | **Medium** | `546e131` | `143` `/api/v1/*` routes missing from OpenAPI + 1 param mismatch; `12` env vars omitted; `README.md` outdated | **`198/198` v1 routes documented (`0` missing, `0` drift)**; **`26/26` `EnvConfigSchema` keys in `.env.example`**; `README.md` documents `apps/mobile`, leave ledger, `AppVersionPolicy`, ICS | `hardening-docs-exports.test.ts`, `phase0_inventory.json` |
+| **BE-16** | **Medium** | `546e131` | `4000x4000` PNG accepted (`200`); `minorproject-server` `1.01 GB`; solver `peakMemoryMb: null` | `>2048x2048` raster logos rejected (`400`) via IHDR/`sharp` guard; `minorproject-server` slimmed **`1.01 GB -> 377 MB`** (`85.7 MiB` compressed); live solver `/health` reports **`peakMemoryMb: 116.62`** (`psutil` + `requirements.lock`) | `hardening-docs-exports.test.ts`, `academic-crud.test.ts`, `phase2_domain_a.json`, Docker build |
+| **BE-17** | **Low** | `546e131`, `faabf8b` | `/api/v1/exports/{pdf/wall-charts,xlsx/master,csv/master}` returned `400` without `?timetableId` | Defaults to latest `PUBLISHED` timetable on `/api/v1/exports/*` (`concurrentExportStatuses: [200,200,200,200,200]`); also fixed `rollbackImportSession` to restore archived `PUBLISHED` timetables | `hardening-docs-exports.test.ts`, `timetable-import.test.ts`, `phase2_domain_b.json` |
+| **BE-18** | **Low** | `546e131` | Zero `.github/workflows` CI; `3` direct `console.*` calls outside logger | Added `.github/workflows/ci.yml` (lint, typecheck, Vitest, solver unittest, `npm audit`, `pip-audit`, Trivy); **`0` direct `console.*` calls** in runtime server code | `hardening-docs-exports.test.ts`, `phase5_6_7_8_results.json` |
+
+### 10.2 Post-Fix Quality, Test & Resilience Summary
+
+| Verification Gate | Command / Harness | Post-Fix Result |
+| :--- | :--- | :--- |
+| **TypeScript Check** | `npm run typecheck` (`shared-types`, `server`, `client`) + `mobile` | **PASS** (`0` errors across all 4 workspaces) |
+| **ESLint (`eslint .`)** | `npm run lint` | **PASS** (`0` errors, `19` pre-existing warnings in tests/audit scripts) |
+| **Workspace Build** | `npm run build` | **PASS** (`shared-types`, `server`, `client` built cleanly) |
+| **Server Test Suite** | `npm run test --workspace=@chronosai/server` | **PASS** (**36/36 files**, **264/264 tests**, including `11` new Phase 9 regression suites) |
+| **Shared Types / Client / Mobile** | `vitest run` per workspace | **PASS** (`38/38` `shared-types`, `161/161` `client`, `3/3` `mobile`) |
+| **Python Solver Suite** | `python -m unittest discover -s apps/solver/tests -v` | **PASS** (**25/25 tests**, including `BE-08` `StopSearch()` & spare-venue isolation) |
+| **Migrations (`0001`–`0008`)** | `migrate:up`, idempotency, `migrate:down`, re-up on `chronosai_audit_empty` | **PASS** (`0001`–`0008` applied, idempotent, `0008` rolled back & re-applied) |
+| **Server Prod Dependency Audit** | `npm audit --workspace=@chronosai/server --omit=dev --audit-level=high` | **PASS** (`0` high/critical production vulnerabilities) |
+| **Static Hygiene & Mutation** | `phase5_6_7_8_perf_resilience.ts` + `phase8_quality_and_mutation.ts` | **PASS** (`0` TODOs, `0` empty catches, `0` circular imports, `0` unreferenced files, **`3/3` mutants killed**, `2,031` soak requests with `0` 5xx errors) |
+| **Post-Fix Container Rebuild** | `docker compose -f docker-compose.prod.yml up -d --build solver server` | **PASS** (`minorproject-server:latest` = `377 MB` / `85.7 MiB` compressed; `chronosai-solver` live `/health` `peakMemoryMb: 116.62`) |

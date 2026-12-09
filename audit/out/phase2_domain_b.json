@@ -39,14 +39,19 @@
     "previewHalfDay": 0.5,
     "previewLeapDayStatus": 200,
     "previewLeapDayCounted": 3,
-    "submitStatus": 422,
-    "idempotentDupStatus": 422,
+    "submitStatus": 201,
+    "idempotentDupStatus": 200,
     "sameIdFromIdempotency": true,
-    "balUsedBeforeHoliday": 1,
+    "teacherSelfApproveStatus": 403,
+    "hodApproveStatus": 200,
+    "doubleApproveStatus": 409,
+    "balUsedBeforeHoliday": 2,
     "apiHolidayCreateStatus": 201,
     "balUsedAfterHolidayOnApprovedDate": 1,
-    "holidayRecalculatedApprovedLeave": false,
+    "holidayRecalculatedApprovedLeave": true,
     "leaveBalanceHasLedgerField": false,
+    "leaveLedgerEntriesForBalance": 4,
+    "ledgerDiscrepancies": 0,
     "leaveBalanceFields": [
       "_id",
       "institutionId",
@@ -68,17 +73,17 @@
   },
   "exportsAndPolicy": {
     "concurrentExportStatuses": [
-      400,
-      400,
-      400,
+      200,
+      200,
+      200,
       200,
       200
     ],
     "icsContainsMedicalOrCode": null,
-    "oldAppVersionStatus": 200,
-    "oldAppVersionWarningHeader": null,
+    "oldAppVersionStatus": 426,
+    "oldAppVersionWarningHeader": "true",
     "rotPwStatus": 200,
-    "oldJwtStill200AfterPasswordRotation": true,
-    "oldJwtStill200AfterUserSuspended": true
+    "oldJwtStill200AfterPasswordRotation": false,
+    "oldJwtStill200AfterUserSuspended": false
   }
 }

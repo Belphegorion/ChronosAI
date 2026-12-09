@@ -3,7 +3,7 @@
     {
       "label": "small_4_cohorts",
       "status": "OPTIMAL",
-      "solveTimeMs": 122.84,
+      "solveTimeMs": 124.41,
       "sessionsCount": 24,
       "hardViolations": [],
       "spareVenuesUsedInPrimarySolve": []
@@ -11,7 +11,7 @@
     {
       "label": "realistic_24_cohorts",
       "status": "FEASIBLE",
-      "solveTimeMs": 6368.67,
+      "solveTimeMs": 6465.93,
       "sessionsCount": 168,
       "hardViolations": [],
       "spareVenuesUsedInPrimarySolve": []
@@ -19,7 +19,7 @@
     {
       "label": "large_55_cohorts",
       "status": "TIMEOUT",
-      "solveTimeMs": 7764.62,
+      "solveTimeMs": 8686.14,
       "sessionsCount": 0,
       "hardViolations": [],
       "spareVenuesUsedInPrimarySolve": []
@@ -29,52 +29,52 @@
     "openingUsedDays": 1,
     "concNoKeyStatuses": [
       201,
-      201,
       409,
       409,
-      201
+      409,
+      409
     ],
-    "overlappingActiveRequestsCreatedForDec15": 3,
+    "overlappingActiveRequestsCreatedForDec15": 1,
     "race16ApproveVsCancel": {
-      "approveStatus": 200,
+      "approveStatus": 409,
       "cancelStatus": 200,
-      "finalStatus": "APPROVED"
+      "finalStatus": "WITHDRAWN"
     },
     "flow17": {
       "submitStatus": 201,
       "approveStatus": 200,
-      "balUsedAfterApprove": 3,
+      "balUsedAfterApprove": 2,
       "holidayApiStatus": 201,
-      "balUsedAfterHolidayInsideApprovedLeave": 3,
-      "reqCountedDaysAfterHoliday": 1,
+      "balUsedAfterHolidayInsideApprovedLeave": 1,
+      "reqCountedDaysAfterHoliday": 0,
       "icsLeakedSensitiveReasonOrLeaveCode": null,
       "cancelApprovedStatus": 200,
-      "balUsedAfterCancel": 2,
+      "balUsedAfterCancel": 1,
       "subsActiveAfterCancel": 0
     },
     "concurrentExportsWithId": [
       {
-        "url": "http://127.0.0.1:56148/api/v1/exports/pdf/wall-charts",
+        "url": "http://127.0.0.1:56341/api/v1/exports/pdf/wall-charts",
         "status": 200,
         "bytes": 54333
       },
       {
-        "url": "http://127.0.0.1:56149/api/v1/exports/xlsx/master",
+        "url": "http://127.0.0.1:56342/api/v1/exports/xlsx/master",
         "status": 200,
-        "bytes": 12065
+        "bytes": 8465
       },
       {
-        "url": "http://127.0.0.1:56150/api/v1/exports/csv/master",
+        "url": "http://127.0.0.1:56343/api/v1/exports/csv/master",
         "status": 200,
         "bytes": 14615
       },
       {
-        "url": "http://127.0.0.1:56151/api/v1/exports/calendar/pdf",
+        "url": "http://127.0.0.1:56344/api/v1/exports/calendar/pdf",
         "status": 200,
         "bytes": 3630
       },
       {
-        "url": "http://127.0.0.1:56152/api/v1/exports/calendar/ics",
+        "url": "http://127.0.0.1:56345/api/v1/exports/calendar/ics",
         "status": 200,
         "bytes": 10102
       }

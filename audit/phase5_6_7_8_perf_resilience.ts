@@ -90,12 +90,12 @@ await new Promise<void>((r) => server.once('listening', r));
 const baseUrl = `http://127.0.0.1:${(server.address() as any).port}`;
 
 const adminJwt = jwt.sign(
-  { ...tenantA.adminTokenPayload, institutionId: tenantA.institutionId, role: 'ADMIN', emailVerified: true },
+  { ...tenantA.adminTokenPayload, institutionId: tenantA.institutionId, role: 'ADMIN', emailVerified: true, tokenVersion: 0 },
   config.JWT_ACCESS_SECRET,
   { expiresIn: '15m' }
 );
 const teacherJwt = jwt.sign(
-  { ...tenantA.teacherTokenPayload, institutionId: tenantA.institutionId, role: 'TEACHER', emailVerified: true },
+  { ...tenantA.teacherTokenPayload, institutionId: tenantA.institutionId, role: 'TEACHER', emailVerified: true, tokenVersion: 0 },
   config.JWT_ACCESS_SECRET,
   { expiresIn: '15m' }
 );

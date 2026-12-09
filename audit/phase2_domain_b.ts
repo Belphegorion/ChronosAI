@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 import type { EnvConfig } from '@chronosai/shared-types';
 import { createApp } from '../apps/server/src/app.js';
 import { TenantContext } from '../apps/server/src/tenancy/tenantContext.js';
-import { CalendarEvent, Educator, LeaveBalance, LeavePolicyConfig, LeaveRequest, Notification, SubstitutionAssignment, User } from '../apps/server/src/models/index.js';
+import { Educator, LeaveBalance, LeaveLedgerEntry } from '../apps/server/src/models/index.js';
+import { reconcileLeaveBalanceLedger } from '../apps/server/src/services/leavePolicyService.js';
 import { seedAuditDatasets, AUDIT_MONGODB_URI } from './seed_datasets.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -192,15 +193,15 @@ const previewLeapDay = await request(app)
   .set('Authorization', `Bearer ${teacherJwt}`)
   .send({ leaveCode: 'CL', fromDateKey: '2028-02-28', toDateKey: '2028-03-01', durationMode: 'FULL_DAY' });
 
-// Submit CL for 2026-10-14 (Wednesday, 1 working day) and test approval -> then add a HOLIDAY on 2026-10-14!
+// Submit CL for 2026-12-18 (Friday, 1 future working day) and test approval -> then add a HOLIDAY on 2026-12-18!
 const submitRes = await request(app)
   .post('/api/v1/leave/me/requests')
   .set('Authorization', `Bearer ${teacherJwt}`)
   .set('Idempotency-Key', 'audit-leave-idem-1')
   .send({
     leaveCode: 'CL',
-    fromDateKey: '2026-10-14',
-    toDateKey: '2026-10-14',
+    fromDateKey: '2026-12-18',
+    toDateKey: '2026-12-18',
     durationMode: 'FULL_DAY',
     reason: 'Private personal medical detail: acute migraine',
   });
@@ -210,8 +211,8 @@ const submitDupRes = await request(app)
   .set('Idempotency-Key', 'audit-leave-idem-1')
   .send({
     leaveCode: 'CL',
-    fromDateKey: '2026-10-14',
-    toDateKey: '2026-10-14',
+    fromDateKey: '2026-12-18',
+    toDateKey: '2026-12-18',
     durationMode: 'FULL_DAY',
     reason: 'Private personal medical detail: acute migraine',
   });
@@ -232,24 +233,7 @@ const doubleApprove = leaveReqId
 const balBeforeHoliday = await TenantContext.run(tenantA.institutionId, async () =>
   await LeaveBalance.findOne({ educatorId: tenantA.teacherTokenPayload.educatorId, leaveCode: 'CL' }).lean()
 );
-// Add holiday on 2026-10-14 AFTER leave approved!
-await TenantContext.run(tenantA.institutionId, async () =>
-  await CalendarEvent.create({
-    institutionId: tenantA.institutionId,
-    academicYearId: tenantA.academicYearId,
-    title: 'Sudden Declared Holiday',
-    type: 'HOLIDAY',
-    startDate: new Date('2026-10-14T00:00:00.000Z'),
-    endDate: new Date('2026-10-14T00:00:00.000Z'),
-    startDateKey: '2026-10-14',
-    endDateKey: '2026-10-14',
-    affectsTeaching: true,
-    scope: 'INSTITUTE',
-    source: 'MANUAL',
-    confirmationStatus: 'CONFIRMED',
-  })
-);
-// Also hit POST /calendar/events HTTP endpoint cleanly to see if creating event via API triggers leave recalculation!
+// Add holiday on 2026-12-18 AFTER leave approved via HTTP API to verify leave recalculation!
 const apiHolidayRes = await request(app)
   .post('/api/v1/calendar/events')
   .set('Authorization', `Bearer ${adminJwt}`)
@@ -257,8 +241,8 @@ const apiHolidayRes = await request(app)
     academicYearId: tenantA.academicYearId,
     title: 'API Sudden Holiday On Approved Leave',
     type: 'HOLIDAY',
-    startDateKey: '2026-10-14',
-    endDateKey: '2026-10-14',
+    startDateKey: '2026-12-18',
+    endDateKey: '2026-12-18',
     affectsTeaching: true,
     scope: 'INSTITUTE',
   });
@@ -266,14 +250,20 @@ const balAfterHoliday = await TenantContext.run(tenantA.institutionId, async () 
   await LeaveBalance.findOne({ educatorId: tenantA.teacherTokenPayload.educatorId, leaveCode: 'CL' }).lean()
 );
 
-// Check LeaveBalance ledger existence across DB
+// Check LeaveLedgerEntry immutable ledger & reconciliation
 const sampleBalanceSchemaFields = balAfterHoliday ? Object.keys(balAfterHoliday) : [];
+const leaveLedgerCount = balAfterHoliday
+  ? await TenantContext.run(tenantA.institutionId, async () =>
+      LeaveLedgerEntry.countDocuments({ balanceId: balAfterHoliday._id })
+    )
+  : 0;
+const ledgerReconcile = await reconcileLeaveBalanceLedger(tenantA.institutionId);
 
-// HOD self-leave escalation check
+// HOD self-leave escalation check (future working date 2026-12-21)
 const hodSelfLeaveRes = await request(app)
   .post('/api/v1/leave/me/requests')
   .set('Authorization', `Bearer ${hodJwt}`)
-  .send({ leaveCode: 'CL', fromDateKey: '2026-10-15', toDateKey: '2026-10-15', durationMode: 'FULL_DAY', reason: 'HOD conference leave' });
+  .send({ leaveCode: 'CL', fromDateKey: '2026-12-21', toDateKey: '2026-12-21', durationMode: 'FULL_DAY', reason: 'HOD conference leave' });
 const hodSelfApprove = hodSelfLeaveRes.body?.request?.id
   ? await request(app).post(`/api/v1/leave/approvals/${hodSelfLeaveRes.body.request.id}/decide`).set('Authorization', `Bearer ${hodJwt}`).send({ decision: 'APPROVE' })
   : null;
@@ -300,6 +290,8 @@ out.leaveAndApprovals = {
   balUsedAfterHolidayOnApprovedDate: balAfterHoliday?.usedDays,
   holidayRecalculatedApprovedLeave: balAfterHoliday?.usedDays !== balBeforeHoliday?.usedDays,
   leaveBalanceHasLedgerField: sampleBalanceSchemaFields.includes('ledger'),
+  leaveLedgerEntriesForBalance: leaveLedgerCount,
+  ledgerDiscrepancies: ledgerReconcile.discrepancies.length,
   leaveBalanceFields: sampleBalanceSchemaFields,
   hodSelfLeaveStatusAfterSubmit: hodSelfLeaveRes.body?.request?.status,
   hodSelfApproveStatus: hodSelfApprove?.status,

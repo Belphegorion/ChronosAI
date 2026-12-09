@@ -18,6 +18,7 @@ import {
   TimetableSlot,
 } from '../apps/server/src/models/index.js';
 import { TenantContext } from '../apps/server/src/tenancy/tenantContext.js';
+import { reconcileLeaveBalanceLedger } from '../apps/server/src/services/leavePolicyService.js';
 import { seedAuditDatasets, AUDIT_MONGODB_URI } from './seed_datasets.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -191,18 +192,18 @@ const raceSubNoKey = await Promise.all(
     request(app)
       .post('/api/v1/leave/me/requests')
       .set('Authorization', `Bearer ${teacherAJwt}`)
-      .send({ leaveCode: 'CL', fromDateKey: '2026-11-02', toDateKey: '2026-11-02', durationMode: 'FULL_DAY', reason: `Concurrent race no-key ${i}` })
+      .send({ leaveCode: 'CL', fromDateKey: '2026-12-22', toDateKey: '2026-12-22', durationMode: 'FULL_DAY', reason: `Concurrent race no-key ${i}` })
   )
 );
 const raceNov2Count = await TenantContext.run(tenantA.institutionId, async () =>
-  await LeaveRequest.countDocuments({ educatorId: oid(tenantA.teacherTokenPayload.educatorId), fromDateKey: '2026-11-02', status: { $in: ['PENDING_HOD', 'PENDING_ADMIN', 'APPROVED'] } })
+  await LeaveRequest.countDocuments({ educatorId: oid(tenantA.teacherTokenPayload.educatorId), fromDateKey: '2026-12-22', status: { $in: ['PENDING_HOD', 'PENDING_ADMIN', 'APPROVED'] } })
 );
 
 // 4b. Approve vs Cancel race on a single PENDING request
 const raceReqRes = await request(app)
   .post('/api/v1/leave/me/requests')
   .set('Authorization', `Bearer ${teacherAJwt}`)
-  .send({ leaveCode: 'CL', fromDateKey: '2026-11-03', toDateKey: '2026-11-03', durationMode: 'FULL_DAY', reason: 'Approve vs cancel race' });
+  .send({ leaveCode: 'CL', fromDateKey: '2026-12-23', toDateKey: '2026-12-23', durationMode: 'FULL_DAY', reason: 'Approve vs cancel race' });
 const raceReqId = raceReqRes.body?.request?.id;
 let approveVsCancelStatuses: number[] = [];
 let finalRaceDocStatus: string | undefined;
@@ -220,7 +221,7 @@ if (raceReqId) {
 const raceDualReq = await request(app)
   .post('/api/v1/leave/me/requests')
   .set('Authorization', `Bearer ${teacherAJwt}`)
-  .send({ leaveCode: 'CL', fromDateKey: '2026-11-04', toDateKey: '2026-11-04', durationMode: 'FULL_DAY', reason: 'Dual approver race' });
+  .send({ leaveCode: 'CL', fromDateKey: '2026-12-21', toDateKey: '2026-12-21', durationMode: 'FULL_DAY', reason: 'Dual approver race' });
 const dualId = raceDualReq.body?.request?.id;
 const balBeforeDual = await TenantContext.run(tenantA.institutionId, async () =>
   await LeaveBalance.findOne({ educatorId: oid(tenantA.teacherTokenPayload.educatorId), leaveCode: 'CL' }).lean()
@@ -249,6 +250,9 @@ const actualPendingSum = await TenantContext.run(tenantA.institutionId, async ()
   return { p, u };
 });
 
+const ledgerReconcileA = await reconcileLeaveBalanceLedger(tenantA.institutionId);
+const ledgerReconcileB = await reconcileLeaveBalanceLedger(tenantB.institutionId);
+
 report.concurrencyRaces = {
   concurrentSameDateSubmitNoKeyStatuses: raceSubNoKey.map((r) => r.status),
   overlappingActiveRequestsCreatedForNov2: raceNov2Count,
@@ -264,6 +268,13 @@ report.concurrencyRaces = {
     actualPendingRequestsSum: actualPendingSum.p,
     leaveBalanceUsed: balAfterDual?.usedDays,
     actualApprovedRequestsSum: actualPendingSum.u,
+  },
+  ledgerReconciliation: {
+    tenantAChecked: ledgerReconcileA.checkedCount,
+    tenantADiscrepancies: ledgerReconcileA.discrepancies.length,
+    tenantBChecked: ledgerReconcileB.checkedCount,
+    tenantBDiscrepancies: ledgerReconcileB.discrepancies.length,
+    discrepancySamples: [...ledgerReconcileA.discrepancies, ...ledgerReconcileB.discrepancies].slice(0, 5),
   },
 };
 

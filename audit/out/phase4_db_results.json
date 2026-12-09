@@ -1,8 +1,8 @@
 {
   "collectionsAndIndexes": {
-    "auditlogs": {
-      "docCount": 0,
-      "indexCount": 4,
+    "substitutionassignments": {
+      "docCount": 2,
+      "indexCount": 5,
       "indexes": [
         {
           "name": "_id_",
@@ -12,41 +12,114 @@
           "unique": false
         },
         {
-          "name": "institutionId_1_action_1_timestamp_-1",
+          "name": "institutionId_1_leaveRequestId_1_dateKey_1_sessionId_1",
           "key": {
             "institutionId": 1,
-            "action": 1,
-            "timestamp": -1
+            "leaveRequestId": 1,
+            "dateKey": 1,
+            "sessionId": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "institutionId_1_substituteEducatorId_1_dateKey_1_period_1",
+          "key": {
+            "institutionId": 1,
+            "substituteEducatorId": 1,
+            "dateKey": 1,
+            "period": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "institutionId_1_dateKey_1_status_1",
+          "key": {
+            "institutionId": 1,
+            "dateKey": 1,
+            "status": 1
           },
           "unique": false
         },
         {
-          "name": "institutionId_1_timestamp_-1",
+          "name": "institutionId_1_leaveEducatorId_1_dateKey_1",
           "key": {
             "institutionId": 1,
-            "timestamp": -1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_userId_1_timestamp_-1",
-          "key": {
-            "institutionId": 1,
-            "userId": 1,
-            "timestamp": -1
+            "leaveEducatorId": 1,
+            "dateKey": 1
           },
           "unique": false
         }
       ]
     },
-    "academicyears": {
-      "docCount": 2,
-      "indexCount": 4,
+    "electivebaskets": {
+      "docCount": 0,
+      "indexCount": 3,
       "indexes": [
         {
           "name": "_id_",
           "key": {
             "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_code_1",
+          "key": {
+            "institutionId": 1,
+            "code": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "institutionId_1_departmentId_1",
+          "key": {
+            "institutionId": 1,
+            "departmentId": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "educators": {
+      "docCount": 290,
+      "indexCount": 7,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_employeeCode_1",
+          "key": {
+            "institutionId": 1,
+            "employeeCode": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "institutionId_1_email_1",
+          "key": {
+            "institutionId": 1,
+            "email": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "institutionId_1_userId_1",
+          "key": {
+            "institutionId": 1,
+            "userId": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "institutionId_1_departmentId_1",
+          "key": {
+            "institutionId": 1,
+            "departmentId": 1
           },
           "unique": false
         },
@@ -56,30 +129,20 @@
             "institutionId": 1,
             "name": 1
           },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_status_1",
-          "key": {
-            "institutionId": 1,
-            "status": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_startDate_1_endDate_1",
-          "key": {
-            "institutionId": 1,
-            "startDate": 1,
-            "endDate": 1
-          },
           "unique": false
+        },
+        {
+          "name": "icsFeedTokenHash_1",
+          "key": {
+            "icsFeedTokenHash": 1
+          },
+          "unique": true
         }
       ]
     },
-    "institutions": {
-      "docCount": 2,
-      "indexCount": 6,
+    "venuetypes": {
+      "docCount": 4,
+      "indexCount": 3,
       "indexes": [
         {
           "name": "_id_",
@@ -89,38 +152,229 @@
           "unique": false
         },
         {
-          "name": "code_1",
+          "name": "institutionId_1_code_1",
           "key": {
+            "institutionId": 1,
             "code": 1
           },
           "unique": true
         },
         {
-          "name": "slug_1",
+          "name": "institutionId_1_name_1",
           "key": {
-            "slug": 1
+            "institutionId": 1,
+            "name": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "studentgroups": {
+      "docCount": 144,
+      "indexCount": 3,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_code_1",
+          "key": {
+            "institutionId": 1,
+            "code": 1
           },
           "unique": true
         },
         {
-          "name": "onboarding.status_1",
+          "name": "institutionId_1_cohortId_1",
           "key": {
-            "onboarding.status": 1
+            "institutionId": 1,
+            "cohortId": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "leavedayoccupancies": {
+      "docCount": 1460,
+      "indexCount": 3,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
           },
           "unique": false
         },
         {
-          "name": "isDemo_1_expiresAt_1",
+          "name": "institutionId_1_educatorId_1_dateKey_1_slotKey_1",
           "key": {
-            "isDemo": 1,
-            "expiresAt": 1
+            "institutionId": 1,
+            "educatorId": 1,
+            "dateKey": 1,
+            "slotKey": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "institutionId_1_leaveRequestId_1",
+          "key": {
+            "institutionId": 1,
+            "leaveRequestId": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "timetables": {
+      "docCount": 2,
+      "indexCount": 5,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
           },
           "unique": false
         },
         {
-          "name": "expiresAt_1",
+          "name": "institutionId_1_status_1_publishedAt_-1_version_-1_createdAt_-1",
           "key": {
-            "expiresAt": 1
+            "institutionId": 1,
+            "status": 1,
+            "publishedAt": -1,
+            "version": -1,
+            "createdAt": -1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_createdAt_-1",
+          "key": {
+            "institutionId": 1,
+            "createdAt": -1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_version_-1_createdAt_-1",
+          "key": {
+            "institutionId": 1,
+            "version": -1,
+            "createdAt": -1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_academicYear_1_term_1_version_-1",
+          "key": {
+            "institutionId": 1,
+            "academicYear": 1,
+            "term": 1,
+            "version": -1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "aiconstraintaudits": {
+      "docCount": 0,
+      "indexCount": 3,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_promptHash_1_createdAt_-1",
+          "key": {
+            "institutionId": 1,
+            "promptHash": 1,
+            "createdAt": -1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_departmentId_1_createdAt_-1",
+          "key": {
+            "institutionId": 1,
+            "departmentId": 1,
+            "createdAt": -1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "courses": {
+      "docCount": 720,
+      "indexCount": 4,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_code_1",
+          "key": {
+            "institutionId": 1,
+            "code": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "institutionId_1_departmentId_1",
+          "key": {
+            "institutionId": 1,
+            "departmentId": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_requiredVenueTypeId_1",
+          "key": {
+            "institutionId": 1,
+            "requiredVenueTypeId": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "examtimetables": {
+      "docCount": 0,
+      "indexCount": 3,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_academicYearId_1_startDate_1_endDate_1",
+          "key": {
+            "institutionId": 1,
+            "academicYearId": 1,
+            "startDate": 1,
+            "endDate": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_status_1_startDate_1",
+          "key": {
+            "institutionId": 1,
+            "status": 1,
+            "startDate": 1
           },
           "unique": false
         }
@@ -188,135 +442,7 @@
         }
       ]
     },
-    "electivebaskets": {
-      "docCount": 0,
-      "indexCount": 3,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_code_1",
-          "key": {
-            "institutionId": 1,
-            "code": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_departmentId_1",
-          "key": {
-            "institutionId": 1,
-            "departmentId": 1
-          },
-          "unique": false
-        }
-      ]
-    },
-    "leavepolicyconfigs": {
-      "docCount": 12,
-      "indexCount": 3,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_code_1",
-          "key": {
-            "institutionId": 1,
-            "code": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_isActive_1_sortOrder_1",
-          "key": {
-            "institutionId": 1,
-            "isActive": 1,
-            "sortOrder": 1
-          },
-          "unique": false
-        }
-      ]
-    },
-    "examtimetables": {
-      "docCount": 0,
-      "indexCount": 3,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_academicYearId_1_startDate_1_endDate_1",
-          "key": {
-            "institutionId": 1,
-            "academicYearId": 1,
-            "startDate": 1,
-            "endDate": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_status_1_startDate_1",
-          "key": {
-            "institutionId": 1,
-            "status": 1,
-            "startDate": 1
-          },
-          "unique": false
-        }
-      ]
-    },
-    "cohorts": {
-      "docCount": 144,
-      "indexCount": 4,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_code_1",
-          "key": {
-            "institutionId": 1,
-            "code": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_departmentId_1",
-          "key": {
-            "institutionId": 1,
-            "departmentId": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_programId_1",
-          "key": {
-            "institutionId": 1,
-            "programId": 1
-          },
-          "unique": false
-        }
-      ]
-    },
-    "importsessions": {
+    "generationruns": {
       "docCount": 0,
       "indexCount": 4,
       "indexes": [
@@ -336,251 +462,21 @@
           "unique": false
         },
         {
-          "name": "institutionId_1_fileSha256_1_status_1",
+          "name": "institutionId_1_inputHash_1_status_1",
           "key": {
             "institutionId": 1,
-            "fileSha256": 1,
+            "inputHash": 1,
             "status": 1
           },
           "unique": false
         },
         {
-          "name": "retentionExpiresAt_1",
+          "name": "institutionId_1_timetableId_1",
           "key": {
-            "retentionExpiresAt": 1
+            "institutionId": 1,
+            "timetableId": 1
           },
           "unique": false
-        }
-      ]
-    },
-    "departments": {
-      "docCount": 14,
-      "indexCount": 3,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_code_1",
-          "key": {
-            "institutionId": 1,
-            "code": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_name_1",
-          "key": {
-            "institutionId": 1,
-            "name": 1
-          },
-          "unique": false
-        }
-      ]
-    },
-    "venues": {
-      "docCount": 152,
-      "indexCount": 4,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_code_1",
-          "key": {
-            "institutionId": 1,
-            "code": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_venueTypeId_1_capacity_1",
-          "key": {
-            "institutionId": 1,
-            "venueTypeId": 1,
-            "capacity": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_isSpare_1",
-          "key": {
-            "institutionId": 1,
-            "isSpare": 1
-          },
-          "unique": false
-        }
-      ]
-    },
-    "courses": {
-      "docCount": 720,
-      "indexCount": 4,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_code_1",
-          "key": {
-            "institutionId": 1,
-            "code": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_departmentId_1",
-          "key": {
-            "institutionId": 1,
-            "departmentId": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_requiredVenueTypeId_1",
-          "key": {
-            "institutionId": 1,
-            "requiredVenueTypeId": 1
-          },
-          "unique": false
-        }
-      ]
-    },
-    "educators": {
-      "docCount": 290,
-      "indexCount": 7,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_employeeCode_1",
-          "key": {
-            "institutionId": 1,
-            "employeeCode": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_email_1",
-          "key": {
-            "institutionId": 1,
-            "email": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_userId_1",
-          "key": {
-            "institutionId": 1,
-            "userId": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_departmentId_1",
-          "key": {
-            "institutionId": 1,
-            "departmentId": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_name_1",
-          "key": {
-            "institutionId": 1,
-            "name": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "icsFeedTokenHash_1",
-          "key": {
-            "icsFeedTokenHash": 1
-          },
-          "unique": true
-        }
-      ]
-    },
-    "timetableslots": {
-      "docCount": 720,
-      "indexCount": 6,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_timetableId_1_day_1_period_1",
-          "key": {
-            "institutionId": 1,
-            "timetableId": 1,
-            "day": 1,
-            "period": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_timetableId_1_cohortId_1_day_1_period_1",
-          "key": {
-            "institutionId": 1,
-            "timetableId": 1,
-            "cohortId": 1,
-            "day": 1,
-            "period": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_timetableId_1_educatorId_1_day_1_period_1",
-          "key": {
-            "institutionId": 1,
-            "timetableId": 1,
-            "educatorId": 1,
-            "day": 1,
-            "period": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_timetableId_1_venueId_1_day_1_period_1",
-          "key": {
-            "institutionId": 1,
-            "timetableId": 1,
-            "venueId": 1,
-            "day": 1,
-            "period": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "uniq_slot_cohort_core",
-          "key": {
-            "institutionId": 1,
-            "timetableId": 1,
-            "cohortId": 1,
-            "day": 1,
-            "period": 1
-          },
-          "unique": true
         }
       ]
     },
@@ -630,7 +526,68 @@
         }
       ]
     },
-    "aiconstraintaudits": {
+    "leavepolicyconfigs": {
+      "docCount": 12,
+      "indexCount": 3,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_code_1",
+          "key": {
+            "institutionId": 1,
+            "code": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "institutionId_1_isActive_1_sortOrder_1",
+          "key": {
+            "institutionId": 1,
+            "isActive": 1,
+            "sortOrder": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "leavebalances": {
+      "docCount": 160,
+      "indexCount": 3,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_academicYearId_1_educatorId_1_leaveCode_1",
+          "key": {
+            "institutionId": 1,
+            "academicYearId": 1,
+            "educatorId": 1,
+            "leaveCode": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "institutionId_1_educatorId_1",
+          "key": {
+            "institutionId": 1,
+            "educatorId": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "notifications": {
       "docCount": 0,
       "indexCount": 3,
       "indexes": [
@@ -642,20 +599,163 @@
           "unique": false
         },
         {
-          "name": "institutionId_1_promptHash_1_createdAt_-1",
+          "name": "institutionId_1_recipientUserId_1_isRead_1_createdAt_-1",
           "key": {
             "institutionId": 1,
-            "promptHash": 1,
+            "recipientUserId": 1,
+            "isRead": 1,
             "createdAt": -1
           },
           "unique": false
         },
         {
-          "name": "institutionId_1_departmentId_1_createdAt_-1",
+          "name": "createdAt_1",
+          "key": {
+            "createdAt": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "auditlogs": {
+      "docCount": 0,
+      "indexCount": 4,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_action_1_timestamp_-1",
           "key": {
             "institutionId": 1,
-            "departmentId": 1,
+            "action": 1,
+            "timestamp": -1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_timestamp_-1",
+          "key": {
+            "institutionId": 1,
+            "timestamp": -1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_userId_1_timestamp_-1",
+          "key": {
+            "institutionId": 1,
+            "userId": 1,
+            "timestamp": -1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "venues": {
+      "docCount": 152,
+      "indexCount": 4,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_code_1",
+          "key": {
+            "institutionId": 1,
+            "code": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "institutionId_1_venueTypeId_1_capacity_1",
+          "key": {
+            "institutionId": 1,
+            "venueTypeId": 1,
+            "capacity": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_isSpare_1",
+          "key": {
+            "institutionId": 1,
+            "isSpare": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "users": {
+      "docCount": 10,
+      "indexCount": 8,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "email_1",
+          "key": {
+            "email": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "institutionId_1_role_1",
+          "key": {
+            "institutionId": 1,
+            "role": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_status_1_role_1",
+          "key": {
+            "institutionId": 1,
+            "status": 1,
+            "role": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_createdAt_-1",
+          "key": {
+            "institutionId": 1,
             "createdAt": -1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_educatorId_1",
+          "key": {
+            "institutionId": 1,
+            "educatorId": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "emailVerificationToken_1",
+          "key": {
+            "emailVerificationToken": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "passwordResetToken_1",
+          "key": {
+            "passwordResetToken": 1
           },
           "unique": false
         }
@@ -713,148 +813,9 @@
         }
       ]
     },
-    "leavebalances": {
-      "docCount": 160,
-      "indexCount": 3,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_academicYearId_1_educatorId_1_leaveCode_1",
-          "key": {
-            "institutionId": 1,
-            "academicYearId": 1,
-            "educatorId": 1,
-            "leaveCode": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_educatorId_1",
-          "key": {
-            "institutionId": 1,
-            "educatorId": 1
-          },
-          "unique": false
-        }
-      ]
-    },
-    "programs": {
-      "docCount": 14,
-      "indexCount": 4,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_code_1",
-          "key": {
-            "institutionId": 1,
-            "code": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_departmentId_1",
-          "key": {
-            "institutionId": 1,
-            "departmentId": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_name_1",
-          "key": {
-            "institutionId": 1,
-            "name": 1
-          },
-          "unique": false
-        }
-      ]
-    },
-    "calendarevents": {
-      "docCount": 129,
-      "indexCount": 4,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_academicYearId_1_startDate_1_endDate_1",
-          "key": {
-            "institutionId": 1,
-            "academicYearId": 1,
-            "startDate": 1,
-            "endDate": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_confirmationStatus_1_type_1_startDate_1",
-          "key": {
-            "institutionId": 1,
-            "confirmationStatus": 1,
-            "type": 1,
-            "startDate": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_recurrence.freq_1_academicYearId_1",
-          "key": {
-            "institutionId": 1,
-            "recurrence.freq": 1,
-            "academicYearId": 1
-          },
-          "unique": false
-        }
-      ]
-    },
-    "venuetypes": {
-      "docCount": 4,
-      "indexCount": 3,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_code_1",
-          "key": {
-            "institutionId": 1,
-            "code": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_name_1",
-          "key": {
-            "institutionId": 1,
-            "name": 1
-          },
-          "unique": false
-        }
-      ]
-    },
-    "generationruns": {
+    "calendardayexceptions": {
       "docCount": 0,
-      "indexCount": 4,
+      "indexCount": 5,
       "indexes": [
         {
           "name": "_id_",
@@ -864,70 +825,41 @@
           "unique": false
         },
         {
-          "name": "institutionId_1_createdAt_-1",
+          "name": "institutionId_1_timetableId_1_date_1",
           "key": {
             "institutionId": 1,
-            "createdAt": -1
+            "timetableId": 1,
+            "date": 1
           },
           "unique": false
         },
         {
-          "name": "institutionId_1_inputHash_1_status_1",
+          "name": "institutionId_1_educatorId_1_date_1",
           "key": {
             "institutionId": 1,
-            "inputHash": 1,
-            "status": 1
+            "educatorId": 1,
+            "date": 1
           },
           "unique": false
         },
         {
-          "name": "institutionId_1_timetableId_1",
+          "name": "institutionId_1_cohortId_1_date_1",
           "key": {
             "institutionId": 1,
-            "timetableId": 1
-          },
-          "unique": false
-        }
-      ]
-    },
-    "terms": {
-      "docCount": 4,
-      "indexCount": 4,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
+            "cohortId": 1,
+            "date": 1
           },
           "unique": false
         },
         {
-          "name": "institutionId_1_academicYearId_1_code_1",
+          "name": "institutionId_1_timetableId_1_dateKey_1_baseSessionId_1",
           "key": {
             "institutionId": 1,
-            "academicYearId": 1,
-            "code": 1
+            "timetableId": 1,
+            "dateKey": 1,
+            "baseSessionId": 1
           },
           "unique": true
-        },
-        {
-          "name": "institutionId_1_academicYearId_1_startDate_1_endDate_1",
-          "key": {
-            "institutionId": 1,
-            "academicYearId": 1,
-            "startDate": 1,
-            "endDate": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_status_1_startDate_1",
-          "key": {
-            "institutionId": 1,
-            "status": 1,
-            "startDate": 1
-          },
-          "unique": false
         }
       ]
     },
@@ -969,127 +901,9 @@
         }
       ]
     },
-    "leaveattachments": {
-      "docCount": 0,
-      "indexCount": 4,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "attachmentId_1",
-          "key": {
-            "attachmentId": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_uploadedByUserId_1_createdAt_-1",
-          "key": {
-            "institutionId": 1,
-            "uploadedByUserId": 1,
-            "createdAt": -1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_linkedLeaveRequestId_1",
-          "key": {
-            "institutionId": 1,
-            "linkedLeaveRequestId": 1
-          },
-          "unique": false
-        }
-      ]
-    },
-    "notifications": {
-      "docCount": 0,
-      "indexCount": 3,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_recipientUserId_1_isRead_1_createdAt_-1",
-          "key": {
-            "institutionId": 1,
-            "recipientUserId": 1,
-            "isRead": 1,
-            "createdAt": -1
-          },
-          "unique": false
-        },
-        {
-          "name": "createdAt_1",
-          "key": {
-            "createdAt": 1
-          },
-          "unique": false
-        }
-      ]
-    },
-    "substitutionassignments": {
-      "docCount": 2,
-      "indexCount": 5,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_leaveRequestId_1_dateKey_1_sessionId_1",
-          "key": {
-            "institutionId": 1,
-            "leaveRequestId": 1,
-            "dateKey": 1,
-            "sessionId": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_substituteEducatorId_1_dateKey_1_period_1",
-          "key": {
-            "institutionId": 1,
-            "substituteEducatorId": 1,
-            "dateKey": 1,
-            "period": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "institutionId_1_dateKey_1_status_1",
-          "key": {
-            "institutionId": 1,
-            "dateKey": 1,
-            "status": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_leaveEducatorId_1_dateKey_1",
-          "key": {
-            "institutionId": 1,
-            "leaveEducatorId": 1,
-            "dateKey": 1
-          },
-          "unique": false
-        }
-      ]
-    },
-    "studentgroups": {
+    "cohorts": {
       "docCount": 144,
-      "indexCount": 3,
+      "indexCount": 4,
       "indexes": [
         {
           "name": "_id_",
@@ -1107,10 +921,265 @@
           "unique": true
         },
         {
-          "name": "institutionId_1_cohortId_1",
+          "name": "institutionId_1_departmentId_1",
           "key": {
             "institutionId": 1,
-            "cohortId": 1
+            "departmentId": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_programId_1",
+          "key": {
+            "institutionId": 1,
+            "programId": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "timetableslots": {
+      "docCount": 720,
+      "indexCount": 7,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_timetableId_1_day_1_period_1",
+          "key": {
+            "institutionId": 1,
+            "timetableId": 1,
+            "day": 1,
+            "period": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_timetableId_1_cohortId_1_day_1_period_1",
+          "key": {
+            "institutionId": 1,
+            "timetableId": 1,
+            "cohortId": 1,
+            "day": 1,
+            "period": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "idx_slot_inst_tt_educator",
+          "key": {
+            "institutionId": 1,
+            "timetableId": 1,
+            "educatorId": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_timetableId_1_educatorId_1_day_1_period_1",
+          "key": {
+            "institutionId": 1,
+            "timetableId": 1,
+            "educatorId": 1,
+            "day": 1,
+            "period": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "institutionId_1_timetableId_1_venueId_1_day_1_period_1",
+          "key": {
+            "institutionId": 1,
+            "timetableId": 1,
+            "venueId": 1,
+            "day": 1,
+            "period": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "uniq_slot_cohort_core",
+          "key": {
+            "institutionId": 1,
+            "timetableId": 1,
+            "cohortId": 1,
+            "day": 1,
+            "period": 1
+          },
+          "unique": true
+        }
+      ]
+    },
+    "importissues": {
+      "docCount": 0,
+      "indexCount": 3,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_importSessionId_1_severity_1_resolutionStatus_1",
+          "key": {
+            "institutionId": 1,
+            "importSessionId": 1,
+            "severity": 1,
+            "resolutionStatus": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_importSessionId_1_category_1",
+          "key": {
+            "institutionId": 1,
+            "importSessionId": 1,
+            "category": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "importsessions": {
+      "docCount": 0,
+      "indexCount": 4,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_createdAt_-1",
+          "key": {
+            "institutionId": 1,
+            "createdAt": -1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_fileSha256_1_status_1",
+          "key": {
+            "institutionId": 1,
+            "fileSha256": 1,
+            "status": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "retentionExpiresAt_1",
+          "key": {
+            "retentionExpiresAt": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "solverjobs": {
+      "docCount": 0,
+      "indexCount": 6,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "jobId_1",
+          "key": {
+            "jobId": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "institutionId_1_status_1_createdAt_-1",
+          "key": {
+            "institutionId": 1,
+            "status": 1,
+            "createdAt": -1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_inputHash_1_status_1",
+          "key": {
+            "institutionId": 1,
+            "inputHash": 1,
+            "status": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_idempotencyKey_1",
+          "key": {
+            "institutionId": 1,
+            "idempotencyKey": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "expiresAt_1",
+          "key": {
+            "expiresAt": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "institutions": {
+      "docCount": 2,
+      "indexCount": 6,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "code_1",
+          "key": {
+            "code": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "slug_1",
+          "key": {
+            "slug": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "onboarding.status_1",
+          "key": {
+            "onboarding.status": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "isDemo_1_expiresAt_1",
+          "key": {
+            "isDemo": 1,
+            "expiresAt": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "expiresAt_1",
+          "key": {
+            "expiresAt": 1
           },
           "unique": false
         }
@@ -1186,8 +1255,65 @@
         }
       ]
     },
-    "importissues": {
+    "leaveattachments": {
       "docCount": 0,
+      "indexCount": 4,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "attachmentId_1",
+          "key": {
+            "attachmentId": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "institutionId_1_uploadedByUserId_1_createdAt_-1",
+          "key": {
+            "institutionId": 1,
+            "uploadedByUserId": 1,
+            "createdAt": -1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_linkedLeaveRequestId_1",
+          "key": {
+            "institutionId": 1,
+            "linkedLeaveRequestId": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "appversionpolicies": {
+      "docCount": 0,
+      "indexCount": 2,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "platform_1",
+          "key": {
+            "platform": 1
+          },
+          "unique": true
+        }
+      ]
+    },
+    "departments": {
+      "docCount": 14,
       "indexCount": 3,
       "indexes": [
         {
@@ -1198,29 +1324,26 @@
           "unique": false
         },
         {
-          "name": "institutionId_1_importSessionId_1_severity_1_resolutionStatus_1",
+          "name": "institutionId_1_code_1",
           "key": {
             "institutionId": 1,
-            "importSessionId": 1,
-            "severity": 1,
-            "resolutionStatus": 1
+            "code": 1
           },
-          "unique": false
+          "unique": true
         },
         {
-          "name": "institutionId_1_importSessionId_1_category_1",
+          "name": "institutionId_1_name_1",
           "key": {
             "institutionId": 1,
-            "importSessionId": 1,
-            "category": 1
+            "name": 1
           },
           "unique": false
         }
       ]
     },
-    "calendardayexceptions": {
-      "docCount": 0,
-      "indexCount": 5,
+    "leaveledgerentries": {
+      "docCount": 160,
+      "indexCount": 4,
       "indexes": [
         {
           "name": "_id_",
@@ -1230,47 +1353,121 @@
           "unique": false
         },
         {
-          "name": "institutionId_1_timetableId_1_date_1",
+          "name": "institutionId_1_balanceId_1_createdAt_1",
           "key": {
             "institutionId": 1,
-            "timetableId": 1,
-            "date": 1
+            "balanceId": 1,
+            "createdAt": 1
           },
           "unique": false
         },
         {
-          "name": "institutionId_1_educatorId_1_date_1",
+          "name": "institutionId_1_educatorId_1_academicYearId_1_leaveCode_1_createdAt_-1",
           "key": {
             "institutionId": 1,
             "educatorId": 1,
-            "date": 1
+            "academicYearId": 1,
+            "leaveCode": 1,
+            "createdAt": -1
           },
           "unique": false
         },
         {
-          "name": "institutionId_1_cohortId_1_date_1",
+          "name": "institutionId_1_leaveRequestId_1",
           "key": {
             "institutionId": 1,
-            "cohortId": 1,
-            "date": 1
+            "leaveRequestId": 1
           },
           "unique": false
-        },
-        {
-          "name": "institutionId_1_timetableId_1_dateKey_1_baseSessionId_1",
-          "key": {
-            "institutionId": 1,
-            "timetableId": 1,
-            "dateKey": 1,
-            "baseSessionId": 1
-          },
-          "unique": true
         }
       ]
     },
-    "timetables": {
+    "terms": {
+      "docCount": 4,
+      "indexCount": 4,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_academicYearId_1_code_1",
+          "key": {
+            "institutionId": 1,
+            "academicYearId": 1,
+            "code": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "institutionId_1_academicYearId_1_startDate_1_endDate_1",
+          "key": {
+            "institutionId": 1,
+            "academicYearId": 1,
+            "startDate": 1,
+            "endDate": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_status_1_startDate_1",
+          "key": {
+            "institutionId": 1,
+            "status": 1,
+            "startDate": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "calendarevents": {
+      "docCount": 129,
+      "indexCount": 4,
+      "indexes": [
+        {
+          "name": "_id_",
+          "key": {
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_academicYearId_1_startDate_1_endDate_1",
+          "key": {
+            "institutionId": 1,
+            "academicYearId": 1,
+            "startDate": 1,
+            "endDate": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_confirmationStatus_1_type_1_startDate_1",
+          "key": {
+            "institutionId": 1,
+            "confirmationStatus": 1,
+            "type": 1,
+            "startDate": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "institutionId_1_recurrence.freq_1_academicYearId_1",
+          "key": {
+            "institutionId": 1,
+            "recurrence.freq": 1,
+            "academicYearId": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    "academicyears": {
       "docCount": 2,
-      "indexCount": 5,
+      "indexCount": 4,
       "indexes": [
         {
           "name": "_id_",
@@ -1280,101 +1477,35 @@
           "unique": false
         },
         {
-          "name": "institutionId_1_status_1_publishedAt_-1_version_-1_createdAt_-1",
+          "name": "institutionId_1_name_1",
           "key": {
             "institutionId": 1,
-            "status": 1,
-            "publishedAt": -1,
-            "version": -1,
-            "createdAt": -1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_createdAt_-1",
-          "key": {
-            "institutionId": 1,
-            "createdAt": -1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_version_-1_createdAt_-1",
-          "key": {
-            "institutionId": 1,
-            "version": -1,
-            "createdAt": -1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_academicYear_1_term_1_version_-1",
-          "key": {
-            "institutionId": 1,
-            "academicYear": 1,
-            "term": 1,
-            "version": -1
-          },
-          "unique": false
-        }
-      ]
-    },
-    "solverjobs": {
-      "docCount": 0,
-      "indexCount": 6,
-      "indexes": [
-        {
-          "name": "_id_",
-          "key": {
-            "_id": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "jobId_1",
-          "key": {
-            "jobId": 1
+            "name": 1
           },
           "unique": true
         },
         {
-          "name": "institutionId_1_status_1_createdAt_-1",
+          "name": "institutionId_1_status_1",
           "key": {
             "institutionId": 1,
-            "status": 1,
-            "createdAt": -1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_inputHash_1_status_1",
-          "key": {
-            "institutionId": 1,
-            "inputHash": 1,
             "status": 1
           },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_idempotencyKey_1",
-          "key": {
-            "institutionId": 1,
-            "idempotencyKey": 1
-          },
           "unique": true
         },
         {
-          "name": "expiresAt_1",
+          "name": "institutionId_1_startDate_1_endDate_1",
           "key": {
-            "expiresAt": 1
+            "institutionId": 1,
+            "startDate": 1,
+            "endDate": 1
           },
           "unique": false
         }
       ]
     },
-    "users": {
-      "docCount": 10,
-      "indexCount": 8,
+    "programs": {
+      "docCount": 14,
+      "indexCount": 4,
       "indexes": [
         {
           "name": "_id_",
@@ -1384,56 +1515,26 @@
           "unique": false
         },
         {
-          "name": "email_1",
+          "name": "institutionId_1_code_1",
           "key": {
-            "email": 1
+            "institutionId": 1,
+            "code": 1
           },
           "unique": true
         },
         {
-          "name": "institutionId_1_role_1",
+          "name": "institutionId_1_departmentId_1",
           "key": {
             "institutionId": 1,
-            "role": 1
+            "departmentId": 1
           },
           "unique": false
         },
         {
-          "name": "institutionId_1_status_1_role_1",
+          "name": "institutionId_1_name_1",
           "key": {
             "institutionId": 1,
-            "status": 1,
-            "role": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_createdAt_-1",
-          "key": {
-            "institutionId": 1,
-            "createdAt": -1
-          },
-          "unique": false
-        },
-        {
-          "name": "institutionId_1_educatorId_1",
-          "key": {
-            "institutionId": 1,
-            "educatorId": 1
-          },
-          "unique": true
-        },
-        {
-          "name": "emailVerificationToken_1",
-          "key": {
-            "emailVerificationToken": 1
-          },
-          "unique": false
-        },
-        {
-          "name": "passwordResetToken_1",
-          "key": {
-            "passwordResetToken": 1
+            "name": 1
           },
           "unique": false
         }
@@ -1445,9 +1546,9 @@
       "label": "TimetableSlot_by_educator",
       "stage": "IXSCAN",
       "nReturned": 1,
-      "totalKeysExamined": 600,
-      "totalDocsExamined": 600,
-      "executionTimeMillis": 4,
+      "totalKeysExamined": 1,
+      "totalDocsExamined": 1,
+      "executionTimeMillis": 1,
       "isCollScan": false
     },
     {
@@ -1456,7 +1557,7 @@
       "nReturned": 20,
       "totalKeysExamined": 22,
       "totalDocsExamined": 20,
-      "executionTimeMillis": 3,
+      "executionTimeMillis": 1,
       "isCollScan": false
     },
     {
@@ -1465,7 +1566,7 @@
       "nReturned": 106,
       "totalKeysExamined": 107,
       "totalDocsExamined": 107,
-      "executionTimeMillis": 3,
+      "executionTimeMillis": 1,
       "isCollScan": false
     },
     {
@@ -1474,7 +1575,7 @@
       "nReturned": 8,
       "totalKeysExamined": 8,
       "totalDocsExamined": 8,
-      "executionTimeMillis": 3,
+      "executionTimeMillis": 0,
       "isCollScan": false
     },
     {
@@ -1483,7 +1584,7 @@
       "nReturned": 1,
       "totalKeysExamined": 1,
       "totalDocsExamined": 1,
-      "executionTimeMillis": 3,
+      "executionTimeMillis": 0,
       "isCollScan": false
     },
     {
@@ -1492,7 +1593,7 @@
       "nReturned": 0,
       "totalKeysExamined": 0,
       "totalDocsExamined": 0,
-      "executionTimeMillis": 3,
+      "executionTimeMillis": 0,
       "isCollScan": false
     },
     {
@@ -1501,7 +1602,7 @@
       "nReturned": 0,
       "totalKeysExamined": 0,
       "totalDocsExamined": 0,
-      "executionTimeMillis": 3,
+      "executionTimeMillis": 0,
       "isCollScan": false
     },
     {
@@ -1510,7 +1611,7 @@
       "nReturned": 0,
       "totalKeysExamined": 0,
       "totalDocsExamined": 0,
-      "executionTimeMillis": 3,
+      "executionTimeMillis": 0,
       "isCollScan": false
     }
   ],
@@ -1518,41 +1619,28 @@
     {
       "label": "GET /teacher/me/bootstrap",
       "httpStatus": 200,
-      "durationMs": 85,
-      "totalMongoQueries": 28,
+      "durationMs": 78,
+      "totalMongoQueries": 18,
       "byCollection": {
-        "institutions": 3,
-        "leavepolicyconfigs": 1,
-        "academicyears": 2,
-        "educators": 3,
+        "users": 1,
+        "institutions": 1,
         "notifications": 1,
-        "leavebalances": 7,
-        "terms": 1,
-        "timetables": 1,
+        "leavebalances": 6,
         "calendarevents": 1,
         "calendardayexceptions": 1,
         "examtimetables": 1,
         "substitutionassignments": 1,
-        "leaverequests": 2,
-        "courses": 1,
-        "venues": 1,
-        "cohorts": 1
+        "leaverequests": 1,
+        "leaveledgerentries": 4
       }
     },
     {
       "label": "GET /teacher/me/timetable (1 month)",
       "httpStatus": 200,
-      "durationMs": 34,
-      "totalMongoQueries": 19,
+      "durationMs": 19,
+      "totalMongoQueries": 6,
       "byCollection": {
-        "institutions": 2,
-        "educators": 2,
-        "timetables": 2,
-        "courses": 2,
-        "cohorts": 2,
-        "venues": 2,
-        "academicyears": 1,
-        "terms": 1,
+        "institutions": 1,
         "calendarevents": 1,
         "calendardayexceptions": 1,
         "examtimetables": 1,
@@ -1563,9 +1651,10 @@
     {
       "label": "GET /calendar/range (Full 365d Year)",
       "httpStatus": 200,
-      "durationMs": 105,
-      "totalMongoQueries": 12,
+      "durationMs": 101,
+      "totalMongoQueries": 13,
       "byCollection": {
+        "users": 1,
         "institutions": 1,
         "academicyears": 1,
         "terms": 1,
@@ -1583,9 +1672,10 @@
     {
       "label": "GET /leave/approvals",
       "httpStatus": 200,
-      "durationMs": 21,
-      "totalMongoQueries": 8,
+      "durationMs": 23,
+      "totalMongoQueries": 9,
       "byCollection": {
+        "users": 1,
         "leaverequests": 1,
         "educators": 1,
         "substitutionassignments": 1,
@@ -1599,7 +1689,7 @@
     {
       "label": "GET /substitutions/candidates",
       "httpStatus": 200,
-      "durationMs": 14,
+      "durationMs": 15,
       "totalMongoQueries": 9,
       "byCollection": {
         "institutions": 2,
@@ -1613,32 +1703,55 @@
     },
     {
       "label": "GET /exports/pdf/wall-charts",
-      "httpStatus": 400,
-      "durationMs": 4,
-      "totalMongoQueries": 0,
-      "byCollection": {}
+      "httpStatus": 200,
+      "durationMs": 85,
+      "totalMongoQueries": 9,
+      "byCollection": {
+        "timetables": 2,
+        "institutions": 1,
+        "courses": 1,
+        "educators": 1,
+        "venues": 1,
+        "cohorts": 1,
+        "departments": 1,
+        "dynamichodrules": 1
+      }
     }
   ],
   "concurrencyRaces": {
     "concurrentSameDateSubmitNoKeyStatuses": [
-      422,
-      422,
-      422,
-      422,
-      422
+      409,
+      201,
+      409,
+      409,
+      409
     ],
-    "overlappingActiveRequestsCreatedForNov2": 0,
-    "approveVsCancelStatuses": [],
-    "dualApproveStatuses": [],
+    "overlappingActiveRequestsCreatedForNov2": 1,
+    "approveVsCancelStatuses": [
+      409,
+      200
+    ],
+    "approveVsCancelFinalStatus": "WITHDRAWN",
+    "dualApproveStatuses": [
+      200,
+      409
+    ],
     "usedBeforeDual": 1,
-    "usedAfterDual": 1,
-    "pendingBeforeDual": 0,
-    "pendingAfterDual": 0,
+    "usedAfterDual": 2,
+    "pendingBeforeDual": 2,
+    "pendingAfterDual": 1,
     "balanceMatchesRequests": {
-      "leaveBalancePending": 0,
-      "actualPendingRequestsSum": 1,
-      "leaveBalanceUsed": 1,
-      "actualApprovedRequestsSum": 0
+      "leaveBalancePending": 1,
+      "actualPendingRequestsSum": 2,
+      "leaveBalanceUsed": 2,
+      "actualApprovedRequestsSum": 1
+    },
+    "ledgerReconciliation": {
+      "tenantAChecked": 84,
+      "tenantADiscrepancies": 0,
+      "tenantBChecked": 80,
+      "tenantBDiscrepancies": 0,
+      "discrepancySamples": []
     }
   }
 }

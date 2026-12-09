@@ -162,9 +162,9 @@
     },
     "jwtInvalidationAfterPasswordChange": {
       "beforeStatus": 200,
-      "changePwStatus": 422,
-      "sameJwtWorksAfterPasswordChange": true,
-      "afterStatus": 200
+      "changePwStatus": 200,
+      "sameJwtWorksAfterPasswordChange": false,
+      "afterStatus": 401
     },
     "headersAndCors": {
       "acao": "http://localhost:5173",
@@ -179,10 +179,10 @@
         401,
         401,
         401,
-        401,
-        401
+        429,
+        429
       ],
-      "trustProxySetting": 1
+      "trustProxySetting": false
     }
   },
   "matrixResults": [
@@ -380,7 +380,7 @@
     {
       "id": "DEPT-GET",
       "method": "GET",
-      "path": "/api/v1/departments/6b18e7f762957b60de55e570",
+      "path": "/api/v1/departments/6b1907af67f9dca240ca927e",
       "roles": {
         "ANON": 401,
         "ADMIN": 200,
@@ -654,7 +654,7 @@
     {
       "id": "TT-GET",
       "method": "GET",
-      "path": "/api/v1/timetables/6b18e7f862957b60de55e7d1",
+      "path": "/api/v1/timetables/6b1907af67f9dca240ca94df",
       "roles": {
         "ANON": 401,
         "ADMIN": 200,
@@ -706,11 +706,11 @@
       "path": "/api/v1/exports/pdf/wall-charts",
       "roles": {
         "ANON": 401,
-        "ADMIN": 400,
-        "COORDINATOR": 400,
-        "HOD": 400,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
         "TEACHER": 403,
-        "VIEWER": 400
+        "VIEWER": 200
       },
       "tamperedTokens": {
         "expired": 401,
@@ -724,11 +724,11 @@
       "path": "/api/v1/exports/csv/master",
       "roles": {
         "ANON": 401,
-        "ADMIN": 400,
-        "COORDINATOR": 400,
-        "HOD": 400,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
         "TEACHER": 403,
-        "VIEWER": 400
+        "VIEWER": 200
       },
       "tamperedTokens": {
         "expired": 401,
@@ -742,11 +742,11 @@
       "path": "/api/v1/exports/xlsx/master",
       "roles": {
         "ANON": 401,
-        "ADMIN": 400,
-        "COORDINATOR": 400,
-        "HOD": 400,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
         "TEACHER": 403,
-        "VIEWER": 400
+        "VIEWER": 200
       },
       "tamperedTokens": {
         "expired": 401,
@@ -760,11 +760,11 @@
       "path": "/api/v1/exports/json",
       "roles": {
         "ANON": 401,
-        "ADMIN": 400,
-        "COORDINATOR": 400,
-        "HOD": 400,
+        "ADMIN": 200,
+        "COORDINATOR": 200,
+        "HOD": 200,
         "TEACHER": 403,
-        "VIEWER": 400
+        "VIEWER": 200
       },
       "tamperedTokens": {
         "expired": 401,
@@ -1201,7 +1201,7 @@
     {
       "id": "SUB-CANDS",
       "method": "GET",
-      "path": "/api/v1/substitutions/candidates?dateKey=2026-10-12&period=0&duration=1&departmentId=6b18e7f762957b60de55e570&leaveEducatorId=6b18e7f762957b60de55e595",
+      "path": "/api/v1/substitutions/candidates?dateKey=2026-10-12&period=0&duration=1&departmentId=6b1907af67f9dca240ca927e&leaveEducatorId=6b1907af67f9dca240ca92a3",
       "roles": {
         "ANON": 401,
         "ADMIN": 200,

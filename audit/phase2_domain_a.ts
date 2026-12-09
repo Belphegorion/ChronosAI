@@ -179,7 +179,7 @@ function buildSyntheticSolverPayload(opts: {
     code: `E${i}`,
     maxHoursPerDay: 6,
     maxHoursPerWeek: 30,
-    unavailableSlots: i === 0 ? [{ day: 1, slot: 1 }] : [],
+    unavailableSlots: i === 0 ? [{ day: 1, slot: 0 }] : [],
     preferredSlots: [],
   }));
   const venues = Array.from({ length: opts.cohortsCount + 2 }, (_, i) => ({
@@ -231,7 +231,7 @@ function buildSyntheticSolverPayload(opts: {
     hintSessions: opts.hintSessions || [],
     timeLimitSeconds: opts.timeLimitSeconds ?? 10,
     randomSeed: opts.seed ?? 42,
-    searchWorkers: 2,
+    searchWorkers: 1,
   };
 }
 
@@ -261,12 +261,13 @@ function verifyTimetableIndependent(payload: any, result: any): { valid: boolean
     const start = Number(s.slot);
     const day = Number(s.day);
     if (!payload.timeConfig.days.includes(day)) violations.push(`Invalid day ${day}`);
-    if (start < 1 || start + dur - 1 > payload.timeConfig.slotsPerDay) {
-      violations.push(`Out of bounds slot ${start}+${dur - 1} > ${payload.timeConfig.slotsPerDay}`);
+    if (start < 0 || start + dur > payload.timeConfig.slotsPerDay) {
+      violations.push(`Out of bounds slot ${start}+${dur} > ${payload.timeConfig.slotsPerDay}`);
     }
-    // Break straddle check
+    // Break straddle check (0-indexed slot vs 1-indexed afterSlot boundary)
     for (const brk of payload.timeConfig.breaks || []) {
-      if (start <= brk.afterSlot && start + dur - 1 > brk.afterSlot) {
+      const breakAfterZeroIdx = brk.afterSlot - 1;
+      if (start <= breakAfterZeroIdx && start + dur - 1 > breakAfterZeroIdx) {
         violations.push(`Break straddle on ${offId} day=${day} slot=${start} dur=${dur} afterSlot=${brk.afterSlot}`);
       }
     }

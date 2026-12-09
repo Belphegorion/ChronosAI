@@ -32,6 +32,8 @@ import { migration0003 } from '../apps/server/src/db/migrations/0003_backfill_ge
 import { migration0004 } from '../apps/server/src/db/migrations/0004_calendar_and_working_week.js';
 import { migration0005 } from '../apps/server/src/db/migrations/0005_educator_optional_email_and_imports.js';
 import { migration0006 } from '../apps/server/src/db/migrations/0006_teacher_leave_and_substitutions.js';
+import { migration0007 } from '../apps/server/src/db/migrations/0007_leave_occupancy_and_ledger.js';
+import { migration0008 } from '../apps/server/src/db/migrations/0008_timetableslot_educator_index.js';
 
 export const AUDIT_MONGODB_URI =
   process.env.AUDIT_MONGODB_URI || 'mongodb://localhost:27017/chronosai_audit';
@@ -68,6 +70,8 @@ export async function runAllAuditMigrations(dbUri = AUDIT_MONGODB_URI) {
   await migration0004.up(db);
   await migration0005.up(db);
   await migration0006.up(db);
+  await migration0007.up(db);
+  await migration0008.up(db);
 }
 
 async function seedTenantScale(opts: {
@@ -643,6 +647,9 @@ export async function seedAuditDatasets(dbUri = AUDIT_MONGODB_URI) {
     passwordHash: pwHash,
   });
   const tStressMs = Date.now() - t1;
+
+  // Backfill LeaveLedgerEntry & LeaveDayOccupancy locks for seeded balances/requests
+  await migration0007.up(mongoose.connection.db!);
 
   return { tenantA, tenantB, timingsMs: { realisticSeedMs: tRealisticMs, stressSeedMs: tStressMs } };
 }

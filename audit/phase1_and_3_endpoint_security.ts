@@ -43,12 +43,12 @@ function mintJwt(payload: any, expiresIn: string | number = '15m', secret = conf
 }
 
 const tokens = {
-  adminA: mintJwt({ ...tenantA.adminTokenPayload, institutionId: tenantA.institutionId, role: 'ADMIN', emailVerified: true }),
-  coordA: mintJwt({ ...tenantA.coordinatorTokenPayload, institutionId: tenantA.institutionId, role: 'COORDINATOR', emailVerified: true }),
-  hodA: mintJwt({ ...tenantA.hodTokenPayload, institutionId: tenantA.institutionId, role: 'HOD', emailVerified: true }),
-  teacherA: mintJwt({ ...tenantA.teacherTokenPayload, institutionId: tenantA.institutionId, role: 'TEACHER', emailVerified: true }),
-  viewerA: mintJwt({ ...tenantA.viewerTokenPayload, institutionId: tenantA.institutionId, role: 'VIEWER', emailVerified: true }),
-  adminB: mintJwt({ ...tenantB.adminTokenPayload, institutionId: tenantB.institutionId, role: 'ADMIN', emailVerified: true }),
+  adminA: mintJwt({ ...tenantA.adminTokenPayload, institutionId: tenantA.institutionId, role: 'ADMIN', emailVerified: true, tokenVersion: 0 }),
+  coordA: mintJwt({ ...tenantA.coordinatorTokenPayload, institutionId: tenantA.institutionId, role: 'COORDINATOR', emailVerified: true, tokenVersion: 0 }),
+  hodA: mintJwt({ ...tenantA.hodTokenPayload, institutionId: tenantA.institutionId, role: 'HOD', emailVerified: true, tokenVersion: 0 }),
+  teacherA: mintJwt({ ...tenantA.teacherTokenPayload, institutionId: tenantA.institutionId, role: 'TEACHER', emailVerified: true, tokenVersion: 0 }),
+  viewerA: mintJwt({ ...tenantA.viewerTokenPayload, institutionId: tenantA.institutionId, role: 'VIEWER', emailVerified: true, tokenVersion: 0 }),
+  adminB: mintJwt({ ...tenantB.adminTokenPayload, institutionId: tenantB.institutionId, role: 'ADMIN', emailVerified: true, tokenVersion: 0 }),
   expiredA: jwt.sign({ ...tenantA.adminTokenPayload, institutionId: tenantA.institutionId, role: 'ADMIN' }, config.JWT_ACCESS_SECRET, { expiresIn: -10 }),
   wrongSig: jwt.sign({ ...tenantA.adminTokenPayload, institutionId: tenantA.institutionId, role: 'ADMIN' }, 'wrong-secret-00000000000000000000'),
   algNone:
@@ -330,7 +330,7 @@ securityProbes.injectionProbes = {
 const rTeacherBefore = await hit('GET', '/api/v1/auth/me', tokens.teacherA);
 const rChangePw = await hit('POST', '/api/v1/auth/change-password', tokens.teacherA, {
   currentPassword: 'AuditPassphrase#2026!',
-  newPassword: 'UpdatedAuditPassphrase#2026!',
+  newPassword: 'ClearBlueOceanHorizon99!',
 });
 const rTeacherAfterPwChangeSameJwt = await hit('GET', '/api/v1/auth/me', tokens.teacherA);
 securityProbes.jwtInvalidationAfterPasswordChange = {

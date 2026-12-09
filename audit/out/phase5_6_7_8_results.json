@@ -5,11 +5,11 @@
         "name": "login",
         "concurrency": 5,
         "totalRequests": 10,
-        "elapsedSec": 0.44,
-        "rps": 22.6,
-        "p50Ms": 185,
-        "p95Ms": 218.27,
-        "p99Ms": 218.27,
+        "elapsedSec": 0.34,
+        "rps": 29.2,
+        "p50Ms": 179.12,
+        "p95Ms": 205.23,
+        "p99Ms": 205.23,
         "statusCounts": {
           "200": 10
         }
@@ -18,11 +18,11 @@
         "name": "teacher_schedule_14d",
         "concurrency": 5,
         "totalRequests": 25,
-        "elapsedSec": 0.27,
-        "rps": 94.1,
-        "p50Ms": 34.99,
-        "p95Ms": 150.16,
-        "p99Ms": 150.21,
+        "elapsedSec": 0.14,
+        "rps": 181.9,
+        "p50Ms": 26.04,
+        "p95Ms": 44.07,
+        "p99Ms": 48.17,
         "statusCounts": {
           "200": 25
         }
@@ -31,11 +31,11 @@
         "name": "calendar_year_365d",
         "concurrency": 5,
         "totalRequests": 15,
-        "elapsedSec": 0.73,
-        "rps": 20.5,
-        "p50Ms": 202.85,
-        "p95Ms": 399.89,
-        "p99Ms": 399.89,
+        "elapsedSec": 0.67,
+        "rps": 22.2,
+        "p50Ms": 178.58,
+        "p95Ms": 324.18,
+        "p99Ms": 324.18,
         "statusCounts": {
           "200": 15
         }
@@ -44,24 +44,24 @@
         "name": "login",
         "concurrency": 20,
         "totalRequests": 40,
-        "elapsedSec": 0.06,
-        "rps": 713.5,
-        "p50Ms": 28,
-        "p95Ms": 33.92,
-        "p99Ms": 34.57,
+        "elapsedSec": 1.07,
+        "rps": 37.5,
+        "p50Ms": 485.51,
+        "p95Ms": 586.59,
+        "p99Ms": 591.65,
         "statusCounts": {
-          "429": 40
+          "200": 40
         }
       },
       {
         "name": "teacher_schedule_14d",
         "concurrency": 20,
         "totalRequests": 100,
-        "elapsedSec": 0.41,
-        "rps": 245.4,
-        "p50Ms": 79.67,
-        "p95Ms": 103.9,
-        "p99Ms": 122.88,
+        "elapsedSec": 0.27,
+        "rps": 377,
+        "p50Ms": 51.4,
+        "p95Ms": 62.78,
+        "p99Ms": 62.92,
         "statusCounts": {
           "200": 100
         }
@@ -70,11 +70,11 @@
         "name": "calendar_year_365d",
         "concurrency": 20,
         "totalRequests": 60,
-        "elapsedSec": 2.07,
-        "rps": 29,
-        "p50Ms": 685.55,
-        "p95Ms": 734.41,
-        "p99Ms": 744.52,
+        "elapsedSec": 2.02,
+        "rps": 29.6,
+        "p50Ms": 673.04,
+        "p95Ms": 692.47,
+        "p99Ms": 701.93,
         "statusCounts": {
           "200": 60
         }
@@ -83,24 +83,24 @@
         "name": "login",
         "concurrency": 40,
         "totalRequests": 80,
-        "elapsedSec": 0.08,
-        "rps": 1033.8,
-        "p50Ms": 37.3,
-        "p95Ms": 50.83,
-        "p99Ms": 51.16,
+        "elapsedSec": 2.33,
+        "rps": 34.3,
+        "p50Ms": 1039.74,
+        "p95Ms": 1295.08,
+        "p99Ms": 1356.09,
         "statusCounts": {
-          "429": 80
+          "200": 80
         }
       },
       {
         "name": "teacher_schedule_14d",
         "concurrency": 40,
         "totalRequests": 200,
-        "elapsedSec": 0.76,
-        "rps": 263,
-        "p50Ms": 149.41,
-        "p95Ms": 178.52,
-        "p99Ms": 259.69,
+        "elapsedSec": 0.56,
+        "rps": 357.7,
+        "p50Ms": 107.52,
+        "p95Ms": 120.82,
+        "p99Ms": 144.09,
         "statusCounts": {
           "200": 200
         }
@@ -109,11 +109,11 @@
         "name": "calendar_year_365d",
         "concurrency": 40,
         "totalRequests": 120,
-        "elapsedSec": 3.99,
-        "rps": 30.1,
-        "p50Ms": 1327.66,
-        "p95Ms": 1702.27,
-        "p99Ms": 1720.04,
+        "elapsedSec": 4.26,
+        "rps": 28.2,
+        "p50Ms": 1394.62,
+        "p95Ms": 1471.5,
+        "p99Ms": 1486.28,
         "statusCounts": {
           "200": 120
         }
@@ -124,26 +124,26 @@
       "name": "schedule_during_solve",
       "concurrency": 10,
       "totalRequests": 30,
-      "elapsedSec": 0.3,
-      "rps": 100,
-      "p50Ms": 75.04,
-      "p95Ms": 160.85,
-      "p99Ms": 208.37,
+      "elapsedSec": 0.2,
+      "rps": 153.8,
+      "p50Ms": 54.42,
+      "p95Ms": 103.22,
+      "p99Ms": 131.92,
       "statusCounts": {
         "200": 30
       }
     },
     "eventLoopDelayP99Ms": {
-      "baseline": 407.11,
-      "duringSolve": 326.11
+      "baseline": 255.2,
+      "duringSolve": 255.2
     },
     "boundedSoak20s": {
       "durationSeconds": 20,
-      "totalRequests": 1959,
+      "totalRequests": 2031,
       "errors5xx": 0,
-      "rssStartMb": 651.7,
-      "rssEndMb": 461,
-      "rssDeltaMb": -190.7
+      "rssStartMb": 346,
+      "rssEndMb": 402.1,
+      "rssDeltaMb": 56.1
     }
   },
   "phase6Resilience": {
@@ -162,7 +162,7 @@
       "readyBody": {
         "status": "degraded",
         "uptimeSeconds": 0,
-        "timestamp": "2026-12-09T05:42:53.721Z",
+        "timestamp": "2026-12-09T07:46:38.274Z",
         "version": "2.0.0",
         "environment": "production",
         "services": {
@@ -175,30 +175,30 @@
     },
     "startupFailFastShortJwtSecret": {
       "exitCode": 1,
-      "outputSnippet": "file:///C:/Users/atlas/OneDrive/%E3%83%89%E3%82%AD%E3%83%A5%E3%83%A1%E3%83%B3%E3%83%88/minor%20project/packages/shared-types/dist/env.js:46\r\n        throw new EnvironmentValidationError(errorMap);\r\n              ^\r\n\r\nEnvironmentValidationError: [FATAL] Environment Configuration Validation Failed:\r\n "
+      "outputSnippet": "file:///C:/Users/atlas/OneDrive/%E3%83%89%E3%82%AD%E3%83%A5%E3%83%A1%E3%83%B3%E3%83%88/minor%20project/packages/shared-types/dist/env.js:67\r\n        throw new EnvironmentValidationError(errorMap);\r\n              ^\r\n\r\nEnvironmentValidationError: [FATAL] Environment Configuration Validation Failed:\r\n "
     },
     "sigtermGracefulShutdown": {
       "booted": true,
       "code": null,
       "signal": "SIGTERM",
       "logLines": [
-        "[ChronosAI Database] Connected to MongoDB at mongodb://localhost:27017/chronosai_audit",
-        "[ChronosAI Gateway] Running on port 5062 in production mode",
-        "[ChronosAI Gateway] Health check available at http://localhost:5062/health"
+        "[SYS] [ANONYMOUS] Connected to MongoDB at mongodb://localhost:27017/chronosai_audit",
+        "[SYS] [ANONYMOUS] Gateway running on port 5062 in production mode",
+        "[SYS] [ANONYMOUS] Health check available at http://localhost:5062/health"
       ]
     }
   },
   "phase7And8Static": {
-    "serverSrcFileCount": 112,
+    "serverSrcFileCount": 125,
     "todoCount": 0,
     "todoSamples": [],
     "emptyCatchCount": 0,
     "emptyCatchSamples": [],
-    "directConsoleOutsideLoggerCount": 3,
+    "directConsoleOutsideLoggerCount": 0,
     "dockerImages": [
-      "minorproject-client:latest|105MB",
-      "minorproject-server:latest|1.01GB",
-      "minorproject-solver:latest|609MB"
+      "minorproject-server:latest|377MB",
+      "minorproject-solver:latest|610MB",
+      "minorproject-client:latest|105MB"
     ]
   }
 }
