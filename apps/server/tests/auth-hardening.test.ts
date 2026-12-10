@@ -22,6 +22,7 @@ describe('BE-05, BE-06 & BE-12: Auth Token Revocation, XFF Rate Limit Defense & 
     LEAVE_STORAGE_PROVIDER: 'local',
     TRUST_PROXY: false,
     EXPOSE_DEBUG_TOKENS: false,
+    ENABLE_DNS_MX_CHECK: false,
   };
 
   beforeAll(async () => {

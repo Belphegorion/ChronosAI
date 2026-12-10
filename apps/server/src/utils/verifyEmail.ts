@@ -27,6 +27,7 @@ const TEST_SYNTHETIC_DOMAINS = new Set<string>([
   'relativity.edu',
   'sorbonne.edu',
   'ait.edu',
+  'sistec.ac.in',
   'example.com',
   'test.com',
   'test.local',
@@ -84,6 +85,10 @@ async function resolveDomainMxRecords(
   }
 }
 
+export interface VerifyEmailOptions {
+  enableDnsMxCheck?: boolean;
+}
+
 /**
  * Validates, normalizes, and checks deliverability for an email address.
  * 1. Normalizes email (trim and lowercase).
@@ -91,7 +96,10 @@ async function resolveDomainMxRecords(
  * 3. Rejects burner / temporary email services using disposable-email-domains Set.
  * 4. Verifies active mail exchange servers via DNS MX records (zero port 25 SMTP pings).
  */
-export async function verifyEmail(rawEmail: unknown): Promise<EmailVerificationResult> {
+export async function verifyEmail(
+  rawEmail: unknown,
+  options?: VerifyEmailOptions
+): Promise<EmailVerificationResult> {
   // 1. Type validation and basic normalization
   if (typeof rawEmail !== 'string') {
     return {
@@ -140,7 +148,10 @@ export async function verifyEmail(rawEmail: unknown): Promise<EmailVerificationR
   }
 
   // 4. Airgapped/offline override + test environment synthetic domain bypass
-  if (process.env.ENABLE_DNS_MX_CHECK === 'false') {
+  const dnsMxDisabled =
+    options?.enableDnsMxCheck === false ||
+    (options?.enableDnsMxCheck === undefined && process.env.ENABLE_DNS_MX_CHECK === 'false');
+  if (dnsMxDisabled) {
     return {
       valid: true,
       normalizedEmail,

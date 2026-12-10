@@ -121,6 +121,7 @@ export function createTeacherController(config: EnvConfig) {
         departmentScopeId: hodDeptId,
         isProduction,
         exposeDebugTokens,
+        enableDnsMxCheck: config.ENABLE_DNS_MX_CHECK,
         ipAddress: req.ip,
         userAgent: req.get('user-agent'),
       }
@@ -178,6 +179,7 @@ export function createTeacherController(config: EnvConfig) {
       departmentScopeId: hodDeptId,
       isProduction,
       exposeDebugTokens,
+      enableDnsMxCheck: config.ENABLE_DNS_MX_CHECK,
       ipAddress: req.ip,
       userAgent: req.get('user-agent'),
     });

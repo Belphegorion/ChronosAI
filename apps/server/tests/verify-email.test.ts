@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
+import dns from 'node:dns';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import type { EnvConfig } from '@chronosai/shared-types';
@@ -104,6 +105,32 @@ describe('Pre-Signup Email Verification Engine', () => {
           expect(res.normalizedEmail).toBe(legitimate);
         }
       }
+    });
+
+    it('accepts seeded synthetic institutional domain sistec.ac.in in test mode even when DNS fails', async () => {
+      const mxSpy = vi.spyOn(dns.promises, 'resolveMx').mockRejectedValue(new Error('ETIMEOUT'));
+      try {
+        const res = await verifyEmail('himanshu.yadav@sistec.ac.in');
+        expect(res.valid).toBe(true);
+        if (res.valid) {
+          expect(res.normalizedEmail).toBe('himanshu.yadav@sistec.ac.in');
+        }
+        expect(mxSpy).not.toHaveBeenCalled();
+      } finally {
+        mxSpy.mockRestore();
+      }
+    });
+
+    it('respects explicit enableDnsMxCheck: false option while still enforcing disposable-domain checks', async () => {
+      const allowed = await verifyEmail('user@nonexistentdomainthatcannotexist12345.org', {
+        enableDnsMxCheck: false,
+      });
+      expect(allowed.valid).toBe(true);
+
+      const burner = await verifyEmail('user@mailinator.com', {
+        enableDnsMxCheck: false,
+      });
+      expect(burner.valid).toBe(false);
     });
   });
 

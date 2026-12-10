@@ -128,7 +128,9 @@ export function createAuthController(config: EnvConfig) {
         const { name, email, password, institutionName, institutionCode } = parseResult.data;
 
         // Pre-signup email verification (syntax, burner domain, and DNS MX records)
-        const emailCheck = await verifyEmail(email);
+        const emailCheck = await verifyEmail(email, {
+          enableDnsMxCheck: config.ENABLE_DNS_MX_CHECK,
+        });
         if (!emailCheck.valid) {
           res.status(400).json({
             message: emailCheck.reason,
@@ -1135,7 +1137,9 @@ export function createAuthController(config: EnvConfig) {
         const { email, name, role, departmentId } = parseResult.data;
 
         // Pre-invite email verification (syntax, burner domain, and DNS MX records)
-        const emailCheck = await verifyEmail(email);
+        const emailCheck = await verifyEmail(email, {
+          enableDnsMxCheck: config.ENABLE_DNS_MX_CHECK,
+        });
         if (!emailCheck.valid) {
           res.status(400).json({
             message: emailCheck.reason,

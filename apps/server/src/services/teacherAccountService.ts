@@ -175,6 +175,7 @@ export async function provisionTeachersBulk(
     departmentScopeId?: string;
     isProduction?: boolean;
     exposeDebugTokens?: boolean;
+    enableDnsMxCheck?: boolean;
     ipAddress?: string;
     userAgent?: string;
   }
@@ -281,7 +282,9 @@ export async function provisionTeachersBulk(
       }
 
       // Verify deliverable / non-disposable email when creating login account
-      const emailCheck = await verifyEmail(cleanEmail!);
+      const emailCheck = await verifyEmail(cleanEmail!, {
+        enableDnsMxCheck: options.enableDnsMxCheck,
+      });
       if (!emailCheck.valid) {
         throw httpError(
           422,

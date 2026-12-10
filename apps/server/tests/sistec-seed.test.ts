@@ -46,6 +46,7 @@ describe('SISTec-R Showcase Tenant Seed & End-to-End API Verification', () => {
     JWT_REFRESH_SECRET: 'test-sistec-refresh-secret-32-chars-long!',
     CLIENT_URL: 'http://localhost:5173',
     SOLVER_URL: 'http://localhost:8000',
+    ENABLE_DNS_MX_CHECK: false,
   };
 
   const app = createApp(testConfig);
