@@ -37,14 +37,18 @@ import {
 } from '../services/solverJobService.js';
 import { recordAuditLog } from '../utils/auditLogger.js';
 
-async function syncSlotsForTimetable(timetable: any) {
+async function syncSlotsForTimetable(timetable: any, redisUrl?: string) {
   const electiveOfferings = await CourseOffering.find({
     electiveBasketId: { $ne: null },
   })
     .select('_id')
     .lean();
   const electiveIds = new Set(electiveOfferings.map((o: any) => o._id.toString()));
-  return syncTimetableSlots(timetable, electiveIds);
+  const count = await syncTimetableSlots(timetable, electiveIds);
+  if (timetable.status === 'PUBLISHED') {
+    await invalidateTenantCalendarCache(timetable.institutionId.toString(), redisUrl);
+  }
+  return count;
 }
 
 export async function populateTimetableDoc(timetable: any) {
@@ -1239,7 +1243,7 @@ export function createTimetableController(config: EnvConfig) {
         timetable.markModified('sessions');
         timetable.version = (timetable.version || 1) + 1;
         await timetable.save();
-        await syncSlotsForTimetable(timetable);
+        await syncSlotsForTimetable(timetable, config.REDIS_URL);
 
         await recordAuditLog({
           institutionId: timetable.institutionId,
@@ -1357,7 +1361,7 @@ export function createTimetableController(config: EnvConfig) {
         timetable.markModified('sessions');
         timetable.version = (timetable.version || 1) + 1;
         await timetable.save();
-        await syncSlotsForTimetable(timetable);
+        await syncSlotsForTimetable(timetable, config.REDIS_URL);
 
         await recordAuditLog({
           institutionId: timetable.institutionId,
@@ -1542,7 +1546,7 @@ export function createTimetableController(config: EnvConfig) {
       timetable.markModified('sessions');
       timetable.version = (timetable.version || 1) + 1;
       await timetable.save();
-      await syncSlotsForTimetable(timetable);
+      await syncSlotsForTimetable(timetable, config.REDIS_URL);
 
       await recordAuditLog({
         institutionId: timetable.institutionId,
@@ -1870,7 +1874,7 @@ export function createTimetableController(config: EnvConfig) {
       timetable.markModified('sessions');
       timetable.version = (timetable.version || 1) + 1;
       await timetable.save();
-      await syncSlotsForTimetable(timetable);
+      await syncSlotsForTimetable(timetable, config.REDIS_URL);
 
       await recordAuditLog({
         institutionId: timetable.institutionId,
@@ -1991,8 +1995,8 @@ export function createTimetableController(config: EnvConfig) {
         const resolvedDay = Number(s.day ?? s.dayOfWeek ?? (existing ? existing.day : 1));
         const resolvedSlot = Number(s.slot ?? s.startSlot ?? s.startSlotIndex ?? (existing ? existing.slot : 0));
         const resolvedDuration = Number(s.duration ?? s.durationSlots ?? (existing ? existing.duration : 1));
-        const rawOfferingId = s.courseOfferingId || existing?.courseOfferingId;
-        const rawGroupId = s.studentGroupId || existing?.studentGroupId;
+        const rawOfferingId = s.courseOfferingId?._id || s.courseOfferingId || existing?.courseOfferingId;
+        const rawGroupId = s.studentGroupId?._id || s.studentGroupId || existing?.studentGroupId;
 
         resolvedSessions.push({
           _id: sId && Types.ObjectId.isValid(sId) ? new Types.ObjectId(sId) : (existing ? existing._id : new Types.ObjectId()),
@@ -2022,7 +2026,7 @@ export function createTimetableController(config: EnvConfig) {
       timetable.markModified('sessions');
       timetable.version = (timetable.version || 1) + 1;
       await timetable.save();
-      await syncSlotsForTimetable(timetable);
+      await syncSlotsForTimetable(timetable, config.REDIS_URL);
 
       await recordAuditLog({
         institutionId: timetable.institutionId,

@@ -636,19 +636,63 @@ describe('SISTec-R Showcase Tenant Seed & End-to-End API Verification', () => {
     expect(calIcsRes.text).toContain('DTEND:20260908T133500');
     expect(calIcsRes.text).not.toContain('DTEND:20260908T141000');
 
-    // 8. Revert preserves courseOfferingId + Publish updates Term.activeTimetableId
+    // 8. Revert preserves courseOfferingId (even when populated) + Disrupt/Revert invalidate calendar cache + Publish updates Term.activeTimetableId
     const baseTt = await Timetable.findById(seeded.timetableId)
       .setOptions({ skipTenantScoping: true })
       .lean();
+
+    // Warm calendar cache for Monday 2026-09-07, then apply a live disruption for FAC-BB -> cache must invalidate
+    const preDisruptCal = await request(app)
+      .get('/api/calendar/range?from=2026-09-07&to=2026-09-07&includeSessions=true')
+      .set('Cookie', cookies)
+      .expect(200);
+    expect(
+      preDisruptCal.body.data.days[0].sessions.some((s: any) => s.educatorCode === 'FAC-BB')
+    ).toBe(true);
+
+    await request(app)
+      .post(`/api/timetables/${seeded.timetableId}/disrupt`)
+      .set('Cookie', cookies)
+      .send({
+        scenario: 'FACULTY_ABSENCE',
+        educatorId: 'FAC-BB',
+        day: 1,
+        reason: 'Calendar cache invalidation check',
+      })
+      .expect(200);
+
+    const postDisruptCal = await request(app)
+      .get('/api/calendar/range?from=2026-09-07&to=2026-09-07&includeSessions=true')
+      .set('Cookie', cookies)
+      .expect(200);
+    expect(postDisruptCal.body.data.meta.cacheHit).toBe(false);
+    expect(
+      postDisruptCal.body.data.days[0].sessions.some((s: any) => s.educatorCode === 'FAC-BB')
+    ).toBe(false);
+
+    // Revert with populated object shapes on courseOfferingId and verify cache invalidates + warm-start keeps 60 sessions
+    const populatedLikeSessions = baseTt!.sessions.map((s: any) => ({
+      ...s,
+      courseOfferingId: s.courseOfferingId ? { _id: s.courseOfferingId } : undefined,
+    }));
     const revertRes = await request(app)
       .post(`/api/timetables/${seeded.timetableId}/revert`)
       .set('Cookie', cookies)
       .send({
-        sessions: baseTt!.sessions,
+        sessions: populatedLikeSessions,
         actionName: 'Restore baseline',
       })
       .expect(200);
     expect(revertRes.body.timetable.sessions).toHaveLength(60);
+    const postRevertCal = await request(app)
+      .get('/api/calendar/range?from=2026-09-07&to=2026-09-07&includeSessions=true')
+      .set('Cookie', cookies)
+      .expect(200);
+    expect(postRevertCal.body.data.meta.cacheHit).toBe(false);
+    expect(
+      postRevertCal.body.data.days[0].sessions.some((s: any) => s.educatorCode === 'FAC-BB')
+    ).toBe(true);
+
     const postRevertWarm = await buildSolveRequest(seeded.institutionId, {
       parentTimetableId: seeded.timetableId,
       incrementalMode: true,

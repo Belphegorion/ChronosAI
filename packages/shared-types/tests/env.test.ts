@@ -39,4 +39,12 @@ describe('validateEnv (Fail-Fast Environment Validation)', () => {
     const invalidUrl = { ...validMockEnv, CLIENT_URL: 'not-a-valid-url' };
     expect(() => validateEnv(invalidUrl)).toThrow(EnvironmentValidationError);
   });
+
+  it('normalizes ENABLE_DNS_MX_CHECK safely without disabling on empty or uppercase strings', () => {
+    expect(validateEnv(validMockEnv).ENABLE_DNS_MX_CHECK).toBeUndefined();
+    expect(validateEnv({ ...validMockEnv, ENABLE_DNS_MX_CHECK: '' }).ENABLE_DNS_MX_CHECK).toBeUndefined();
+    expect(validateEnv({ ...validMockEnv, ENABLE_DNS_MX_CHECK: 'TRUE' }).ENABLE_DNS_MX_CHECK).toBe(true);
+    expect(validateEnv({ ...validMockEnv, ENABLE_DNS_MX_CHECK: 'false' }).ENABLE_DNS_MX_CHECK).toBe(false);
+    expect(validateEnv({ ...validMockEnv, ENABLE_DNS_MX_CHECK: 'FALSE' }).ENABLE_DNS_MX_CHECK).toBe(false);
+  });
 });

@@ -18,7 +18,8 @@
 | `SEED-07` | **High** | `calendarExportService.ts`, `AcademicCalendarPage.tsx` | Custom slot time calculators (`computeSlotTimeRange` / `computeSlotTiming`) added break minutes at `slot + duration`, causing Period 4 (`12:35-13:35`) and pre-lunch P3–P4 labs (`11:35-13:35`) before SISTec-R's 35m lunch break (`afterSlot: 4`) to export/render with a `14:10` end time (95m / 155m). | **Fixed** |
 | `SEED-08` | **Medium** | `timetableController.ts` (`publish`), `timetableSolverAdapter.ts` | Re-solving and publishing a new SISTec-R timetable left `Term.activeTimetableId` pointing to the archived seeded v1 timetable (and left calendar cache stale), causing Calendar & Teacher views to serve the archived v1 schedule. | **Fixed** |
 | `SEED-09` | **Medium** | `timetableController.ts` (`revert`) | Reverting timetable sessions stripped `courseOfferingId`, `studentGroupId`, and `dayOfWeek`/`startSlotIndex`/`durationSlots`, causing `syncTimetableSlots` to omit `courseOfferingId` and breaking subsequent `parentTimetableId` incremental warm-start builds. | **Fixed** |
-| `SEED-10` | **Medium** | `verifyEmail.ts`, `teacherAccountService.ts`, `teacherController.ts`, `authController.ts`, `sistec-seed.test.ts`, `.github/workflows/ci.yml` | `sistec.ac.in` was omitted from `TEST_SYNTHETIC_DOMAINS` and `EnvConfig.ENABLE_DNS_MX_CHECK` was ignored by `verifyEmail()`, causing `POST /api/teachers/provision` (`sistec-seed.test.ts:513`) to run a live 3s DNS MX lookup and fail with `HTTP 422` when DNS was offline/slow; additionally `.github/workflows/ci.yml` forced `ENABLE_DNS_MX_CHECK: 'false'` globally, breaking `verify-email.test.ts`. | **Fixed** |
+| `SEED-10` | **Medium** | `verifyEmail.ts`, `env.ts`, `teacherAccountService.ts`, `teacherController.ts`, `authController.ts`, `sistec-seed.test.ts`, `verify-email.test.ts`, `.github/workflows/ci.yml` | `sistec.ac.in` was omitted from `TEST_SYNTHETIC_DOMAINS`, `EnvConfig.ENABLE_DNS_MX_CHECK` was ignored by `verifyEmail()`, `EnvConfigSchema` parsed empty/uppercase `ENABLE_DNS_MX_CHECK` values (`''`, `'TRUE'`) as `false`, and `verify-email.test.ts` relied on live DNS and failed when `ENABLE_DNS_MX_CHECK=false` was set in CI. | **Fixed** |
+| `SEED-11` | **Medium** | `timetableController.ts` (`syncSlotsForTimetable`, `revert`) | Non-dry-run `disrupt`, `overrideSession`, `adjustDay`, and `revert` mutations on `PUBLISHED` timetables synced `TimetableSlot` without invalidating the tenant calendar cache (`invalidateTenantCalendarCache`), serving stale cached sessions for 5 minutes; `revert` also dropped populated `courseOfferingId._id`/`studentGroupId._id` objects. | **Fixed** |
 
 ---
 
@@ -67,12 +68,22 @@
   2. `revert()` in `apps/server/src/controllers/timetableController.ts` dropped `courseOfferingId` and `studentGroupId` when reconstructing reverted sessions, causing `syncTimetableSlots` to drop `courseOfferingId` and breaking subsequent `parentTimetableId` warm-start builds.
 - **Fix:** Synced `academicYearId`/`termId` in `persistSolveResult()`, synced `Term.activeTimetableId` + `invalidateTenantCalendarCache()` in `publish()`, and preserved `courseOfferingId`, `studentGroupId`, and canonical slot aliases in `revert()`.
 
-### 8. `SEED-10` — Offline/Slow-DNS `422` on Teacher Provisioning (`sistec.ac.in`) & Ignored `EnvConfig.ENABLE_DNS_MX_CHECK`
+### 8. `SEED-10` — Offline/Slow-DNS `422` on Teacher Provisioning (`sistec.ac.in`), `ENABLE_DNS_MX_CHECK` Parsing & Offline-Safe Verification
 - **Root Cause:**
   1. `apps/server/src/utils/verifyEmail.ts` defines `TEST_SYNTHETIC_DOMAINS` so `NODE_ENV === 'test'` suites do not depend on live external DNS MX queries for seeded institutional domains, but `sistec.ac.in` was missing from that allowlist. In offline, sandboxed, or slow-DNS environments (>3s `DNS_TIMEOUT_MS`), `POST /api/teachers/provision` for `FAC-HY` (`himanshu.yadav@sistec.ac.in`) at `tests/sistec-seed.test.ts:513` failed MX resolution and returned `HTTP 422 Email Verification Failed`.
   2. `EnvConfig.ENABLE_DNS_MX_CHECK` was configured as `false` in several test suites (`teacher-accounts.test.ts`, `app-version-policy.test.ts`, `teacher-query-efficiency.test.ts`), yet `authController`, `teacherController`, and `provisionTeachersBulk` never forwarded `config.ENABLE_DNS_MX_CHECK` to `verifyEmail()`, which only checked `process.env.ENABLE_DNS_MX_CHECK`.
-  3. `.github/workflows/ci.yml` set `ENABLE_DNS_MX_CHECK: 'false'` globally in the job env, which caused `tests/verify-email.test.ts` (testing MX rejection of `nonexistentdomainthatcannotexist12345.org`) to fail 2 assertions.
+  3. `EnvConfigSchema` in `packages/shared-types/src/env.ts` parsed empty or uppercase `ENABLE_DNS_MX_CHECK` values (`''`, `'TRUE'`) as `false`, silently disabling MX checks.
+  4. `tests/verify-email.test.ts` relied on live public DNS and omitted explicit `enableDnsMxCheck: true` / `ENABLE_DNS_MX_CHECK: true`, failing 2 assertions whenever `ENABLE_DNS_MX_CHECK=false` was set in the environment or `.github/workflows/ci.yml`.
 - **Fix:**
   1. Added `'sistec.ac.in'` to `TEST_SYNTHETIC_DOMAINS` in `verifyEmail.ts`.
   2. Added `VerifyEmailOptions` (`{ enableDnsMxCheck?: boolean }`) to `verifyEmail()` and wired `config.ENABLE_DNS_MX_CHECK` through `authController.ts`, `teacherController.ts`, and `teacherAccountService.ts`, plus set `ENABLE_DNS_MX_CHECK: false` on `testConfig` in `sistec-seed.test.ts`.
-  3. Removed the global `ENABLE_DNS_MX_CHECK: 'false'` override from `.github/workflows/ci.yml` so `verify-email.test.ts` executes its real MX-rejection assertions cleanly in CI while seeded/synthetic-domain suites remain offline-safe.
+  3. Normalized `ENABLE_DNS_MX_CHECK` in `packages/shared-types/src/env.ts` (empty string -> `undefined`, case-insensitive `'true'`/`'1'`/`'false'`/`'0'`).
+  4. Mocked `dns.promises.resolveMx` deterministically and passed explicit `enableDnsMxCheck: true` / `ENABLE_DNS_MX_CHECK: true` in `apps/server/tests/verify-email.test.ts`, allowing `.github/workflows/ci.yml` to retain `ENABLE_DNS_MX_CHECK: 'false'` safely for all other suites.
+
+### 9. `SEED-11` — Stale Calendar Cache After Schedule Mutations & Populated `courseOfferingId` Unwrap in `revert()`
+- **Root Cause:**
+  1. `syncSlotsForTimetable()` in `apps/server/src/controllers/timetableController.ts` (called by `disrupt`, `overrideSession`, `adjustDay`, and `revert`) synced `TimetableSlot` rows without calling `invalidateTenantCalendarCache()`. When `GET /api/calendar/range?includeSessions=true` had cached a `PUBLISHED` schedule, subsequent disruption/override/revert mutations continued serving stale cached sessions for up to 300 seconds.
+  2. `revert()` read `s.courseOfferingId` and `s.studentGroupId` directly instead of unwrapping `._id`, dropping populated offering/group IDs sent by clients.
+- **Fix:**
+  1. Updated `syncSlotsForTimetable()` to call `invalidateTenantCalendarCache(timetable.institutionId.toString(), redisUrl)` whenever `timetable.status === 'PUBLISHED'`, passing `config.REDIS_URL` from all mutation handlers.
+  2. Updated `revert()` to unwrap `s.courseOfferingId?._id || s.courseOfferingId` and `s.studentGroupId?._id || s.studentGroupId`.

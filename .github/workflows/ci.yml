@@ -24,6 +24,7 @@ jobs:
       REDIS_URL: redis://localhost:6379
       JWT_ACCESS_SECRET: ci-access-secret-minimum-32-characters-placeholder
       JWT_REFRESH_SECRET: ci-refresh-secret-minimum-32-characters-placeholder
+      ENABLE_DNS_MX_CHECK: 'false'
       EXPOSE_DEBUG_TOKENS: 'true'
     steps:
       - uses: actions/checkout@v4

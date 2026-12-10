@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import dns from 'node:dns';
 import request from 'supertest';
 import mongoose from 'mongoose';
@@ -9,8 +9,29 @@ import { verifyEmail } from '../src/utils/verifyEmail.js';
 
 describe('Pre-Signup Email Verification Engine', () => {
   describe('verifyEmail utility unit tests', () => {
+    let mxSpy: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      mxSpy = vi
+        .spyOn(dns.promises, 'resolveMx')
+        .mockImplementation(async (domain: string) => {
+          if (domain.includes('nonexistent') || domain.endsWith('.invalid')) {
+            const err = new Error(`queryMx ENOTFOUND ${domain}`) as NodeJS.ErrnoException;
+            err.code = 'ENOTFOUND';
+            throw err;
+          }
+          return [{ exchange: `mx1.${domain}`, priority: 10 }];
+        });
+    });
+
+    afterEach(() => {
+      mxSpy?.mockRestore();
+    });
+
     it('normalizes uppercase and surrounding whitespace', async () => {
-      const result = await verifyEmail('   Admin.User@GMAIL.COM   ');
+      const result = await verifyEmail('   Admin.User@GMAIL.COM   ', {
+        enableDnsMxCheck: true,
+      });
       expect(result.valid).toBe(true);
       if (result.valid) {
         expect(result.normalizedEmail).toBe('admin.user@gmail.com');
@@ -85,7 +106,9 @@ describe('Pre-Signup Email Verification Engine', () => {
     });
 
     it('rejects non-existent domains with no MX records or NXDOMAIN', async () => {
-      const res = await verifyEmail('user@nonexistentdomainthatcannotexist12345.org');
+      const res = await verifyEmail('user@nonexistentdomainthatcannotexist12345.org', {
+        enableDnsMxCheck: true,
+      });
       expect(res.valid).toBe(false);
       if (!res.valid) {
         expect(res.reason).toMatch(/Email domain does not exist or does not accept incoming emails/i);
@@ -99,7 +122,7 @@ describe('Pre-Signup Email Verification Engine', () => {
       ];
 
       for (const legitimate of legitimateEmails) {
-        const res = await verifyEmail(legitimate);
+        const res = await verifyEmail(legitimate, { enableDnsMxCheck: true });
         expect(res.valid).toBe(true);
         if (res.valid) {
           expect(res.normalizedEmail).toBe(legitimate);
@@ -108,17 +131,15 @@ describe('Pre-Signup Email Verification Engine', () => {
     });
 
     it('accepts seeded synthetic institutional domain sistec.ac.in in test mode even when DNS fails', async () => {
-      const mxSpy = vi.spyOn(dns.promises, 'resolveMx').mockRejectedValue(new Error('ETIMEOUT'));
-      try {
-        const res = await verifyEmail('himanshu.yadav@sistec.ac.in');
-        expect(res.valid).toBe(true);
-        if (res.valid) {
-          expect(res.normalizedEmail).toBe('himanshu.yadav@sistec.ac.in');
-        }
-        expect(mxSpy).not.toHaveBeenCalled();
-      } finally {
-        mxSpy.mockRestore();
+      mxSpy.mockRejectedValueOnce(new Error('ETIMEOUT'));
+      const res = await verifyEmail('himanshu.yadav@sistec.ac.in', {
+        enableDnsMxCheck: true,
+      });
+      expect(res.valid).toBe(true);
+      if (res.valid) {
+        expect(res.normalizedEmail).toBe('himanshu.yadav@sistec.ac.in');
       }
+      expect(mxSpy).not.toHaveBeenCalled();
     });
 
     it('respects explicit enableDnsMxCheck: false option while still enforcing disposable-domain checks', async () => {
@@ -126,6 +147,7 @@ describe('Pre-Signup Email Verification Engine', () => {
         enableDnsMxCheck: false,
       });
       expect(allowed.valid).toBe(true);
+      expect(mxSpy).not.toHaveBeenCalled();
 
       const burner = await verifyEmail('user@mailinator.com', {
         enableDnsMxCheck: false,
@@ -144,9 +166,11 @@ describe('Pre-Signup Email Verification Engine', () => {
       JWT_REFRESH_SECRET: 'super-secure-jwt-refresh-secret-32-chars-long!',
       CLIENT_URL: 'http://localhost:5173',
       SOLVER_URL: 'http://localhost:8000',
+      ENABLE_DNS_MX_CHECK: true,
     };
 
     const app = createApp(testConfig);
+    let signupMxSpy: ReturnType<typeof vi.spyOn>;
 
     beforeAll(async () => {
       if (mongoose.connection.readyState === 0) {
@@ -162,9 +186,23 @@ describe('Pre-Signup Email Verification Engine', () => {
     });
 
     beforeEach(async () => {
+      signupMxSpy = vi
+        .spyOn(dns.promises, 'resolveMx')
+        .mockImplementation(async (domain: string) => {
+          if (domain.includes('nonexistent') || domain.endsWith('.invalid')) {
+            const err = new Error(`queryMx ENOTFOUND ${domain}`) as NodeJS.ErrnoException;
+            err.code = 'ENOTFOUND';
+            throw err;
+          }
+          return [{ exchange: `mx1.${domain}`, priority: 10 }];
+        });
       await Institution.deleteMany({});
       await User.deleteMany({}).setOptions({ skipTenantScoping: true });
       await RefreshToken.deleteMany({}).setOptions({ skipTenantScoping: true });
+    });
+
+    afterEach(() => {
+      signupMxSpy?.mockRestore();
     });
 
     it('rejects signup with disposable burner email with HTTP 400', async () => {

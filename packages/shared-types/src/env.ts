@@ -27,7 +27,15 @@ export const EnvConfigSchema = z.object({
   ENABLE_DNS_MX_CHECK: z
     .union([z.boolean(), z.string()])
     .optional()
-    .transform((v) => (v === undefined ? undefined : v === true || v === 'true')),
+    .transform((v) => {
+      if (v === undefined) return undefined;
+      if (typeof v === 'boolean') return v;
+      const trimmed = v.trim().toLowerCase();
+      if (trimmed === '') return undefined;
+      if (trimmed === 'true' || trimmed === '1') return true;
+      if (trimmed === 'false' || trimmed === '0') return false;
+      return undefined;
+    }),
   TRUST_PROXY: z
     .union([z.boolean(), z.number().int().min(0), z.string()])
     .optional()
