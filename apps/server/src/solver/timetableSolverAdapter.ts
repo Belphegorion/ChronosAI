@@ -2,6 +2,8 @@ import { createHash } from 'crypto';
 import { Types } from 'mongoose';
 import type { SolveRequestPayload, SolveResult } from '@chronosai/shared-types';
 import { Timetable, type ITimetableDocument, type ITimetableSession } from '../models/Timetable.js';
+import { AcademicYear } from '../models/AcademicYear.js';
+import { Term } from '../models/Term.js';
 import { GenerationRun, type GenerationRunStatus } from '../models/GenerationRun.js';
 import { syncTimetableSlots } from '../models/TimetableSlot.js';
 import { TenantContext } from '../tenancy/tenantContext.js';
@@ -371,10 +373,27 @@ export async function persistSolveResult(
     const nextVersion = latestDraft ? latestDraft.version + 1 : 1;
     const runId = new Types.ObjectId();
 
+    const matchedAcademicYear =
+      (await AcademicYear.findOne({ name: payload.academicYear }).select('_id').lean()) ||
+      (await AcademicYear.findOne({ status: 'ACTIVE' }).select('_id').lean());
+    const termFilter: Record<string, any> = {
+      $or: [
+        { code: payload.academicYear, type: payload.term },
+        ...(matchedAcademicYear
+          ? [{ academicYearId: matchedAcademicYear._id, status: 'ACTIVE', type: payload.term }]
+          : []),
+      ],
+    };
+    const matchedTerm = await Term.findOne(termFilter)
+      .select('_id academicYearId')
+      .lean();
+
     const timetable = new Timetable({
       institutionId: new Types.ObjectId(payload.institutionId),
       academicYear: payload.academicYear,
       term: payload.term,
+      academicYearId: (matchedTerm as any)?.academicYearId || matchedAcademicYear?._id,
+      termId: (matchedTerm as any)?._id,
       status: 'DRAFT',
       version: nextVersion,
       generationRunId: runId,

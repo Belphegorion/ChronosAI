@@ -18,6 +18,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { cloneDefaultTimeConfig, computeSlotTimeWindow } from '@chronosai/shared-types';
 import { Navbar } from '../components/Navbar';
 import { TimetableGrid } from '../components/TimetableGrid';
 import type { Cohort, ConflictAuditReport, Session } from '../types/timetable';
@@ -157,19 +158,8 @@ const BADGE_STYLE: Record<
 };
 
 function computeSlotTiming(timeConfig: any, slot: number, duration: number): string {
-  const [sh, sm] = String(timeConfig?.dayStart || '09:00').split(':').map(Number);
-  const slotMin = Number(timeConfig?.slotMinutes || 60);
-  const breaks: Array<{ afterSlot: number; minutes: number }> = timeConfig?.breaks || [];
-  const startAt = (idx: number) => {
-    let mins = sh * 60 + sm + idx * slotMin;
-    for (const br of breaks) {
-      if (idx >= br.afterSlot) mins += br.minutes;
-    }
-    return mins;
-  };
-  const fmt = (m: number) =>
-    `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-  return `${fmt(startAt(slot))} - ${fmt(startAt(slot + duration))}`;
+  const win = computeSlotTimeWindow(timeConfig || cloneDefaultTimeConfig(), slot, duration);
+  return `${win.startTime} - ${win.endTime}`;
 }
 
 function getMondayOfDateKey(dateKey: string): string {

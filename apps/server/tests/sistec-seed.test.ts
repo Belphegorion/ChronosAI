@@ -571,5 +571,106 @@ describe('SISTec-R Showcase Tenant Seed & End-to-End API Verification', () => {
       .set('Cookie', cookies)
       .expect(200);
     expect(candRes.body.candidates.some((c: any) => c.eligible)).toBe(true);
+
+    // Assign eligible substitutes for all 3 Saturday sessions cleanly
+    for (const assignment of subAssignments) {
+      const cRes = await request(app)
+        .get(`/api/substitutions/candidates?assignmentId=${assignment._id.toString()}`)
+        .set('Cookie', cookies)
+        .expect(200);
+      const topEligible = (cRes.body.candidates || []).find((c: any) => c.eligible);
+      expect(topEligible, `No eligible substitute for period ${assignment.period}`).toBeDefined();
+      await request(app)
+        .post('/api/substitutions/assign')
+        .set('Cookie', cookies)
+        .send({
+          assignmentId: assignment._id.toString(),
+          substituteEducatorId: topEligible.educatorId,
+        })
+        .expect(200);
+    }
+
+    // 6. Half-day split around 35m lunch break (afterSlot=4 => P1..P4 vs P5..P6)
+    const firstHalfPrev = await request(app)
+      .post('/api/leave/me/requests/preview')
+      .set('Cookie', teacherCookies)
+      .send({
+        leaveCode: 'CL',
+        fromDateKey: '2026-12-19',
+        toDateKey: '2026-12-19',
+        durationMode: 'HALF_DAY',
+        halfDaySession: 'FIRST_HALF',
+      })
+      .expect(200);
+    expect(firstHalfPrev.body.preview.impactedSessions).toHaveLength(2);
+    expect(firstHalfPrev.body.preview.impactedSessions.every((s: any) => s.slot < 4)).toBe(true);
+
+    const secondHalfPrev = await request(app)
+      .post('/api/leave/me/requests/preview')
+      .set('Cookie', teacherCookies)
+      .send({
+        leaveCode: 'CL',
+        fromDateKey: '2026-12-19',
+        toDateKey: '2026-12-19',
+        durationMode: 'HALF_DAY',
+        halfDaySession: 'SECOND_HALF',
+      })
+      .expect(200);
+    expect(secondHalfPrev.body.preview.impactedSessions).toHaveLength(1);
+    expect(secondHalfPrev.body.preview.impactedSessions[0].slot).toBe(4);
+
+    // 7. Calendar ICS export break-adjacent slot timing (Period 4 ends at 13:35, NOT 14:10)
+    const cse1Cohort = await Cohort.findOne({ institutionId: seeded.institutionId, code: 'V-SEM-CSE-1' })
+      .setOptions({ skipTenantScoping: true })
+      .lean();
+    const calIcsRes = await request(app)
+      .get(`/api/exports/calendar/ics?from=2026-09-07&to=2026-09-08&cohortId=${cse1Cohort!._id.toString()}`)
+      .set('Cookie', cookies)
+      .expect(200);
+    expect(calIcsRes.text).toContain('DTSTART:20260907T123500');
+    expect(calIcsRes.text).toContain('DTEND:20260907T133500');
+    expect(calIcsRes.text).not.toContain('DTEND:20260907T141000');
+    // Tuesday 2-slot pre-lunch LINUX lab (P3-P4) ends at 13:35, not 14:10
+    expect(calIcsRes.text).toContain('DTSTART:20260908T113500');
+    expect(calIcsRes.text).toContain('DTEND:20260908T133500');
+    expect(calIcsRes.text).not.toContain('DTEND:20260908T141000');
+
+    // 8. Revert preserves courseOfferingId + Publish updates Term.activeTimetableId
+    const baseTt = await Timetable.findById(seeded.timetableId)
+      .setOptions({ skipTenantScoping: true })
+      .lean();
+    const revertRes = await request(app)
+      .post(`/api/timetables/${seeded.timetableId}/revert`)
+      .set('Cookie', cookies)
+      .send({
+        sessions: baseTt!.sessions,
+        actionName: 'Restore baseline',
+      })
+      .expect(200);
+    expect(revertRes.body.timetable.sessions).toHaveLength(60);
+    const postRevertWarm = await buildSolveRequest(seeded.institutionId, {
+      parentTimetableId: seeded.timetableId,
+      incrementalMode: true,
+    });
+    expect(postRevertWarm.warmStartSessions).toHaveLength(60);
+
+    const draftV2 = await Timetable.create({
+      institutionId: seeded.institutionId,
+      academicYear: 'JUL-DEC-2026',
+      term: 'ODD',
+      academicYearId: seeded.academicYearId,
+      termId: seeded.termId,
+      status: 'DRAFT',
+      version: 99,
+      sessions: baseTt!.sessions,
+    });
+    await request(app)
+      .patch(`/api/timetables/${draftV2._id.toString()}/publish`)
+      .set('Cookie', cookies)
+      .expect(200);
+    const updatedTerm = await Term.findById(seeded.termId)
+      .setOptions({ skipTenantScoping: true })
+      .lean();
+    expect(updatedTerm?.activeTimetableId?.toString()).toBe(draftV2._id.toString());
   });
 });

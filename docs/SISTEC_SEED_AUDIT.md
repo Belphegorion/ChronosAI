@@ -15,6 +15,9 @@
 | `SEED-04` | **Medium** | `sistecSeed.ts` (`Educator.qualifiedCourseIds`) | `8` of `66` `FACULTY_ABSENCE` disruption scenarios (`FAC-AM` & `FAC-NF` Days 1–3; `FAC-HY` & `FAC-NF2` Day 4) failed with `HTTP 422` due to concurrent parallel teaching with zero free qualified backups. | **Fixed** |
 | `SEED-05` | **Medium** | `sistecSeed.ts` (`AcademicYear`, `Term`, `CalendarEvent`, `LeavePolicyConfig`) | Missing active `AcademicYear`, `Term` (`activeTimetableId`), regional `CalendarEvent` entries, and `LeavePolicyConfig` records left `/api/calendar/*` empty and forced compliance to fall back to 180-day full-year defaults (`compliant: false`). | **Fixed** |
 | `SEED-06` | **Medium** | `sistecSeed.ts` (`purgeExistingSistecTenant`) | Cleanup only purged 16 legacy models and matched only `admin@sistec.ac.in`, leaving orphaned `TimetableSlot`, `GenerationRun`, `AcademicYear`, `Term`, `CalendarEvent`, `Leave*`, and `@sistec.ac.in` teacher records on re-seed. | **Fixed** |
+| `SEED-07` | **High** | `calendarExportService.ts`, `AcademicCalendarPage.tsx` | Custom slot time calculators (`computeSlotTimeRange` / `computeSlotTiming`) added break minutes at `slot + duration`, causing Period 4 (`12:35-13:35`) and pre-lunch P3–P4 labs (`11:35-13:35`) before SISTec-R's 35m lunch break (`afterSlot: 4`) to export/render with a `14:10` end time (95m / 155m). | **Fixed** |
+| `SEED-08` | **Medium** | `timetableController.ts` (`publish`), `timetableSolverAdapter.ts` | Re-solving and publishing a new SISTec-R timetable left `Term.activeTimetableId` pointing to the archived seeded v1 timetable (and left calendar cache stale), causing Calendar & Teacher views to serve the archived v1 schedule. | **Fixed** |
+| `SEED-09` | **Medium** | `timetableController.ts` (`revert`) | Reverting timetable sessions stripped `courseOfferingId`, `studentGroupId`, and `dayOfWeek`/`startSlotIndex`/`durationSlots`, causing `syncTimetableSlots` to omit `courseOfferingId` and breaking subsequent `parentTimetableId` incremental warm-start builds. | **Fixed** |
 
 ---
 
@@ -52,3 +55,13 @@
 ### 5. `SEED-06` — Incomplete Tenant Purge on Idempotent Re-Seed
 - **Root Cause:** `purgeExistingSistecTenant()` deleted only 16 collections and queried only `admin@sistec.ac.in`.
 - **Fix:** Expanded `purgeExistingSistecTenant()` to query `/@sistec\.ac\.in$/i` users as well, remove any leftover import upload files, and purge all 36 tenant-owned collections (`TimetableSlot`, `GenerationRun`, `SolverJob`, `AIConstraintAudit`, `AcademicYear`, `Term`, `CalendarEvent`, `CalendarDayException`, `ExamTimetable`, `ImportSession`, `ImportIssue`, `DevicePushToken`, `LeavePolicyConfig`, `LeaveBalance`, `LeaveLedgerEntry`, `LeaveDayOccupancy`, `LeaveRequest`, `LeaveAttachment`, `SubstitutionAssignment`, `Notification`, etc.).
+
+### 6. `SEED-07` — Break-Adjacent Slot End-Time Bleed (`12:35–14:10` instead of `12:35–13:35`)
+- **Root Cause:** `computeSlotTimeRange` in `apps/server/src/services/calendarExportService.ts` and `computeSlotTiming` in `apps/client/src/pages/AcademicCalendarPage.tsx` computed end minutes as `getStartMinutes(slotIdx + durationSlots)`, which includes any break configured at `afterSlot === slotIdx + durationSlots`. On SISTec-R (`09:35`, `60m`, Lunch Break `35m` after Period 4), Period 4 (`slot=3, duration=1`) and pre-lunch 2h labs (`slot=2, duration=2`) spilled across the 35-minute lunch break to `14:10`.
+- **Fix:** Replaced both local calculators with the canonical `computeSlotTimeWindow` helper from `@chronosai/shared-types`.
+
+### 7. `SEED-08` & `SEED-09` — Publish Term Sync & Revert `courseOfferingId` Preservation
+- **Root Cause:**
+  1. `persistSolveResult()` in `apps/server/src/solver/timetableSolverAdapter.ts` omitted `academicYearId`/`termId`, and `publish()` in `apps/server/src/controllers/timetableController.ts` archived v1 without updating `Term.activeTimetableId` or invalidating the calendar cache — stranding Calendar/Teacher projections on the archived seeded timetable after re-solve + publish.
+  2. `revert()` in `apps/server/src/controllers/timetableController.ts` dropped `courseOfferingId` and `studentGroupId` when reconstructing reverted sessions, causing `syncTimetableSlots` to drop `courseOfferingId` and breaking subsequent `parentTimetableId` warm-start builds.
+- **Fix:** Synced `academicYearId`/`termId` in `persistSolveResult()`, synced `Term.activeTimetableId` + `invalidateTenantCalendarCache()` in `publish()`, and preserved `courseOfferingId`, `studentGroupId`, and canonical slot aliases in `revert()`.

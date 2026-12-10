@@ -7,6 +7,7 @@ import {
 } from '@chronosai/shared-types';
 import {
   Timetable,
+  Term,
   Course,
   CourseOffering,
   Educator,
@@ -18,6 +19,7 @@ import {
   syncTimetableSlots,
 } from '../models/index.js';
 import { TenantContext } from '../tenancy/tenantContext.js';
+import { invalidateTenantCalendarCache } from '../services/calendarCacheService.js';
 import { buildSolveRequest } from '../solver/solveRequestBuilder.js';
 import {
   solveAndPersistTimetable,
@@ -703,6 +705,15 @@ export function createTimetableController(config: EnvConfig) {
       }
 
       // Archive previously published timetables for this academic year & term
+      const previouslyPublished = await Timetable.find({
+        _id: { $ne: timetable._id },
+        academicYear: timetable.academicYear,
+        term: timetable.term,
+        status: 'PUBLISHED',
+      })
+        .select('_id')
+        .lean();
+
       await Timetable.updateMany(
         {
           _id: { $ne: timetable._id },
@@ -722,6 +733,46 @@ export function createTimetableController(config: EnvConfig) {
       }
 
       await timetable.save();
+
+      // Keep matching Term.activeTimetableId & calendar projection cache synced
+      const prevIds = previouslyPublished.map((p) => p._id);
+      if (timetable.termId) {
+        await Term.updateOne(
+          { _id: timetable.termId, institutionId: timetable.institutionId },
+          { $set: { activeTimetableId: timetable._id } }
+        );
+      } else {
+        const termMatchQuery: Record<string, any> =
+          prevIds.length > 0
+            ? {
+                institutionId: timetable.institutionId,
+                $or: [
+                  { activeTimetableId: { $in: prevIds } },
+                  { code: timetable.academicYear, type: timetable.term },
+                  { status: 'ACTIVE', type: timetable.term },
+                ],
+              }
+            : {
+                institutionId: timetable.institutionId,
+                $or: [
+                  { code: timetable.academicYear, type: timetable.term },
+                  { status: 'ACTIVE', type: timetable.term },
+                ],
+              };
+        const matchedTerm = await Term.findOneAndUpdate(
+          termMatchQuery,
+          { $set: { activeTimetableId: timetable._id } },
+          { returnDocument: 'after' }
+        ).lean();
+        if (matchedTerm && !timetable.termId) {
+          timetable.termId = (matchedTerm as any)._id;
+          if (!timetable.academicYearId) {
+            timetable.academicYearId = (matchedTerm as any).academicYearId;
+          }
+          await timetable.save();
+        }
+      }
+      await invalidateTenantCalendarCache(timetable.institutionId.toString(), config.REDIS_URL);
 
       await recordAuditLog({
         institutionId: timetable.institutionId,
@@ -1937,15 +1988,26 @@ export function createTimetableController(config: EnvConfig) {
           venId = existing.venueId;
         }
 
+        const resolvedDay = Number(s.day ?? s.dayOfWeek ?? (existing ? existing.day : 1));
+        const resolvedSlot = Number(s.slot ?? s.startSlot ?? s.startSlotIndex ?? (existing ? existing.slot : 0));
+        const resolvedDuration = Number(s.duration ?? s.durationSlots ?? (existing ? existing.duration : 1));
+        const rawOfferingId = s.courseOfferingId || existing?.courseOfferingId;
+        const rawGroupId = s.studentGroupId || existing?.studentGroupId;
+
         resolvedSessions.push({
           _id: sId && Types.ObjectId.isValid(sId) ? new Types.ObjectId(sId) : (existing ? existing._id : new Types.ObjectId()),
+          courseOfferingId: rawOfferingId && Types.ObjectId.isValid(rawOfferingId) ? new Types.ObjectId(rawOfferingId) : undefined,
           courseId: cId ? (Types.ObjectId.isValid(cId) ? new Types.ObjectId(cId) : cId) : undefined,
           cohortId: cohId ? (Types.ObjectId.isValid(cohId) ? new Types.ObjectId(cohId) : cohId) : undefined,
           educatorId: eduId ? (Types.ObjectId.isValid(eduId) ? new Types.ObjectId(eduId) : eduId) : undefined,
           venueId: venId ? (Types.ObjectId.isValid(venId) ? new Types.ObjectId(venId) : venId) : undefined,
-          day: Number(s.day ?? s.dayOfWeek ?? (existing ? existing.day : 1)),
-          slot: Number(s.slot ?? s.startSlot ?? s.startSlotIndex ?? (existing ? existing.slot : 0)),
-          duration: Number(s.duration ?? s.durationSlots ?? (existing ? existing.duration : 1)),
+          studentGroupId: rawGroupId && Types.ObjectId.isValid(rawGroupId) ? new Types.ObjectId(rawGroupId) : undefined,
+          day: resolvedDay,
+          slot: resolvedSlot,
+          duration: resolvedDuration,
+          dayOfWeek: resolvedDay,
+          startSlotIndex: resolvedSlot,
+          durationSlots: resolvedDuration,
           sessionType: s.sessionType || (existing ? existing.sessionType : 'LECTURE'),
           status: s.status || (existing ? existing.status : 'SCHEDULED'),
           isOverridden: Boolean(s.isOverridden),

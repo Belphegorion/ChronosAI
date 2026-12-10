@@ -2,6 +2,10 @@ import PDFDocument from 'pdfkit';
 import sharp from 'sharp';
 import { buildXlsxBuffer, type XlsxRowCellInput } from '../utils/xlsxCodec.js';
 import {
+  cloneDefaultTimeConfig,
+  computeSlotTimeWindow,
+} from '@chronosai/shared-types';
+import {
   Cohort,
   Educator,
   ExamTimetable,
@@ -44,25 +48,8 @@ const MONTH_NAMES = [
 const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 function computeSlotTimeRange(timeConfig: any, slotIdx: number, durationSlots: number): string {
-  const [startH, startM] = String(timeConfig?.dayStart || '09:00').split(':').map(Number);
-  const slotMin = Number(timeConfig?.slotMinutes || 60);
-  const breaks: Array<{ afterSlot: number; minutes: number }> = timeConfig?.breaks || [];
-
-  const getStartMinutes = (idx: number): number => {
-    let total = startH * 60 + startM + idx * slotMin;
-    for (const br of breaks) {
-      if (idx >= br.afterSlot) {
-        total += br.minutes;
-      }
-    }
-    return total;
-  };
-
-  const s = getStartMinutes(slotIdx);
-  const e = getStartMinutes(slotIdx + durationSlots);
-  const fmt = (m: number) =>
-    `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-  return `${fmt(s)}-${fmt(e)}`;
+  const tc = timeConfig || cloneDefaultTimeConfig();
+  return computeSlotTimeWindow(tc, slotIdx, durationSlots).rangeLabel;
 }
 
 async function resolveLogoPngBuffer(logoUrl?: string): Promise<Buffer | null> {
