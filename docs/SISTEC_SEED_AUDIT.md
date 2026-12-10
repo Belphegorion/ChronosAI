@@ -1,0 +1,54 @@
+# SISTec-R Seed Data Audit & Verification Report
+
+**Target:** `apps/server/src/seeds/sistecSeed.ts`, `apps/server/src/solver/solveRequestBuilder.ts`, and `apps/server/tests/sistec-seed.test.ts`  
+**Scope:** End-to-end verification of the Sagar Institute of Science, Technology and Research (`SISTEC-R`, `JUL-DEC-2026`, `V-SEM-CSE-1` & `V-SEM-CSE-2`) showcase seed against the current schema, calendar engine, leave/substitution pipeline, disruption recovery engine, export endpoints, and Google OR-Tools CP-SAT solver.
+
+---
+
+## Summary of Issues Found
+
+| ID | Severity | Component | Summary | Status |
+|---|---|---|---|---|
+| `SEED-01` | **High** | `sistecSeed.ts` (`Institution`) | Missing `workingWeekConfig` caused Mongoose to default to 5-day Mon–Fri (`day: 6` Saturday marked `HOLIDAY`), wiping out all Saturday classes in Calendar, Compliance, and Leave projections. | **Fixed** |
+| `SEED-02` | **High** | `sistecSeed.ts` (`TimetableSlot`) | Seeded `Timetable` did not call `syncTimetableSlots()`, leaving `0` `TimetableSlot` occupancy documents and breaking incremental/warm-start re-solves and normalized slot queries. | **Fixed** |
+| `SEED-03` | **High** | `solveRequestBuilder.ts` (`parentTimetableId`) | Warm-start/incremental slot loader selected non-existent `dayOfWeek`/`startSlotIndex`/`durationSlots` fields instead of `TimetableSlot` schema fields (`day`, `sessionStartSlot`, `sessionDuration`) and did not deduplicate multi-period lab slots. | **Fixed** |
+| `SEED-04` | **Medium** | `sistecSeed.ts` (`Educator.qualifiedCourseIds`) | `8` of `66` `FACULTY_ABSENCE` disruption scenarios (`FAC-AM` & `FAC-NF` Days 1–3; `FAC-HY` & `FAC-NF2` Day 4) failed with `HTTP 422` due to concurrent parallel teaching with zero free qualified backups. | **Fixed** |
+| `SEED-05` | **Medium** | `sistecSeed.ts` (`AcademicYear`, `Term`, `CalendarEvent`, `LeavePolicyConfig`) | Missing active `AcademicYear`, `Term` (`activeTimetableId`), regional `CalendarEvent` entries, and `LeavePolicyConfig` records left `/api/calendar/*` empty and forced compliance to fall back to 180-day full-year defaults (`compliant: false`). | **Fixed** |
+| `SEED-06` | **Medium** | `sistecSeed.ts` (`purgeExistingSistecTenant`) | Cleanup only purged 16 legacy models and matched only `admin@sistec.ac.in`, leaving orphaned `TimetableSlot`, `GenerationRun`, `AcademicYear`, `Term`, `CalendarEvent`, `Leave*`, and `@sistec.ac.in` teacher records on re-seed. | **Fixed** |
+
+---
+
+## Detailed Issue Analysis & Root Causes
+
+### 1. `SEED-01` — 6-Day Mon–Sat `timeConfig` vs 5-Day Mon–Fri `workingWeekConfig` Default
+- **Root Cause:** `sistecSeed.ts` configured `timeConfig.days = [1, 2, 3, 4, 5, 6]` (Monday–Saturday, `09:35`, `6 × 60m`, `35m` lunch break after Period 4) but omitted `workingWeekConfig`. `InstitutionSchema` defaults `workingWeekConfig` to `cloneDefaultWorkingWeekConfig([...DEFAULT_TIME_CONFIG.days])`, where `DEFAULT_TIME_CONFIG.days` is `[1, 2, 3, 4, 5]`, marking `day: 6` (Saturday) as `HOLIDAY`.
+- **Observed Failure (Before Fix):**
+  - `GET /api/calendar/range?from=2026-09-07&to=2026-09-13&includeSessions=true` returned `2026-09-12 (dow=6): WEEKLY_OFF: sessions=0` instead of the 11 scheduled Saturday sessions (12 period-hours).
+  - `GET /api/calendar/teaching-summary` dropped all 15 Saturdays (`effectiveTeachingDays: 75`, `scheduledHours: 450` vs `requiredHours: 540`, `shortfallHours: 90`, `compliant: false`).
+  - Leave preview/submission treated Saturday as `WEEKLY_OFF` (`countedWeight: 0`, `impactedSessionCount: 0`).
+- **Fix:** Explicitly populate `workingWeekConfig: cloneDefaultWorkingWeekConfig([1, 2, 3, 4, 5, 6])` and `leaveSettings: cloneDefaultInstitutionLeaveSettings()` in `seedSistecShowcase()`.
+
+### 2. `SEED-02` & `SEED-03` — Missing `TimetableSlot` Sync + Warm-Start Field Mismatch
+- **Root Cause:**
+  1. `sistecSeed.ts` inserted the `Timetable` document directly without invoking `syncTimetableSlots(timetable, electiveOfferingIds)`.
+  2. `buildSolveRequest(institutionId, { parentTimetableId })` in `apps/server/src/solver/solveRequestBuilder.ts` queried `TimetableSlot` selecting `dayOfWeek`, `startSlotIndex`, and `durationSlots` — whereas `TimetableSlotSchema` stores `day`, `sessionStartSlot`, and `sessionDuration` (one document per occupied period, linked by `sessionId`).
+- **Observed Failure (Before Fix):**
+  - `TimetableSlot` count after `seedSistecShowcase()` was `0`.
+  - `buildSolveRequest(institutionId, { parentTimetableId, incrementalMode: true, fixedOfferingIds })` returned `warmStartSessions: 0` and `fixedSessions: 0` even after syncing slots.
+- **Fix:**
+  1. Call `syncTimetableSlots(timetable, new Set([off1_Elec._id.toString(), off2_Elec._id.toString()]))` in `sistecSeed.ts`, producing all `72` period-slot rows with `isElective: true` on the 6 parallel elective slots.
+  2. Update `solveRequestBuilder.ts` to read `day ?? dayOfWeek`, `sessionStartSlot ?? startSlotIndex`, and `sessionDuration ?? durationSlots`, and deduplicate multi-period sessions by `sessionId`.
+
+### 3. `SEED-04` — Disruption Recovery Qualification Deadlocks on Concurrent Sessions
+- **Root Cause:** Exhaustive matrix testing across all `11 educators × 6 days` (`FACULTY_ABSENCE`) and `6 venues × 6 days` (`VENUE_UNAVAILABLE`) showed:
+  - `DA-CS-ELEC` (`FAC-AM`, CSE-1) and `CS-DA-ELEC` (`FAC-NF`, CSE-2) run in parallel at Mon P6, Tue P2, Wed P3, and only `FAC-AM` and `FAC-NF` were qualified for those courses — making substitution impossible when either was absent.
+  - `MINOR-P1` (`FAC-HY`, CSE-1 Thu P3) and `MINOR-PROJ` (`FAC-NF2`, CSE-2 Thu P3–P4) overlap on Thursday P3, and only `FAC-HY` and `FAC-NF2` were qualified for Minor Project courses.
+- **Fix:** Expanded `qualifiedCourseIds` across departmental CSE faculty (`eduHimanshu`, `eduAnita`, `eduAnkur`) so every course has an available, non-clashing qualified backup. All `66/66` educator absence scenarios and `36/36` venue unavailability scenarios now resolve with `HTTP 200` and zero conflicts.
+
+### 4. `SEED-05` — Missing Academic Year, Term, Holidays, and Leave Policies
+- **Root Cause:** `sistecSeed.ts` did not seed `AcademicYear`, `Term`, `CalendarEvent`, or `LeavePolicyConfig`, nor link `academicYearId`/`termId` on `Timetable` and `activeTimetableId` on `Term`. Furthermore, `Institution.academicYear` is `'JUL-DEC-2026'`, causing `leavePolicyService`'s fallback `Number.parseInt(yearName.slice(0, 4), 10)` to evaluate `NaN` when no `AcademicYear` document exists.
+- **Fix:** Seed active `AcademicYear` (`2026-2027`), active `Term` (`JUL-DEC-2026`, `ODD`, `2026-09-07`..`2026-12-26`, `minTeachingDays: 90`, `minTeachingWeeks: 15`, `activeTimetableId: timetable._id`), 4 regional `CalendarEvent` records (Gandhi Jayanti, Dussehra, Karwa Chauth RH, Diwali Vacation), and default `LeavePolicyConfig` records (`CL`, `SL`, `DL`, `EL`, `RH`, `LWP`).
+
+### 5. `SEED-06` — Incomplete Tenant Purge on Idempotent Re-Seed
+- **Root Cause:** `purgeExistingSistecTenant()` deleted only 16 collections and queried only `admin@sistec.ac.in`.
+- **Fix:** Expanded `purgeExistingSistecTenant()` to query `/@sistec\.ac\.in$/i` users as well, remove any leftover import upload files, and purge all 36 tenant-owned collections (`TimetableSlot`, `GenerationRun`, `SolverJob`, `AIConstraintAudit`, `AcademicYear`, `Term`, `CalendarEvent`, `CalendarDayException`, `ExamTimetable`, `ImportSession`, `ImportIssue`, `DevicePushToken`, `LeavePolicyConfig`, `LeaveBalance`, `LeaveLedgerEntry`, `LeaveDayOccupancy`, `LeaveRequest`, `LeaveAttachment`, `SubstitutionAssignment`, `Notification`, etc.).

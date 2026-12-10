@@ -212,31 +212,46 @@ export async function buildSolveRequest(
       status: { $ne: 'CANCELLED' },
     })
       .select({
+        sessionId: 1,
         courseOfferingId: 1,
         venueId: 1,
+        day: 1,
+        sessionStartSlot: 1,
+        sessionDuration: 1,
         dayOfWeek: 1,
         startSlotIndex: 1,
         durationSlots: 1,
       })
       .lean();
 
+    const seenSessions = new Set<string>();
     const mappedHints = parentSlots
       .map((s: any) => ({
+        _sessionKey: s.sessionId ? String(s.sessionId) : '',
         courseOfferingId: s.courseOfferingId ? String(s.courseOfferingId) : '',
         venueId: s.venueId ? String(s.venueId) : undefined,
-        dayOfWeek: Number(s.dayOfWeek),
-        startSlotIndex: Number(s.startSlotIndex),
-        durationSlots: Number(s.durationSlots || 1),
+        dayOfWeek: Number(s.day ?? s.dayOfWeek),
+        startSlotIndex: Number(s.sessionStartSlot ?? s.startSlotIndex),
+        durationSlots: Number(s.sessionDuration ?? s.durationSlots ?? 1),
       }))
-      .filter(
-        (h) =>
-          h.courseOfferingId &&
-          activeOfferingIds.has(h.courseOfferingId) &&
-          (!h.venueId || activeVenueIds.has(h.venueId)) &&
-          activeDays.has(h.dayOfWeek) &&
-          h.startSlotIndex >= 0 &&
-          h.startSlotIndex + (h.durationSlots || 1) <= maxSlots
-      );
+      .filter((h) => {
+        if (
+          !h.courseOfferingId ||
+          !activeOfferingIds.has(h.courseOfferingId) ||
+          (h.venueId && !activeVenueIds.has(h.venueId)) ||
+          !activeDays.has(h.dayOfWeek) ||
+          !Number.isInteger(h.startSlotIndex) ||
+          h.startSlotIndex < 0 ||
+          h.startSlotIndex + (h.durationSlots || 1) > maxSlots
+        ) {
+          return false;
+        }
+        const dedupKey = h._sessionKey || `${h.courseOfferingId}:${h.dayOfWeek}:${h.startSlotIndex}`;
+        if (seenSessions.has(dedupKey)) return false;
+        seenSessions.add(dedupKey);
+        return true;
+      })
+      .map(({ _sessionKey, ...hint }) => hint);
 
     if (mappedHints.length > 0) {
       warmStartSessions = mappedHints;

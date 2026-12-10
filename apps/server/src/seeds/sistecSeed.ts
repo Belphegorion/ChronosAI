@@ -1,7 +1,12 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import dotenv from 'dotenv';
 import mongoose, { Types } from 'mongoose';
+import {
+  cloneDefaultInstitutionLeaveSettings,
+  cloneDefaultWorkingWeekConfig,
+} from '@chronosai/shared-types';
 import {
   Institution,
   User,
@@ -18,10 +23,33 @@ import {
   CourseOffering,
   DynamicHODRule,
   Timetable,
+  TimetableSlot,
+  GenerationRun,
+  SolverJob,
+  AIConstraintAudit,
   AuditLog,
+  AcademicYear,
+  Term,
+  CalendarEvent,
+  CalendarDayException,
+  ExamTimetable,
+  ImportSession,
+  ImportIssue,
+  DevicePushToken,
+  LeavePolicyConfig,
+  LeaveBalance,
+  LeaveLedgerEntry,
+  LeaveDayOccupancy,
+  LeaveRequest,
+  LeaveAttachment,
+  SubstitutionAssignment,
+  Notification,
+  syncTimetableSlots,
 } from '../models/index.js';
 import { hashPassword } from '../utils/crypto.js';
 import { TenantContext } from '../tenancy/tenantContext.js';
+import { ensureDefaultLeavePolicies } from '../services/leavePolicyService.js';
+import { parseDateKeyToUtcDate } from '../utils/dateKeys.js';
 
 export const SISTEC_CREDENTIALS = {
   email: 'admin@sistec.ac.in',
@@ -39,6 +67,11 @@ export interface SistecSeedResult {
   email: string;
   password: string;
   timetableId: string;
+  academicYearId: string;
+  termId: string;
+  syncedSlotsCount: number;
+  calendarEventsCount: number;
+  leavePoliciesCount: number;
   counts: {
     departments: number;
     programs: number;
@@ -56,8 +89,12 @@ export interface SistecSeedResult {
 }
 
 async function purgeExistingSistecTenant(): Promise<void> {
-  const existingUsers = await User.find({ email: SISTEC_CREDENTIALS.email })
-    .setOptions({ skipTenantScoping: true });
+  const existingUsers = await User.find({
+    $or: [
+      { email: SISTEC_CREDENTIALS.email },
+      { email: /@sistec\.ac\.in$/i },
+    ],
+  }).setOptions({ skipTenantScoping: true });
   const existingInsts = await Institution.find({
     $or: [
       { code: SISTEC_CREDENTIALS.institutionCode },
@@ -75,6 +112,21 @@ async function purgeExistingSistecTenant(): Promise<void> {
 
   for (const idStr of instIds) {
     const instId = new Types.ObjectId(idStr);
+
+    const importSessions = await ImportSession.find({ institutionId: instId })
+      .select('storagePath')
+      .setOptions({ skipTenantScoping: true })
+      .lean();
+    for (const sess of importSessions) {
+      if (sess.storagePath && fs.existsSync(sess.storagePath)) {
+        try {
+          fs.unlinkSync(sess.storagePath);
+        } catch {
+          // Best-effort file cleanup
+        }
+      }
+    }
+
     await Promise.all([
       Institution.deleteOne({ _id: instId }),
       User.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
@@ -91,7 +143,27 @@ async function purgeExistingSistecTenant(): Promise<void> {
       CourseOffering.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
       DynamicHODRule.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
       Timetable.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      TimetableSlot.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      GenerationRun.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      SolverJob.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      AIConstraintAudit.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
       AuditLog.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      AcademicYear.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      Term.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      CalendarEvent.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      CalendarDayException.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      ExamTimetable.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      ImportSession.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      ImportIssue.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      DevicePushToken.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      LeavePolicyConfig.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      LeaveBalance.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      LeaveLedgerEntry.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      LeaveDayOccupancy.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      LeaveRequest.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      LeaveAttachment.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      SubstitutionAssignment.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
+      Notification.deleteMany({ institutionId: instId }).setOptions({ skipTenantScoping: true }),
     ]);
   }
 }
@@ -125,6 +197,8 @@ export async function seedSistecShowcase(options?: {
       slotsPerDay: 6,
       breaks: [{ afterSlot: 4, minutes: 35, label: 'Lunch Break' }],
     },
+    workingWeekConfig: cloneDefaultWorkingWeekConfig([1, 2, 3, 4, 5, 6]),
+    leaveSettings: cloneDefaultInstitutionLeaveSettings(),
     terminology: {
       educator: 'Faculty',
       cohort: 'Section',
@@ -587,6 +661,8 @@ export async function seedSistecShowcase(options?: {
         crsLib._id,
         crsAmcatOS._id,
         crsAmcatCOA._id,
+        crsDAElec._id,
+        crsCSElec._id,
       ],
     });
 
@@ -615,7 +691,14 @@ export async function seedSistecShowcase(options?: {
       departmentId: deptCSE._id,
       maxHoursPerDay: 6,
       maxHoursPerWeek: 24,
-      qualifiedCourseIds: [crsTOC._id, crsTocLab._id, crsLib._id, crsAmcatADA._id],
+      qualifiedCourseIds: [
+        crsTOC._id,
+        crsTocLab._id,
+        crsLib._id,
+        crsAmcatADA._id,
+        crsMinorP1._id,
+        crsMinorProj._id,
+      ],
     });
 
     const eduVasudha = await Educator.create({
@@ -676,7 +759,14 @@ export async function seedSistecShowcase(options?: {
       departmentId: deptCSE._id,
       maxHoursPerDay: 6,
       maxHoursPerWeek: 24,
-      qualifiedCourseIds: [crsAmcatADA._id, crsAmcatOS._id],
+      qualifiedCourseIds: [
+        crsAmcatADA._id,
+        crsAmcatOS._id,
+        crsDAElec._id,
+        crsCSElec._id,
+        crsMinorP1._id,
+        crsMinorProj._id,
+      ],
     });
 
     // 11. Elective Basket for parallel Data Analytics / Cyber Security (Mon P6, Tue P2, Wed P3)
@@ -1081,6 +1171,104 @@ export async function seedSistecShowcase(options?: {
       },
     ]);
 
+    // 13b. Academic Year, Term, Regional Calendar Events & Default Leave Policies
+    const academicYear = await AcademicYear.create({
+      institutionId,
+      name: '2026-2027',
+      startDate: parseDateKeyToUtcDate('2026-07-01'),
+      endDate: parseDateKeyToUtcDate('2027-06-30'),
+      startDateKey: '2026-07-01',
+      endDateKey: '2027-06-30',
+      status: 'ACTIVE',
+      minTeachingDays: 180,
+      regulatoryPreset: 'UGC_AICTE_INDIA',
+    });
+
+    const term = await Term.create({
+      institutionId,
+      academicYearId: academicYear._id,
+      name: 'JUL-DEC-2026 (ODD Sem)',
+      code: 'JUL-DEC-2026',
+      type: 'ODD',
+      startDate: parseDateKeyToUtcDate('2026-09-07'),
+      endDate: parseDateKeyToUtcDate('2026-12-26'),
+      startDateKey: '2026-09-07',
+      endDateKey: '2026-12-26',
+      status: 'ACTIVE',
+      minTeachingDays: 90,
+      minTeachingWeeks: 15,
+      dayOrderStartIndex: 1,
+    });
+
+    const calendarEvents = await CalendarEvent.insertMany([
+      {
+        institutionId,
+        academicYearId: academicYear._id,
+        termId: term._id,
+        title: 'Gandhi Jayanti',
+        type: 'HOLIDAY',
+        startDate: parseDateKeyToUtcDate('2026-10-02'),
+        endDate: parseDateKeyToUtcDate('2026-10-02'),
+        startDateKey: '2026-10-02',
+        endDateKey: '2026-10-02',
+        affectsTeaching: true,
+        scope: 'INSTITUTE',
+        source: 'MANUAL',
+        confirmationStatus: 'CONFIRMED',
+        createdBy: adminUser._id,
+      },
+      {
+        institutionId,
+        academicYearId: academicYear._id,
+        termId: term._id,
+        title: 'Dussehra (Vijaya Dashami)',
+        type: 'HOLIDAY',
+        startDate: parseDateKeyToUtcDate('2026-10-20'),
+        endDate: parseDateKeyToUtcDate('2026-10-20'),
+        startDateKey: '2026-10-20',
+        endDateKey: '2026-10-20',
+        affectsTeaching: true,
+        scope: 'INSTITUTE',
+        source: 'MANUAL',
+        confirmationStatus: 'CONFIRMED',
+        createdBy: adminUser._id,
+      },
+      {
+        institutionId,
+        academicYearId: academicYear._id,
+        termId: term._id,
+        title: 'Karwa Chauth (Restricted Holiday)',
+        type: 'RESTRICTED_HOLIDAY',
+        startDate: parseDateKeyToUtcDate('2026-10-29'),
+        endDate: parseDateKeyToUtcDate('2026-10-29'),
+        startDateKey: '2026-10-29',
+        endDateKey: '2026-10-29',
+        affectsTeaching: false,
+        scope: 'INSTITUTE',
+        source: 'MANUAL',
+        confirmationStatus: 'CONFIRMED',
+        createdBy: adminUser._id,
+      },
+      {
+        institutionId,
+        academicYearId: academicYear._id,
+        termId: term._id,
+        title: 'Diwali Mid-Term Vacation',
+        type: 'VACATION',
+        startDate: parseDateKeyToUtcDate('2026-11-09'),
+        endDate: parseDateKeyToUtcDate('2026-11-11'),
+        startDateKey: '2026-11-09',
+        endDateKey: '2026-11-11',
+        affectsTeaching: true,
+        scope: 'INSTITUTE',
+        source: 'MANUAL',
+        confirmationStatus: 'CONFIRMED',
+        createdBy: adminUser._id,
+      },
+    ]);
+
+    const leavePolicies = await ensureDefaultLeavePolicies(institutionId.toString());
+
     // 14. Exact Published Timetable Sessions (60 sessions = 72 period-hours matching official SISTec-R chart)
     const rawSessions: Array<{
       courseOfferingId: Types.ObjectId;
@@ -1195,6 +1383,8 @@ export async function seedSistecShowcase(options?: {
       institutionId,
       academicYear: 'JUL-DEC-2026',
       term: 'ODD',
+      academicYearId: academicYear._id,
+      termId: term._id,
       status: 'PUBLISHED',
       version: 1,
       publishedAt: new Date(),
@@ -1208,8 +1398,18 @@ export async function seedSistecShowcase(options?: {
       },
     });
 
+    await Term.updateOne(
+      { _id: term._id },
+      { $set: { activeTimetableId: timetable._id } }
+    );
+
+    const syncedSlotsCount = await syncTimetableSlots(
+      timetable,
+      new Set([off1_Elec._id.toString(), off2_Elec._id.toString()])
+    );
+
     log(
-      `Seeded PUBLISHED timetable ${timetable._id} with ${sessions.length} sessions (72 period-hours).`
+      `Seeded PUBLISHED timetable ${timetable._id} with ${sessions.length} sessions (${syncedSlotsCount} TimetableSlot rows, 72 period-hours).`
     );
 
     return {
@@ -1220,6 +1420,11 @@ export async function seedSistecShowcase(options?: {
       email: SISTEC_CREDENTIALS.email,
       password: SISTEC_CREDENTIALS.password,
       timetableId: timetable._id.toString(),
+      academicYearId: academicYear._id.toString(),
+      termId: term._id.toString(),
+      syncedSlotsCount,
+      calendarEventsCount: calendarEvents.length,
+      leavePoliciesCount: leavePolicies.length,
       counts: {
         departments: 1,
         programs: 1,

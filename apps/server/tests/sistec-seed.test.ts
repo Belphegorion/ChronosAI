@@ -19,6 +19,18 @@ import {
   CourseOffering,
   DynamicHODRule,
   Timetable,
+  TimetableSlot,
+  GenerationRun,
+  AcademicYear,
+  Term,
+  CalendarEvent,
+  LeavePolicyConfig,
+  LeaveBalance,
+  LeaveLedgerEntry,
+  LeaveDayOccupancy,
+  LeaveRequest,
+  SubstitutionAssignment,
+  Notification,
   AuditLog,
 } from '../src/models/index.js';
 import { seedSistecShowcase, SISTEC_CREDENTIALS } from '../src/seeds/sistecSeed.js';
@@ -55,6 +67,18 @@ describe('SISTec-R Showcase Tenant Seed & End-to-End API Verification', () => {
       CourseOffering.deleteMany({}).setOptions({ skipTenantScoping: true }),
       DynamicHODRule.deleteMany({}).setOptions({ skipTenantScoping: true }),
       Timetable.deleteMany({}).setOptions({ skipTenantScoping: true }),
+      TimetableSlot.deleteMany({}).setOptions({ skipTenantScoping: true }),
+      GenerationRun.deleteMany({}).setOptions({ skipTenantScoping: true }),
+      AcademicYear.deleteMany({}).setOptions({ skipTenantScoping: true }),
+      Term.deleteMany({}).setOptions({ skipTenantScoping: true }),
+      CalendarEvent.deleteMany({}).setOptions({ skipTenantScoping: true }),
+      LeavePolicyConfig.deleteMany({}).setOptions({ skipTenantScoping: true }),
+      LeaveBalance.deleteMany({}).setOptions({ skipTenantScoping: true }),
+      LeaveLedgerEntry.deleteMany({}).setOptions({ skipTenantScoping: true }),
+      LeaveDayOccupancy.deleteMany({}).setOptions({ skipTenantScoping: true }),
+      LeaveRequest.deleteMany({}).setOptions({ skipTenantScoping: true }),
+      SubstitutionAssignment.deleteMany({}).setOptions({ skipTenantScoping: true }),
+      Notification.deleteMany({}).setOptions({ skipTenantScoping: true }),
       AuditLog.deleteMany({}).setOptions({ skipTenantScoping: true }),
     ]);
   }
@@ -136,9 +160,28 @@ describe('SISTec-R Showcase Tenant Seed & End-to-End API Verification', () => {
     const instCount = await Institution.countDocuments({ code: SISTEC_CREDENTIALS.institutionCode });
     expect(instCount).toBe(1);
 
+    const instDoc = await Institution.findById(second.institutionId).lean();
+    expect(instDoc?.workingWeekConfig?.workingDays).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(instDoc?.workingWeekConfig?.daySchedules?.find((d: any) => d.day === 6)?.mode).toBe('FULL_DAY');
+
+    expect(second.syncedSlotsCount).toBe(72);
+    expect(second.calendarEventsCount).toBe(4);
+    expect(second.leavePoliciesCount).toBe(6);
+
+    const slotDocs = await TimetableSlot.find({ timetableId: second.timetableId }).setOptions({
+      skipTenantScoping: true,
+    });
+    expect(slotDocs).toHaveLength(72);
+    expect(slotDocs.filter((s) => s.isElective)).toHaveLength(6);
+
+    const termDoc = await Term.findById(second.termId).setOptions({ skipTenantScoping: true });
+    expect(termDoc?.activeTimetableId?.toString()).toBe(second.timetableId);
+
     const tt = await Timetable.findById(second.timetableId).setOptions({ skipTenantScoping: true });
     expect(tt).not.toBeNull();
     expect(tt!.status).toBe('PUBLISHED');
+    expect(tt!.academicYearId?.toString()).toBe(second.academicYearId);
+    expect(tt!.termId?.toString()).toBe(second.termId);
     expect(tt!.sessions).toHaveLength(60);
 
     const totalHours = tt!.sessions.reduce((acc: number, s: any) => acc + (s.duration || 1), 0);
@@ -146,13 +189,42 @@ describe('SISTec-R Showcase Tenant Seed & End-to-End API Verification', () => {
 
     assertZeroSessionConflicts(tt!.sessions);
 
-    // Build OR-Tools SolveRequestPayload cleanly
-    const solvePayload = await buildSolveRequest(second.institutionId);
+    // Build OR-Tools SolveRequestPayload cleanly (including incremental warm-start from TimetableSlot)
+    const sampleOfferingId = tt!.sessions[0].courseOfferingId!.toString();
+    const solvePayload = await buildSolveRequest(second.institutionId, {
+      parentTimetableId: second.timetableId,
+      incrementalMode: true,
+      fixedOfferingIds: [sampleOfferingId],
+    });
     expect(solvePayload.timeConfig.days).toEqual([1, 2, 3, 4, 5, 6]);
     expect(solvePayload.timeConfig.dayStart).toBe('09:35');
     expect(solvePayload.offerings).toHaveLength(34);
     expect(solvePayload.electiveBaskets).toHaveLength(1);
     expect(solvePayload.hodRules).toHaveLength(4);
+    expect(solvePayload.warmStartSessions).toHaveLength(60);
+    expect(solvePayload.fixedSessions?.length).toBeGreaterThanOrEqual(1);
+    expect(solvePayload.fixedSessions?.every((fs) => fs.courseOfferingId === sampleOfferingId)).toBe(true);
+
+    // Verify re-seed purges leftover GenerationRun & child artifacts cleanly
+    await GenerationRun.create({
+      institutionId: second.institutionId,
+      academicYear: 'JUL-DEC-2026',
+      term: 'ODD',
+      inputHash: 'stale-run-hash',
+      status: 'OPTIMAL',
+      timeConfigSnapshot: instDoc!.timeConfig,
+    });
+    const third = await seedSistecShowcase();
+    expect(
+      await GenerationRun.countDocuments({ institutionId: second.institutionId }).setOptions({
+        skipTenantScoping: true,
+      })
+    ).toBe(0);
+    expect(
+      await TimetableSlot.countDocuments({ institutionId: third.institutionId }).setOptions({
+        skipTenantScoping: true,
+      })
+    ).toBe(72);
   });
 
   it('authenticates seeded admin, returns populated workspace data, passes feasibility, handles disruption, and serves all exports', async () => {
@@ -309,5 +381,195 @@ describe('SISTec-R Showcase Tenant Seed & End-to-End API Verification', () => {
       .expect(200);
     expect(jsonRes.body.institution.name).toBe(SISTEC_CREDENTIALS.institutionName);
     expect(jsonRes.body.sessions).toHaveLength(60);
+
+    const excelMasterRes = await request(app)
+      .get(`/api/exports/excel/master?timetableId=${seeded.timetableId}`)
+      .set('Cookie', cookies)
+      .expect(200);
+    expect(excelMasterRes.headers['content-type']).toBe(
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+
+    const excelCohortRes = await request(app)
+      .get(`/api/exports/excel/cohort/${cohortId}?timetableId=${seeded.timetableId}`)
+      .set('Cookie', cookies)
+      .expect(200);
+    expect(excelCohortRes.headers['content-type']).toBe(
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+  });
+
+  it('projects 6-day Mon-Sat calendar, meets term teaching compliance, recovers all 66 educator & 36 venue disruptions, and handles Saturday leave + substitution', async () => {
+    const seeded = await seedSistecShowcase();
+
+    const loginRes = await request(app)
+      .post('/api/auth/login')
+      .send({
+        email: SISTEC_CREDENTIALS.email,
+        password: SISTEC_CREDENTIALS.password,
+      })
+      .expect(200);
+    const cookies = loginRes.headers['set-cookie'];
+
+    // 1. AcademicYear, Term, Leave Policies
+    const yearsRes = await request(app).get('/api/calendar/academic-years').set('Cookie', cookies).expect(200);
+    expect(yearsRes.body.data).toHaveLength(1);
+    expect(yearsRes.body.data[0].status).toBe('ACTIVE');
+
+    const termsRes = await request(app).get('/api/calendar/terms').set('Cookie', cookies).expect(200);
+    expect(termsRes.body.data).toHaveLength(1);
+    expect(termsRes.body.data[0].code).toBe('JUL-DEC-2026');
+    expect(termsRes.body.data[0].activeTimetableId).toBe(seeded.timetableId);
+
+    const policiesRes = await request(app).get('/api/leave/policies').set('Cookie', cookies).expect(200);
+    expect(policiesRes.body.policies.map((p: any) => p.code)).toEqual(['CL', 'SL', 'DL', 'EL', 'RH', 'LWP']);
+
+    // 2. Calendar Range Projection: Saturday 2026-09-12 is WORKING_FULL with 11 sessions; Gandhi Jayanti 2026-10-02 is HOLIDAY
+    const weekRes = await request(app)
+      .get('/api/calendar/range?from=2026-09-07&to=2026-09-13&includeSessions=true')
+      .set('Cookie', cookies)
+      .expect(200);
+    const satDay = weekRes.body.data.days.find((d: any) => d.dateKey === '2026-09-12');
+    expect(satDay).toBeDefined();
+    expect(satDay.classification).toBe('WORKING_FULL');
+    expect(satDay.isWorkingDay).toBe(true);
+    expect(satDay.sessions).toHaveLength(11);
+
+    const holidayRes = await request(app)
+      .get('/api/calendar/range?from=2026-10-02&to=2026-10-02&includeSessions=true')
+      .set('Cookie', cookies)
+      .expect(200);
+    expect(holidayRes.body.data.days[0].classification).toBe('HOLIDAY');
+    expect(holidayRes.body.data.days[0].sessions).toHaveLength(0);
+
+    // 3. Teaching Compliance for ODD term
+    const compRes = await request(app)
+      .get(`/api/calendar/teaching-summary?termId=${seeded.termId}`)
+      .set('Cookie', cookies)
+      .expect(200);
+    expect(compRes.body.data.dayCounts.compliant).toBe(true);
+    expect(compRes.body.data.dayCounts.effectiveTeachingDays).toBeGreaterThanOrEqual(90);
+    expect(compRes.body.data.cohorts).toHaveLength(2);
+    expect(compRes.body.data.cohorts.every((c: any) => c.compliant)).toBe(true);
+
+    // 4. Exhaustive Disruption Matrix (11 educators x 6 days + 6 venues x 6 days)
+    const educators = await Educator.find({ institutionId: seeded.institutionId }).setOptions({
+      skipTenantScoping: true,
+    });
+    const venues = await Venue.find({ institutionId: seeded.institutionId }).setOptions({
+      skipTenantScoping: true,
+    });
+
+    for (const ed of educators) {
+      for (let d = 1; d <= 6; d++) {
+        const res = await request(app)
+          .post(`/api/timetables/${seeded.timetableId}/disrupt`)
+          .set('Cookie', cookies)
+          .send({
+            scenario: 'FACULTY_ABSENCE',
+            educatorId: ed.employeeCode,
+            day: d,
+            dryRun: true,
+          });
+        expect(res.status, `FACULTY_ABSENCE failed for ${ed.employeeCode} day=${d}: ${res.body?.detail}`).toBe(200);
+        assertZeroSessionConflicts(res.body.timetable.sessions);
+      }
+    }
+
+    for (const v of venues) {
+      for (let d = 1; d <= 6; d++) {
+        const res = await request(app)
+          .post(`/api/timetables/${seeded.timetableId}/disrupt`)
+          .set('Cookie', cookies)
+          .send({
+            scenario: 'VENUE_UNAVAILABLE',
+            venueId: v.code,
+            day: d,
+            dryRun: true,
+          });
+        expect(res.status, `VENUE_UNAVAILABLE failed for ${v.code} day=${d}: ${res.body?.detail}`).toBe(200);
+        assertZeroSessionConflicts(res.body.timetable.sessions);
+      }
+    }
+
+    // 5. Provision teacher account for FAC-HY & verify Saturday leave counts 1 working day + 2 impacted sessions
+    const eduHY = educators.find((e) => e.employeeCode === 'FAC-HY')!;
+    const provRes = await request(app)
+      .post('/api/teachers/provision')
+      .set('Cookie', cookies)
+      .send({
+        skipAccounts: false,
+        teachers: [
+          {
+            employeeCode: eduHY.employeeCode,
+            name: eduHY.name,
+            departmentId: eduHY.departmentId.toString(),
+            email: eduHY.email,
+            accountMode: 'ADMIN_SET',
+            password: 'SistecFaculty#2026!',
+          },
+        ],
+      })
+      .expect(200);
+    expect(provRes.body.summary.accountsCreatedCount).toBe(1);
+
+    const teacherLogin = await request(app)
+      .post('/api/auth/login')
+      .send({
+        email: eduHY.email,
+        password: 'SistecFaculty#2026!',
+      })
+      .expect(200);
+    const teacherCookies = teacherLogin.headers['set-cookie'];
+
+    const previewRes = await request(app)
+      .post('/api/leave/me/requests/preview')
+      .set('Cookie', teacherCookies)
+      .send({
+        leaveCode: 'CL',
+        fromDateKey: '2026-12-12',
+        toDateKey: '2026-12-12',
+        durationMode: 'FULL_DAY',
+      })
+      .expect(200);
+
+    expect(previewRes.body.preview.valid).toBe(true);
+    expect(previewRes.body.preview.countedDays).toBe(1);
+    expect(previewRes.body.preview.dayBreakdown[0].dayStatus).toBe('WORKING_FULL');
+    expect(previewRes.body.preview.impactedSessions).toHaveLength(3);
+
+    const submitRes = await request(app)
+      .post('/api/leave/me/requests')
+      .set('Cookie', teacherCookies)
+      .send({
+        leaveCode: 'CL',
+        fromDateKey: '2026-12-12',
+        toDateKey: '2026-12-12',
+        durationMode: 'FULL_DAY',
+        reason: 'Saturday family commitment',
+      })
+      .expect(201);
+    const leaveId = submitRes.body.request.id;
+    expect(submitRes.body.request.countedDays).toBe(1);
+    expect(submitRes.body.request.impactedSessionCount).toBe(3);
+
+    const approveRes = await request(app)
+      .post(`/api/leave/approvals/${leaveId}/decide`)
+      .set('Cookie', cookies)
+      .send({ decision: 'APPROVE', comment: 'Approved for Saturday' })
+      .expect(200);
+    expect(approveRes.body.request.status).toBe('APPROVED');
+
+    const subAssignments = await SubstitutionAssignment.find({ leaveRequestId: leaveId }).setOptions({
+      skipTenantScoping: true,
+    });
+    expect(subAssignments).toHaveLength(3);
+
+    const firstAssignmentId = subAssignments[0]._id.toString();
+    const candRes = await request(app)
+      .get(`/api/substitutions/candidates?assignmentId=${firstAssignmentId}`)
+      .set('Cookie', cookies)
+      .expect(200);
+    expect(candRes.body.candidates.some((c: any) => c.eligible)).toBe(true);
   });
 });
