@@ -33,5 +33,10 @@ describe('MOB-02, MOB-07 & MOB-19: App Store & Play Store Manifest Security & As
     expect(fs.existsSync(path.join(mobileRoot, 'assets/icon.png'))).toBe(true);
     expect(fs.existsSync(path.join(mobileRoot, 'assets/splash-icon.png'))).toBe(true);
     expect(fs.existsSync(path.join(mobileRoot, 'assets/adaptive-icon.png'))).toBe(true);
+
+    const pickerPlugin = (cfg.plugins || []).find(
+      (p: any) => Array.isArray(p) && p[0] === 'expo-image-picker'
+    ) as [string, Record<string, any>] | undefined;
+    expect(pickerPlugin?.[1]?.microphonePermission).toBe(false);
   });
 });

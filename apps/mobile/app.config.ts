@@ -94,6 +94,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
           'Allow ChronosAI to access your photo library to attach supporting documents to leave applications.',
         cameraPermission:
           'Allow ChronosAI to use your camera to capture medical certificates or supporting documents for leave applications.',
+        microphonePermission: false,
       },
     ],
     'expo-secure-store',

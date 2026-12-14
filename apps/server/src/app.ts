@@ -224,9 +224,42 @@ export function createApp(
 <ul>
 <li>Personal login email, password hash, active JWT/refresh tokens, device push notification tokens, and ICS calendar subscription links.</li>
 </ul>
-<h2>What Is Retained by Your Institution</h2>
+  <h2>What Is Retained by Your Institution</h2>
+  <ul>
+  <li>Historical published academic timetables, anonymized faculty timetable slot attribution, and leave/substitution ledger audit entries required by college accreditation records.</li>
+  </ul>
+  </body></html>`);
+  });
+
+  app.get('/privacy', (_req: Request, res: Response) => {
+    res.status(200).type('html').send(`<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ChronosAI Teacher App — Privacy Policy</title></head>
+<body style="font-family:system-ui,-apple-system,sans-serif;max-width:680px;margin:40px auto;padding:0 20px;line-height:1.6;color:#18181b;">
+<h1>ChronosAI Teacher App — Privacy Policy</h1>
+<p>ChronosAI Teacher (<code>com.chronosai.teacher</code>) processes institutional faculty timetable, academic calendar, leave, substitution, and push notification records solely on behalf of your institution.</p>
+<h2>Data Collected &amp; Purpose</h2>
 <ul>
-<li>Historical published academic timetables, anonymized faculty timetable slot attribution, and leave/substitution ledger audit entries required by college accreditation records.</li>
+<li><strong>Identity &amp; Session:</strong> Institutional email, educator ID, device ID, and encrypted session tokens in device secure storage.</li>
+<li><strong>Leave &amp; Attachments:</strong> Leave dates, durations, optional supporting PDFs/images (strictly 5 MB max), and colleague coverage assignments.</li>
+<li><strong>Push &amp; Lock-Screen Privacy:</strong> Device push tokens (FCM/Expo) receive redacted generic alerts so sensitive leave codes and remarks are never exposed on the lock screen.</li>
+</ul>
+<h2>Security &amp; Retention</h2>
+<p>Offline caches are encrypted with AES-256-GCM at rest, Android cloud backups are disabled, and personal account credentials/tokens can be deleted immediately via <a href="/account-deletion">Account &amp; Data Deletion</a> or <code>support@chronosai.app</code>.</p>
+</body></html>`);
+  });
+
+  app.get('/terms', (_req: Request, res: Response) => {
+    res.status(200).type('html').send(`<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ChronosAI Teacher App — Terms of Service</title></head>
+<body style="font-family:system-ui,-apple-system,sans-serif;max-width:680px;margin:40px auto;padding:0 20px;line-height:1.6;color:#18181b;">
+<h1>ChronosAI Teacher App — Terms of Service</h1>
+<p>Access to ChronosAI Teacher (<code>com.chronosai.teacher</code>) is authorized for verified faculty and staff of participating academic institutions.</p>
+<ul>
+<li>Credentials and biometric device unlocks are personal to the assigned faculty member and must not be shared.</li>
+<li>Leave requests, substitution responses, and uploaded supporting documents are subject to your institution's academic and HR policies.</li>
+<li>For institutional or faculty support, contact <code>support@chronosai.app</code>.</li>
 </ul>
 </body></html>`);
   });
