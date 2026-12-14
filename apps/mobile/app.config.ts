@@ -7,9 +7,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: 'chronosai',
   platforms: ['ios', 'android'],
   version: '1.0.0',
-  orientation: 'portrait',
+  orientation: 'default',
   userInterfaceStyle: 'automatic',
   newArchEnabled: true,
+  icon: './assets/icon.png',
+  splash: {
+    image: './assets/splash-icon.png',
+    resizeMode: 'contain',
+    backgroundColor: '#121215',
+  },
   ios: {
     bundleIdentifier: 'com.chronosai.teacher',
     supportsTablet: true,
@@ -17,6 +23,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     infoPlist: {
       NSFaceIDUsageDescription:
         'Use Face ID or Touch ID to quickly unlock your ChronosAI teacher schedule and leave portal.',
+      NSCameraUsageDescription:
+        'Allow ChronosAI to use your camera to capture medical certificates or supporting documents for leave applications.',
+      NSPhotoLibraryUsageDescription:
+        'Allow ChronosAI to access your photo library to attach supporting documents to leave applications.',
+      UIBackgroundModes: ['remote-notification'],
       ITSAppUsesNonExemptEncryption: false,
     },
     privacyManifests: {
@@ -39,7 +50,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: 'com.chronosai.teacher',
     versionCode: 1,
-    permissions: ['android.permission.POST_NOTIFICATIONS', 'android.permission.USE_BIOMETRIC'],
+    allowBackup: false,
+    adaptiveIcon: {
+      foregroundImage: './assets/adaptive-icon.png',
+      backgroundColor: '#121215',
+    },
+    permissions: [
+      'android.permission.POST_NOTIFICATIONS',
+      'android.permission.USE_BIOMETRIC',
+      'android.permission.CAMERA',
+    ],
     blockedPermissions: [
       'android.permission.READ_EXTERNAL_STORAGE',
       'android.permission.WRITE_EXTERNAL_STORAGE',
@@ -65,6 +85,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         color: '#2563EB',
         defaultChannel: 'leave_updates',
+      },
+    ],
+    [
+      'expo-image-picker',
+      {
+        photosPermission:
+          'Allow ChronosAI to access your photo library to attach supporting documents to leave applications.',
+        cameraPermission:
+          'Allow ChronosAI to use your camera to capture medical certificates or supporting documents for leave applications.',
       },
     ],
     'expo-secure-store',
