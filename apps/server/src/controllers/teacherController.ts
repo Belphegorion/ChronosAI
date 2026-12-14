@@ -583,11 +583,11 @@ export function createTeacherController(config: EnvConfig) {
       const fromKey =
         typeof req.query.from === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.from)
           ? req.query.from
-          : activeTerm?.startDateKey || activeYear?.startDateKey || `${todayYear}-01-01`;
+          : activeYear?.startDateKey || activeTerm?.startDateKey || `${todayYear}-01-01`;
       const toKey =
         typeof req.query.to === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.to)
           ? req.query.to
-          : activeTerm?.endDateKey || activeYear?.endDateKey || `${todayYear}-12-31`;
+          : activeYear?.endDateKey || activeTerm?.endDateKey || `${todayYear}-12-31`;
 
       return resolveDateRange(user.institutionId, {
         from: fromKey,

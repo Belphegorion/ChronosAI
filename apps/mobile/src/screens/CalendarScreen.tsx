@@ -1,16 +1,25 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
-import { formatUtcDateToKey } from '@chronosai/shared-types';
+import { getTodayDateKeyInTimeZone } from '@chronosai/shared-types';
 import { useMobileSession } from '../context/MobileSessionContext';
 import { mobileRequest, resolveApiUrl } from '../services/apiClient';
 import { loadSnapshot, saveSnapshot } from '../services/offlineCache';
+import {
+  buildAlignedMonthWeeks,
+  buildYearOverviewMonths,
+  formatMonthLabel,
+  WEEKDAY_HEADERS,
+  type CalendarDaySummary,
+} from '../utils/calendarGrid';
 import { ActionButton, BrandHeader, Card, StatusBadge } from '../components/ChronosComponents';
 import { MIN_TOUCH_TARGET, MONO_FONT_FAMILY, RADII } from '../theme/tokens';
 
 export const CalendarScreen: React.FC = () => {
   const { palette, user, institution } = useMobileSession();
+  const tz = institution?.timezone || 'Asia/Kolkata';
   const [calData, setCalData] = useState<any | null>(null);
   const [summaryData, setSummaryData] = useState<any | null>(null);
+  const [calMode, setCalMode] = useState<'MONTH' | 'YEAR'>('MONTH');
   const [icsConfig, setIcsConfig] = useState<{ enabled: boolean; hasToken: boolean; feedPath?: string }>({
     enabled: false,
     hasToken: false,
@@ -18,10 +27,12 @@ export const CalendarScreen: React.FC = () => {
   const [icsBusy, setIcsBusy] = useState(false);
   const [icsError, setIcsError] = useState<string | null>(null);
   const [monthCursor, setMonthCursor] = useState(() => {
-    const now = formatUtcDateToKey(new Date());
+    const now = getTodayDateKeyInTimeZone(tz);
     return now.slice(0, 7); // YYYY-MM
   });
-  const [selectedDayKey, setSelectedDayKey] = useState<string>(() => formatUtcDateToKey(new Date()));
+  const [selectedDayKey, setSelectedDayKey] = useState<string>(() =>
+    getTodayDateKeyInTimeZone(tz)
+  );
 
   const loadCalendar = useCallback(async () => {
     if (!user) return;
@@ -54,8 +65,17 @@ export const CalendarScreen: React.FC = () => {
     setMonthCursor(dt.toISOString().slice(0, 7));
   };
 
-  const monthDays = (calData?.days || []).filter((d: any) =>
-    String(d.dateKey).startsWith(monthCursor)
+  const monthDays = useMemo(
+    () => (calData?.days || []).filter((d: any) => String(d.dateKey).startsWith(monthCursor)),
+    [calData?.days, monthCursor]
+  );
+  const alignedWeeks = useMemo(
+    () => buildAlignedMonthWeeks<CalendarDaySummary>(monthCursor, (calData?.days || []) as CalendarDaySummary[]),
+    [monthCursor, calData?.days]
+  );
+  const yearMonths = useMemo(
+    () => buildYearOverviewMonths(calData?.days || []),
+    [calData?.days]
   );
   const selectedDay =
     (calData?.days || []).find((d: any) => d.dateKey === selectedDayKey) || monthDays[0];
@@ -97,63 +117,155 @@ export const CalendarScreen: React.FC = () => {
       />
 
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Card palette={palette}>
-          <View style={styles.monthHeader}>
-            <ActionButton label="<" variant="outline" palette={palette} onPress={() => shiftMonth(-1)} />
-            <Text style={[styles.monthTitle, { color: palette.textPrimary }]}>{monthCursor}</Text>
-            <ActionButton label=">" variant="outline" palette={palette} onPress={() => shiftMonth(1)} />
-          </View>
+        <View style={styles.modeRow}>
+          {(['MONTH', 'YEAR'] as const).map((m) => (
+            <Pressable
+              key={m}
+              onPress={() => setCalMode(m)}
+              accessibilityRole="button"
+              accessibilityLabel={m === 'MONTH' ? 'Month grid view' : '12-month year overview'}
+              accessibilityState={{ selected: calMode === m }}
+              style={[
+                styles.modeBtn,
+                {
+                  backgroundColor: calMode === m ? palette.accentCobalt : palette.surface,
+                  borderColor: calMode === m ? palette.accentCobalt : palette.borderHairline,
+                },
+              ]}
+            >
+              <Text
+                style={{
+                  color: calMode === m ? '#FFFFFF' : palette.textSecondary,
+                  fontSize: 12,
+                  fontWeight: '700',
+                }}
+              >
+                {m === 'MONTH' ? 'MONTH VIEW' : `12-MONTH YEAR (${yearMonths.length})`}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
 
-          <View style={styles.grid}>
-            {monthDays.map((d: any) => {
-              const isSelected = d.dateKey === selectedDay?.dateKey;
-              const isHoliday = !d.isWorkingDay && ['HOLIDAY', 'VACATION'].includes(d.classification);
-              const isLeave = d.myLeaveStatus === 'APPROVED';
-              const bg = isSelected
-                ? palette.accentCobalt
-                : isLeave
-                  ? palette.amberSoft
-                  : isHoliday
-                    ? palette.dangerSoft
-                    : d.isWorkingDay
-                      ? palette.elevated
-                      : palette.surface;
+        {calMode === 'YEAR' ? (
+          <View style={styles.yearGrid}>
+            {yearMonths.map((ym) => {
+              const activeMonth = ym.monthKey === monthCursor;
               return (
                 <Pressable
-                  key={d.dateKey}
-                  onPress={() => setSelectedDayKey(d.dateKey)}
+                  key={ym.monthKey}
+                  onPress={() => {
+                    setMonthCursor(ym.monthKey);
+                    setCalMode('MONTH');
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open ${ym.label}, ${ym.workingDays} working days, ${ym.holidayDays} holidays`}
                   style={[
-                    styles.cell,
+                    styles.yearCard,
                     {
-                      backgroundColor: bg,
-                      borderColor: isSelected ? palette.accentCobalt : palette.borderHairline,
+                      backgroundColor: palette.surface,
+                      borderColor: activeMonth ? palette.accentCobalt : palette.borderHairline,
+                      borderWidth: activeMonth ? 1.5 : 1,
                     },
                   ]}
                 >
-                  <Text
-                    style={{
-                      color: isSelected ? '#FFFFFF' : palette.textPrimary,
-                      fontFamily: MONO_FONT_FAMILY,
-                      fontSize: 12,
-                      fontWeight: '700',
-                    }}
-                  >
-                    {d.dateKey.slice(8)}
+                  <Text style={[styles.yearCardTitle, { color: palette.textPrimary }]}>
+                    {ym.label}
                   </Text>
-                  <Text
-                    style={{
-                      color: isSelected ? '#E0E7FF' : palette.textMuted,
-                      fontSize: 9,
-                      fontWeight: '700',
-                    }}
-                  >
-                    {d.myLeaveCode || d.badgeCode}
+                  <Text style={{ color: palette.textSecondary, fontSize: 11, marginTop: 4 }}>
+                    Working: {ym.workingDays}d · Holidays: {ym.holidayDays}d
                   </Text>
+                  {ym.leaveDays > 0 ? (
+                    <Text style={{ color: palette.amber, fontSize: 11, fontWeight: '700', marginTop: 2 }}>
+                      Leave: {ym.leaveDays}d
+                    </Text>
+                  ) : null}
                 </Pressable>
               );
             })}
           </View>
+        ) : (
+        <Card palette={palette}>
+          <View style={styles.monthHeader}>
+            <ActionButton label="<" variant="outline" palette={palette} onPress={() => shiftMonth(-1)} />
+            <Text style={[styles.monthTitle, { color: palette.textPrimary }]}>
+              {formatMonthLabel(monthCursor)}
+            </Text>
+            <ActionButton label=">" variant="outline" palette={palette} onPress={() => shiftMonth(1)} />
+          </View>
+
+          <View style={styles.weekRow}>
+            {WEEKDAY_HEADERS.map((wd) => (
+              <View key={wd} style={styles.weekdayHeaderCell}>
+                <Text style={{ color: palette.textMuted, fontSize: 11, fontWeight: '700' }}>
+                  {wd}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          <View style={{ gap: 6 }}>
+            {alignedWeeks.map((week, wIdx) => (
+              <View key={`${monthCursor}-w-${wIdx}`} style={styles.weekRow}>
+                {week.map((d, cIdx) => {
+                  if (!d) {
+                    return <View key={`blank-${wIdx}-${cIdx}`} style={styles.blankCell} />;
+                  }
+                  const isSelected = d.dateKey === selectedDay?.dateKey;
+                  const isHoliday =
+                    !d.isWorkingDay && ['HOLIDAY', 'VACATION'].includes(d.classification);
+                  const isLeave = d.myLeaveStatus === 'APPROVED';
+                  const bg = isSelected
+                    ? palette.accentCobalt
+                    : isLeave
+                      ? palette.amberSoft
+                      : isHoliday
+                        ? palette.dangerSoft
+                        : d.isWorkingDay
+                          ? palette.elevated
+                          : palette.surface;
+                  const cellTag = d.myLeaveCode || d.badgeCode || (isHoliday ? 'HOL' : '');
+                  return (
+                    <Pressable
+                      key={d.dateKey}
+                      onPress={() => setSelectedDayKey(d.dateKey)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${d.dateKey}, ${d.classification}${cellTag ? `, ${cellTag}` : ''}`}
+                      accessibilityState={{ selected: isSelected }}
+                      style={[
+                        styles.cell,
+                        {
+                          backgroundColor: bg,
+                          borderColor: isSelected ? palette.accentCobalt : palette.borderHairline,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: isSelected ? '#FFFFFF' : palette.textPrimary,
+                          fontFamily: MONO_FONT_FAMILY,
+                          fontSize: 12,
+                          fontWeight: '700',
+                        }}
+                      >
+                        {d.dateKey.slice(8)}
+                      </Text>
+                      <Text
+                        style={{
+                          color: isSelected ? '#FFFFFF' : palette.textMuted,
+                          fontSize: 9,
+                          fontWeight: '700',
+                        }}
+                      >
+                        {cellTag}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
+          </View>
         </Card>
+        )}
 
         {selectedDay ? (
           <Card palette={palette} style={{ marginTop: 12 }}>
@@ -244,11 +356,40 @@ export const CalendarScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 32 },
+  modeRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  modeBtn: {
+    flex: 1,
+    minHeight: MIN_TOUCH_TARGET,
+    borderRadius: RADII.button,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  yearGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  yearCard: {
+    width: '48%',
+    minHeight: 74,
+    borderRadius: RADII.card,
+    padding: 12,
+    justifyContent: 'center',
+  },
+  yearCardTitle: { fontFamily: MONO_FONT_FAMILY, fontSize: 13, fontWeight: '800' },
   monthHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   monthTitle: { fontFamily: MONO_FONT_FAMILY, fontSize: 16, fontWeight: '800' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  weekRow: { flexDirection: 'row', gap: 4 },
+  weekdayHeaderCell: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: 6,
+  },
+  blankCell: {
+    flex: 1,
+    minHeight: MIN_TOUCH_TARGET,
+  },
   cell: {
-    width: '13%',
+    flex: 1,
     minHeight: MIN_TOUCH_TARGET,
     borderRadius: RADII.button,
     borderWidth: 1,

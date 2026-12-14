@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { formatUtcDateToKey } from '@chronosai/shared-types';
+import { getTodayDateKeyInTimeZone } from '@chronosai/shared-types';
 import { useMobileSession } from '../context/MobileSessionContext';
 import { mobileRequest } from '../services/apiClient';
 import { loadSnapshot, saveSnapshot } from '../services/offlineCache';
@@ -37,10 +37,11 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
   const [offlineUsed, setOfflineUsed] = useState(false);
 
   // Apply Wizard modal state
+  const tz = institution?.timezone || 'Asia/Kolkata';
   const [showApply, setShowApply] = useState(false);
   const [leaveCode, setLeaveCode] = useState('CL');
-  const [fromDateKey, setFromDateKey] = useState(() => formatUtcDateToKey(new Date()));
-  const [toDateKey, setToDateKey] = useState(() => formatUtcDateToKey(new Date()));
+  const [fromDateKey, setFromDateKey] = useState(() => getTodayDateKeyInTimeZone(tz));
+  const [toDateKey, setToDateKey] = useState(() => getTodayDateKeyInTimeZone(tz));
   const [durationMode, setDurationMode] = useState<'FULL_DAY' | 'HALF_DAY'>('FULL_DAY');
   const [halfDaySession, setHalfDaySession] = useState<'FIRST_HALF' | 'SECOND_HALF'>('FIRST_HALF');
   const [reason, setReason] = useState('');

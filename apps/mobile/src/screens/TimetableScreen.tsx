@@ -4,8 +4,8 @@ import {
   addDaysToDateKey,
   cloneDefaultTimeConfig,
   computeSlotTimeWindow,
-  formatUtcDateToKey,
   getIsoWeekday,
+  getTodayDateKeyInTimeZone,
 } from '@chronosai/shared-types';
 import { useMobileSession } from '../context/MobileSessionContext';
 import { mobileRequest } from '../services/apiClient';
@@ -21,7 +21,8 @@ function getMondayKey(dateKey: string): string {
 export const TimetableScreen: React.FC = () => {
   const { palette, user, institution, bootstrap } = useMobileSession();
   const todayKey =
-    bootstrap?.todayDigest?.dateKey || formatUtcDateToKey(new Date());
+    bootstrap?.todayDigest?.dateKey ||
+    getTodayDateKeyInTimeZone(institution?.timezone || 'Asia/Kolkata');
   const [weekStart, setWeekStart] = useState<string>(() => getMondayKey(todayKey));
   const [selectedDay, setSelectedDay] = useState<string>(todayKey);
   const [viewMode, setViewMode] = useState<'DAY' | 'WEEK'>('DAY');
@@ -77,7 +78,9 @@ export const TimetableScreen: React.FC = () => {
           />
         ) : null}
 
-        {(dayDoc.sessions || []).length === 0 && (dayDoc.cancelledSessions || []).length === 0 ? (
+        {(dayDoc.sessions || []).length === 0 &&
+        (dayDoc.cancelledSessions || []).length === 0 &&
+        (dayDoc.examSessions || []).length === 0 ? (
           <Text style={{ color: palette.textMuted, fontSize: 13 }}>
             No classes scheduled on {dayDoc.dateKey}.
           </Text>
@@ -134,6 +137,18 @@ export const TimetableScreen: React.FC = () => {
             </Text>
             <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 3 }}>
               {cs.cancellationReason || 'Covered / Cancelled'}
+            </Text>
+          </Card>
+        ))}
+
+        {(dayDoc.examSessions || []).map((ex: any) => (
+          <Card key={ex.entryId} palette={palette} style={{ borderColor: palette.accentCobalt }}>
+            <StatusBadge label="EXAM INVIGILATION DUTY" tone="cobalt" palette={palette} />
+            <Text style={[styles.courseTitle, { color: palette.textPrimary }]}>
+              {ex.courseCode} · {ex.examTimetableName}
+            </Text>
+            <Text style={[styles.mono, { color: palette.textSecondary, marginTop: 3 }]}>
+              {ex.startTime}–{ex.endTime} · Rooms: {(ex.venueCodes || []).join(', ') || 'TBA'}
             </Text>
           </Card>
         ))}

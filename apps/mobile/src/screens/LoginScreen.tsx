@@ -48,6 +48,19 @@ export const LoginScreen: React.FC = () => {
     });
   }, []);
 
+  useEffect(() => {
+    const clean = institutionCode.trim().toUpperCase();
+    if (clean.length < 2) {
+      setPreviewInst(null);
+      setPreviewError(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      void lookupInstitute(clean);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [institutionCode]);
+
   const lookupInstitute = async (rawCode: string) => {
     const clean = rawCode.trim().toUpperCase();
     if (clean.length < 2) {
