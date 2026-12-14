@@ -84,14 +84,103 @@ export interface DispatchNotificationInput {
   type: NotificationType;
   title: string;
   body: string;
+  pushTitle?: string;
+  pushBody?: string;
   deepLink?: string;
   metadata?: Record<string, any>;
+}
+
+export function buildRedactedLockScreenPushCopy(input: {
+  type: NotificationType;
+  pushTitle?: string;
+  pushBody?: string;
+}): { title: string; body: string } {
+  if (input.pushTitle && input.pushBody) {
+    return { title: input.pushTitle, body: input.pushBody };
+  }
+  switch (input.type) {
+    case 'LEAVE_SUBMITTED':
+    case 'LEAVE_APPROVED':
+    case 'LEAVE_REJECTED':
+    case 'LEAVE_CANCELLED':
+    case 'LEAVE_RECALCULATED':
+      return {
+        title: 'ChronosAI Leave Update',
+        body: 'You have a new leave status update. Open ChronosAI to view details.',
+      };
+    case 'PEER_SUB_REQUEST':
+    case 'PEER_SUB_RESPONSE':
+      return {
+        title: 'ChronosAI Coverage Update',
+        body: 'You have a colleague coverage request update. Open ChronosAI to review.',
+      };
+    case 'SUBSTITUTION_ASSIGNED':
+    case 'SUBSTITUTION_CANCELLED':
+    case 'SCHEDULE_DISRUPTION':
+      return {
+        title: 'ChronosAI Schedule Update',
+        body: 'Your teaching schedule has an update. Open ChronosAI to view.',
+      };
+    case 'ACCOUNT_DELETION_REQUESTED':
+    default:
+      return {
+        title: 'ChronosAI Notice',
+        body: 'You have a new notification. Open ChronosAI to view.',
+      };
+  }
+}
+
+export function buildFcmPushPayload(params: {
+  token: string;
+  notificationId: string;
+  type: NotificationType;
+  pushTitle: string;
+  pushBody: string;
+  deepLink?: string;
+}) {
+  return {
+    message: {
+      token: params.token,
+      notification: {
+        title: params.pushTitle,
+        body: params.pushBody,
+      },
+      data: {
+        type: params.type,
+        notificationId: params.notificationId,
+        ...(params.deepLink ? { deepLink: params.deepLink } : {}),
+      },
+    },
+  };
+}
+
+export function buildExpoPushPayload(params: {
+  token: string;
+  notificationId: string;
+  type: NotificationType;
+  pushTitle: string;
+  pushBody: string;
+  deepLink?: string;
+}) {
+  return {
+    to: params.token,
+    sound: 'default',
+    title: params.pushTitle,
+    body: params.pushBody,
+    data: {
+      type: params.type,
+      notificationId: params.notificationId,
+      ...(params.deepLink ? { deepLink: params.deepLink } : {}),
+    },
+  };
 }
 
 export async function dispatchNotification(
   input: DispatchNotificationInput,
   config?: Partial<EnvConfig>
 ): Promise<{ notificationId: string; pushAttempted: boolean }> {
+  const pushCopy = buildRedactedLockScreenPushCopy(input);
+
   const doc = await Notification.create({
     institutionId: new Types.ObjectId(input.institutionId),
     recipientUserId: new Types.ObjectId(input.recipientUserId),
@@ -99,16 +188,12 @@ export async function dispatchNotification(
     type: input.type,
     title: input.title,
     body: input.body,
+    pushTitle: pushCopy.title,
+    pushBody: pushCopy.body,
     deepLink: input.deepLink,
     metadata: input.metadata,
     isRead: false,
   });
-
-  // Never crash caller or hang test suites if push credentials aren't configured
-  const creds = parseServiceAccount(config);
-  if (!creds) {
-    return { notificationId: doc._id.toString(), pushAttempted: false };
-  }
 
   const devices = await DevicePushToken.find({
     institutionId: new Types.ObjectId(input.institutionId),
@@ -121,36 +206,95 @@ export async function dispatchNotification(
     return { notificationId: doc._id.toString(), pushAttempted: false };
   }
 
+  const creds = parseServiceAccount(config);
+  const hasExpoDevices = devices.some(
+    (d) => d.provider === 'EXPO' || String(d.pushToken).startsWith('ExponentPushToken[')
+  );
+  if (!creds && !hasExpoDevices) {
+    return { notificationId: doc._id.toString(), pushAttempted: false };
+  }
+
   // Dispatch asynchronously with bounded error handling
   void (async () => {
     try {
-      const accessToken = await getFcmAccessToken(creds);
-      if (!accessToken) return;
-      const projectId = config?.FCM_PROJECT_ID || creds.project_id;
-      const endpoint = `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`;
+      const fcmAccessToken = creds ? await getFcmAccessToken(creds) : null;
+      const projectId = config?.FCM_PROJECT_ID || creds?.project_id;
+      const fcmEndpoint = projectId
+        ? `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`
+        : null;
 
       for (const dev of devices) {
         try {
-          const resp = await fetch(endpoint, {
+          const isExpo =
+            dev.provider === 'EXPO' || String(dev.pushToken).startsWith('ExponentPushToken[');
+
+          if (isExpo) {
+            const resp = await fetch('https://exp.host/--/api/v2/push/send', {
+              method: 'POST',
+              headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify(
+                buildExpoPushPayload({
+                  token: dev.pushToken,
+                  notificationId: doc._id.toString(),
+                  type: input.type,
+                  pushTitle: pushCopy.title,
+                  pushBody: pushCopy.body,
+                  deepLink: input.deepLink,
+                })
+              ),
+            });
+            if (resp.ok) {
+              const json = (await resp.json().catch(() => ({}))) as any;
+              const ticket = Array.isArray(json?.data) ? json.data[0] : json?.data;
+              if (ticket?.status === 'error' && ticket?.details?.error === 'DeviceNotRegistered') {
+                await DevicePushToken.updateOne(
+                  { _id: dev._id },
+                  { $set: { pushEnabled: false, revokedAt: new Date() } }
+                );
+              } else {
+                await Notification.updateOne(
+                  { _id: doc._id },
+                  { $set: { pushDeliveredAt: new Date() } }
+                );
+              }
+            }
+            continue;
+          }
+
+          if (dev.provider === 'APNS' || /^[0-9a-f]{64}$/i.test(String(dev.pushToken))) {
+            await Notification.updateOne(
+              { _id: doc._id },
+              {
+                $set: {
+                  pushError:
+                    'Raw APNs token cannot be dispatched via FCM directly; use Expo push token or FCM iOS SDK.',
+                },
+              }
+            );
+            continue;
+          }
+
+          if (!fcmAccessToken || !fcmEndpoint) continue;
+
+          const resp = await fetch(fcmEndpoint, {
             method: 'POST',
             headers: {
-              Authorization: `Bearer ${accessToken}`,
+              Authorization: `Bearer ${fcmAccessToken}`,
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify({
-              message: {
+            body: JSON.stringify(
+              buildFcmPushPayload({
                 token: dev.pushToken,
-                notification: {
-                  title: input.title,
-                  body: input.body,
-                },
-                data: {
-                  type: input.type,
-                  notificationId: doc._id.toString(),
-                  ...(input.deepLink ? { deepLink: input.deepLink } : {}),
-                },
-              },
-            }),
+                notificationId: doc._id.toString(),
+                type: input.type,
+                pushTitle: pushCopy.title,
+                pushBody: pushCopy.body,
+                deepLink: input.deepLink,
+              })
+            ),
           });
           if (resp.ok) {
             await Notification.updateOne(
@@ -178,7 +322,7 @@ export async function dispatchNotification(
         }
       }
     } catch (err) {
-      logger.warn('FCM async push batch encountered an error', {
+      logger.warn('Push async batch encountered an error', {
         institutionId: input.institutionId,
         data: {
           notificationId: doc._id.toString(),

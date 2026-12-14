@@ -15,6 +15,8 @@ export const CalendarScreen: React.FC = () => {
     enabled: false,
     hasToken: false,
   });
+  const [icsBusy, setIcsBusy] = useState(false);
+  const [icsError, setIcsError] = useState<string | null>(null);
   const [monthCursor, setMonthCursor] = useState(() => {
     const now = formatUtcDateToKey(new Date());
     return now.slice(0, 7); // YYYY-MM
@@ -59,20 +61,28 @@ export const CalendarScreen: React.FC = () => {
     (calData?.days || []).find((d: any) => d.dateKey === selectedDayKey) || monthDays[0];
 
   const handleToggleIcs = async (enableAndRotate: boolean) => {
-    const res = await mobileRequest<{ enabled: boolean; hasToken: boolean; feedPath?: string }>(
-      '/api/v1/teacher/me/ics-token/rotate',
-      {
-        method: 'POST',
-        body: JSON.stringify({ enabled: enableAndRotate, rotateToken: enableAndRotate }),
+    setIcsError(null);
+    setIcsBusy(true);
+    try {
+      const res = await mobileRequest<{ enabled: boolean; hasToken: boolean; feedPath?: string }>(
+        '/api/v1/teacher/me/ics-token/rotate',
+        {
+          method: 'POST',
+          body: JSON.stringify({ enabled: enableAndRotate, rotateToken: enableAndRotate }),
+        }
+      );
+      setIcsConfig(res);
+      if (res.feedPath) {
+        const fullUrl = resolveApiUrl(res.feedPath);
+        await Share.share({
+          message: `ChronosAI Read-Only Schedule Subscription (.ics): ${fullUrl}`,
+          url: fullUrl,
+        }).catch(() => undefined);
       }
-    );
-    setIcsConfig(res);
-    if (res.feedPath) {
-      const fullUrl = resolveApiUrl(res.feedPath);
-      await Share.share({
-        message: `ChronosAI Read-Only Schedule Subscription (.ics): ${fullUrl}`,
-        url: fullUrl,
-      }).catch(() => undefined);
+    } catch (err: any) {
+      setIcsError(err?.detail || err?.message || 'Unable to update .ics feed right now.');
+    } finally {
+      setIcsBusy(false);
     }
   };
 
@@ -201,12 +211,18 @@ export const CalendarScreen: React.FC = () => {
           <Text style={{ color: palette.textSecondary, fontSize: 12, marginBottom: 10 }}>
             Sync your teaching timetable cleanly to Google/Apple Calendar. Private leave reasons are never included in feed entries.
           </Text>
+          {icsError ? (
+            <Text style={{ color: palette.danger, fontSize: 12, fontWeight: '700', marginBottom: 8 }}>
+              {icsError}
+            </Text>
+          ) : null}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1 }}>
               <ActionButton
                 label={icsConfig.enabled ? 'Rotate & Share .ics URL' : 'Enable .ics Feed'}
                 variant="cobalt"
                 palette={palette}
+                loading={icsBusy}
                 onPress={() => void handleToggleIcs(true)}
               />
             </View>
@@ -215,6 +231,7 @@ export const CalendarScreen: React.FC = () => {
                 label="Revoke"
                 variant="danger"
                 palette={palette}
+                loading={icsBusy}
                 onPress={() => void handleToggleIcs(false)}
               />
             ) : null}

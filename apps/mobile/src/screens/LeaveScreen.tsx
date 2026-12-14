@@ -35,6 +35,8 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
   const [preview, setPreview] = useState<any | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyActionId, setBusyActionId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const loadLeaveData = useCallback(async () => {
@@ -187,20 +189,38 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
   };
 
   const handlePeerDecision = async (reqId: string, decision: 'ACCEPT' | 'DECLINE') => {
-    await mobileRequest(`/api/v1/leave/peer-requests/${reqId}/respond`, {
-      method: 'POST',
-      body: JSON.stringify({ decision }),
-    });
-    await loadLeaveData();
+    setActionError(null);
+    setBusyActionId(`peer:${reqId}:${decision}`);
+    try {
+      await mobileRequest(`/api/v1/leave/peer-requests/${reqId}/respond`, {
+        method: 'POST',
+        body: JSON.stringify({ decision }),
+      });
+      setStatusMsg(decision === 'ACCEPT' ? 'Coverage offer accepted.' : 'Coverage offer declined.');
+      await loadLeaveData();
+    } catch (err: any) {
+      setActionError(err?.detail || err?.message || 'Unable to submit coverage response. Please check your connection.');
+    } finally {
+      setBusyActionId(null);
+    }
   };
 
   const handleCancelLeave = async (reqId: string) => {
-    await mobileRequest(`/api/v1/leave/me/requests/${reqId}/cancel`, {
-      method: 'POST',
-      body: JSON.stringify({ reason: 'Cancelled by teacher from mobile app' }),
-    });
-    await loadLeaveData();
-    await refreshBootstrap(true);
+    setActionError(null);
+    setBusyActionId(`cancel:${reqId}`);
+    try {
+      await mobileRequest(`/api/v1/leave/me/requests/${reqId}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Cancelled by teacher from mobile app' }),
+      });
+      setStatusMsg('Leave request cancelled.');
+      await loadLeaveData();
+      await refreshBootstrap(true);
+    } catch (err: any) {
+      setActionError(err?.detail || err?.message || 'Unable to cancel leave request. Please try again.');
+    } finally {
+      setBusyActionId(null);
+    }
   };
 
   return (
@@ -222,6 +242,13 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
       />
 
       <ScrollView contentContainerStyle={styles.scroll}>
+        {actionError ? (
+          <Card palette={palette} style={{ borderColor: palette.danger, marginBottom: 12 }}>
+            <Text style={{ color: palette.danger, fontSize: 13, fontWeight: '700' }}>
+              {actionError}
+            </Text>
+          </Card>
+        ) : null}
         {statusMsg ? (
           <Card palette={palette} style={{ borderColor: palette.emerald, marginBottom: 12 }}>
             <Text style={{ color: palette.emerald, fontSize: 13, fontWeight: '700' }}>
@@ -267,6 +294,8 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
                       label="Decline"
                       variant="outline"
                       palette={palette}
+                      loading={busyActionId === `peer:${pr.id}:DECLINE`}
+                      disabled={Boolean(busyActionId)}
                       onPress={() => void handlePeerDecision(pr.id, 'DECLINE')}
                     />
                   </View>
@@ -275,6 +304,8 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
                       label="Accept Cover"
                       variant="cobalt"
                       palette={palette}
+                      loading={busyActionId === `peer:${pr.id}:ACCEPT`}
+                      disabled={Boolean(busyActionId)}
                       onPress={() => void handlePeerDecision(pr.id, 'ACCEPT')}
                     />
                   </View>
@@ -321,6 +352,8 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
                       label={r.status === 'APPROVED' ? 'Cancel Leave' : 'Withdraw Request'}
                       variant="outline"
                       palette={palette}
+                      loading={busyActionId === `cancel:${r.id}`}
+                      disabled={Boolean(busyActionId)}
                       onPress={() => void handleCancelLeave(r.id)}
                     />
                   </View>

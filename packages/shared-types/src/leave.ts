@@ -243,14 +243,32 @@ export const AssignSubstitutionRequestSchema = z.object({
 });
 export type AssignSubstitutionRequest = z.infer<typeof AssignSubstitutionRequestSchema>;
 
-export const RegisterPushTokenRequestSchema = z.object({
-  deviceId: z.string().trim().min(6).max(64),
-  deviceName: z.string().trim().min(1).max(100).default('Mobile Device'),
-  platform: z.enum(['android', 'ios']),
-  provider: z.literal('FCM').default('FCM'),
-  pushToken: z.string().trim().min(16).max(512),
-  appVersion: z.string().trim().max(32).optional(),
-});
+export const PushProviderSchema = z.enum(['FCM', 'EXPO', 'APNS']);
+export type PushProvider = z.infer<typeof PushProviderSchema>;
+
+export const RegisterPushTokenRequestSchema = z
+  .object({
+    deviceId: z.string().trim().min(6).max(64),
+    deviceName: z.string().trim().min(1).max(100).default('Mobile Device'),
+    platform: z.enum(['android', 'ios']),
+    provider: PushProviderSchema.default('FCM'),
+    pushToken: z.string().trim().min(16).max(512),
+    appVersion: z.string().trim().max(32).optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (
+      val.platform === 'ios' &&
+      val.provider === 'FCM' &&
+      /^[0-9a-f]{64}$/i.test(val.pushToken)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['provider'],
+        message:
+          'Raw APNs hex device tokens on iOS cannot use provider FCM; use EXPO or APNS.',
+      });
+    }
+  });
 export type RegisterPushTokenRequest = z.infer<typeof RegisterPushTokenRequestSchema>;
 
 export const NotificationTypeSchema = z.enum([

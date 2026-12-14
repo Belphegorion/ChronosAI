@@ -120,6 +120,35 @@ export function authenticate(config: EnvConfig) {
   };
 }
 
+export function optionalAuthenticate(config: EnvConfig) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    let token = req.cookies?.accessToken || req.cookies?.jwt;
+    if (!token && req.headers.authorization) {
+      const match = req.headers.authorization.match(/^Bearer\s+(.+)$/i);
+      if (match) {
+        token = match[1];
+      }
+    }
+    if (!token) {
+      next();
+      return;
+    }
+    try {
+      const payload = verifyAccessToken(token, config.JWT_ACCESS_SECRET);
+      if (payload.institutionId && payload.userId && payload.role) {
+        req.user = payload;
+        TenantContext.run(payload.institutionId, () => {
+          next();
+        });
+        return;
+      }
+    } catch {
+      // Ignore invalid/expired token on optional-auth routes like /logout
+    }
+    next();
+  };
+}
+
 export function requireRole(...allowedRoles: UserRole[]) {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user) {

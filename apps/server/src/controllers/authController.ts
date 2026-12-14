@@ -695,6 +695,7 @@ export function createAuthController(config: EnvConfig) {
           (typeof req.body?.refreshToken === 'string' ? req.body.refreshToken : undefined);
         const bodyDeviceId = typeof req.body?.deviceId === 'string' ? req.body.deviceId.trim() : undefined;
 
+        let revokedByRefresh = false;
         if (rawRefreshToken) {
           const presentedHash = hashToken(rawRefreshToken);
           const tokenDoc = await RefreshToken.findOneAndUpdate(
@@ -707,12 +708,14 @@ export function createAuthController(config: EnvConfig) {
               { userId: tokenDoc.userId, deviceId: targetDeviceId },
               { $set: { pushEnabled: false, revokedAt: new Date() } }
             ).setOptions({ skipTenantScoping: true });
+            revokedByRefresh = true;
           }
-        } else if (req.user && bodyDeviceId) {
+        }
+        if (!revokedByRefresh && req.user && bodyDeviceId) {
           await DevicePushToken.updateMany(
             { userId: new Types.ObjectId(req.user.userId), deviceId: bodyDeviceId },
             { $set: { pushEnabled: false, revokedAt: new Date() } }
-          );
+          ).setOptions({ skipTenantScoping: true });
         }
 
         clearAuthCookies(res, isProduction);

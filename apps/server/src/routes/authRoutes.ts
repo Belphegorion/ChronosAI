@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { EnvConfig } from '@chronosai/shared-types';
 import { createAuthController } from '../controllers/authController.js';
-import { authenticate, requireRole } from '../middleware/auth.js';
+import { authenticate, optionalAuthenticate, requireRole } from '../middleware/auth.js';
 import { createAuthRateLimiters, type RateLimiterOptions } from '../middleware/rateLimiters.js';
 
 export function createAuthRouter(config: EnvConfig, rateLimiterOptions?: RateLimiterOptions): Router {
@@ -17,7 +17,7 @@ export function createAuthRouter(config: EnvConfig, rateLimiterOptions?: RateLim
   router.post('/signup', signupLimiter, controller.signup);
   router.post('/login', loginLimiter, accountLoginLimiter, controller.login);
   router.post('/refresh', controller.refresh);
-  router.post('/logout', controller.logout);
+  router.post('/logout', optionalAuthenticate(config), controller.logout);
   router.post('/forgot-password', loginLimiter, controller.forgotPassword);
   router.post('/reset-password', controller.resetPassword);
   router.post('/verify-email', controller.verifyEmail);

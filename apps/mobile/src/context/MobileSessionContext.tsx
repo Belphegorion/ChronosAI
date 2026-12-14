@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useColorScheme } from 'react-native';
 import {
+  clearPendingLogoutRevocation,
   clearSessionSecrets,
   disableBiometricAppLock,
   enableBiometricAppLock,
@@ -9,8 +10,10 @@ import {
   getThemePreference,
   isBiometricAppLockEnabled,
   isBiometricHardwareReady,
+  readPendingLogoutRevocation,
   readTokens,
   saveLastInstitutionCode,
+  savePendingLogoutRevocation,
   saveThemePreference,
   saveTokens,
   unlockWithBiometricsOrRequirePassword,
@@ -349,14 +352,40 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     []
   );
 
-  const logout = useCallback(async () => {
+  const flushPendingLogoutRevocation = useCallback(async () => {
+    const pending = await readPendingLogoutRevocation();
+    if (!pending) return;
     try {
-      const tokens = await readTokens();
-      const deviceId = await getOrCreateDeviceId();
       await mobileRequest('/api/v1/auth/logout', {
         method: 'POST',
-        skipAuth: true,
-        body: JSON.stringify({ refreshToken: tokens?.refreshToken, deviceId }),
+        body: JSON.stringify(pending),
+      });
+      await clearPendingLogoutRevocation();
+    } catch {
+      // Keep pending revocation until online
+    }
+  }, []);
+
+  useEffect(() => {
+    void flushPendingLogoutRevocation();
+  }, [flushPendingLogoutRevocation]);
+
+  const logout = useCallback(async () => {
+    const tokens = await readTokens();
+    const deviceId = await getOrCreateDeviceId();
+    try {
+      await mobileRequest('/api/v1/auth/logout', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...(tokens?.refreshToken ? { refreshToken: tokens.refreshToken } : {}),
+          deviceId,
+        }),
+      });
+      await clearPendingLogoutRevocation();
+    } catch {
+      await savePendingLogoutRevocation({
+        deviceId,
+        ...(tokens?.refreshToken ? { refreshToken: tokens.refreshToken } : {}),
       }).catch(() => undefined);
     } finally {
       await performFullLocalLogout(user?.id);

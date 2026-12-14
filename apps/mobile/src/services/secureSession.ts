@@ -8,6 +8,7 @@ const KEY_INSTITUTION_CODE = 'chronosai_inst_code';
 const KEY_BIOMETRIC_OPT_IN = 'chronosai_bio_opt_in';
 const KEY_BIOMETRIC_ENROLLMENT_SEAL = 'chronosai_bio_seal';
 const KEY_THEME_PREF = 'chronosai_theme_pref';
+const KEY_PENDING_LOGOUT_REVOKE = 'chronosai_pending_logout_revoke';
 
 function randomUuidV4(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -53,6 +54,30 @@ export async function clearSessionSecrets(): Promise<void> {
     SecureStore.deleteItemAsync(KEY_BIOMETRIC_OPT_IN),
     SecureStore.deleteItemAsync(KEY_BIOMETRIC_ENROLLMENT_SEAL).catch(() => undefined),
   ]);
+}
+
+export async function savePendingLogoutRevocation(payload: {
+  deviceId: string;
+  refreshToken?: string;
+}): Promise<void> {
+  await SecureStore.setItemAsync(KEY_PENDING_LOGOUT_REVOKE, JSON.stringify(payload));
+}
+
+export async function readPendingLogoutRevocation(): Promise<{
+  deviceId: string;
+  refreshToken?: string;
+} | null> {
+  const raw = await SecureStore.getItemAsync(KEY_PENDING_LOGOUT_REVOKE);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export async function clearPendingLogoutRevocation(): Promise<void> {
+  await SecureStore.deleteItemAsync(KEY_PENDING_LOGOUT_REVOKE).catch(() => undefined);
 }
 
 export async function saveLastInstitutionCode(code: string): Promise<void> {

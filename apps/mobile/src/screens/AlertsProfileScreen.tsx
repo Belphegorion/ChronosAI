@@ -22,6 +22,8 @@ export const AlertsProfileScreen: React.FC = () => {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [sessions, setSessions] = useState<any[]>([]);
   const [bioMsg, setBioMsg] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteReason, setDeleteReason] = useState('');
@@ -45,18 +47,34 @@ export const AlertsProfileScreen: React.FC = () => {
   }, [loadData]);
 
   const markAllRead = async () => {
-    await mobileRequest('/api/v1/notifications/me/read', {
-      method: 'PATCH',
-      body: JSON.stringify({ markAll: true }),
-    });
-    await loadData();
+    setActionError(null);
+    setBusyAction('markAll');
+    try {
+      await mobileRequest('/api/v1/notifications/me/read', {
+        method: 'PATCH',
+        body: JSON.stringify({ markAll: true }),
+      });
+      await loadData();
+    } catch (err: any) {
+      setActionError(err?.detail || err?.message || 'Unable to mark alerts as read.');
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   const revokeDevice = async (deviceId: string) => {
-    await mobileRequest(`/api/v1/auth/sessions/${encodeURIComponent(deviceId)}`, {
-      method: 'DELETE',
-    });
-    await loadData();
+    setActionError(null);
+    setBusyAction(`revoke:${deviceId}`);
+    try {
+      await mobileRequest(`/api/v1/auth/sessions/${encodeURIComponent(deviceId)}`, {
+        method: 'DELETE',
+      });
+      await loadData();
+    } catch (err: any) {
+      setActionError(err?.detail || err?.message || 'Unable to revoke device session.');
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   const handleConfirmAccountDeletion = async () => {
@@ -88,6 +106,13 @@ export const AlertsProfileScreen: React.FC = () => {
       />
 
       <ScrollView contentContainerStyle={styles.scroll}>
+        {actionError ? (
+          <Card palette={palette} style={{ borderColor: palette.danger, marginBottom: 12 }}>
+            <Text style={{ color: palette.danger, fontSize: 13, fontWeight: '700' }}>
+              {actionError}
+            </Text>
+          </Card>
+        ) : null}
         <View style={styles.rowBetween}>
           <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
             NOTIFICATIONS ({notifications.filter((n) => !n.isRead).length} UNREAD)
@@ -204,6 +229,8 @@ export const AlertsProfileScreen: React.FC = () => {
                     label="Revoke"
                     variant="outline"
                     palette={palette}
+                    loading={busyAction === `revoke:${s.deviceId}`}
+                    disabled={Boolean(busyAction)}
                     onPress={() => void revokeDevice(s.deviceId)}
                   />
                 )}

@@ -9,6 +9,8 @@ export interface INotificationDocument extends Document {
   type: NotificationType;
   title: string;
   body: string;
+  pushTitle?: string;
+  pushBody?: string;
   deepLink?: string;
   metadata?: Record<string, any>;
   isRead: boolean;
@@ -43,6 +45,8 @@ export const NotificationSchema = new Schema<INotificationDocument>(
     },
     title: { type: String, required: true, trim: true, maxlength: 140 },
     body: { type: String, required: true, trim: true, maxlength: 400 },
+    pushTitle: { type: String, trim: true, maxlength: 140 },
+    pushBody: { type: String, trim: true, maxlength: 240 },
     deepLink: { type: String, trim: true, maxlength: 200 },
     metadata: { type: Schema.Types.Mixed },
     isRead: { type: Boolean, default: false },

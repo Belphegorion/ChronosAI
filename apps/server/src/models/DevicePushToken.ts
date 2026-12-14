@@ -8,7 +8,7 @@ export interface IDevicePushTokenDocument extends Document {
   deviceId: string;
   deviceName: string;
   platform: 'android' | 'ios';
-  provider: 'FCM';
+  provider: 'FCM' | 'EXPO' | 'APNS';
   pushToken: string;
   pushEnabled: boolean;
   appVersion?: string;
@@ -26,7 +26,7 @@ export const DevicePushTokenSchema = new Schema<IDevicePushTokenDocument>(
     deviceId: { type: String, required: true, trim: true, maxlength: 64 },
     deviceName: { type: String, required: true, trim: true, maxlength: 100, default: 'Mobile Device' },
     platform: { type: String, enum: ['android', 'ios'], required: true },
-    provider: { type: String, enum: ['FCM'], default: 'FCM' },
+    provider: { type: String, enum: ['FCM', 'EXPO', 'APNS'], default: 'FCM' },
     pushToken: { type: String, required: true, trim: true, maxlength: 512 },
     pushEnabled: { type: Boolean, default: true },
     appVersion: { type: String, trim: true, maxlength: 32 },
