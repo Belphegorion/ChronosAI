@@ -56,29 +56,30 @@ export const LandingPage: React.FC = () => {
         aria-label="Main Navigation"
         className="sticky top-0 z-40 min-h-14 border-b border-hairline bg-canvas/85 backdrop-blur-md"
       >
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-2">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
           <div className="flex items-center space-x-3 shrink-0">
-            <Link to="/" className="flex items-center space-x-2 text-primary font-bold tracking-tight">
+            <Link to="/" className="flex items-center space-x-2 text-primary font-bold tracking-tight min-h-[44px] px-1">
               <BrandLogo variant="tile" size="sm" />
-              <span className="text-sm font-semibold tracking-tight font-heading">ChronosAI</span>
+              <span className="text-sm font-semibold tracking-tight font-heading">Asquare</span>
+              <span className="text-2xs font-mono font-medium text-muted">A²</span>
             </Link>
           </div>
 
           {/* Center Anchors */}
-          <div className="hidden lg:flex items-center space-x-6 text-xs text-secondary font-medium whitespace-nowrap">
-            <a href="#how-it-works" className="hover:text-primary transition-colors">
+          <div className="hidden lg:flex items-center space-x-3 text-xs text-secondary font-medium whitespace-nowrap">
+            <a href="#how-it-works" className="min-h-[44px] inline-flex items-center px-2 hover:text-primary transition-colors">
               How It Works
             </a>
-            <a href="#constraints" className="hover:text-primary transition-colors">
+            <a href="#constraints" className="min-h-[44px] inline-flex items-center px-2 hover:text-primary transition-colors">
               Constraints
             </a>
-            <a href="#disruptions" className="hover:text-primary transition-colors">
+            <a href="#disruptions" className="min-h-[44px] inline-flex items-center px-2 hover:text-primary transition-colors">
               Disruptions
             </a>
-            <a href="#exports" className="hover:text-primary transition-colors">
+            <a href="#exports" className="min-h-[44px] inline-flex items-center px-2 hover:text-primary transition-colors">
               Exports
             </a>
-            <a href="#faq" className="hover:text-primary transition-colors">
+            <a href="#faq" className="min-h-[44px] inline-flex items-center px-3 hover:text-primary transition-colors">
               FAQ
             </a>
           </div>
@@ -90,7 +91,7 @@ export const LandingPage: React.FC = () => {
               size="icon"
               onClick={cycleTheme}
               aria-label={`Toggle color theme. Current theme: ${theme}`}
-              className="h-11 w-11"
+              className="h-11 w-11 sm:h-11 sm:w-11 min-h-[44px] min-w-[44px]"
             >
               {theme === 'light' && <Sun className="h-4 w-4" aria-hidden="true" />}
               {theme === 'dark' && <Moon className="h-4 w-4" aria-hidden="true" />}
@@ -101,7 +102,7 @@ export const LandingPage: React.FC = () => {
               variant="outline"
               onClick={handleDemoClick}
               disabled={isDemoLoading}
-              className="hidden sm:inline-flex items-center justify-center h-11 px-3.5 text-xs font-semibold"
+              className="hidden sm:inline-flex items-center justify-center h-11 sm:h-11 min-h-[44px] px-3.5 text-xs font-semibold"
             >
               {isDemoLoading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5 text-muted" aria-hidden="true" />
@@ -114,14 +115,14 @@ export const LandingPage: React.FC = () => {
             <Button
               variant="outline"
               asChild
-              className="hidden sm:inline-flex items-center justify-center h-11 px-4 text-xs font-medium"
+              className="hidden sm:inline-flex items-center justify-center h-11 sm:h-11 min-h-[44px] px-4 text-xs font-medium"
             >
               <Link to="/login">Log in</Link>
             </Button>
 
             <Button
               asChild
-              className="inline-flex items-center justify-center h-11 px-4 text-xs font-semibold"
+              className="inline-flex items-center justify-center h-11 sm:h-11 min-h-[44px] px-4 text-xs font-semibold"
             >
               <Link to="/signup">Start free</Link>
             </Button>
@@ -183,12 +184,12 @@ export const LandingPage: React.FC = () => {
                 effect="rise"
                 mode="enter"
                 enableBlur={false}
-                baseOpacity={0.25}
+                baseOpacity={0.92}
                 duration={0.45}
                 containerClassName="mt-1"
                 textClassName="text-2xl sm:text-4xl font-bold tracking-tight text-primary text-balance"
               >
-                How ChronosAI operates
+                How Asquare operates
               </ScrollReveal>
               <p className="text-secondary text-sm sm:text-base mt-2 text-pretty">
                 Four deterministic stages moving your institution from academic specifications to signed timetables.
@@ -262,7 +263,7 @@ export const LandingPage: React.FC = () => {
                 effect="fade"
                 mode="enter"
                 enableBlur={false}
-                baseOpacity={0.25}
+                baseOpacity={0.92}
                 duration={0.45}
                 containerClassName="mt-1"
                 textClassName="text-2xl sm:text-4xl font-bold tracking-tight text-primary text-balance"
@@ -270,7 +271,7 @@ export const LandingPage: React.FC = () => {
                 Plain-English policies compiled into exact SAT math
               </ScrollReveal>
               <p className="text-secondary text-sm sm:text-base mt-2 text-pretty">
-                Department heads express departmental intent in natural sentences. ChronosAI translates them directly
+                Department heads express departmental intent in natural sentences. Asquare (A²) translates them directly
                 into solver constraints.
               </p>
             </div>
@@ -341,7 +342,7 @@ export const LandingPage: React.FC = () => {
                 effect="rise"
                 mode="enter"
                 enableBlur={false}
-                baseOpacity={0.25}
+                baseOpacity={0.92}
                 duration={0.45}
                 containerClassName="mt-1"
                 textClassName="text-2xl sm:text-4xl font-bold tracking-tight text-primary text-balance"
@@ -349,7 +350,7 @@ export const LandingPage: React.FC = () => {
                 Zero-perturbation emergency educator substitution
               </ScrollReveal>
               <p className="text-secondary text-sm sm:text-base mt-2 text-pretty">
-                When educators call in sick, ChronosAI reassigns certified substitutes with minimal schedule disruption.
+                When educators call in sick, Asquare (A²) reassigns certified substitutes with minimal schedule disruption.
               </p>
             </div>
 
@@ -360,7 +361,11 @@ export const LandingPage: React.FC = () => {
                   variant={activeTab === 'before' ? 'destructive' : 'ghost'}
                   size="sm"
                   onClick={() => setActiveTab('before')}
-                  className={activeTab === 'before' ? 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/30' : 'text-secondary hover:text-primary'}
+                  className={
+                    activeTab === 'before'
+                      ? 'h-11 sm:h-11 min-h-[44px] px-4 bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/30'
+                      : 'h-11 sm:h-11 min-h-[44px] px-4 text-secondary hover:text-primary'
+                  }
                 >
                   Disruption Notice (Before)
                 </Button>
@@ -368,7 +373,11 @@ export const LandingPage: React.FC = () => {
                   variant={activeTab === 'after' ? 'default' : 'ghost'}
                   size="sm"
                   onClick={() => setActiveTab('after')}
-                  className={activeTab === 'after' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30' : 'text-secondary hover:text-primary'}
+                  className={
+                    activeTab === 'after'
+                      ? 'h-11 sm:h-11 min-h-[44px] px-4 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
+                      : 'h-11 sm:h-11 min-h-[44px] px-4 text-secondary hover:text-primary'
+                  }
                 >
                   Autonomous Resolution (After)
                 </Button>
@@ -383,14 +392,14 @@ export const LandingPage: React.FC = () => {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-mono">
                     <div className="p-3 border border-red-500/30 bg-canvas rounded">
-                      <div className="font-bold text-red-500">CS304: Database Systems Lab</div>
+                      <div className="font-bold text-red-600 dark:text-red-400">CS304: Database Systems Lab</div>
                       <div className="text-muted text-2xs mt-1">Thursday 14:00 - 16:00 &bull; LAB-2</div>
-                      <div className="text-red-600 font-semibold mt-2">Status: UNSTAFFED</div>
+                      <div className="text-red-600 dark:text-red-400 font-semibold mt-2">Status: UNSTAFFED</div>
                     </div>
                     <div className="p-3 border border-red-500/30 bg-canvas rounded">
-                      <div className="font-bold text-red-500">CS304: DBMS Section B</div>
+                      <div className="font-bold text-red-600 dark:text-red-400">CS304: DBMS Section B</div>
                       <div className="text-muted text-2xs mt-1">Friday 10:00 - 12:00 &bull; LAB-1</div>
-                      <div className="text-red-600 font-semibold mt-2">Status: UNSTAFFED</div>
+                      <div className="text-red-600 dark:text-red-400 font-semibold mt-2">Status: UNSTAFFED</div>
                     </div>
                   </div>
                 </div>
@@ -434,7 +443,7 @@ export const LandingPage: React.FC = () => {
                 effect="rise"
                 mode="enter"
                 enableBlur={false}
-                baseOpacity={0.25}
+                baseOpacity={0.92}
                 duration={0.45}
                 containerClassName="mt-1"
                 textClassName="text-2xl sm:text-4xl font-bold tracking-tight text-primary text-balance"
@@ -481,7 +490,7 @@ export const LandingPage: React.FC = () => {
 
                 {/* Attestation Block */}
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-2 pt-4 border-t border-hairline text-3xs text-muted">
-                  <div>Generated via ChronosAI CP-SAT &bull; Provably Conflict-Free</div>
+                  <div>Generated via Asquare (A²) CP-SAT &bull; Provably Conflict-Free</div>
                   <div className="sm:text-right">
                     <div className="font-semibold text-primary">Dean (Academic Affairs)</div>
                     <div>Apex Institute of Technology</div>
@@ -503,7 +512,7 @@ export const LandingPage: React.FC = () => {
                 effect="fade"
                 mode="enter"
                 enableBlur={false}
-                baseOpacity={0.25}
+                baseOpacity={0.92}
                 duration={0.45}
                 containerClassName="mt-1"
                 textClassName="text-2xl sm:text-4xl font-bold tracking-tight text-primary text-balance"
@@ -515,10 +524,10 @@ export const LandingPage: React.FC = () => {
             <div className="space-y-3 max-w-3xl">
               <AccordionItem
                 id="faq-1"
-                title="How does ChronosAI guarantee zero educator conflicts?"
+                title="How does Asquare guarantee zero educator conflicts?"
                 defaultOpen={true}
               >
-                ChronosAI formulates scheduling as an exact Boolean Satisfiability (SAT) constraint program solved by
+                Asquare (A²) formulates scheduling as an exact Boolean Satisfiability (SAT) constraint program solved by
                 Google OR-Tools CP-SAT. Educator collision is modeled as a strict hard invariant: the sum of active
                 sessions for any educator in any timeslot must never exceed 1.
               </AccordionItem>
@@ -563,7 +572,7 @@ export const LandingPage: React.FC = () => {
               Get your institution setup in under 10 minutes with guaranteed mathematical conflict-free results.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <Button size="lg" className="h-11 px-6 text-xs font-semibold" asChild>
+              <Button size="lg" className="h-11 sm:h-11 min-h-[44px] px-6 text-xs font-semibold" asChild>
                 <Link to="/signup">Start free setup</Link>
               </Button>
               <Button
@@ -571,7 +580,7 @@ export const LandingPage: React.FC = () => {
                 size="lg"
                 onClick={handleDemoClick}
                 disabled={isDemoLoading}
-                className="h-11 px-6 text-xs font-semibold"
+                className="h-11 sm:h-11 min-h-[44px] px-6 text-xs font-semibold"
               >
                 {isDemoLoading ? (
                   <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />
@@ -584,18 +593,18 @@ export const LandingPage: React.FC = () => {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-hairline bg-canvas pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] text-xs text-muted">
+      <footer className="border-t border-hairline bg-canvas pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-xs text-muted">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center space-x-2">
             <BrandLogo variant="mark" className="h-4 w-auto text-primary" />
-            <span className="font-bold text-primary font-heading">ChronosAI Academic OS</span>
+            <span className="font-bold text-primary font-heading">Asquare (A²) Academic OS</span>
             <span>&bull;</span>
             <span>Zero-Conflict Solver</span>
           </div>
-          <div className="flex items-center space-x-6 text-2xs">
-            <a href="#how-it-works" className="hover:text-primary transition-colors">Documentation</a>
-            <a href="https://github.com" target="_blank" rel="noreferrer" className="hover:text-primary transition-colors">GitHub</a>
-            <span>&copy; {new Date().getFullYear()} ChronosAI Inc.</span>
+          <div className="flex items-center space-x-4 text-2xs">
+            <a href="#how-it-works" className="min-h-[44px] inline-flex items-center px-2 hover:text-primary transition-colors">Documentation</a>
+            <a href="https://github.com" target="_blank" rel="noreferrer" className="min-h-[44px] inline-flex items-center px-2 hover:text-primary transition-colors">GitHub</a>
+            <span>&copy; {new Date().getFullYear()} Asquare (A²).</span>
           </div>
         </div>
       </footer>

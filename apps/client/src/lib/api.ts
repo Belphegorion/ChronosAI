@@ -537,7 +537,7 @@ export async function triggerSolveApi(
       if (Date.now() - startMs > maxWaitMs) {
         await cancelSolveJobApi(job.jobId).catch(() => undefined);
         throw new ApiError({
-          type: 'https://chronosai.internal/errors/solver-timeout',
+          type: 'https://asquare.internal/errors/solver-timeout',
           title: 'Solver Gateway Timeout',
           status: 504,
           detail: 'Solver job polling timed out.',
@@ -570,7 +570,7 @@ export async function triggerSolveApi(
 
     if (job.status === 'CANCELLED') {
       throw new ApiError({
-        type: 'https://chronosai.internal/errors/job-cancelled',
+        type: 'https://asquare.internal/errors/job-cancelled',
         title: 'Solver Job Cancelled',
         status: 499,
         detail: job.error?.detail || 'Solver job was cancelled.',
@@ -579,7 +579,7 @@ export async function triggerSolveApi(
 
     const errStatus = job.error?.status || (job.status === 'TIMED_OUT' ? 504 : 500);
     throw new ApiError({
-      type: job.error?.type || 'https://chronosai.internal/errors/solver-failed',
+      type: job.error?.type || 'https://asquare.internal/errors/solver-failed',
       title: job.error?.title || 'Solver Job Failed',
       status: errStatus,
       detail: job.error?.musExplanation || job.error?.detail || 'Solver execution failed.',

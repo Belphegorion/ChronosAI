@@ -39,7 +39,7 @@ export function useWizardAutosave<T>({
   const initialRenderRef = useRef<boolean>(true);
 
   dataRef.current = data;
-  const storageKey = `chronosai_draft_step_${stepIndex}`;
+  const storageKey = `asquare_draft_step_${stepIndex}`;
 
   const getStoredDraft = useCallback((): T | null => {
     try {

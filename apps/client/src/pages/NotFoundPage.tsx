@@ -16,7 +16,7 @@ export const NotFoundPage: React.FC = () => {
           Page Not Found
         </h1>
         <p className="text-xs text-secondary leading-relaxed mb-6">
-          The requested URL path does not exist in the ChronosAI academic routing matrix.
+          The requested URL path does not exist in the Asquare academic routing matrix.
         </p>
         <div className="flex flex-col sm:flex-row gap-2 justify-center">
           <Link

@@ -39,7 +39,8 @@ export const ForgotPasswordPage: React.FC = () => {
       <div className="w-full max-w-md mx-auto">
         <Link to="/" className="flex items-center justify-center space-x-2.5 text-primary font-bold group">
           <BrandLogo variant="tile" size="md" />
-          <span className="text-xl font-bold tracking-tight font-heading">ChronosAI</span>
+          <span className="text-xl font-bold tracking-tight font-heading">Asquare</span>
+          <span className="text-xs font-mono font-semibold text-muted">A²</span>
         </Link>
         <h1 className="mt-4 text-center text-2xl font-bold tracking-tight text-primary">
           Reset your password

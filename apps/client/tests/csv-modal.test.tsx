@@ -112,7 +112,7 @@ describe('CsvImportModal Component', () => {
 
   it('renders row-by-row error manifest table when API returns 400 validation errors', async () => {
     const problem = {
-      type: 'https://chronosai.io/errors/csv-validation-failed',
+      type: 'https://asquare.io/errors/csv-validation-failed',
       title: 'CSV Validation Failed',
       status: 400,
       detail: '2 rows contain invalid values.',

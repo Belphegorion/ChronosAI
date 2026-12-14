@@ -551,7 +551,7 @@ export const TimetableImportPage: React.FC<{ onboardingMode?: boolean }> = ({
               onClick={() =>
                 downloadProtectedBinaryApi(
                   '/api/v1/import/timetable/templates/csv',
-                  'chronosai-timetable-import-template.csv'
+                  'asquare-timetable-import-template.csv'
                 )
               }
               className="min-h-[44px] sm:min-h-[36px] text-xs"
@@ -566,7 +566,7 @@ export const TimetableImportPage: React.FC<{ onboardingMode?: boolean }> = ({
               onClick={() =>
                 downloadProtectedBinaryApi(
                   '/api/v1/import/timetable/templates/xlsx',
-                  'chronosai-timetable-import-template.xlsx'
+                  'asquare-timetable-import-template.xlsx'
                 )
               }
               className="min-h-[44px] sm:min-h-[36px] text-xs"
@@ -873,7 +873,7 @@ export const TimetableImportPage: React.FC<{ onboardingMode?: boolean }> = ({
                   Sheet Mapping &amp; Extraction Preview — {activeSession.originalFilename}
                 </h2>
                 <p className="text-xs text-secondary">
-                  Verify how ChronosAI interpreted rows, columns, and merged practical blocks before entity matching.
+                  Verify how Asquare interpreted rows, columns, and merged practical blocks before entity matching.
                 </p>
               </div>
               <div className="flex items-center gap-2 text-xs font-mono">

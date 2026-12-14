@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Calendar,
   Download,
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ThemeMode } from '../App';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { Button } from '@/components/ui/button';
 import { BrandLogo } from './BrandLogo';
 
@@ -45,28 +46,26 @@ export const Navbar: React.FC<NavbarProps> = ({
   user: propUser,
 }) => {
   const auth = useAuth();
+  const themeCtx = useTheme();
+  const location = useLocation();
   const navigate = useNavigate();
   const institution = propInstitution || auth.institution;
   const user = propUser || auth.user;
-  const [localTheme, setLocalTheme] = useState<ThemeMode>(() =>
-    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
-      ? 'dark'
-      : 'light'
-  );
-  const theme = propTheme || localTheme;
+  const theme = propTheme || themeCtx.theme;
   const handleToggleTheme = (next: ThemeMode) => {
     if (onToggleTheme) {
       onToggleTheme(next);
     } else {
-      setLocalTheme(next);
-      if (typeof document !== 'undefined') {
-        const prefersDark =
-          next === 'dark' ||
-          (next === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.classList.toggle('dark', prefersDark);
-      }
+      themeCtx.setTheme(next);
     }
   };
+  const currentPath = location.pathname;
+  const isRouteActive = (target: string) =>
+    target === '/app' ? currentPath === '/app' : currentPath.startsWith(target);
+  const navLinkClass = (active: boolean) =>
+    active
+      ? 'px-2 py-1.5 text-xs font-semibold rounded bg-surface text-primary shadow-xs border border-hairline flex items-center space-x-1 whitespace-nowrap min-h-[36px]'
+      : 'px-2 py-1.5 text-xs font-medium rounded text-secondary hover:text-primary hover:bg-canvas transition-colors flex items-center space-x-1 whitespace-nowrap min-h-[36px]';
 
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -89,13 +88,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="no-print sticky top-0 z-40 w-full border-b border-hairline bg-surface/95 backdrop-blur-md transition-colors duration-150">
-      <div className="mx-auto flex flex-wrap lg:flex-nowrap min-h-[56px] sm:min-h-[64px] max-w-7xl items-center justify-between gap-2.5 px-4 sm:px-6 lg:px-8 py-2 w-full min-w-0">
+      <div className="mx-auto flex flex-wrap xl:flex-nowrap min-h-[56px] sm:min-h-[64px] max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8 py-2 w-full min-w-0">
         {/* Brand and Mission Control Identity */}
-        <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-[200px] sm:min-w-0 flex-1 lg:flex-initial">
+        <div className="flex items-center space-x-2.5 min-w-0 flex-1 xl:flex-initial max-w-[220px] xl:max-w-[210px] 2xl:max-w-[300px]">
           <Link
             to={user?.role === 'TEACHER' ? '/app/teacher' : '/app'}
-            aria-label="ChronosAI Timetable Mission Control"
-            className="flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface hover:bg-elevated text-primary shadow-xs hover:border-strong transition-colors overflow-hidden"
+            aria-label="Asquare Timetable Mission Control"
+            className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface hover:bg-elevated text-primary shadow-xs hover:border-strong transition-colors overflow-hidden"
           >
             {institution?.logoUrl ? (
               <img
@@ -109,11 +108,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           </Link>
           <div className="min-w-0 flex-1">
             <div className="flex items-center space-x-1.5 min-w-0">
-              <span className="text-sm sm:text-base font-black tracking-tight text-primary font-sans truncate block max-w-full sm:max-w-[260px] md:max-w-[210px] lg:max-w-[260px] xl:max-w-[360px]">
-                {institution?.name || 'ChronosAI'}
+              <span className="text-sm sm:text-base font-black tracking-tight text-primary font-sans truncate block max-w-full sm:max-w-[200px] xl:max-w-[155px] 2xl:max-w-[260px]">
+                {institution?.name || 'Asquare'}
               </span>
             </div>
-            <p className="text-[10px] sm:text-xs text-muted truncate font-medium max-w-full sm:max-w-[240px] md:max-w-[200px] lg:max-w-[240px] xl:max-w-none">
+            <p className="text-[10px] sm:text-xs text-muted truncate font-medium max-w-full sm:max-w-[200px] xl:max-w-[155px] 2xl:max-w-none">
               Autonomous Academic Timetable OS
             </p>
           </div>
@@ -124,7 +123,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           {user?.role === 'TEACHER' ? (
             <Link
               to="/app/teacher"
-              className="px-2.5 py-1 text-xs font-semibold rounded text-primary hover:bg-canvas transition-colors shadow-xs"
+              aria-current={isRouteActive('/app/teacher') ? 'page' : undefined}
+              className={navLinkClass(isRouteActive('/app/teacher'))}
             >
               My Schedule
             </Link>
@@ -132,41 +132,46 @@ export const Navbar: React.FC<NavbarProps> = ({
             <>
               <Link
                 to="/app"
-                className="px-2.5 py-1 text-xs font-semibold rounded text-primary hover:bg-canvas transition-colors shadow-xs"
+                aria-current={isRouteActive('/app') ? 'page' : undefined}
+                className={navLinkClass(isRouteActive('/app'))}
               >
                 Workspace
               </Link>
               <Link
                 to="/app/calendar"
-                className="px-2.5 py-1 text-xs font-medium rounded text-secondary hover:text-primary hover:bg-canvas transition-colors flex items-center space-x-1"
+                aria-current={isRouteActive('/app/calendar') ? 'page' : undefined}
+                className={navLinkClass(isRouteActive('/app/calendar'))}
               >
-                <Calendar className="h-3 w-3" aria-hidden="true" />
+                <Calendar className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>Calendar</span>
               </Link>
               {(user?.role === 'ADMIN' || user?.role === 'HOD' || user?.role === 'COORDINATOR') && (
                 <Link
                   to="/app/leaves"
-                  className="px-2.5 py-1 text-xs font-medium rounded text-secondary hover:text-primary hover:bg-canvas transition-colors flex items-center space-x-1"
+                  aria-current={isRouteActive('/app/leaves') ? 'page' : undefined}
+                  className={navLinkClass(isRouteActive('/app/leaves'))}
                 >
-                  <ClipboardCheck className="h-3 w-3" aria-hidden="true" />
+                  <ClipboardCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>Leaves &amp; Subs</span>
                 </Link>
               )}
               {(user?.role === 'ADMIN' || user?.role === 'COORDINATOR') && (
                 <Link
                   to="/app/import"
-                  className="px-2.5 py-1 text-xs font-medium rounded text-secondary hover:text-primary hover:bg-canvas transition-colors flex items-center space-x-1"
+                  aria-current={isRouteActive('/app/import') ? 'page' : undefined}
+                  className={navLinkClass(isRouteActive('/app/import'))}
                 >
-                  <Upload className="h-3 w-3" aria-hidden="true" />
+                  <Upload className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>Import</span>
                 </Link>
               )}
               {user?.role === 'ADMIN' && (
                 <Link
                   to="/app/settings"
-                  className="px-2.5 py-1 text-xs font-medium rounded text-secondary hover:text-primary hover:bg-canvas transition-colors flex items-center space-x-1"
+                  aria-current={isRouteActive('/app/settings') ? 'page' : undefined}
+                  className={navLinkClass(isRouteActive('/app/settings'))}
                 >
-                  <SettingsIcon className="h-3 w-3" aria-hidden="true" />
+                  <SettingsIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>Settings</span>
                 </Link>
               )}
@@ -208,7 +213,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }`}
             >
               <RotateCcw className={`h-3.5 w-3.5 ${canUndo ? 'text-amber-600 dark:text-amber-400' : 'text-muted'}`} aria-hidden="true" />
-              <span className="hidden xl:inline">Undo</span>
+              <span className="hidden 2xl:inline">Undo</span>
             </Button>
           )}
 
@@ -241,7 +246,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="font-semibold whitespace-nowrap">Export</span>
-              <span className="hidden xl:inline font-semibold">Timetables</span>
+              <span className="hidden 2xl:inline font-semibold">Timetables</span>
             </Button>
           )}
 
@@ -252,14 +257,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                aria-label={`User Profile: ${user.name || user.email || 'Account'}`}
+                aria-label={`${user.name || user.email || 'Account'} ${user.role || ''} profile menu`.trim()}
                 aria-expanded={isUserMenuOpen}
                 className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 items-center space-x-1.5 rounded-md border border-hairline bg-elevated px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-subtle shrink-0"
               >
-                <div className="h-5 w-5 rounded-full bg-zinc-800 text-zinc-100 dark:bg-zinc-200 dark:text-zinc-900 flex items-center justify-center font-bold text-[10px] shrink-0">
+                <div
+                  aria-hidden="true"
+                  className="h-5 w-5 rounded-full bg-zinc-800 text-zinc-100 dark:bg-zinc-200 dark:text-zinc-900 flex items-center justify-center font-bold text-[10px] shrink-0"
+                >
                   {user.name ? user.name.slice(0, 1).toUpperCase() : 'U'}
                 </div>
-                <span className="hidden xl:inline truncate max-w-[140px]">{user.name || user.email}</span>
+                <span className="hidden 2xl:inline truncate max-w-[120px]">{user.name || user.email}</span>
                 <span className="hidden sm:inline rounded bg-canvas border border-hairline px-1.5 py-0.5 font-mono text-[9px] font-bold text-secondary uppercase">
                   {user.role}
                 </span>

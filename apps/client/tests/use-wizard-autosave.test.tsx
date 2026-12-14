@@ -29,7 +29,7 @@ describe('useWizardAutosave Hook', () => {
     expect(result.current.status).toBe('IDLE');
     expect(result.current.isSaving).toBe(false);
     expect(result.current.lastSavedAt).toBeNull();
-    expect(localStorage.getItem('chronosai_draft_step_1')).toBeNull();
+    expect(localStorage.getItem('asquare_draft_step_1')).toBeNull();
   });
 
   it('synchronously caches draft to localStorage and updates status to DRAFT_CACHED on data change', () => {
@@ -52,7 +52,7 @@ describe('useWizardAutosave Hook', () => {
     rerender({ data: { slotsPerDay: 8 } });
 
     expect(result.current.status).toBe('DRAFT_CACHED');
-    const cached = localStorage.getItem('chronosai_draft_step_2');
+    const cached = localStorage.getItem('asquare_draft_step_2');
     expect(cached).not.toBeNull();
     expect(JSON.parse(cached!)).toEqual({ slotsPerDay: 8 });
   });
@@ -98,7 +98,7 @@ describe('useWizardAutosave Hook', () => {
       validationErrors: [],
     });
     // LocalStorage draft is pruned after successful remote sync
-    expect(localStorage.getItem('chronosai_draft_step_2')).toBeNull();
+    expect(localStorage.getItem('asquare_draft_step_2')).toBeNull();
   });
 
   it('handles save error and sets ERROR status', async () => {
@@ -160,7 +160,7 @@ describe('useWizardAutosave Hook', () => {
       })
     );
 
-    localStorage.setItem('chronosai_draft_step_5', JSON.stringify({ faculty: ['Dr. Turing'] }));
+    localStorage.setItem('asquare_draft_step_5', JSON.stringify({ faculty: ['Dr. Turing'] }));
 
     const event = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
     const preventDefaultSpy = vi.spyOn(event, 'preventDefault');

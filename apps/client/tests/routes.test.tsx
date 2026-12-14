@@ -82,7 +82,7 @@ describe('Route Guards Matrix', () => {
 
   it('renders login page at "/login" when unauthenticated', () => {
     renderWithAuth('/login');
-    expect(screen.getByRole('heading', { name: /sign in to chronosai/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /sign in to asquare/i })).toBeInTheDocument();
   });
 
   it('renders signup page at "/signup" when unauthenticated', () => {
@@ -111,7 +111,7 @@ describe('Route Guards Matrix', () => {
 
   it('redirects unauthenticated user from "/app" to "/login"', () => {
     renderWithAuth('/app');
-    expect(screen.getByRole('heading', { name: /sign in to chronosai/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /sign in to asquare/i })).toBeInTheDocument();
   });
 
   it('redirects authenticated user with incomplete onboarding from "/app" to "/onboarding"', () => {
@@ -134,7 +134,7 @@ describe('Route Guards Matrix', () => {
 
   it('redirects unauthenticated user from "/onboarding" to "/login"', () => {
     renderWithAuth('/onboarding');
-    expect(screen.getByRole('heading', { name: /sign in to chronosai/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /sign in to asquare/i })).toBeInTheDocument();
   });
 
   it('redirects authenticated user with complete onboarding from "/onboarding" to "/app"', () => {

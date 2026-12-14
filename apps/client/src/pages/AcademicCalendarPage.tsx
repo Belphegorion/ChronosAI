@@ -752,7 +752,7 @@ export const AcademicCalendarPage: React.FC = () => {
     <div className="min-h-screen bg-canvas text-primary flex flex-col">
       <Navbar />
 
-      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main id="main-content" tabIndex={-1} className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         {/* Top Header */}
         <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-hairline pb-5">
           <div>
@@ -774,7 +774,7 @@ export const AcademicCalendarPage: React.FC = () => {
               type="button"
               onClick={() => setShowEventModal(true)}
               disabled={!selectedYear}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold flex items-center gap-2 hover:opacity-90 disabled:opacity-40 transition-opacity"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold flex items-center gap-2 hover:opacity-90 disabled:opacity-40 transition-opacity"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               Add Event
@@ -1069,7 +1069,7 @@ export const AcademicCalendarPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowYearModal(true)}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-semibold inline-flex items-center gap-2"
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold inline-flex items-center gap-2"
             >
               <Plus className="w-4 h-4" />
               Create Academic Year
@@ -1102,7 +1102,7 @@ export const AcademicCalendarPage: React.FC = () => {
                     onClick={() => setActiveTab(tab.id)}
                     className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 border transition-colors ${
                       active
-                        ? 'bg-primary text-on-primary border-primary shadow-xs'
+                        ? 'bg-primary text-primary-foreground border-primary shadow-xs'
                         : 'bg-surface text-secondary border-hairline hover:text-primary hover:bg-elevated'
                     }`}
                   >
@@ -1336,32 +1336,77 @@ export const AcademicCalendarPage: React.FC = () => {
                             <p className="text-xs text-muted">No classes running on this date.</p>
                           ) : (
                             <ul className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                              {selectedDay.sessions.map((s: any) => (
-                                <li
-                                  key={s.id}
-                                  className="p-2 rounded-lg border border-hairline bg-elevated/40 text-xs flex justify-between gap-2"
-                                >
-                                  <div>
-                                    <p className="font-semibold text-primary">
-                                      {s.courseCode} ({s.cohortCode})
-                                    </p>
-                                    <p className="text-[11px] text-muted">
-                                      {s.educatorName} | Room {s.venueCode}
-                                    </p>
-                                  </div>
-                                  <span className="font-mono text-[11px] text-secondary shrink-0">
-                                    {computeSlotTiming(projection?.timeConfig, s.slot, s.duration)}
-                                  </span>
-                                </li>
-                              ))}
+                              {selectedDay.sessions.map((s: any) => {
+                                const isSub =
+                                  s.status === 'SUBSTITUTED' ||
+                                  s.coverageStatus === 'COVERED_BY_SUBSTITUTE' ||
+                                  s.coverageStatus === 'SUBSTITUTING';
+                                return (
+                                  <li
+                                    key={s.id}
+                                    className="p-2 rounded-lg border border-hairline bg-elevated/40 text-xs flex justify-between gap-2"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <p className="font-semibold text-primary">
+                                          {s.courseCode} ({s.cohortCode})
+                                        </p>
+                                        {isSub && (
+                                          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                                            <RefreshCw className="w-2.5 h-2.5" aria-hidden="true" />
+                                            Substituted
+                                          </span>
+                                        )}
+                                      </div>
+                                      <p className="text-[11px] text-muted">
+                                        {s.educatorName} | Room {s.venueCode}
+                                      </p>
+                                    </div>
+                                    <span className="font-mono text-[11px] text-secondary shrink-0">
+                                      {computeSlotTiming(projection?.timeConfig, s.slot, s.duration)}
+                                    </span>
+                                  </li>
+                                );
+                              })}
                             </ul>
                           )}
 
-                          {selectedDay.cancelledSessions?.length > 0 && (
-                            <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
-                              {selectedDay.cancelledSessions.length} regular class(es) suspended / clipped on this date.
-                            </p>
-                          )}
+                          {selectedDay.cancelledSessions?.length > 0 && (() => {
+                            const covered = selectedDay.cancelledSessions.filter(
+                              (c: any) => c.coverageStatus === 'COVERED_BY_SUBSTITUTE'
+                            );
+                            const uncovered = selectedDay.cancelledSessions.filter(
+                              (c: any) => c.coverageStatus === 'ON_LEAVE_UNCOVERED'
+                            );
+                            const suspended = selectedDay.cancelledSessions.filter(
+                              (c: any) =>
+                                c.coverageStatus !== 'COVERED_BY_SUBSTITUTE' &&
+                                c.coverageStatus !== 'ON_LEAVE_UNCOVERED'
+                            );
+                            return (
+                              <div className="space-y-1 text-[11px] font-medium">
+                                {covered.length > 0 && (
+                                  <p className="text-emerald-700 dark:text-emerald-300">
+                                    {covered.length} class(es) covered by substitute (
+                                    {covered
+                                      .map((c: any) => c.substituteEducatorName || 'Substitute')
+                                      .join(', ')}
+                                    ).
+                                  </p>
+                                )}
+                                {uncovered.length > 0 && (
+                                  <p className="text-amber-700 dark:text-amber-300">
+                                    {uncovered.length} class(es) on approved leave (awaiting substitute).
+                                  </p>
+                                )}
+                                {suspended.length > 0 && (
+                                  <p className="text-rose-600 dark:text-rose-400">
+                                    {suspended.length} regular class(es) suspended / clipped on this date.
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
                       </>
                     ) : (
@@ -1522,8 +1567,8 @@ export const AcademicCalendarPage: React.FC = () => {
                       semester: c.semester ?? 1,
                       academicYear: String(c.academicYear ?? '1'),
                       studentCount: c.headcount ?? 60,
-                      advisor: '',
-                      roomAnchor: '',
+                      advisor: c.departmentId?.name ? `${c.departmentId.name} Faculty` : 'Department Coordinator',
+                      roomAnchor: venues[0]?.code || 'Campus Grid',
                     }));
                     const activeCohortObj: Cohort =
                       mappedCohorts.find((c) => c.id === filterCohortId) ||
@@ -1535,8 +1580,8 @@ export const AcademicCalendarPage: React.FC = () => {
                         semester: 1,
                         academicYear: '1',
                         studentCount: 60,
-                        advisor: '',
-                        roomAnchor: '',
+                        advisor: 'Department Coordinator',
+                        roomAnchor: venues[0]?.code || 'Campus Grid',
                       };
                     const gridSessions: Session[] = weekDays.flatMap((d) =>
                       (d.sessions || []).map((s: any) => ({
@@ -1545,7 +1590,7 @@ export const AcademicCalendarPage: React.FC = () => {
                         courseName: s.courseName || 'Course',
                         educatorId: s.educatorId,
                         educatorName: s.educatorName || 'Faculty',
-                        venueId: s.venueId || s.venueCode || 'RM',
+                        venueId: s.venueCode || s.venueId || 'RM',
                         venueName: s.venueName || s.venueCode || 'Room',
                         cohortId: s.cohortId,
                         cohortName: s.cohortName || s.cohortCode || '',
@@ -1553,8 +1598,27 @@ export const AcademicCalendarPage: React.FC = () => {
                         startSlot: s.slot ?? 0,
                         duration: s.duration ?? 1,
                         sessionType: s.sessionType || 'LECTURE',
+                        isSubstituted:
+                          s.status === 'SUBSTITUTED' ||
+                          s.coverageStatus === 'COVERED_BY_SUBSTITUTE' ||
+                          s.coverageStatus === 'SUBSTITUTING',
+                        coverageStatus: s.coverageStatus,
                       }))
                     );
+                    const baseDays: number[] = Array.isArray(projection?.timeConfig?.days)
+                      ? [...projection.timeConfig.days]
+                      : [1, 2, 3, 4, 5];
+                    const activeWeekDays = Array.from(
+                      new Set([
+                        ...baseDays,
+                        ...weekDays
+                          .filter((wd) => (wd.sessions?.length || 0) > 0 || wd.isCompensatory)
+                          .map((wd) => wd.isoWeekday),
+                      ])
+                    ).sort((a, b) => a - b);
+                    const effectiveGridTimeConfig = projection?.timeConfig
+                      ? { ...projection.timeConfig, days: activeWeekDays }
+                      : undefined;
                     const emptyAudit: ConflictAuditReport = {
                       hasClash: false,
                       violations: [],
@@ -1567,7 +1631,7 @@ export const AcademicCalendarPage: React.FC = () => {
                         cohorts={mappedCohorts.length ? mappedCohorts : [activeCohortObj]}
                         sessions={gridSessions}
                         auditReport={emptyAudit}
-                        timeConfig={projection?.timeConfig}
+                        timeConfig={effectiveGridTimeConfig}
                         allEducators={educators.map((e: any) => ({
                           id: e._id || e.id,
                           name: e.name,
@@ -1642,30 +1706,79 @@ export const AcademicCalendarPage: React.FC = () => {
                             ))}
 
                             {day.sessions?.length > 0 ? (
-                              day.sessions.map((s: any) => (
-                                <div
-                                  key={s.id}
-                                  className="p-2 rounded-lg bg-surface border border-hairline text-[11px] space-y-0.5"
-                                >
-                                  <div className="flex items-center justify-between font-mono text-[10px] text-muted">
-                                    <span>{computeSlotTiming(projection?.timeConfig, s.slot, s.duration)}</span>
-                                    <span>{s.venueCode}</span>
+                              day.sessions.map((s: any) => {
+                                const isSub =
+                                  s.status === 'SUBSTITUTED' ||
+                                  s.coverageStatus === 'COVERED_BY_SUBSTITUTE' ||
+                                  s.coverageStatus === 'SUBSTITUTING';
+                                return (
+                                  <div
+                                    key={s.id}
+                                    className="p-2 rounded-lg bg-surface border border-hairline text-[11px] space-y-0.5"
+                                  >
+                                    <div className="flex items-center justify-between font-mono text-[10px] text-muted">
+                                      <span>{computeSlotTiming(projection?.timeConfig, s.slot, s.duration)}</span>
+                                      <span>{s.venueCode}</span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-1">
+                                      <p className="font-bold text-primary truncate">
+                                        {s.courseCode} ({s.cohortCode})
+                                      </p>
+                                      {isSub && (
+                                        <span className="inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[9px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shrink-0">
+                                          <RefreshCw className="w-2.5 h-2.5" aria-hidden="true" />
+                                          Substituted
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="text-[10px] text-secondary truncate">
+                                      {s.educatorName}
+                                    </p>
                                   </div>
-                                  <p className="font-bold text-primary truncate">
-                                    {s.courseCode} ({s.cohortCode})
-                                  </p>
-                                  <p className="text-[10px] text-secondary truncate">
-                                    {s.educatorName}
-                                  </p>
-                                </div>
-                              ))
+                                );
+                              })
                             ) : (
                               !day.examSessions?.length && (
-                                <p className="text-[11px] text-muted italic p-1">
-                                  {day.cancelledSessions?.length
-                                    ? `${day.cancelledSessions.length} classes cancelled`
-                                    : 'No classes'}
-                                </p>
+                                <div className="space-y-1.5">
+                                  {day.cancelledSessions?.length ? (
+                                    day.cancelledSessions.map((c: any) => {
+                                      const isCovered = c.coverageStatus === 'COVERED_BY_SUBSTITUTE';
+                                      const isUncovered = c.coverageStatus === 'ON_LEAVE_UNCOVERED';
+                                      return (
+                                        <div
+                                          key={c.id}
+                                          className={`p-2 rounded-lg border text-[10px] space-y-0.5 ${
+                                            isCovered
+                                              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-200'
+                                              : isUncovered
+                                              ? 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-200'
+                                              : 'bg-surface border-hairline text-muted'
+                                          }`}
+                                        >
+                                          <div className="flex items-center justify-between gap-1 font-bold">
+                                            <span className="truncate">
+                                              {c.courseCode} ({c.cohortCode})
+                                            </span>
+                                            <span className="shrink-0 font-mono text-[9px] uppercase">
+                                              {isCovered ? 'Covered' : isUncovered ? 'On Leave' : 'Cancelled'}
+                                            </span>
+                                          </div>
+                                          <p className="truncate">
+                                            {isCovered
+                                              ? `Covered by ${c.substituteEducatorName || 'Substitute'}`
+                                              : isUncovered
+                                              ? 'On leave (awaiting sub)'
+                                              : c.cancellationReason || 'Class suspended'}
+                                          </p>
+                                        </div>
+                                      );
+                                    })
+                                  ) : (
+                                    <p className="text-[11px] text-muted italic p-1">
+                                      No classes
+                                    </p>
+                                  )}
+                                </div>
                               )
                             )}
                           </div>
@@ -1864,7 +1977,7 @@ export const AcademicCalendarPage: React.FC = () => {
                     type="button"
                     onClick={() => setShowExamModal(true)}
                     disabled={!selectedYear}
-                    className="min-h-[44px] px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold flex items-center gap-2 shrink-0"
+                    className="min-h-[44px] px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold flex items-center gap-2 shrink-0"
                   >
                     <Plus className="w-4 h-4" />
                     New Exam Timetable
@@ -2095,7 +2208,7 @@ export const AcademicCalendarPage: React.FC = () => {
               </button>
               <button
                 type="submit"
-                className="min-h-[44px] px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold"
+                className="min-h-[44px] px-4 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
               >
                 Save Academic Year
               </button>
@@ -2209,7 +2322,7 @@ export const AcademicCalendarPage: React.FC = () => {
               </button>
               <button
                 type="submit"
-                className="min-h-[44px] px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold"
+                className="min-h-[44px] px-4 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
               >
                 Save Term
               </button>
@@ -2257,7 +2370,19 @@ export const AcademicCalendarPage: React.FC = () => {
                   <span className="font-semibold text-secondary block mb-1">Event Type</span>
                   <select
                     value={eventForm.type}
-                    onChange={(e) => setEventForm((p) => ({ ...p, type: e.target.value }))}
+                    onChange={(e) => {
+                      const nextType = e.target.value;
+                      const autoAffectsTeaching = ![
+                        'COMPENSATORY_DAY',
+                        'WORKING_DAY_OVERRIDE',
+                        'RESTRICTED_HOLIDAY',
+                      ].includes(nextType);
+                      setEventForm((p) => ({
+                        ...p,
+                        type: nextType,
+                        affectsTeaching: autoAffectsTeaching,
+                      }));
+                    }}
                     className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-hairline bg-elevated text-primary"
                   >
                     <option value="HOLIDAY">Gazetted Holiday</option>
@@ -2350,7 +2475,7 @@ export const AcademicCalendarPage: React.FC = () => {
               </button>
               <button
                 type="submit"
-                className="min-h-[44px] px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold"
+                className="min-h-[44px] px-4 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
               >
                 Save Event
               </button>
@@ -2459,7 +2584,7 @@ export const AcademicCalendarPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleApplySuggestions}
-                className="min-h-[44px] px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold"
+                className="min-h-[44px] px-4 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
               >
                 Confirm &amp; Add Selected ({selectedSuggestionKeys.size})
               </button>
@@ -2540,7 +2665,7 @@ export const AcademicCalendarPage: React.FC = () => {
                 type="button"
                 disabled={!importPreview || importPreview.validRows === 0}
                 onClick={handleCommitImport}
-                className="min-h-[44px] px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold disabled:opacity-40"
+                className="min-h-[44px] px-4 rounded-xl bg-primary text-primary-foreground text-xs font-semibold disabled:opacity-40"
               >
                 Commit Valid Events
               </button>
@@ -2581,7 +2706,7 @@ export const AcademicCalendarPage: React.FC = () => {
                   onClick={() => setExamForm((p) => ({ ...p, mode: m }))}
                   className={`min-h-[44px] rounded-xl border text-xs font-semibold ${
                     examForm.mode === m
-                      ? 'bg-primary text-on-primary border-primary'
+                      ? 'bg-primary text-primary-foreground border-primary'
                       : 'bg-elevated text-secondary border-hairline'
                   }`}
                 >
@@ -2684,7 +2809,7 @@ export const AcademicCalendarPage: React.FC = () => {
                         }
                         className={`min-h-[36px] px-2.5 py-1 rounded-md border font-mono text-[11px] ${
                           picked
-                            ? 'bg-primary text-on-primary border-primary'
+                            ? 'bg-primary text-primary-foreground border-primary'
                             : 'bg-surface text-secondary border-hairline'
                         }`}
                       >
@@ -2742,7 +2867,7 @@ export const AcademicCalendarPage: React.FC = () => {
               </button>
               <button
                 type="submit"
-                className="min-h-[44px] px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold"
+                className="min-h-[44px] px-4 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
               >
                 {examForm.mode === 'AUTO' ? 'Generate Clash-Free Datesheet' : 'Create Draft'}
               </button>

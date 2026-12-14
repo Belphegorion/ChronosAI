@@ -262,8 +262,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const demoLogin = async (): Promise<void> => {
-    setUser(DEMO_USER);
-    setInstitution(DEMO_INSTITUTION);
     setError(null);
     try {
       const res = await fetch('/api/demo/seed', {
@@ -275,9 +273,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const data = await res.json();
         setUser(data.user);
         setInstitution(data.institution);
+        return;
       }
+      throw new Error('Demo seed request failed');
     } catch {
-      // Keep local DEMO_USER & DEMO_INSTITUTION fallback
+      // Fallback preview state only if the local API server is unreachable
+      setUser(DEMO_USER);
+      setInstitution(DEMO_INSTITUTION);
     } finally {
       setIsLoading(false);
     }

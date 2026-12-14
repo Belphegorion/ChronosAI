@@ -974,17 +974,32 @@ export const WorkspacePage: React.FC = () => {
       if (res && res.validation && res.validation.valid === false) {
         const msg = res.validation.reason || 'Constraint is invalid or conflicting with timetable settings.';
         const fix = res.validation.suggestedFix ? ` (Fix: ${res.validation.suggestedFix})` : '';
-        setHodAssistantError(`${msg}${fix}`);
-        return;
+        const fullMsg = `${msg}${fix}`;
+        setHodAssistantError(fullMsg);
+        throw new Error(fullMsg);
       }
       if (res && res.rule) {
         const created = res.rule;
+        const matchedCourse = sessions.find((s) =>
+          promptText.toUpperCase().includes(s.courseCode.toUpperCase())
+        )?.courseCode;
+        const matchedEdu = institutionEducators.find(
+          (ed: any) =>
+            created.educatorId === ed._id ||
+            created.educatorId === ed.id ||
+            promptText.toLowerCase().includes((ed.name || '').toLowerCase())
+        );
+        const ruleScopeCode =
+          created.courseCode ||
+          matchedCourse ||
+          matchedEdu?.employeeCode ||
+          'GLOBAL';
         const newRule: DynamicHODRule = {
           id: created._id || created.id || `rule-${Date.now()}`,
           title: created.name || 'Dynamic HOD Policy',
           ruleType: created.ruleType,
           description: promptText,
-          courseCode: created.offeringId || created.courseOfferingId || 'CS304',
+          courseCode: ruleScopeCode,
           active: created.active ?? true,
           isHard: created.isHard ?? true,
           weight: created.weight || 100,
@@ -996,7 +1011,7 @@ export const WorkspacePage: React.FC = () => {
         const matchedCourse = sessions.find((s) =>
           promptText.toUpperCase().includes(s.courseCode.toUpperCase())
         )?.courseCode;
-        const defaultCourseCode = matchedCourse || sessions[0]?.courseCode || 'CS304';
+        const defaultCourseCode = matchedCourse || sessions[0]?.courseCode || 'GLOBAL';
         const newRule: DynamicHODRule = {
           id: `rule-${Date.now()}`,
           title: 'Dynamic HOD Policy',
@@ -1015,18 +1030,20 @@ export const WorkspacePage: React.FC = () => {
         const problem = err.problem || err;
         const detailMsg = problem.detail || problem.title || err.message;
         const fix = problem.suggestedFix ? ` (Fix: ${problem.suggestedFix})` : '';
-        setHodAssistantError(`${detailMsg}${fix}`);
-        return;
+        const fullMsg = `${detailMsg}${fix}`;
+        setHodAssistantError(fullMsg);
+        throw new Error(fullMsg);
       }
       if (!isDemoMode) {
-        setHodAssistantError(err?.message || 'Failed to validate constraint.');
-        return;
+        const errMsg = err?.message || 'Failed to validate constraint.';
+        setHodAssistantError(errMsg);
+        throw err instanceof Error ? err : new Error(errMsg);
       }
       // Demo offline fallback only when server unreachable
       const matchedCourse = sessions.find((s) =>
         promptText.toUpperCase().includes(s.courseCode.toUpperCase())
       )?.courseCode;
-      const defaultCourseCode = matchedCourse || sessions[0]?.courseCode || 'CS304';
+      const defaultCourseCode = matchedCourse || sessions[0]?.courseCode || 'GLOBAL';
       const newRule: DynamicHODRule = {
         id: `rule-${Date.now()}`,
         title: 'Dynamic HOD Policy',
@@ -1820,7 +1837,7 @@ export const WorkspacePage: React.FC = () => {
 
       {/* Main Interactive Workspace */}
       <main id="main-content" tabIndex={-1} ref={mainContainerRef} className="flex-1 pb-[max(5rem,calc(4rem+env(safe-area-inset-bottom,0px)))] sm:pb-[max(6rem,calc(5rem+env(safe-area-inset-bottom,0px)))] w-full max-w-full min-w-0">
-        <h1 className="sr-only">ChronosAI Collegiate Timetable &amp; Disruption Operating System</h1>
+        <h1 className="sr-only">Asquare (A²) Collegiate Timetable &amp; Disruption Operating System</h1>
         {/* Dynamic Notification Banner */}
         {notification && (
           <div className="no-print mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-3">
@@ -2476,7 +2493,7 @@ export const WorkspacePage: React.FC = () => {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 text-secondary">
             <BrandLogo variant="mark" className="h-3.5 w-auto text-primary" />
-            <span className="font-bold text-primary font-heading">ChronosAI Academic OS</span>
+            <span className="font-bold text-primary font-heading">Asquare (A²) Academic OS</span>
             <span>&bull;</span>
             <span>Zero-Conflict Workspace</span>
           </div>

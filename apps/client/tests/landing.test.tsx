@@ -78,7 +78,7 @@ describe('Landing Page Specification & Motion Suite', () => {
     const { container } = renderLanding();
     const details = container.querySelectorAll('details');
     expect(details.length).toBeGreaterThanOrEqual(4);
-    expect(screen.getByText(/How does ChronosAI guarantee zero (teacher clashes|educator conflicts)\?/i)).toBeInTheDocument();
+    expect(screen.getByText(/How does Asquare guarantee zero (teacher clashes|educator conflicts)\?/i)).toBeInTheDocument();
   });
 
   it('renders the architectural golden ratio hero with pronunciation control', () => {

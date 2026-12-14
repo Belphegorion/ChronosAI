@@ -13,7 +13,7 @@ export const ThemeContext = createContext<ThemeContextType | undefined>(undefine
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setTheme] = useState<ThemeMode>(() => {
     if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('chronos-theme') as ThemeMode | null;
+      const saved = localStorage.getItem('asquare-theme') as ThemeMode | null;
       if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
     }
     return 'system';
@@ -36,7 +36,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
 
     applyTheme();
-    localStorage.setItem('chronos-theme', theme);
+    localStorage.setItem('asquare-theme', theme);
 
     const handleSystemChange = () => {
       if (theme === 'system') applyTheme();

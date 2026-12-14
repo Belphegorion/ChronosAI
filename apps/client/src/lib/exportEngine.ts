@@ -186,7 +186,7 @@ export function downloadMasterCsv(
 
   const csvContent = '\uFEFF' + rows.map((r) => r.join(',')).join('\r\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  triggerDownload(blob, `ChronosAI_MultiClass_Master_Timetable_${new Date().toISOString().slice(0, 10)}.csv`);
+  triggerDownload(blob, `Asquare_MultiClass_Master_Timetable_${new Date().toISOString().slice(0, 10)}.csv`);
 }
 
 // 2. Export Single Cohort CSV
@@ -218,7 +218,7 @@ export function downloadSingleCohortCsv(
 
   const csvContent = '\uFEFF' + rows.map((r) => r.join(',')).join('\r\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  triggerDownload(blob, `ChronosAI_Timetable_${cohort.code}.csv`);
+  triggerDownload(blob, `Asquare_Timetable_${cohort.code}.csv`);
 }
 
 // 3. Export JSON Snapshot for Calendar / SIS Integrations
@@ -230,7 +230,7 @@ export function downloadJsonArchive(
 ): void {
   const payload = {
     institution: institutionName,
-    system: 'ChronosAI Academic Timetable & Disruption Management',
+    system: 'Asquare (A²) Academic Timetable & Disruption Management',
     generatedAt: new Date().toISOString(),
     totalCohorts: cohorts.length,
     totalSessions: sessions.length,
@@ -241,7 +241,7 @@ export function downloadJsonArchive(
 
   const jsonStr = JSON.stringify(payload, null, 2);
   const blob = new Blob([jsonStr], { type: 'application/json' });
-  triggerDownload(blob, `ChronosAI_Timetable_Export_${new Date().toISOString().slice(0, 10)}.json`);
+  triggerDownload(blob, `Asquare_Timetable_Export_${new Date().toISOString().slice(0, 10)}.json`);
 }
 
 // 4. Multi-Class Standalone Printable Wall Chart (Vector HTML/PDF Trigger)
@@ -269,7 +269,7 @@ export function downloadAllClassesPrintable(
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>ChronosAI - Multi-Class Institutional Timetable Wall Charts</title>
+  <title>Asquare (A²) - Multi-Class Institutional Timetable Wall Charts</title>
   <style>
     @page {
       size: A4 landscape;
@@ -462,7 +462,7 @@ export function downloadAllClassesPrintable(
       </div>
 
       <div class="footer-box">
-        <div>ChronosAI Academic Scheduling Engine &bull; Official Ratified Notice Board Timetable</div>
+        <div>Asquare (A²) Academic Scheduling Engine &bull; Official Ratified Notice Board Timetable</div>
         <div style="display:flex; gap: 40px;">
           <div class="sig-line">Timetable Incharge</div>
           <div class="sig-line">Head of Department</div>

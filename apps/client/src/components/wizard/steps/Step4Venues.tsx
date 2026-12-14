@@ -424,8 +424,14 @@ export const Step4Venues: React.FC<Step4VenuesProps> = ({
                       type="number"
                       min={10}
                       required
-                      value={newVenue.capacity}
-                      onChange={(e) => setNewVenue((p) => ({ ...p, capacity: parseInt(e.target.value, 10) }))}
+                      value={Number.isFinite(newVenue.capacity) ? newVenue.capacity : ''}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setNewVenue((p) => ({
+                          ...p,
+                          capacity: raw === '' ? ('' as unknown as number) : parseInt(raw, 10) || 10,
+                        }));
+                      }}
                       className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded border border-hairline bg-surface text-xs font-mono text-primary"
                     />
                   </div>

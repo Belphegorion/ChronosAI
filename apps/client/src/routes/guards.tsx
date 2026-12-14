@@ -10,7 +10,7 @@ interface GuardProps {
 export const LoadingScreen: React.FC = () => (
   <div
     role="status"
-    aria-label="Loading ChronosAI session"
+    aria-label="Loading Asquare session"
     className="min-h-screen flex items-center justify-center bg-canvas text-secondary"
   >
     <div className="flex flex-col items-center gap-3">

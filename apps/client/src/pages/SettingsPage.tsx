@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTheme, type ThemeMode } from '../context/ThemeContext';
 import {
   fetchInstitution,
   updateInstitutionApi,
@@ -49,6 +50,9 @@ import {
   KeyRound,
   Download,
   Upload,
+  Sun,
+  Moon,
+  Monitor,
 } from 'lucide-react';
 import { LeavePoliciesSettingsTab } from '../components/LeavePoliciesSettingsTab';
 
@@ -73,6 +77,7 @@ const DAYS_META = [
 
 export const SettingsPage: React.FC = () => {
   const { user, institution: authInstitution, updateInstitution } = useAuth();
+  const { theme, setTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<SettingsTabId>('profile');
 
   // Institution State
@@ -556,9 +561,27 @@ export const SettingsPage: React.FC = () => {
             {institution?.name || 'Institutional Settings'}
           </span>
         </div>
-        <div className="shrink-0 whitespace-nowrap flex items-center space-x-2 text-xs font-mono text-muted">
-          <ShieldCheck className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-          <span>Role: <strong className="text-primary">{user?.role || 'ADMIN'}</strong></span>
+        <div className="shrink-0 whitespace-nowrap flex items-center space-x-3 text-xs font-mono text-muted">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => {
+              const modes: ThemeMode[] = ['light', 'dark', 'system'];
+              setTheme(modes[(modes.indexOf(theme) + 1) % modes.length]);
+            }}
+            aria-label={`Toggle theme: currently ${theme}. Click to switch.`}
+            title={`Current theme: ${theme}. Click to switch.`}
+            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px]"
+          >
+            {theme === 'light' && <Sun className="h-4 w-4 text-amber-500" aria-hidden="true" />}
+            {theme === 'dark' && <Moon className="h-4 w-4 text-zinc-300" aria-hidden="true" />}
+            {theme === 'system' && <Monitor className="h-4 w-4 text-secondary" aria-hidden="true" />}
+          </Button>
+          <div className="flex items-center space-x-2">
+            <ShieldCheck className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+            <span>Role: <strong className="text-primary">{user?.role || 'ADMIN'}</strong></span>
+          </div>
         </div>
       </header>
 

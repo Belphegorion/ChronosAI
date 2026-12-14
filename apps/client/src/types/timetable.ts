@@ -25,6 +25,8 @@ export interface Session {
   sessionType: SessionType;
   colorTheme?: string;
   isOverridden?: boolean;
+  isSubstituted?: boolean;
+  coverageStatus?: string;
   overrideReason?: string;
   overriddenRestrictions?: string[];
   overrideDetails?: Record<string, any>;

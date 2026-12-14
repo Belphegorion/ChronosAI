@@ -1111,6 +1111,11 @@ const GridCell: React.FC<GridCellProps> = ({
               {getOverrideBadgeLabel(session.overriddenRestrictions)}
             </span>
           )}
+          {session.isSubstituted && (
+            <span className="rounded bg-emerald-500/15 border border-emerald-500/35 px-1 py-0.2 font-mono text-3xs font-bold text-emerald-700 dark:text-emerald-300">
+              SUB
+            </span>
+          )}
           {session.duration > 1 && (
             <span className="rounded bg-elevated border border-hairline px-1 py-0.2 font-mono text-3xs font-bold text-secondary">
               2-HR LAB
@@ -1139,7 +1144,9 @@ const GridCell: React.FC<GridCellProps> = ({
             {session.educatorName}
           </span>
           <span className="shrink-0 rounded bg-elevated border border-hairline px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
-            {session.venueId}
+            {session.venueName && session.venueName !== 'Room' && !/^[0-9a-f]{24}$/i.test(session.venueId)
+              ? session.venueId
+              : session.venueName || session.venueId}
           </span>
         </div>
       </div>
@@ -1223,6 +1230,16 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
     index: i,
     label: `Period ${i + 1}`,
   }));
+  const configuredDayNums: number[] =
+    Array.isArray(timeConfig?.days) && timeConfig.days.length > 0
+      ? timeConfig.days
+      : [1, 2, 3, 4, 5, 6];
+  const editableDays = Array.from(new Set([...configuredDayNums, session.day]))
+    .sort((a, b) => a - b)
+    .map((d) => ({
+      day: d,
+      name: DAY_NAMES_LOOKUP[d]?.name || `Day ${d}`,
+    }));
 
   const handleSaveOverride = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1535,7 +1552,7 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                   onChange={(e) => setEditDay(Number(e.target.value))}
                   className="w-full min-h-[44px] sm:min-h-[36px] rounded-md border border-hairline bg-elevated px-2.5 py-1 text-xs text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:focus-visible:ring-zinc-500"
                 >
-                  {DAYS_OF_WEEK.map((d) => (
+                  {editableDays.map((d) => (
                     <option key={d.day} value={d.day}>
                       {d.name}
                     </option>
@@ -1730,7 +1747,7 @@ const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                 onClick={() => setIsEditing(false)}
                 className="text-xs min-h-[44px] sm:min-h-[36px]"
               >
-                Cancel
+                Back
               </Button>
               <Button
                 type="submit"

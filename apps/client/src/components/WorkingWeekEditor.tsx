@@ -246,7 +246,7 @@ export const WorkingWeekEditor: React.FC<WorkingWeekEditorProps> = ({
                                 ? 'bg-amber-600 text-white shadow-xs'
                                 : opt.mode === 'HOLIDAY'
                                   ? 'bg-slate-700 text-white dark:bg-slate-200 dark:text-slate-900 shadow-xs'
-                                  : 'bg-primary text-on-primary shadow-xs'
+                                  : 'bg-primary text-primary-foreground shadow-xs'
                               : 'text-secondary hover:text-primary'
                           }`}
                         >
@@ -358,7 +358,7 @@ export const WorkingWeekEditor: React.FC<WorkingWeekEditorProps> = ({
                       aria-pressed={selected}
                       className={`min-h-[44px] min-w-[54px] px-3 py-1.5 rounded-lg border text-xs font-mono font-semibold transition-colors ${
                         selected
-                          ? 'bg-primary text-on-primary border-primary'
+                          ? 'bg-primary text-primary-foreground border-primary'
                           : 'bg-elevated text-secondary border-hairline hover:text-primary'
                       }`}
                     >

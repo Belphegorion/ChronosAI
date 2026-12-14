@@ -13,7 +13,7 @@ export function Hero01({ onExploreDemo, isDemoLoading }: Hero01Props = {}) {
   const handlePronounce = () => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance("Chronos A I");
+      const utterance = new SpeechSynthesisUtterance("A square");
       utterance.rate = 0.9;
       window.speechSynthesis.speak(utterance);
     }
@@ -238,13 +238,16 @@ function MainContent({
       </h1>
 
       <p className="mb-6 text-base leading-normal! text-muted-foreground sm:mb-8 sm:text-xl sm:text-balance md:text-lg lg:text-xl">
-        ChronosAI{" "}
+        Asquare{" "}
+        <span className="font-mono text-xs sm:text-sm font-medium text-muted-foreground tracking-normal align-middle">
+          (A²)
+        </span>{" "}
         <Button
           type="button"
           variant="ghost"
           size="icon-xs"
           onClick={onPronounce}
-          className="relative top-0.75 inline-flex size-5 border-transparent p-0 text-muted-foreground hover:text-foreground hover:bg-transparent active:scale-[0.97] sm:top-1"
+          className="relative top-0.5 inline-flex h-11 w-11 sm:h-11 sm:w-11 -my-3 -mx-1.5 border-transparent p-0 text-muted-foreground hover:text-foreground hover:bg-transparent active:scale-[0.97]"
           aria-label="Pronunciation"
           title="Listen to pronunciation"
         >
@@ -257,12 +260,12 @@ function MainContent({
       </p>
 
       <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-        <Button className="border-none px-4 sm:px-8 min-h-[44px]" size="lg" asChild>
+        <Button className="border-none px-4 sm:px-8 h-11 sm:h-11 min-h-[44px]" size="lg" asChild>
           <Link to="/signup">Start free setup</Link>
         </Button>
 
         <Button
-          className="px-4 sm:px-8 min-h-[44px]"
+          className="px-4 sm:px-8 h-11 sm:h-11 min-h-[44px]"
           variant="outline"
           size="lg"
           onClick={onExploreDemo}

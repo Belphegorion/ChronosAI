@@ -103,7 +103,7 @@ describe('AuthProvider & useAuth Lifecycle Suite', () => {
 
   it('retains RFC 7807 server problem details on failed login and does NOT overwrite with Network Error', async () => {
     const rfc7807Problem = {
-      type: 'https://chronosai.internal/errors/unauthorized',
+      type: 'https://asquare.internal/errors/unauthorized',
       title: 'Invalid credentials',
       status: 401,
       detail: 'Invalid email or password',
@@ -186,7 +186,7 @@ describe('AuthProvider & useAuth Lifecycle Suite', () => {
 
   it('handles signup failure retaining RFC 7807 duplicate account error', async () => {
     const conflictProblem = {
-      type: 'https://chronosai.internal/errors/conflict',
+      type: 'https://asquare.internal/errors/conflict',
       title: 'User Already Exists',
       status: 409,
       detail: 'An account with this email address already exists',
@@ -253,8 +253,8 @@ describe('AuthProvider & useAuth Lifecycle Suite', () => {
       expect(result.current.isLoading).toBe(false);
     });
 
-    act(() => {
-      result.current.demoLogin();
+    await act(async () => {
+      await result.current.demoLogin();
     });
 
     expect(result.current.isAuthenticated).toBe(true);
