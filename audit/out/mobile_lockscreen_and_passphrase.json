@@ -1,0 +1,16 @@
+{
+  "validForcePasswordChange": {
+    "status": 200,
+    "returnedTokens": true,
+    "mustChangePasswordAfter": null
+  },
+  "slSubmitStatus": 201,
+  "hodRejectStatus": 200,
+  "rejectedPushNotificationRecord": {
+    "title": "Leave Request Rejected (SL)",
+    "body": "Your 2027-03-10 leave request was declined: Medical certificate unreadable",
+    "pushTitle": "ChronosAI Leave Update",
+    "pushBody": "You have a new leave status update. Open ChronosAI to view details.",
+    "deepLink": "/app/teacher?tab=leave"
+  }
+}

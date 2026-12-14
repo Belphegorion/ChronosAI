@@ -1,0 +1,326 @@
+{
+  "contrastResults": [
+    {
+      "palette": "LIGHT",
+      "pair": "textPrimary on canvas",
+      "fg": "#18181B",
+      "bg": "#FAFAFA",
+      "ratio": 16.97,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "LIGHT",
+      "pair": "textPrimary on surface",
+      "fg": "#18181B",
+      "bg": "#FFFFFF",
+      "ratio": 17.72,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "LIGHT",
+      "pair": "textSecondary on surface",
+      "fg": "#52525B",
+      "bg": "#FFFFFF",
+      "ratio": 7.73,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "LIGHT",
+      "pair": "textSecondary on elevated",
+      "fg": "#52525B",
+      "bg": "#F4F4F5",
+      "ratio": 7.03,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "LIGHT",
+      "pair": "textMuted on surface",
+      "fg": "#575760",
+      "bg": "#FFFFFF",
+      "ratio": 7.15,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "LIGHT",
+      "pair": "textMuted on elevated",
+      "fg": "#575760",
+      "bg": "#F4F4F5",
+      "ratio": 6.5,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "LIGHT",
+      "pair": "accentCobalt on surface (links/labels)",
+      "fg": "#1D4ED8",
+      "bg": "#FFFFFF",
+      "ratio": 6.7,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "LIGHT",
+      "pair": "#FFFFFF on cobaltFill (cobalt ActionButton)",
+      "fg": "#FFFFFF",
+      "bg": "#1D4ED8",
+      "ratio": 6.7,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "LIGHT",
+      "pair": "#FFFFFF on dangerFill (danger ActionButton)",
+      "fg": "#FFFFFF",
+      "bg": "#B91C1C",
+      "ratio": 6.47,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "LIGHT",
+      "pair": "ctaText on ctaBg (primary ActionButton)",
+      "fg": "#FAFAFA",
+      "bg": "#18181B",
+      "ratio": 16.97,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "LIGHT",
+      "pair": "cobalt badge text on cobaltSoft",
+      "fg": "#1D4ED8",
+      "bg": "#e4eafa",
+      "ratio": 5.57,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "LIGHT",
+      "pair": "emerald badge text on emeraldSoft",
+      "fg": "#047857",
+      "bg": "#e2f7f0",
+      "ratio": 4.91,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "LIGHT",
+      "pair": "amber badge text on amberSoft",
+      "fg": "#92400E",
+      "bg": "#fef1dd",
+      "ratio": 6.36,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "LIGHT",
+      "pair": "danger badge text on dangerSoft",
+      "fg": "#B91C1C",
+      "bg": "#fdecec",
+      "ratio": 5.66,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "LIGHT",
+      "pair": "calendar/timetable chip #FFFFFF on cobaltFill",
+      "fg": "#FFFFFF",
+      "bg": "#1D4ED8",
+      "ratio": 6.7,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "DARK",
+      "pair": "textPrimary on canvas",
+      "fg": "#FAFAFA",
+      "bg": "#121215",
+      "ratio": 17.91,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "DARK",
+      "pair": "textPrimary on surface",
+      "fg": "#FAFAFA",
+      "bg": "#16161A",
+      "ratio": 17.29,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "DARK",
+      "pair": "textSecondary on surface",
+      "fg": "#D4D4D8",
+      "bg": "#16161A",
+      "ratio": 12.21,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "DARK",
+      "pair": "textSecondary on elevated",
+      "fg": "#D4D4D8",
+      "bg": "#1E1E24",
+      "ratio": 11.22,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "DARK",
+      "pair": "textMuted on surface",
+      "fg": "#A1A1AA",
+      "bg": "#16161A",
+      "ratio": 7.04,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "DARK",
+      "pair": "textMuted on elevated",
+      "fg": "#A1A1AA",
+      "bg": "#1E1E24",
+      "ratio": 6.47,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "DARK",
+      "pair": "accentCobalt on surface (links/labels)",
+      "fg": "#60A5FA",
+      "bg": "#16161A",
+      "ratio": 7.1,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "DARK",
+      "pair": "#FFFFFF on cobaltFill (cobalt ActionButton)",
+      "fg": "#FFFFFF",
+      "bg": "#1D4ED8",
+      "ratio": 6.7,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "DARK",
+      "pair": "#FFFFFF on dangerFill (danger ActionButton)",
+      "fg": "#FFFFFF",
+      "bg": "#B91C1C",
+      "ratio": 6.47,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "DARK",
+      "pair": "ctaText on ctaBg (primary ActionButton)",
+      "fg": "#18181B",
+      "bg": "#F4F4F5",
+      "ratio": 16.12,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "DARK",
+      "pair": "cobalt badge text on cobaltSoft",
+      "fg": "#60A5FA",
+      "bg": "#1d2942",
+      "ratio": 5.7,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "DARK",
+      "pair": "emerald badge text on emeraldSoft",
+      "fg": "#34D399",
+      "bg": "#15302a",
+      "ratio": 7.34,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "DARK",
+      "pair": "amber badge text on amberSoft",
+      "fg": "#FBBF24",
+      "bg": "#3a2c18",
+      "ratio": 8.1,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "DARK",
+      "pair": "danger badge text on dangerSoft",
+      "fg": "#FCA5A5",
+      "bg": "#3d1e22",
+      "ratio": 7.86,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    },
+    {
+      "palette": "DARK",
+      "pair": "calendar/timetable chip #FFFFFF on cobaltFill",
+      "fg": "#FFFFFF",
+      "bg": "#1D4ED8",
+      "ratio": 6.7,
+      "passAA_NormalText_4_5": true,
+      "passAA_LargeText_3_0": true
+    }
+  ],
+  "contrastFailures": [],
+  "staticFindings": {
+    "sub44TouchTargets": [],
+    "rawFetchBypassingApiClient": [],
+    "missingTimezoneDates": [],
+    "unvirtualizedMaps": [],
+    "hardcodedSensitiveOrSecurityChecks": {
+      "usesErrorBoundary": true,
+      "hasCrashReportingSdk": false,
+      "hasTlsPinning": false,
+      "hasScreenCaptureBlock": true,
+      "hasRootJailbreakDetection": false,
+      "hasUpdateRequiredScreenOr426Handler": true,
+      "hasPushTapDeepLinkListener": true,
+      "hasPushTokenRefreshListener": true,
+      "hardcodedMobilePlatformHeader": false,
+      "hasPdfTimetableExport": true,
+      "hasPeriodWiseLeaveUi": true,
+      "hasCameraCaptureUi": true,
+      "hasForgotPasswordUi": true,
+      "hasPostLoginChangePasswordUi": true,
+      "hasSubstitutionsListScreenCall": true,
+      "hasFlatListVirtualization": true,
+      "hasSqliteEncryption": true,
+      "hasI18nLibraryOrStringsFile": true,
+      "usesMathRandomForIdempotencyKey": false
+    },
+    "expoConfigAudit": {
+      "name": "ChronosAI",
+      "slug": "chronosai-teacher",
+      "scheme": "chronosai",
+      "version": "1.0.0",
+      "orientation": "default",
+      "supportsTablet": true,
+      "platformsResolved": [
+        "ios",
+        "android"
+      ],
+      "hasIcon": true,
+      "hasSplash": true,
+      "hasAndroidAdaptiveIcon": true,
+      "androidAllowBackupExplicitlyFalse": true,
+      "iosHasCameraUsageDesc": true,
+      "iosHasPhotoLibUsageDesc": true,
+      "iosHasAssociatedDomains": false,
+      "iosHasUIBackgroundModesRemoteNotification": true,
+      "androidMinSdk": 29,
+      "androidTargetSdk": 36,
+      "iosDeploymentTarget": "16.0",
+      "usesCleartextTraffic": false
+    }
+  }
+}

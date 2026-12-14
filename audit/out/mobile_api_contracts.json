@@ -1,0 +1,62 @@
+{
+  "mobileLogin": {
+    "status": 200,
+    "hasAccessToken": true,
+    "hasRefreshToken": true,
+    "mustChangePassword": true
+  },
+  "forcePasswordChange": {
+    "status": 422,
+    "returnedRotatedTokens": false
+  },
+  "appVersionPlatformBug": {
+    "iosSentAsMobileHeaderStatus": 200,
+    "iosSentAsExplicitIosHeaderStatus": 426,
+    "iosBlockedBodyTitle": "App Update Required"
+  },
+  "payloadAndContracts": {
+    "bootstrap": {
+      "status": 200,
+      "bytes": 4691,
+      "etag": "W/\"teacher-6b190e162d3df3f297ec716e-6b190e162d3df3f297ec7196-v1\""
+    },
+    "timetable7d": {
+      "status": 200,
+      "bytes": 7251,
+      "etag": "W/\"1c53-EqbTL8Y67O5q0PKg4PKBmKUsgIk\"",
+      "dayCount": 7
+    },
+    "calendarDefaultNoParams": {
+      "status": 200,
+      "bytes": 160388,
+      "daysReturned": 365,
+      "distinctMonthsReturned": 12,
+      "activeTermCount": 1
+    },
+    "calendarFullYearParam": {
+      "status": 200,
+      "daysReturned": 365,
+      "distinctMonthsReturned": 12
+    },
+    "teachingSummaryBytes": 2923,
+    "substitutionsStatus": 200,
+    "leaveRequestsBytes": 985,
+    "notificationsBytes": 1157,
+    "unlinkedTeacherBootstrapStatus": 403,
+    "unlinkedTeacherBootstrapTitle": "Educator Profile Not Linked"
+  },
+  "pushAndLockscreenPrivacy": {
+    "iosRawApnsWithFcmProviderStatus": 422,
+    "iosExpoPushRegStatus": 200,
+    "androidPushRegStatus": 200,
+    "afterLogoutWithRefreshToken_pushEnabled": false,
+    "afterLogoutBearerOnly_pushEnabled": false,
+    "totalNotifsInspected": 4,
+    "notifsWithLeaveCodeOrRemarksInPushFields": []
+  },
+  "securityIdorChecks": {
+    "crossUserAttachmentDownloadStatus": null,
+    "hodCanReadTeacherBootstrapWithoutEducatorId": 403,
+    "adminCanAccessAuditLogs": 200
+  }
+}
