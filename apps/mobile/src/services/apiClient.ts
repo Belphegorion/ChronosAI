@@ -7,6 +7,7 @@ import {
   readTokens,
   saveTokens,
 } from './secureSession';
+import type { AppUpdatePolicyInfo } from '../screens/UpdateRequiredScreen';
 
 const DEFAULT_API_BASE =
   (Constants.expoConfig?.extra as { apiBaseUrl?: string } | undefined)?.apiBaseUrl ||
@@ -17,6 +18,10 @@ export function resolveApiUrl(apiPath: string): string {
   const base = DEFAULT_API_BASE.replace(/\/+$/, '');
   const cleanPath = apiPath.startsWith('/') ? apiPath : `/${apiPath}`;
   return `${base}${cleanPath}`;
+}
+
+export function getClientPlatformHeader(os: string = Platform.OS): 'ios' | 'android' {
+  return os === 'ios' ? 'ios' : 'android';
 }
 
 export class MobileApiError extends Error {
@@ -34,9 +39,32 @@ export class MobileApiError extends Error {
 
 let refreshInFlight: Promise<string | null> | null = null;
 let unauthorizedHandler: (() => void) | null = null;
+let updateRequiredHandler: ((info: AppUpdatePolicyInfo) => void) | null = null;
+let updateRecommendedHandler: ((info: AppUpdatePolicyInfo) => void) | null = null;
 
 export function setOnUnauthorizedHandler(fn: (() => void) | null) {
   unauthorizedHandler = fn;
+}
+
+export function setOnUpdateRequiredHandler(fn: ((info: AppUpdatePolicyInfo) => void) | null) {
+  updateRequiredHandler = fn;
+}
+
+export function setOnUpdateRecommendedHandler(fn: ((info: AppUpdatePolicyInfo) => void) | null) {
+  updateRecommendedHandler = fn;
+}
+
+function inspectUpdateRecommendedHeaders(res: Response) {
+  const recHeader = res.headers?.get?.('x-app-update-recommended');
+  if (recHeader === 'true') {
+    updateRecommendedHandler?.({
+      platform: getClientPlatformHeader(),
+      clientVersion: Constants.expoConfig?.version || '1.0.0',
+      recommendedVersion: res.headers.get('x-app-recommended-version') || undefined,
+      updateUrl: res.headers.get('x-app-update-url') || undefined,
+      detail: res.headers.get('x-app-update-message') || undefined,
+    });
+  }
 }
 
 async function performTokenRefresh(): Promise<string | null> {
@@ -53,7 +81,7 @@ async function performTokenRefresh(): Promise<string | null> {
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
-          'X-Client-Platform': 'mobile',
+          'X-Client-Platform': getClientPlatformHeader(),
           'X-App-Version': Constants.expoConfig?.version || '1.0.0',
           'X-Device-Id': deviceId,
         },
@@ -63,11 +91,26 @@ async function performTokenRefresh(): Promise<string | null> {
         }),
       });
 
+      if (res.status === 426) {
+        const body = await res.json().catch(() => ({}));
+        updateRequiredHandler?.({
+          platform: body?.platform || getClientPlatformHeader(),
+          clientVersion: body?.clientVersion || Constants.expoConfig?.version || '1.0.0',
+          minSupportedVersion: body?.minSupportedVersion,
+          recommendedVersion: body?.recommendedVersion,
+          updateUrl: body?.updateUrl,
+          detail: body?.detail,
+        });
+        return null;
+      }
+
       if (!res.ok) {
         await clearSessionSecrets();
         unauthorizedHandler?.();
         return null;
       }
+
+      inspectUpdateRecommendedHeaders(res);
 
       const data = await res.json();
       if (data?.tokens?.accessToken && data?.tokens?.refreshToken) {
@@ -96,7 +139,7 @@ export async function mobileRequest<T = any>(
   const makeHeaders = (accessToken?: string) => {
     const headers = new Headers(options.headers || {});
     headers.set('Accept', 'application/json');
-    headers.set('X-Client-Platform', 'mobile');
+    headers.set('X-Client-Platform', getClientPlatformHeader());
     headers.set('X-App-Version', Constants.expoConfig?.version || '1.0.0');
     headers.set('X-Device-Id', deviceId);
     if (!options.isFormData && options.body && !headers.has('Content-Type')) {
@@ -126,6 +169,23 @@ export async function mobileRequest<T = any>(
     }
   }
 
+  if (res.status === 426) {
+    const body = await res.json().catch(() => ({}));
+    updateRequiredHandler?.({
+      platform: body?.platform || getClientPlatformHeader(),
+      clientVersion: body?.clientVersion || Constants.expoConfig?.version || '1.0.0',
+      minSupportedVersion: body?.minSupportedVersion || res.headers?.get?.('x-app-min-version') || undefined,
+      recommendedVersion: body?.recommendedVersion || res.headers?.get?.('x-app-recommended-version') || undefined,
+      updateUrl: body?.updateUrl || res.headers?.get?.('x-app-update-url') || null,
+      detail: body?.detail || 'Please update ChronosAI to continue.',
+    });
+    throw new MobileApiError(
+      426,
+      body?.detail || body?.title || 'App Update Required',
+      body
+    );
+  }
+
   if (!res.ok) {
     let body: Record<string, any> | undefined;
     try {
@@ -140,6 +200,8 @@ export async function mobileRequest<T = any>(
     );
   }
 
+  inspectUpdateRecommendedHeaders(res);
+
   if (res.status === 204) return {} as T;
   return (await res.json()) as T;
 }
@@ -147,7 +209,7 @@ export async function mobileRequest<T = any>(
 export function getDeviceMetadata() {
   return {
     deviceName: Device.modelName || (Platform.OS === 'ios' ? 'iPhone' : 'Android Device'),
-    platform: (Platform.OS === 'ios' ? 'ios' : 'android') as 'ios' | 'android',
+    platform: getClientPlatformHeader(),
     appVersion: Constants.expoConfig?.version || '1.0.0',
   };
 }

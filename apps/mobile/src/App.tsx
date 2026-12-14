@@ -1,23 +1,37 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { MobileSessionProvider, useMobileSession } from './context/MobileSessionContext';
 import { LoginScreen } from './screens/LoginScreen';
 import { ForcePasswordChangeScreen } from './screens/ForcePasswordChangeScreen';
+import { UpdateRequiredScreen } from './screens/UpdateRequiredScreen';
 import { TodayScreen } from './screens/TodayScreen';
 import { TimetableScreen } from './screens/TimetableScreen';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { LeaveScreen } from './screens/LeaveScreen';
 import { AlertsProfileScreen } from './screens/AlertsProfileScreen';
-import { MIN_TOUCH_TARGET } from './theme/tokens';
+import { MIN_TOUCH_TARGET, RADII } from './theme/tokens';
 
 type TabKey = 'today' | 'timetable' | 'calendar' | 'leave' | 'alerts';
 
 const MainShell: React.FC = () => {
-  const { isBooting, user, isLockedByBiometrics, palette, bootstrap } = useMobileSession();
+  const {
+    isBooting,
+    user,
+    isLockedByBiometrics,
+    palette,
+    bootstrap,
+    updateRequiredInfo,
+    updateRecommendedInfo,
+    dismissUpdateRecommended,
+  } = useMobileSession();
   const [tab, setTab] = useState<TabKey>('today');
   const [autoOpenApply, setAutoOpenApply] = useState(false);
+
+  if (updateRequiredInfo) {
+    return <UpdateRequiredScreen info={updateRequiredInfo} />;
+  }
 
   if (isBooting) {
     return (
@@ -40,6 +54,45 @@ const MainShell: React.FC = () => {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
       <StatusBar style={palette.mode === 'dark' ? 'light' : 'dark'} />
+      {updateRecommendedInfo ? (
+        <View
+          style={[
+            styles.updateBanner,
+            { backgroundColor: palette.amberSoft, borderBottomColor: palette.amber },
+          ]}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: palette.textPrimary, fontSize: 12, fontWeight: '700' }}>
+              Update v{updateRecommendedInfo.recommendedVersion || 'latest'} available
+            </Text>
+            {updateRecommendedInfo.detail ? (
+              <Text style={{ color: palette.textSecondary, fontSize: 11 }}>
+                {updateRecommendedInfo.detail}
+              </Text>
+            ) : null}
+          </View>
+          {updateRecommendedInfo.updateUrl ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open app update page"
+              onPress={() => void Linking.openURL(updateRecommendedInfo.updateUrl!)}
+              style={[styles.bannerBtn, { backgroundColor: palette.accentCobalt }]}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>Update</Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss update notice"
+            onPress={dismissUpdateRecommended}
+            style={styles.bannerDismissBtn}
+          >
+            <Text style={{ color: palette.textPrimary, fontSize: 12, fontWeight: '700' }}>
+              Dismiss
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
       <View style={{ flex: 1 }}>
         {tab === 'today' ? (
           <TodayScreen
@@ -127,5 +180,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
+  },
+  updateBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+  },
+  bannerBtn: {
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: 12,
+    borderRadius: RADII.button,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bannerDismissBtn: {
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

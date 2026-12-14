@@ -15,6 +15,7 @@ export const TodayScreen: React.FC<{ onQuickApplyLeave: () => void }> = ({
     bootstrap,
     lastSyncedAt,
     isOfflineFallback,
+    profileLinkError,
     pendingQueueCount,
     refreshBootstrap,
   } = useMobileSession();
@@ -30,10 +31,11 @@ export const TodayScreen: React.FC<{ onQuickApplyLeave: () => void }> = ({
   const today = bootstrap?.todayDigest;
   const timeConfig = bootstrap?.institution?.timeConfig || institution?.timeConfig;
   const syncAgeText = useMemo(() => {
+    if (profileLinkError) return 'Profile unlinked';
     if (!lastSyncedAt) return 'Syncing...';
     const diffMin = Math.max(0, Math.round((Date.now() - new Date(lastSyncedAt).getTime()) / 60000));
     return isOfflineFallback ? `Offline cache (${diffMin}m ago)` : `Synced ${diffMin}m ago`;
-  }, [lastSyncedAt, isOfflineFallback]);
+  }, [lastSyncedAt, isOfflineFallback, profileLinkError]);
 
   const nowOrNext = today?.nowSession || today?.nextSession;
   const isSubstitutingNowOrNext = nowOrNext?.coverageStatus === 'SUBSTITUTING';
@@ -49,7 +51,7 @@ export const TodayScreen: React.FC<{ onQuickApplyLeave: () => void }> = ({
         rightSlot={
           <StatusBadge
             label={syncAgeText}
-            tone={isOfflineFallback ? 'amber' : 'emerald'}
+            tone={profileLinkError ? 'danger' : isOfflineFallback ? 'amber' : 'emerald'}
             palette={palette}
           />
         }
@@ -67,8 +69,27 @@ export const TodayScreen: React.FC<{ onQuickApplyLeave: () => void }> = ({
           </Card>
         ) : null}
 
+        {profileLinkError ? (
+          <Card palette={palette} style={{ borderColor: palette.danger, marginBottom: 14 }}>
+            <StatusBadge label="EDUCATOR PROFILE NOT LINKED" tone="danger" palette={palette} />
+            <Text style={[styles.heroTitle, { color: palette.textPrimary, marginTop: 8 }]}>
+              Faculty Profile Setup Required
+            </Text>
+            <Text style={{ color: palette.textSecondary, fontSize: 13, lineHeight: 19, marginTop: 4, marginBottom: 12 }}>
+              {profileLinkError}
+            </Text>
+            <ActionButton
+              label="Retry Profile Check"
+              variant="outline"
+              palette={palette}
+              loading={refreshing}
+              onPress={() => void onRefresh()}
+            />
+          </Card>
+        ) : null}
+
         {/* First-5-Seconds Hero Anchor */}
-        {today?.onApprovedLeaveToday ? (
+        {profileLinkError ? null : today?.onApprovedLeaveToday ? (
           <Card palette={palette} style={{ borderColor: palette.amber, marginBottom: 14 }}>
             <StatusBadge label="ON APPROVED LEAVE TODAY" tone="amber" palette={palette} />
             <Text style={[styles.heroTitle, { color: palette.textPrimary, marginTop: 8 }]}>
@@ -137,9 +158,11 @@ export const TodayScreen: React.FC<{ onQuickApplyLeave: () => void }> = ({
         )}
 
         {/* Today's Chronological Timeline */}
-        <Text style={[styles.sectionHeading, { color: palette.textSecondary }]}>
-          TODAY'S TEACHING TIMELINE ({(today?.sessions || []).length} Active)
-        </Text>
+        {!profileLinkError ? (
+          <>
+            <Text style={[styles.sectionHeading, { color: palette.textSecondary }]}>
+              TODAY'S TEACHING TIMELINE ({(today?.sessions || []).length} Active)
+            </Text>
 
         {(today?.sessions || []).length === 0 && (today?.cancelledSessions || []).length === 0 ? (
           <Card palette={palette}>
@@ -223,6 +246,8 @@ export const TodayScreen: React.FC<{ onQuickApplyLeave: () => void }> = ({
             onPress={onQuickApplyLeave}
           />
         </View>
+          </>
+        ) : null}
       </ScrollView>
     </View>
   );

@@ -19,7 +19,10 @@ import {
   getDeviceMetadata,
   mobileRequest,
   setOnUnauthorizedHandler,
+  setOnUpdateRecommendedHandler,
+  setOnUpdateRequiredHandler,
 } from '../services/apiClient';
+import type { AppUpdatePolicyInfo } from '../screens/UpdateRequiredScreen';
 import {
   enqueueOfflineMutation,
   listQueuedMutations,
@@ -70,6 +73,9 @@ interface MobileSessionContextValue {
   bootstrap: any | null;
   lastSyncedAt: string | null;
   isOfflineFallback: boolean;
+  profileLinkError: string | null;
+  updateRequiredInfo: AppUpdatePolicyInfo | null;
+  updateRecommendedInfo: AppUpdatePolicyInfo | null;
   pendingQueueCount: number;
   themePref: ThemePreference;
   palette: ChronosPalette;
@@ -79,6 +85,8 @@ interface MobileSessionContextValue {
   setThemePref: (pref: ThemePreference) => Promise<void>;
   toggleBiometricLock: (enable: boolean) => Promise<{ ok: boolean; message?: string }>;
   refreshBootstrap: (silent?: boolean) => Promise<void>;
+  recheckVersionPolicy: () => Promise<void>;
+  dismissUpdateRecommended: () => void;
   markPasswordChanged: (nextTokens?: { accessToken: string; refreshToken: string }) => Promise<void>;
   queueOrSubmitLeave: (payload: Record<string, any>) => Promise<{ queuedOffline: boolean; data?: any }>;
   flushOfflineQueue: () => Promise<void>;
@@ -100,6 +108,9 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
   const [bootstrap, setBootstrap] = useState<any | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [isOfflineFallback, setIsOfflineFallback] = useState(false);
+  const [profileLinkError, setProfileLinkError] = useState<string | null>(null);
+  const [updateRequiredInfo, setUpdateRequiredInfo] = useState<AppUpdatePolicyInfo | null>(null);
+  const [updateRecommendedInfo, setUpdateRecommendedInfo] = useState<AppUpdatePolicyInfo | null>(null);
   const [pendingQueueCount, setPendingQueueCount] = useState(0);
 
   const palette = useMemo<ChronosPalette>(() => {
@@ -114,6 +125,7 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     setUser(null);
     setInstitution(null);
     setBootstrap(null);
+    setProfileLinkError(null);
     setIsLockedByBiometrics(false);
     setBiometricEnabled(false);
     setPendingQueueCount(0);
@@ -123,7 +135,17 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     setOnUnauthorizedHandler(() => {
       void performFullLocalLogout();
     });
-    return () => setOnUnauthorizedHandler(null);
+    setOnUpdateRequiredHandler((info) => {
+      setUpdateRequiredInfo(info);
+    });
+    setOnUpdateRecommendedHandler((info) => {
+      setUpdateRecommendedInfo(info);
+    });
+    return () => {
+      setOnUnauthorizedHandler(null);
+      setOnUpdateRequiredHandler(null);
+      setOnUpdateRecommendedHandler(null);
+    };
   }, [performFullLocalLogout]);
 
   const flushOfflineQueueForUser = useCallback(async (uid: string) => {
@@ -167,6 +189,8 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
         if (user.mustChangePassword) return;
         const res = await mobileRequest<{ data: any }>('/api/v1/teacher/me/bootstrap');
         setBootstrap(res.data);
+        setProfileLinkError(null);
+        setUpdateRequiredInfo(null);
         if (res.data?.institution) {
           setInstitution(res.data.institution);
         }
@@ -174,7 +198,18 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
         setLastSyncedAt(nowIso);
         setIsOfflineFallback(false);
         await saveSnapshot(user.id, 'bootstrap', res.data);
-      } catch {
+      } catch (err: any) {
+        if (err?.status === 426) {
+          return;
+        }
+        if (err?.status === 403) {
+          setIsOfflineFallback(false);
+          setProfileLinkError(
+            err?.detail ||
+              'Your login account is not yet linked to an Educator profile. Ask your HOD or Institution Admin to link your profile.'
+          );
+          return;
+        }
         const cached = await loadSnapshot<any>(user.id, 'bootstrap');
         if (cached) {
           setBootstrap(cached.data);
@@ -185,6 +220,27 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     },
     [user, flushOfflineQueueForUser]
   );
+
+  const recheckVersionPolicy = useCallback(async () => {
+    try {
+      if (user) {
+        await mobileRequest('/api/v1/auth/me');
+        setUpdateRequiredInfo(null);
+        await refreshBootstrap(true);
+      } else {
+        await mobileRequest('/api/v1/auth/institution-preview?code=VERSION_CHECK', { skipAuth: true });
+        setUpdateRequiredInfo(null);
+      }
+    } catch (err: any) {
+      if (err?.status !== 426) {
+        setUpdateRequiredInfo(null);
+      }
+    }
+  }, [user, refreshBootstrap]);
+
+  const dismissUpdateRecommended = useCallback(() => {
+    setUpdateRecommendedInfo(null);
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -399,6 +455,9 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
         bootstrap,
         lastSyncedAt,
         isOfflineFallback,
+        profileLinkError,
+        updateRequiredInfo,
+        updateRecommendedInfo,
         pendingQueueCount,
         themePref,
         palette,
@@ -408,6 +467,8 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
         setThemePref,
         toggleBiometricLock,
         refreshBootstrap,
+        recheckVersionPolicy,
+        dismissUpdateRecommended,
         markPasswordChanged,
         queueOrSubmitLeave,
         flushOfflineQueue,
