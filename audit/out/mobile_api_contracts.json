@@ -6,8 +6,8 @@
     "mustChangePassword": true
   },
   "forcePasswordChange": {
-    "status": 422,
-    "returnedRotatedTokens": false
+    "status": 200,
+    "returnedRotatedTokens": true
   },
   "appVersionPlatformBug": {
     "iosSentAsMobileHeaderStatus": 200,
@@ -23,12 +23,12 @@
     "timetable7d": {
       "status": 200,
       "bytes": 7251,
-      "etag": "W/\"1c53-EqbTL8Y67O5q0PKg4PKBmKUsgIk\"",
+      "etag": "W/\"1c53-PHhTTTvMns+kPbo6R0YsRKV1VD8\"",
       "dayCount": 7
     },
     "calendarDefaultNoParams": {
       "status": 200,
-      "bytes": 160388,
+      "bytes": 160389,
       "daysReturned": 365,
       "distinctMonthsReturned": 12,
       "activeTermCount": 1
@@ -41,7 +41,7 @@
     "teachingSummaryBytes": 2923,
     "substitutionsStatus": 200,
     "leaveRequestsBytes": 985,
-    "notificationsBytes": 1157,
+    "notificationsBytes": 2397,
     "unlinkedTeacherBootstrapStatus": 403,
     "unlinkedTeacherBootstrapTitle": "Educator Profile Not Linked"
   },
@@ -51,7 +51,7 @@
     "androidPushRegStatus": 200,
     "afterLogoutWithRefreshToken_pushEnabled": false,
     "afterLogoutBearerOnly_pushEnabled": false,
-    "totalNotifsInspected": 4,
+    "totalNotifsInspected": 8,
     "notifsWithLeaveCodeOrRemarksInPushFields": []
   },
   "securityIdorChecks": {

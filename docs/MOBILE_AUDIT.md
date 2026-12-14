@@ -332,13 +332,13 @@ Per the audit rules, the following checks **could not run on this Windows workst
 | `npm run typecheck` (all workspaces + `@chronosai/mobile`) | TypeScript `--noEmit` across `shared-types`, `server`, `client`, `mobile` | **PASS** | `0` errors |
 | `npm run lint` | ESLint across entire monorepo | **PASS** | `0` errors |
 | `npm run build` | Production compilation (`shared-types`, `server`, `client`) | **PASS** | `exit 0` |
-| `npm run test --workspace=@chronosai/mobile` | Mobile unit, crypto, WCAG contrast, config & CI tests | **PASS** | **`10/10` files · `26/26` tests** |
-| `npm run test --workspace=@chronosai/server` | Express + real MongoDB integration, push, calendar & leave suites | **PASS** | **`38/38` files · `274/274` tests** |
+| `npm run test --workspace=@chronosai/mobile` | Mobile unit, crypto, WCAG contrast, config & CI tests | **PASS** | **`10/10` files · `27/27` tests** |
+| `npm run test --workspace=@chronosai/server` | Express + real MongoDB integration, push, calendar & leave suites | **PASS** | **`38/38` files · `275/275` tests** |
 | `npm run test --workspace=@chronosai/shared-types` | Shared Zod schemas, NIST password & timezone helpers | **PASS** | **`4/4` files · `39/39` tests** |
 | `npm run test --workspace=@chronosai/client` | Web React client + axe accessibility suite | **PASS** | **`21/21` files · `161/161` tests** |
 | `node audit/mobile/audit_static_security_store.mjs` | WCAG AA contrast (`30` pairs), touch targets, security flags | **PASS** | **`30/30` contrast pairs >= `4.5:1` (`0` fails)** · `0` sub-44px targets · `0` UTC `new Date()` |
 | `npx vitest run audit/mobile/mobile_audit_checks.test.ts` | Post-fix mobile security & timezone invariants | **PASS** | **`5/5` tests** |
-| `npx tsx audit/mobile/audit_mobile_api_contracts.ts` & `audit_lockscreen_and_passphrase.ts` | Live Express + MongoDB (`chronosai_audit`) contracts | **PASS** | Calendar returns `365d` (`12` months); iOS raw APNs->FCM rejected `422`, `EXPO` `200`; Bearer-only logout revokes push (`pushEnabled: false`); lock-screen `pushTitle`/`pushBody` redacted |
+| `npx tsx audit/mobile/audit_mobile_api_contracts.ts` & `audit_lockscreen_and_passphrase.ts` | Live Express + MongoDB (`chronosai_audit`) contracts | **PASS** | Force-password-change `200` (rotated tokens); Calendar `365d` (`12` months); iOS raw APNs->FCM rejected `422`, `EXPO` `200`; Bearer-only logout revokes push (`pushEnabled: false`); lock-screen `pushTitle`/`pushBody` redacted |
 | `npm audit --workspace=@chronosai/mobile --omit=dev --audit-level=high` | Production dependency vulnerability gate | **PASS** | **`0` High / `0` Critical** (`tar`, `image-size`, `postcss` patched via overrides) |
 
 ### 11.2 Before / After Delta Table (`MOB-01` – `MOB-21`)

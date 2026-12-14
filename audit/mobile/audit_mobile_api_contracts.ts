@@ -100,8 +100,8 @@ async function main() {
   let mobAccess = loginRes.body?.tokens?.accessToken as string;
   let mobRefresh = loginRes.body?.tokens?.refreshToken as string;
 
-  // Forced password change flow
-  const nextPw = 'RiverStone!2027Faculty';
+  // Forced password change flow (use non-contextual passphrase so NIST check returns 200)
+  const nextPw = 'Cedar Bridge Harbor 2027!';
   const chPwRes = await request(app)
     .post('/api/v1/auth/change-password')
     .set('Authorization', `Bearer ${mobAccess}`)
