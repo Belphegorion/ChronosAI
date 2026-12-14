@@ -9,6 +9,19 @@ const KEY_BIOMETRIC_OPT_IN = 'chronosai_bio_opt_in';
 const KEY_BIOMETRIC_ENROLLMENT_SEAL = 'chronosai_bio_seal';
 const KEY_THEME_PREF = 'chronosai_theme_pref';
 const KEY_PENDING_LOGOUT_REVOKE = 'chronosai_pending_logout_revoke';
+const KEY_NOTIF_PREFS = 'chronosai_notif_prefs';
+
+export interface NotificationPrefs {
+  leaveUpdates: boolean;
+  substitutionAlerts: boolean;
+  scheduleNotices: boolean;
+}
+
+const DEFAULT_NOTIF_PREFS: NotificationPrefs = {
+  leaveUpdates: true,
+  substitutionAlerts: true,
+  scheduleNotices: true,
+};
 
 function randomUuidV4(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -95,6 +108,25 @@ export async function saveThemePreference(mode: 'light' | 'dark' | 'system'): Pr
 export async function getThemePreference(): Promise<'light' | 'dark' | 'system'> {
   const raw = await SecureStore.getItemAsync(KEY_THEME_PREF);
   return raw === 'light' || raw === 'dark' || raw === 'system' ? raw : 'system';
+}
+
+export async function saveNotificationPrefs(prefs: NotificationPrefs): Promise<void> {
+  await SecureStore.setItemAsync(KEY_NOTIF_PREFS, JSON.stringify(prefs));
+}
+
+export async function getNotificationPrefs(): Promise<NotificationPrefs> {
+  const raw = await SecureStore.getItemAsync(KEY_NOTIF_PREFS);
+  if (!raw) return DEFAULT_NOTIF_PREFS;
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      leaveUpdates: parsed.leaveUpdates !== false,
+      substitutionAlerts: parsed.substitutionAlerts !== false,
+      scheduleNotices: parsed.scheduleNotices !== false,
+    };
+  } catch {
+    return DEFAULT_NOTIF_PREFS;
+  }
 }
 
 export async function isBiometricHardwareReady(): Promise<boolean> {

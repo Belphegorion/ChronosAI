@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -10,9 +11,10 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { evaluatePasswordStrength, TeacherPasswordSchema } from '@chronosai/shared-types';
 import { getLastInstitutionCode, useMobileSession } from '../context/MobileSessionContext';
 import { mobileRequest } from '../services/apiClient';
-import { ActionButton, Card, LabeledInput, StatusBadge } from '../components/ChronosComponents';
+import { ActionButton, BrandHeader, Card, LabeledInput, StatusBadge } from '../components/ChronosComponents';
 import { MIN_TOUCH_TARGET, MONO_FONT_FAMILY, RADII } from '../theme/tokens';
 
 export const LoginScreen: React.FC = () => {
@@ -38,6 +40,16 @@ export const LoginScreen: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Forgot / Reset Password Modal state
+  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [resetNewPw, setResetNewPw] = useState('');
+  const [forgotStep, setForgotStep] = useState<'REQUEST' | 'RESET'>('REQUEST');
+  const [forgotMsg, setForgotMsg] = useState<string | null>(null);
+  const [forgotErr, setForgotErr] = useState<string | null>(null);
+  const [forgotBusy, setForgotBusy] = useState(false);
 
   useEffect(() => {
     void getLastInstitutionCode().then((c) => {
@@ -98,6 +110,69 @@ export const LoginScreen: React.FC = () => {
       setError(err?.detail || err?.message || 'Sign in failed.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleRequestPasswordReset = async () => {
+    setForgotErr(null);
+    setForgotMsg(null);
+    const targetEmail = (forgotEmail || email).trim().toLowerCase();
+    if (!targetEmail) {
+      setForgotErr('Enter your institutional email address.');
+      return;
+    }
+    setForgotBusy(true);
+    try {
+      const res = await mobileRequest<{ message?: string; debugResetToken?: string }>(
+        '/api/v1/auth/forgot-password',
+        {
+          method: 'POST',
+          skipAuth: true,
+          body: JSON.stringify({ email: targetEmail }),
+        }
+      );
+      setForgotMsg(
+        res.message || 'If that email exists, a reset code/link has been dispatched.'
+      );
+      if (res.debugResetToken) {
+        setResetToken(res.debugResetToken);
+      }
+      setForgotStep('RESET');
+    } catch (err: any) {
+      setForgotErr(err?.detail || err?.message || 'Unable to request password reset.');
+    } finally {
+      setForgotBusy(false);
+    }
+  };
+
+  const handleConfirmPasswordReset = async () => {
+    setForgotErr(null);
+    setForgotMsg(null);
+    if (!resetToken.trim()) {
+      setForgotErr('Paste the reset token sent to your email.');
+      return;
+    }
+    const check = TeacherPasswordSchema.safeParse(resetNewPw);
+    if (!check.success) {
+      setForgotErr(check.error.issues[0]?.message || 'Passphrase does not meet minimum policy.');
+      return;
+    }
+    setForgotBusy(true);
+    try {
+      await mobileRequest('/api/v1/auth/reset-password', {
+        method: 'POST',
+        skipAuth: true,
+        body: JSON.stringify({ token: resetToken.trim(), newPassword: resetNewPw }),
+      });
+      setShowForgotModal(false);
+      setResetToken('');
+      setResetNewPw('');
+      setForgotStep('REQUEST');
+      setError(null);
+    } catch (err: any) {
+      setForgotErr(err?.detail || err?.message || 'Unable to reset password.');
+    } finally {
+      setForgotBusy(false);
     }
   };
 
@@ -267,9 +342,19 @@ export const LoginScreen: React.FC = () => {
               onPress={() => void handleSubmit()}
             />
 
-            <Text style={{ color: palette.textMuted, fontSize: 12, marginTop: 12, textAlign: 'center' }}>
-              Need a password reset? Ask your HOD/Admin or visit your institute's web portal.
-            </Text>
+            <View style={{ marginTop: 10 }}>
+              <ActionButton
+                label="Forgot / Reset Password"
+                variant="outline"
+                palette={palette}
+                onPress={() => {
+                  setForgotEmail(email);
+                  setForgotErr(null);
+                  setForgotMsg(null);
+                  setShowForgotModal(true);
+                }}
+              />
+            </View>
           </Card>
 
           <View style={styles.themeRow}>
@@ -300,6 +385,109 @@ export const LoginScreen: React.FC = () => {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <Modal
+        visible={showForgotModal}
+        animationType="slide"
+        onRequestClose={() => setShowForgotModal(false)}
+      >
+        <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
+          <BrandHeader
+            palette={palette}
+            institutionName="Reset Faculty Password"
+            subtitle="Recover your ChronosAI account"
+            rightSlot={
+              <ActionButton
+                label="Close"
+                variant="outline"
+                palette={palette}
+                onPress={() => setShowForgotModal(false)}
+              />
+            }
+          />
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+              <Card palette={palette}>
+                <LabeledInput
+                  label="Institutional Email"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  palette={palette}
+                  value={forgotEmail}
+                  onChangeText={setForgotEmail}
+                />
+                {forgotStep === 'RESET' ? (
+                  <>
+                    <LabeledInput
+                      label="Reset Token"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      spellCheck={false}
+                      palette={palette}
+                      value={resetToken}
+                      onChangeText={setResetToken}
+                    />
+                    <LabeledInput
+                      label="New Passphrase"
+                      secureTextEntry
+                      autoCorrect={false}
+                      spellCheck={false}
+                      palette={palette}
+                      value={resetNewPw}
+                      onChangeText={setResetNewPw}
+                    />
+                    {resetNewPw.length > 0 ? (
+                      <Text style={{ color: palette.textSecondary, fontSize: 12, marginBottom: 10 }}>
+                        Strength: {evaluatePasswordStrength(resetNewPw).label}
+                      </Text>
+                    ) : null}
+                  </>
+                ) : null}
+                {forgotMsg ? (
+                  <Text style={{ color: palette.emerald, fontSize: 12, marginBottom: 10 }}>
+                    {forgotMsg}
+                  </Text>
+                ) : null}
+                {forgotErr ? (
+                  <Text style={{ color: palette.danger, fontSize: 12, marginBottom: 10 }}>
+                    {forgotErr}
+                  </Text>
+                ) : null}
+                <View style={{ gap: 10 }}>
+                  {forgotStep === 'REQUEST' ? (
+                    <ActionButton
+                      label="Send Reset Instructions"
+                      variant="cobalt"
+                      palette={palette}
+                      loading={forgotBusy}
+                      onPress={() => void handleRequestPasswordReset()}
+                    />
+                  ) : (
+                    <ActionButton
+                      label="Confirm New Passphrase"
+                      variant="cobalt"
+                      palette={palette}
+                      loading={forgotBusy}
+                      onPress={() => void handleConfirmPasswordReset()}
+                    />
+                  )}
+                  <ActionButton
+                    label={forgotStep === 'REQUEST' ? 'I Already Have a Token' : 'Resend Code'}
+                    variant="outline"
+                    palette={palette}
+                    onPress={() =>
+                      setForgotStep(forgotStep === 'REQUEST' ? 'RESET' : 'REQUEST')
+                    }
+                  />
+                </View>
+              </Card>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 };

@@ -42,8 +42,9 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
   const [leaveCode, setLeaveCode] = useState('CL');
   const [fromDateKey, setFromDateKey] = useState(() => getTodayDateKeyInTimeZone(tz));
   const [toDateKey, setToDateKey] = useState(() => getTodayDateKeyInTimeZone(tz));
-  const [durationMode, setDurationMode] = useState<'FULL_DAY' | 'HALF_DAY'>('FULL_DAY');
+  const [durationMode, setDurationMode] = useState<'FULL_DAY' | 'HALF_DAY' | 'PERIOD_WISE'>('FULL_DAY');
   const [halfDaySession, setHalfDaySession] = useState<'FIRST_HALF' | 'SECOND_HALF'>('FIRST_HALF');
+  const [selectedPeriods, setSelectedPeriods] = useState<number[]>([0]);
   const [reason, setReason] = useState('');
   const [selectedPeerId, setSelectedPeerId] = useState<string>('');
   const [attachments, setAttachments] = useState<Array<{ attachmentId: string; fileName: string }>>([]);
@@ -114,6 +115,10 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
 
   const runLivePreview = async () => {
     setFormError(null);
+    if (durationMode === 'PERIOD_WISE' && selectedPeriods.length === 0) {
+      setFormError('Select at least one period for Period-wise leave.');
+      return;
+    }
     try {
       const res = await mobileRequest<{ preview: any }>('/api/v1/leave/me/requests/preview', {
         method: 'POST',
@@ -123,6 +128,9 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
           toDateKey,
           durationMode,
           ...(durationMode === 'HALF_DAY' ? { halfDaySession } : {}),
+          ...(durationMode === 'PERIOD_WISE'
+            ? { periodSelections: [{ dateKey: fromDateKey, periods: selectedPeriods }] }
+            : {}),
           ...(selectedPeerId ? { proposedSubstituteEducatorId: selectedPeerId } : {}),
         }),
       });
@@ -177,6 +185,32 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
     }
   };
 
+  const handleCaptureCameraPhoto = async () => {
+    setFormError(null);
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        setFormError('Camera permission is required to photograph a supporting document.');
+        return;
+      }
+      const capture = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        quality: 0.9,
+      });
+      if (capture.canceled || !capture.assets?.[0]) return;
+      const asset = capture.assets[0];
+      const converted = await prepareImageForUpload({
+        uri: asset.uri,
+        fileName: asset.fileName || `camera-${Date.now()}.jpg`,
+        width: asset.width,
+        fileSize: asset.fileSize,
+      });
+      await uploadBinary(converted);
+    } catch (err: any) {
+      setFormError(err?.detail || err?.message || 'Could not capture photo from camera.');
+    }
+  };
+
   const handlePickPdf = async () => {
     setFormError(null);
     try {
@@ -205,6 +239,10 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
       setFormError('Enter a clear reason (at least 5 characters).');
       return;
     }
+    if (durationMode === 'PERIOD_WISE' && selectedPeriods.length === 0) {
+      setFormError('Select at least one period for Period-wise leave.');
+      return;
+    }
     setBusy(true);
     try {
       const result = await queueOrSubmitLeave({
@@ -213,6 +251,9 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
         toDateKey,
         durationMode,
         ...(durationMode === 'HALF_DAY' ? { halfDaySession } : {}),
+        ...(durationMode === 'PERIOD_WISE'
+          ? { periodSelections: [{ dateKey: fromDateKey, periods: selectedPeriods }] }
+          : {}),
         reason: reason.trim(),
         attachmentIds: attachments.map((a) => a.attachmentId),
         ...(selectedPeerId ? { proposedSubstituteEducatorId: selectedPeerId } : {}),
@@ -461,10 +502,12 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
             </View>
 
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, marginBottom: 12 }}>
-              {(['FULL_DAY', 'HALF_DAY'] as const).map((dm) => (
+              {(['FULL_DAY', 'HALF_DAY', 'PERIOD_WISE'] as const).map((dm) => (
                 <Pressable
                   key={dm}
                   onPress={() => setDurationMode(dm)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: durationMode === dm }}
                   style={[
                     styles.selectChip,
                     {
@@ -476,7 +519,7 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
                   ]}
                 >
                   <Text style={{ color: durationMode === dm ? '#FFFFFF' : palette.textPrimary, fontWeight: '700', fontSize: 12 }}>
-                    {dm === 'FULL_DAY' ? 'Full Day(s)' : 'Half Day (0.5)'}
+                    {dm === 'FULL_DAY' ? 'Full Day(s)' : dm === 'HALF_DAY' ? 'Half Day' : 'Period-wise'}
                   </Text>
                 </Pressable>
               ))}
@@ -503,6 +546,54 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
                     </Text>
                   </Pressable>
                 ))}
+              </View>
+            ) : null}
+
+            {durationMode === 'PERIOD_WISE' ? (
+              <View style={{ marginBottom: 12 }}>
+                <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+                  SELECT PERIODS FOR {fromDateKey}
+                </Text>
+                <View style={styles.chipWrap}>
+                  {[0, 1, 2, 3, 4, 5, 6, 7].map((pIdx) => {
+                    const active = selectedPeriods.includes(pIdx);
+                    return (
+                      <Pressable
+                        key={pIdx}
+                        onPress={() =>
+                          setSelectedPeriods((prev) =>
+                            prev.includes(pIdx)
+                              ? prev.filter((x) => x !== pIdx)
+                              : [...prev, pIdx].sort((a, b) => a - b)
+                          )
+                        }
+                        accessibilityRole="button"
+                        accessibilityLabel={`Period ${pIdx + 1}`}
+                        accessibilityState={{ selected: active }}
+                        style={[
+                          styles.selectChip,
+                          {
+                            minWidth: 48,
+                            alignItems: 'center',
+                            backgroundColor: active ? palette.accentCobalt : palette.surface,
+                            borderColor: active ? palette.accentCobalt : palette.borderHairline,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: active ? '#FFFFFF' : palette.textPrimary,
+                            fontFamily: MONO_FONT_FAMILY,
+                            fontWeight: '700',
+                            fontSize: 12,
+                          }}
+                        >
+                          P{pIdx + 1}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
             ) : null}
 
@@ -583,7 +674,15 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
               <View style={{ flex: 1 }}>
                 <ActionButton
-                  label="Attach Photo (HEIC→JPG)"
+                  label="Camera"
+                  variant="outline"
+                  palette={palette}
+                  onPress={() => void handleCaptureCameraPhoto()}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <ActionButton
+                  label="Photo Library"
                   variant="outline"
                   palette={palette}
                   onPress={() => void handlePickPhotoWithHeicConversion()}

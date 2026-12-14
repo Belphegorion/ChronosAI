@@ -1,17 +1,62 @@
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { getDeviceMetadata, mobileRequest } from './apiClient';
-import { getOrCreateDeviceId } from './secureSession';
+import { getNotificationPrefs, getOrCreateDeviceId } from './secureSession';
+
+export type MobileTabTarget = 'today' | 'timetable' | 'calendar' | 'leave' | 'alerts';
+
+export function parseNotificationDeepLink(
+  rawLink?: string
+): { tab: MobileTabTarget; dateKey?: string } {
+  if (!rawLink || typeof rawLink !== 'string') {
+    return { tab: 'alerts' };
+  }
+  const clean = rawLink.trim();
+  const tabMatch = /[?&]tab=(today|timetable|calendar|leave|alerts)\b/i.exec(clean);
+  const dateMatch = /[?&]date=(\d{4}-\d{2}-\d{2})\b/i.exec(clean);
+
+  if (tabMatch) {
+    return {
+      tab: tabMatch[1].toLowerCase() as MobileTabTarget,
+      dateKey: dateMatch?.[1],
+    };
+  }
+  if (/\/leaves?\b/i.test(clean) || /leave/i.test(clean)) {
+    return { tab: 'leave', dateKey: dateMatch?.[1] };
+  }
+  if (/timetable|substitution/i.test(clean)) {
+    return { tab: 'timetable', dateKey: dateMatch?.[1] };
+  }
+  if (/calendar/i.test(clean)) {
+    return { tab: 'calendar', dateKey: dateMatch?.[1] };
+  }
+  if (/today/i.test(clean)) {
+    return { tab: 'today', dateKey: dateMatch?.[1] };
+  }
+  return { tab: 'alerts', dateKey: dateMatch?.[1] };
+}
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
+  handleNotification: async (notification) => {
+    const prefs = await getNotificationPrefs();
+    const type = String(notification?.request?.content?.data?.type || '');
+    let allowed = true;
+    if (type.startsWith('LEAVE_') || type.startsWith('PEER_')) {
+      allowed = prefs.leaveUpdates;
+    } else if (type.startsWith('SUBSTITUTION_')) {
+      allowed = prefs.substitutionAlerts;
+    } else if (type.startsWith('SCHEDULE_')) {
+      allowed = prefs.scheduleNotices;
+    }
+    return {
+      shouldPlaySound: allowed,
+      shouldSetBadge: true,
+      shouldShowBanner: allowed,
+      shouldShowList: allowed,
+    };
+  },
 });
 
 export function resolvePushProvider(
@@ -22,6 +67,24 @@ export function resolvePushProvider(
     return 'EXPO';
   }
   return os === 'ios' ? 'APNS' : 'FCM';
+}
+
+export async function registerPushTokenWithServer(pushToken: string): Promise<void> {
+  const deviceId = await getOrCreateDeviceId();
+  const meta = getDeviceMetadata();
+  const provider = resolvePushProvider(Platform.OS, pushToken);
+
+  await mobileRequest('/api/v1/auth/devices/push-token', {
+    method: 'POST',
+    body: JSON.stringify({
+      deviceId,
+      deviceName: meta.deviceName,
+      platform: meta.platform,
+      provider,
+      pushToken,
+      appVersion: meta.appVersion,
+    }),
+  });
 }
 
 export async function registerDeviceForPushNotifications(): Promise<{
@@ -72,23 +135,59 @@ export async function registerDeviceForPushNotifications(): Promise<{
     }
     if (!pushToken) return { granted: true, reason: 'Device push token unavailable' };
 
-    const deviceId = await getOrCreateDeviceId();
-    const meta = getDeviceMetadata();
-    const provider = resolvePushProvider(Platform.OS, pushToken);
-
-    await mobileRequest('/api/v1/auth/devices/push-token', {
-      method: 'POST',
-      body: JSON.stringify({
-        deviceId,
-        deviceName: meta.deviceName,
-        platform: meta.platform,
-        provider,
-        pushToken,
-        appVersion: meta.appVersion,
-      }),
-    });
+    await registerPushTokenWithServer(pushToken);
     return { granted: true };
   } catch (err: any) {
     return { granted: true, reason: err?.message || 'Push registration skipped' };
   }
+}
+
+export function subscribePushListeners(params: {
+  onNavigate: (target: { tab: MobileTabTarget; dateKey?: string }) => void;
+}): () => void {
+  const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+    const deepLink = response?.notification?.request?.content?.data?.deepLink as
+      | string
+      | undefined;
+    params.onNavigate(parseNotificationDeepLink(deepLink));
+  });
+
+  // Handle cold-start notification tap when app was killed
+  void Notifications.getLastNotificationResponseAsync()
+    .then((last) => {
+      const deepLink = last?.notification?.request?.content?.data?.deepLink as
+        | string
+        | undefined;
+      if (deepLink) {
+        params.onNavigate(parseNotificationDeepLink(deepLink));
+      }
+    })
+    .catch(() => undefined);
+
+  const tokenSub = Notifications.addPushTokenListener((event) => {
+    const nextToken = typeof event?.data === 'string' ? event.data : '';
+    if (nextToken) {
+      void registerPushTokenWithServer(nextToken).catch(() => undefined);
+    }
+  });
+
+  const linkSub = Linking.addEventListener('url', ({ url }) => {
+    if (url) {
+      params.onNavigate(parseNotificationDeepLink(url));
+    }
+  });
+
+  void Linking.getInitialURL()
+    .then((url) => {
+      if (url) {
+        params.onNavigate(parseNotificationDeepLink(url));
+      }
+    })
+    .catch(() => undefined);
+
+  return () => {
+    responseSub.remove();
+    tokenSub.remove();
+    linkSub.remove();
+  };
 }

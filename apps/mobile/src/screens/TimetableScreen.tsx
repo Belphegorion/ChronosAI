@@ -10,6 +10,7 @@ import {
 import { useMobileSession } from '../context/MobileSessionContext';
 import { mobileRequest } from '../services/apiClient';
 import { loadSnapshot, saveSnapshot } from '../services/offlineCache';
+import { exportTimetablePdfAndShare } from '../utils/timetablePdf';
 import { ActionButton, BrandHeader, Card, StatusBadge } from '../components/ChronosComponents';
 import { MIN_TOUCH_TARGET, MONO_FONT_FAMILY, RADII } from '../theme/tokens';
 
@@ -27,23 +28,36 @@ export const TimetableScreen: React.FC = () => {
   const [selectedDay, setSelectedDay] = useState<string>(todayKey);
   const [viewMode, setViewMode] = useState<'DAY' | 'WEEK'>('DAY');
   const [projectionData, setProjectionData] = useState<any | null>(null);
+  const [substitutions, setSubstitutions] = useState<any[]>([]);
   const [offlineUsed, setOfflineUsed] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
 
   const loadWeek = useCallback(async () => {
     if (!user) return;
     const weekEnd = addDaysToDateKey(weekStart, 6);
     const cacheKey = `tt:${weekStart}:${weekEnd}`;
     try {
-      const res = await mobileRequest<{ data: any }>(
-        `/api/v1/teacher/me/timetable?from=${weekStart}&to=${weekEnd}`
-      );
+      const [res, subsRes] = await Promise.all([
+        mobileRequest<{ data: any }>(
+          `/api/v1/teacher/me/timetable?from=${weekStart}&to=${weekEnd}`
+        ),
+        mobileRequest<{ substitutions: any[] }>(
+          `/api/v1/teacher/me/substitutions?from=${weekStart}&to=${weekEnd}`
+        ).catch(() => ({ substitutions: [] })),
+      ]);
       setProjectionData(res.data);
+      setSubstitutions(subsRes.substitutions || []);
       setOfflineUsed(false);
-      await saveSnapshot(user.id, cacheKey, res.data);
+      await saveSnapshot(user.id, cacheKey, {
+        ...res.data,
+        substitutions: subsRes.substitutions || [],
+      });
     } catch {
       const cached = await loadSnapshot<any>(user.id, cacheKey);
       if (cached) {
         setProjectionData(cached.data);
+        setSubstitutions(cached.data?.substitutions || []);
         setOfflineUsed(true);
       }
     }
@@ -61,6 +75,26 @@ export const TimetableScreen: React.FC = () => {
 
   const days: any[] = projectionData?.projection?.days || [];
   const activeDay = days.find((d) => d.dateKey === selectedDay) || days[0];
+
+  const handleExportPdf = async () => {
+    setPdfError(null);
+    setPdfBusy(true);
+    try {
+      await exportTimetablePdfAndShare({
+        institutionName: projectionData?.institutionName || institution?.name,
+        institutionCode: institution?.code,
+        logoUrl: projectionData?.institutionLogoUrl || institution?.logoUrl,
+        teacherName: user?.name,
+        weekStart,
+        days,
+        timeConfig,
+      });
+    } catch (err: any) {
+      setPdfError(err?.message || 'Unable to generate PDF timetable.');
+    } finally {
+      setPdfBusy(false);
+    }
+  };
 
   const renderDaySessions = (dayDoc: any) => {
     const breaksByAfterSlot = new Map<number, any>();
@@ -165,9 +199,19 @@ export const TimetableScreen: React.FC = () => {
         logoUrl={projectionData?.institutionLogoUrl || institution?.logoUrl}
         subtitle="Timetable Schedule"
         rightSlot={
-          offlineUsed ? (
-            <StatusBadge label="OFFLINE CACHE" tone="amber" palette={palette} />
-          ) : undefined
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            {offlineUsed ? (
+              <StatusBadge label="OFFLINE" tone="amber" palette={palette} />
+            ) : null}
+            <ActionButton
+              label="Export PDF"
+              variant="outline"
+              palette={palette}
+              loading={pdfBusy}
+              disabled={days.length === 0}
+              onPress={() => void handleExportPdf()}
+            />
+          </View>
         }
       />
 
@@ -277,6 +321,44 @@ export const TimetableScreen: React.FC = () => {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}>
+        {pdfError ? (
+          <Card palette={palette} style={{ borderColor: palette.danger }}>
+            <Text style={{ color: palette.danger, fontSize: 12, fontWeight: '700' }}>
+              {pdfError}
+            </Text>
+          </Card>
+        ) : null}
+
+        {substitutions.length > 0 ? (
+          <Card palette={palette} style={{ borderColor: palette.amber }}>
+            <Text style={[styles.weekDayTitle, { color: palette.amber, marginBottom: 8 }]}>
+              MY SUBSTITUTION DUTIES THIS WEEK ({substitutions.length})
+            </Text>
+            <View style={{ gap: 8 }}>
+              {substitutions.map((sub) => (
+                <View
+                  key={sub.id}
+                  style={{
+                    borderTopWidth: 1,
+                    borderTopColor: palette.borderHairline,
+                    paddingTop: 6,
+                  }}
+                >
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.mono, { color: palette.textPrimary }]}>
+                      {sub.dateKey} · P{Number(sub.period) + 1} · {sub.courseCode}
+                    </Text>
+                    <StatusBadge label={sub.status} tone="amber" palette={palette} />
+                  </View>
+                  <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
+                    Room {sub.venueCode} · {sub.cohortCode} · Covering {sub.coveringForName}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </Card>
+        ) : null}
+
         {viewMode === 'DAY' && activeDay ? (
           renderDaySessions(activeDay)
         ) : (

@@ -1,8 +1,30 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Constants from 'expo-constants';
+import {
+  evaluatePasswordStrength,
+  TeacherPasswordSchema,
+  validateTeacherPasswordContext,
+} from '@chronosai/shared-types';
 import { useMobileSession } from '../context/MobileSessionContext';
-import { mobileRequest } from '../services/apiClient';
+import { mobileRequest, resolveApiUrl } from '../services/apiClient';
+import {
+  getNotificationPrefs,
+  saveNotificationPrefs,
+  type NotificationPrefs,
+} from '../services/secureSession';
 import { ActionButton, BrandHeader, Card, LabeledInput, StatusBadge } from '../components/ChronosComponents';
 import { MIN_TOUCH_TARGET, RADII } from '../theme/tokens';
 
@@ -16,14 +38,29 @@ export const AlertsProfileScreen: React.FC = () => {
     toggleBiometricLock,
     themePref,
     setThemePref,
+    markPasswordChanged,
     logout,
   } = useMobileSession();
 
   const [notifications, setNotifications] = useState<any[]>([]);
   const [sessions, setSessions] = useState<any[]>([]);
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPrefs>({
+    leaveUpdates: true,
+    substitutionAlerts: true,
+    scheduleNotices: true,
+  });
   const [bioMsg, setBioMsg] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+
+  const [showChangePwModal, setShowChangePwModal] = useState(false);
+  const [curPw, setCurPw] = useState('');
+  const [nextPw, setNextPw] = useState('');
+  const [confirmNextPw, setConfirmNextPw] = useState('');
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwBusy, setPwBusy] = useState(false);
+
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteReason, setDeleteReason] = useState('');
@@ -31,14 +68,17 @@ export const AlertsProfileScreen: React.FC = () => {
 
   const loadData = useCallback(async () => {
     try {
-      const [notifRes, sessRes] = await Promise.all([
+      const [notifRes, sessRes, savedPrefs] = await Promise.all([
         mobileRequest<{ notifications: any[] }>('/api/v1/notifications/me'),
         mobileRequest<{ sessions: any[] }>('/api/v1/auth/sessions'),
+        getNotificationPrefs(),
       ]);
       setNotifications(notifRes.notifications || []);
       setSessions(sessRes.sessions || []);
+      setNotifPrefs(savedPrefs);
     } catch {
-      // Offline fallback
+      const savedPrefs = await getNotificationPrefs().catch(() => null);
+      if (savedPrefs) setNotifPrefs(savedPrefs);
     }
   }, []);
 
@@ -77,6 +117,93 @@ export const AlertsProfileScreen: React.FC = () => {
     }
   };
 
+  const revokeOtherDevices = async () => {
+    const others = sessions.filter((s) => !s.isCurrent);
+    if (others.length === 0) return;
+    setActionError(null);
+    setActionSuccess(null);
+    setBusyAction('revokeAllOther');
+    try {
+      await Promise.all(
+        others.map((s) =>
+          mobileRequest(`/api/v1/auth/sessions/${encodeURIComponent(s.deviceId)}`, {
+            method: 'DELETE',
+          })
+        )
+      );
+      setActionSuccess(`Signed out ${others.length} other device(s).`);
+      await loadData();
+    } catch (err: any) {
+      setActionError(err?.detail || err?.message || 'Unable to sign out other devices.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleToggleNotifPref = async (key: keyof NotificationPrefs, val: boolean) => {
+    const next = { ...notifPrefs, [key]: val };
+    setNotifPrefs(next);
+    await saveNotificationPrefs(next);
+  };
+
+  const handleChangePassword = async () => {
+    setPwError(null);
+    if (!curPw || !nextPw) {
+      setPwError('Enter your current password and new passphrase.');
+      return;
+    }
+    if (nextPw !== confirmNextPw) {
+      setPwError('New passphrase confirmation does not match.');
+      return;
+    }
+    const schemaCheck = TeacherPasswordSchema.safeParse(nextPw);
+    if (!schemaCheck.success) {
+      setPwError(schemaCheck.error.issues[0]?.message || 'Passphrase does not meet minimum policy.');
+      return;
+    }
+    const ctxCheck = validateTeacherPasswordContext(nextPw, {
+      name: user?.name || '',
+      email: user?.email || '',
+      institutionCode: institution?.code || '',
+    });
+    if (!ctxCheck.valid) {
+      setPwError(ctxCheck.reasons[0] || 'Avoid using your name, email, or institute code.');
+      return;
+    }
+
+    setPwBusy(true);
+    try {
+      const res = await mobileRequest<any>('/api/v1/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword: curPw, newPassword: nextPw }),
+      });
+      await markPasswordChanged(res.tokens);
+      setShowChangePwModal(false);
+      setCurPw('');
+      setNextPw('');
+      setConfirmNextPw('');
+      setActionSuccess('Password updated successfully.');
+    } catch (err: any) {
+      setPwError(err?.detail || err?.message || 'Unable to update password.');
+    } finally {
+      setPwBusy(false);
+    }
+  };
+
+  const openExternalLink = async (url: string, label: string) => {
+    setActionError(null);
+    try {
+      const ok = await Linking.canOpenURL(url);
+      if (ok) {
+        await Linking.openURL(url);
+      } else {
+        setActionError(`${label} is available at ${url}`);
+      }
+    } catch {
+      setActionError(`Unable to open ${label}. Visit ${url}`);
+    }
+  };
+
   const handleConfirmAccountDeletion = async () => {
     setDeleteError(null);
     if (!deletePassword) {
@@ -110,6 +237,13 @@ export const AlertsProfileScreen: React.FC = () => {
           <Card palette={palette} style={{ borderColor: palette.danger, marginBottom: 12 }}>
             <Text style={{ color: palette.danger, fontSize: 13, fontWeight: '700' }}>
               {actionError}
+            </Text>
+          </Card>
+        ) : null}
+        {actionSuccess ? (
+          <Card palette={palette} style={{ borderColor: palette.emerald, marginBottom: 12 }}>
+            <Text style={{ color: palette.emerald, fontSize: 13, fontWeight: '700' }}>
+              {actionSuccess}
             </Text>
           </Card>
         ) : null}
@@ -207,9 +341,57 @@ export const AlertsProfileScreen: React.FC = () => {
               ))}
             </View>
           </View>
+
+          <ActionButton
+            label="Change Password"
+            variant="outline"
+            palette={palette}
+            onPress={() => {
+              setPwError(null);
+              setShowChangePwModal(true);
+            }}
+          />
         </Card>
 
-        <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>ACTIVE SESSIONS</Text>
+        <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+          NOTIFICATION PREFERENCES
+        </Text>
+        <Card palette={palette} style={{ gap: 10, marginBottom: 16 }}>
+          {(
+            [
+              { key: 'leaveUpdates', label: 'Leave Approvals & Status' },
+              { key: 'substitutionAlerts', label: 'Substitution Duty Alerts' },
+              { key: 'scheduleNotices', label: 'Exam & Schedule Updates' },
+            ] as Array<{ key: keyof NotificationPrefs; label: string }>
+          ).map((item) => (
+            <View key={item.key} style={styles.rowBetween}>
+              <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '600' }}>
+                {item.label}
+              </Text>
+              <Switch
+                value={notifPrefs[item.key]}
+                accessibilityLabel={item.label}
+                onValueChange={(v) => void handleToggleNotifPref(item.key, v)}
+              />
+            </View>
+          ))}
+        </Card>
+
+        <View style={styles.rowBetween}>
+          <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>ACTIVE SESSIONS</Text>
+          {sessions.some((s) => !s.isCurrent) ? (
+            <Pressable
+              onPress={() => void revokeOtherDevices()}
+              accessibilityRole="button"
+              accessibilityLabel="Sign out all other devices"
+              style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
+            >
+              <Text style={{ color: palette.danger, fontSize: 12, fontWeight: '700' }}>
+                Sign Out Other Devices
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
         <View style={{ gap: 8, marginBottom: 18 }}>
           {sessions.map((s) => (
             <Card key={s.sessionId} palette={palette}>
@@ -239,7 +421,7 @@ export const AlertsProfileScreen: React.FC = () => {
           ))}
         </View>
 
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 10, marginBottom: 18 }}>
           <ActionButton label="Sign Out" variant="outline" palette={palette} onPress={() => void logout()} />
           <ActionButton
             label="Request Account Deletion"
@@ -248,7 +430,97 @@ export const AlertsProfileScreen: React.FC = () => {
             onPress={() => setShowDeleteModal(true)}
           />
         </View>
+
+        <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+          ABOUT, LEGAL & SUPPORT
+        </Text>
+        <Card palette={palette} style={{ gap: 8 }}>
+          <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '700' }}>
+            ChronosAI Teacher App v{Constants.expoConfig?.version || '1.0.0'} ({Platform.OS})
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+            {[
+              { label: 'Privacy Policy', url: resolveApiUrl('/privacy') },
+              { label: 'Terms of Service', url: resolveApiUrl('/terms') },
+              { label: 'Account Deletion Info', url: resolveApiUrl('/account-deletion') },
+              { label: 'Faculty Support', url: 'mailto:support@chronosai.app' },
+            ].map((lnk) => (
+              <Pressable
+                key={lnk.label}
+                onPress={() => void openExternalLink(lnk.url, lnk.label)}
+                accessibilityRole="link"
+                accessibilityLabel={lnk.label}
+                style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
+              >
+                <Text style={{ color: palette.accentCobalt, fontSize: 12, fontWeight: '700' }}>
+                  {lnk.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </Card>
       </ScrollView>
+
+      <Modal visible={showChangePwModal} animationType="slide" onRequestClose={() => setShowChangePwModal(false)}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: palette.canvas }}>
+          <BrandHeader
+            palette={palette}
+            institutionName="Change Password"
+            rightSlot={
+              <ActionButton label="Cancel" variant="outline" palette={palette} onPress={() => setShowChangePwModal(false)} />
+            }
+          />
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <ScrollView contentContainerStyle={{ padding: 18 }} keyboardShouldPersistTaps="handled">
+              <LabeledInput
+                label="Current Password"
+                secureTextEntry
+                autoCorrect={false}
+                spellCheck={false}
+                palette={palette}
+                value={curPw}
+                onChangeText={setCurPw}
+              />
+              <LabeledInput
+                label="New Passphrase"
+                secureTextEntry
+                autoCorrect={false}
+                spellCheck={false}
+                palette={palette}
+                value={nextPw}
+                onChangeText={setNextPw}
+              />
+              {nextPw.length > 0 ? (
+                <Text style={{ color: palette.textSecondary, fontSize: 12, marginBottom: 10 }}>
+                  Strength: {evaluatePasswordStrength(nextPw).label}
+                </Text>
+              ) : null}
+              <LabeledInput
+                label="Confirm New Passphrase"
+                secureTextEntry
+                autoCorrect={false}
+                spellCheck={false}
+                palette={palette}
+                value={confirmNextPw}
+                onChangeText={setConfirmNextPw}
+              />
+              {pwError ? (
+                <Text style={{ color: palette.danger, fontSize: 13, marginBottom: 10 }}>{pwError}</Text>
+              ) : null}
+              <ActionButton
+                label="Update Password"
+                variant="cobalt"
+                palette={palette}
+                loading={pwBusy}
+                onPress={() => void handleChangePassword()}
+              />
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </Modal>
 
       <Modal visible={showDeleteModal} animationType="slide" onRequestClose={() => setShowDeleteModal(false)}>
         <SafeAreaView style={{ flex: 1, backgroundColor: palette.canvas }}>

@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { MobileSessionProvider, useMobileSession } from './context/MobileSessionContext';
+import { subscribePushListeners, type MobileTabTarget } from './services/pushRegistration';
 import { LoginScreen } from './screens/LoginScreen';
 import { ForcePasswordChangeScreen } from './screens/ForcePasswordChangeScreen';
 import { UpdateRequiredScreen } from './screens/UpdateRequiredScreen';
@@ -26,8 +27,17 @@ const MainShell: React.FC = () => {
     updateRecommendedInfo,
     dismissUpdateRecommended,
   } = useMobileSession();
-  const [tab, setTab] = useState<TabKey>('today');
+  const [tab, setTab] = useState<MobileTabTarget>('today');
   const [autoOpenApply, setAutoOpenApply] = useState(false);
+
+  useEffect(() => {
+    if (!user || user.mustChangePassword) return;
+    return subscribePushListeners({
+      onNavigate: ({ tab: nextTab }) => {
+        setTab(nextTab);
+      },
+    });
+  }, [user?.id, user?.mustChangePassword]);
 
   if (updateRequiredInfo) {
     return <UpdateRequiredScreen info={updateRequiredInfo} />;
