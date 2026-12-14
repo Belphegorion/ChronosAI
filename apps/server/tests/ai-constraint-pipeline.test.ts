@@ -21,7 +21,7 @@ describe('AI-Assisted HOD Dynamic Constraint Pipeline (/api/academic/rules/ai-as
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5009,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_ai_constraint',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_ai_constraint',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-ai-constraint-secret-32-chars-min!',
     JWT_REFRESH_SECRET: 'test-ai-constraint-refresh-secret-32!',
@@ -67,7 +67,7 @@ describe('AI-Assisted HOD Dynamic Constraint Pipeline (/api/academic/rules/ai-as
     await clearDatabase();
 
     institution = await Institution.create({
-      name: 'Chronos Institute of Technology',
+      name: 'Asquare Institute of Technology',
       code: 'CIT',
       slug: 'cit',
       academicYear: '2026-2027',

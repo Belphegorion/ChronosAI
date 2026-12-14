@@ -21,7 +21,7 @@ describe('Multi-Class Export Endpoints (/api/exports/*)', () => {
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5006,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_export',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_export',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-export-access-secret-at-least-32-chars-long!',
     JWT_REFRESH_SECRET: 'test-export-refresh-secret-32-chars-long!',

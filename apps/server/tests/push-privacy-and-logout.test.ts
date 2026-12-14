@@ -21,7 +21,7 @@ import {
 } from '../src/services/notificationService.js';
 
 const MONGODB_URI =
-  process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_mob04_05_11';
+  process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_mob04_05_11';
 
 const config: EnvConfig = {
   NODE_ENV: 'test',
@@ -153,7 +153,7 @@ describe('MOB-04, MOB-05 & MOB-11: iOS Push Provider, Lockscreen Privacy & Token
       .setOptions({ skipTenantScoping: true })
       .lean();
     expect(stored?.title).toContain('(SL)');
-    expect(stored?.pushTitle).toBe('ChronosAI Leave Update');
+    expect(stored?.pushTitle).toBe('Asquare (A²) Leave Update');
     expect(stored?.pushBody).not.toContain('SL');
     expect(stored?.pushBody).not.toContain('2027-03-10');
     expect(stored?.pushBody).not.toContain('Medical certificate unreadable');
@@ -177,7 +177,7 @@ describe('MOB-04, MOB-05 & MOB-11: iOS Push Provider, Lockscreen Privacy & Token
       pushTitle: copy.title,
       pushBody: copy.body,
     });
-    expect(expo.title).toBe('ChronosAI Leave Update');
+    expect(expo.title).toBe('Asquare (A²) Leave Update');
   });
 
   it('revokes DevicePushToken when logging out with Bearer auth only (no refreshToken)', async () => {

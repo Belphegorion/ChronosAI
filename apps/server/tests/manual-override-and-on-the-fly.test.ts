@@ -25,7 +25,7 @@ describe('Manual Override & On-the-Fly Day Adjustments API Suite', () => {
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5012,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_override',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_override',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-override-secret-at-least-32-chars-long!',
     JWT_REFRESH_SECRET: 'test-override-refresh-secret-32-chars-long!',

@@ -68,7 +68,7 @@ export function createAuthController(config: EnvConfig) {
         const rawCode = typeof req.query.code === 'string' ? req.query.code.trim().toUpperCase() : '';
         if (rawCode.length < 2 || rawCode.length > 16) {
           res.status(400).json({
-            type: 'https://chronosai.internal/errors/validation',
+            type: 'https://asquare.internal/errors/validation',
             title: 'Invalid Institute Code',
             status: 400,
             detail: 'Provide a valid 2-10 character institution code.',
@@ -83,7 +83,7 @@ export function createAuthController(config: EnvConfig) {
 
         if (!institution) {
           res.status(404).json({
-            type: 'https://chronosai.internal/errors/not-found',
+            type: 'https://asquare.internal/errors/not-found',
             title: 'Institution Not Found',
             status: 404,
             detail: `No institution matches code '${rawCode}'.`,
@@ -115,7 +115,7 @@ export function createAuthController(config: EnvConfig) {
         const parseResult = SignupRequestSchema.safeParse(req.body);
         if (!parseResult.success) {
           res.status(400).json({
-            type: 'https://chronosai.internal/errors/validation',
+            type: 'https://asquare.internal/errors/validation',
             title: 'Validation Error',
             status: 400,
             detail: 'Invalid signup payload',
@@ -137,7 +137,7 @@ export function createAuthController(config: EnvConfig) {
             detail: emailCheck.reason,
             title: 'Email Verification Failed',
             status: 400,
-            type: 'https://chronosai.internal/errors/email-verification-failed',
+            type: 'https://asquare.internal/errors/email-verification-failed',
             instance: req.originalUrl,
           });
           return;
@@ -149,7 +149,7 @@ export function createAuthController(config: EnvConfig) {
         const existingUser = await User.findOne({ email: normalizedEmail }).setOptions({ skipTenantScoping: true });
         if (existingUser) {
           res.status(409).json({
-            type: 'https://chronosai.internal/errors/conflict',
+            type: 'https://asquare.internal/errors/conflict',
             title: 'User Already Exists',
             status: 409,
             detail: 'An account with this email address already exists',
@@ -162,7 +162,7 @@ export function createAuthController(config: EnvConfig) {
         const existingInstitution = await Institution.findOne({ code: institutionCode });
         if (existingInstitution) {
           res.status(409).json({
-            type: 'https://chronosai.internal/errors/conflict',
+            type: 'https://asquare.internal/errors/conflict',
             title: 'Institution Already Exists',
             status: 409,
             detail: 'An institution with this code already exists',
@@ -308,7 +308,7 @@ export function createAuthController(config: EnvConfig) {
         const parseResult = LoginRequestSchema.safeParse(req.body);
         if (!parseResult.success) {
           res.status(400).json({
-            type: 'https://chronosai.internal/errors/validation',
+            type: 'https://asquare.internal/errors/validation',
             title: 'Validation Error',
             status: 400,
             detail: 'Invalid login payload',
@@ -329,7 +329,7 @@ export function createAuthController(config: EnvConfig) {
             logger.warn('Login failed: unknown email', { requestId: req.requestId });
           }
           res.status(401).json({
-            type: 'https://chronosai.internal/errors/unauthorized',
+            type: 'https://asquare.internal/errors/unauthorized',
             title: 'Invalid credentials',
             status: 401,
             detail: 'Invalid email or password',
@@ -358,7 +358,7 @@ export function createAuthController(config: EnvConfig) {
             req,
           });
           res.status(401).json({
-            type: 'https://chronosai.internal/errors/unauthorized',
+            type: 'https://asquare.internal/errors/unauthorized',
             title: 'Invalid credentials',
             status: 401,
             detail: 'Invalid email or password',
@@ -401,7 +401,7 @@ export function createAuthController(config: EnvConfig) {
           }
 
           res.status(401).json({
-            type: 'https://chronosai.internal/errors/unauthorized',
+            type: 'https://asquare.internal/errors/unauthorized',
             title: 'Invalid credentials',
             status: 401,
             detail: 'Invalid email or password',
@@ -412,7 +412,7 @@ export function createAuthController(config: EnvConfig) {
 
         if (user.status === 'SUSPENDED' || user.status === 'DISABLED') {
           res.status(403).json({
-            type: 'https://chronosai.internal/errors/forbidden',
+            type: 'https://asquare.internal/errors/forbidden',
             title: 'Account Inactive',
             status: 403,
             detail: 'Your account has been suspended or disabled by your institution administrator.',
@@ -436,7 +436,7 @@ export function createAuthController(config: EnvConfig) {
         if (institutionCode && (!institution || institution.code.toUpperCase() !== institutionCode)) {
           recordLoginFailureMetric(false);
           res.status(401).json({
-            type: 'https://chronosai.internal/errors/unauthorized',
+            type: 'https://asquare.internal/errors/unauthorized',
             title: 'Invalid credentials',
             status: 401,
             detail: 'Invalid email, password, or institution code',
@@ -543,7 +543,7 @@ export function createAuthController(config: EnvConfig) {
           (typeof req.body?.refreshToken === 'string' ? req.body.refreshToken : undefined);
         if (!rawRefreshToken) {
           res.status(401).json({
-            type: 'https://chronosai.internal/errors/unauthorized',
+            type: 'https://asquare.internal/errors/unauthorized',
             title: 'Unauthorized',
             status: 401,
             detail: 'Refresh token cookie is missing',
@@ -602,7 +602,7 @@ export function createAuthController(config: EnvConfig) {
             clearAuthCookies(res, isProduction);
 
             res.status(401).json({
-              type: 'https://chronosai.internal/errors/unauthorized',
+              type: 'https://asquare.internal/errors/unauthorized',
               title: 'Token reuse detected',
               status: 401,
               detail: 'Security breach detected: Revoked token was reused. All sessions terminated.',
@@ -614,7 +614,7 @@ export function createAuthController(config: EnvConfig) {
           // Invalid or expired token
           clearAuthCookies(res, isProduction);
           res.status(401).json({
-            type: 'https://chronosai.internal/errors/unauthorized',
+            type: 'https://asquare.internal/errors/unauthorized',
             title: 'Invalid or expired refresh token',
             status: 401,
             detail: 'The refresh token is invalid or has expired',
@@ -628,7 +628,7 @@ export function createAuthController(config: EnvConfig) {
         if (!user || user.status === 'SUSPENDED' || user.status === 'DISABLED') {
           clearAuthCookies(res, isProduction);
           res.status(401).json({
-            type: 'https://chronosai.internal/errors/unauthorized',
+            type: 'https://asquare.internal/errors/unauthorized',
             title: 'Unauthorized',
             status: 401,
             detail: !user
@@ -733,7 +733,7 @@ export function createAuthController(config: EnvConfig) {
         const parseResult = ForgotPasswordRequestSchema.safeParse(req.body);
         if (!parseResult.success) {
           res.status(400).json({
-            type: 'https://chronosai.internal/errors/validation',
+            type: 'https://asquare.internal/errors/validation',
             title: 'Validation Error',
             status: 400,
             detail: 'Invalid forgot password payload',
@@ -775,7 +775,7 @@ export function createAuthController(config: EnvConfig) {
         const rawNewPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
         if (!rawToken || !rawNewPassword) {
           res.status(400).json({
-            type: 'https://chronosai.internal/errors/validation',
+            type: 'https://asquare.internal/errors/validation',
             title: 'Validation Error',
             status: 400,
             detail: 'Invalid reset password payload',
@@ -795,7 +795,7 @@ export function createAuthController(config: EnvConfig) {
           const fallbackCheck = ResetPasswordRequestSchema.safeParse(req.body);
           if (!fallbackCheck.success) {
             res.status(400).json({
-              type: 'https://chronosai.internal/errors/validation',
+              type: 'https://asquare.internal/errors/validation',
               title: 'Validation Error',
               status: 400,
               detail: 'Invalid reset password payload',
@@ -805,7 +805,7 @@ export function createAuthController(config: EnvConfig) {
             return;
           }
           res.status(400).json({
-            type: 'https://chronosai.internal/errors/bad-request',
+            type: 'https://asquare.internal/errors/bad-request',
             title: 'Invalid or Expired Token',
             status: 400,
             detail: 'The password reset token is invalid or has expired',
@@ -818,7 +818,7 @@ export function createAuthController(config: EnvConfig) {
           const pwCheck = TeacherPasswordSchema.safeParse(rawNewPassword);
           if (!pwCheck.success) {
             res.status(400).json({
-              type: 'https://chronosai.internal/errors/validation',
+              type: 'https://asquare.internal/errors/validation',
               title: 'Validation Error',
               status: 400,
               detail: pwCheck.error.issues[0]?.message || 'Invalid teacher passphrase',
@@ -835,7 +835,7 @@ export function createAuthController(config: EnvConfig) {
           });
           if (!ctxRes.valid) {
             res.status(400).json({
-              type: 'https://chronosai.internal/errors/validation',
+              type: 'https://asquare.internal/errors/validation',
               title: 'Validation Error',
               status: 400,
               detail: ctxRes.reasons[0],
@@ -848,7 +848,7 @@ export function createAuthController(config: EnvConfig) {
           const parseResult = ResetPasswordRequestSchema.safeParse(req.body);
           if (!parseResult.success) {
             res.status(400).json({
-              type: 'https://chronosai.internal/errors/validation',
+              type: 'https://asquare.internal/errors/validation',
               title: 'Validation Error',
               status: 400,
               detail: 'Invalid reset password payload',
@@ -884,7 +884,7 @@ export function createAuthController(config: EnvConfig) {
 
         if (!user) {
           res.status(400).json({
-            type: 'https://chronosai.internal/errors/bad-request',
+            type: 'https://asquare.internal/errors/bad-request',
             title: 'Invalid or Expired Token',
             status: 400,
             detail: 'The password reset token is invalid or has expired',
@@ -918,7 +918,7 @@ export function createAuthController(config: EnvConfig) {
       try {
         if (!req.user) {
           res.status(401).json({
-            type: 'https://chronosai.internal/errors/unauthorized',
+            type: 'https://asquare.internal/errors/unauthorized',
             title: 'Unauthorized',
             status: 401,
             detail: 'Authentication required',
@@ -930,7 +930,7 @@ export function createAuthController(config: EnvConfig) {
         const parsed = ChangePasswordRequestSchema.safeParse(req.body);
         if (!parsed.success) {
           res.status(422).json({
-            type: 'https://chronosai.internal/errors/validation',
+            type: 'https://asquare.internal/errors/validation',
             title: 'Password Policy Error',
             status: 422,
             detail: parsed.error.issues[0]?.message || 'Invalid password change payload',
@@ -943,7 +943,7 @@ export function createAuthController(config: EnvConfig) {
         const user = await User.findById(req.user.userId);
         if (!user) {
           res.status(404).json({
-            type: 'https://chronosai.internal/errors/not-found',
+            type: 'https://asquare.internal/errors/not-found',
             title: 'User Not Found',
             status: 404,
             detail: 'User account not found in tenant scope',
@@ -956,7 +956,7 @@ export function createAuthController(config: EnvConfig) {
         const currentValid = await verifyPassword(user.passwordHash, currentPassword);
         if (!currentValid) {
           res.status(401).json({
-            type: 'https://chronosai.internal/errors/unauthorized',
+            type: 'https://asquare.internal/errors/unauthorized',
             title: 'Invalid Current Password',
             status: 401,
             detail: 'Current password is incorrect.',
@@ -967,7 +967,7 @@ export function createAuthController(config: EnvConfig) {
 
         if (currentPassword === newPassword) {
           res.status(422).json({
-            type: 'https://chronosai.internal/errors/validation',
+            type: 'https://asquare.internal/errors/validation',
             title: 'Password Reuse Not Allowed',
             status: 422,
             detail: 'Choose a new passphrase different from your temporary or current password.',
@@ -984,7 +984,7 @@ export function createAuthController(config: EnvConfig) {
         });
         if (!ctxRes.valid) {
           res.status(422).json({
-            type: 'https://chronosai.internal/errors/validation',
+            type: 'https://asquare.internal/errors/validation',
             title: 'Password Policy Error',
             status: 422,
             detail: ctxRes.reasons[0],
@@ -1070,7 +1070,7 @@ export function createAuthController(config: EnvConfig) {
         const { token } = req.body;
         if (!token || typeof token !== 'string') {
           res.status(400).json({
-            type: 'https://chronosai.internal/errors/validation',
+            type: 'https://asquare.internal/errors/validation',
             title: 'Validation Error',
             status: 400,
             detail: 'Verification token is required',
@@ -1094,7 +1094,7 @@ export function createAuthController(config: EnvConfig) {
 
         if (!user) {
           res.status(400).json({
-            type: 'https://chronosai.internal/errors/bad-request',
+            type: 'https://asquare.internal/errors/bad-request',
             title: 'Invalid or Expired Token',
             status: 400,
             detail: 'The email verification token is invalid or has expired',
@@ -1115,7 +1115,7 @@ export function createAuthController(config: EnvConfig) {
       try {
         if (!req.user) {
           res.status(401).json({
-            type: 'https://chronosai.internal/errors/unauthorized',
+            type: 'https://asquare.internal/errors/unauthorized',
             title: 'Unauthorized',
             status: 401,
             detail: 'Authentication required',
@@ -1127,7 +1127,7 @@ export function createAuthController(config: EnvConfig) {
         const parseResult = InviteUserRequestSchema.safeParse(req.body);
         if (!parseResult.success) {
           res.status(400).json({
-            type: 'https://chronosai.internal/errors/validation',
+            type: 'https://asquare.internal/errors/validation',
             title: 'Validation Error',
             status: 400,
             detail: 'Invalid user invite payload',
@@ -1149,7 +1149,7 @@ export function createAuthController(config: EnvConfig) {
             detail: emailCheck.reason,
             title: 'Email Verification Failed',
             status: 400,
-            type: 'https://chronosai.internal/errors/email-verification-failed',
+            type: 'https://asquare.internal/errors/email-verification-failed',
             instance: req.originalUrl,
           });
           return;
@@ -1161,7 +1161,7 @@ export function createAuthController(config: EnvConfig) {
         const existingUser = await User.findOne({ email: normalizedEmail }).setOptions({ skipTenantScoping: true });
         if (existingUser) {
           res.status(409).json({
-            type: 'https://chronosai.internal/errors/conflict',
+            type: 'https://asquare.internal/errors/conflict',
             title: 'User Already Exists',
             status: 409,
             detail: 'An account with this email address already exists',
@@ -1221,7 +1221,7 @@ export function createAuthController(config: EnvConfig) {
       try {
         if (!req.user) {
           res.status(401).json({
-            type: 'https://chronosai.internal/errors/unauthorized',
+            type: 'https://asquare.internal/errors/unauthorized',
             title: 'Unauthorized',
             status: 401,
             detail: 'Authentication required',
@@ -1234,7 +1234,7 @@ export function createAuthController(config: EnvConfig) {
         if (!user) {
           clearAuthCookies(res, isProduction);
           res.status(404).json({
-            type: 'https://chronosai.internal/errors/not-found',
+            type: 'https://asquare.internal/errors/not-found',
             title: 'User Not Found',
             status: 404,
             detail: 'User could not be found in active tenant scope',
@@ -1285,7 +1285,7 @@ export function createAuthController(config: EnvConfig) {
       try {
         if (!req.user) {
           res.status(401).json({
-            type: 'https://chronosai.internal/errors/unauthorized',
+            type: 'https://asquare.internal/errors/unauthorized',
             title: 'Unauthorized',
             status: 401,
             detail: 'Authentication required',
@@ -1362,7 +1362,7 @@ export function createAuthController(config: EnvConfig) {
         const deviceId = String(req.params.deviceId || '').trim();
         if (!deviceId) {
           res.status(400).json({
-            type: 'https://chronosai.internal/errors/validation',
+            type: 'https://asquare.internal/errors/validation',
             title: 'Missing Device ID',
             status: 400,
             detail: 'deviceId parameter is required',
@@ -1403,7 +1403,7 @@ export function createAuthController(config: EnvConfig) {
         const parsed = RegisterPushTokenRequestSchema.safeParse(req.body);
         if (!parsed.success) {
           res.status(422).json({
-            type: 'https://chronosai.internal/errors/validation',
+            type: 'https://asquare.internal/errors/validation',
             title: 'Invalid Push Token Payload',
             status: 422,
             detail: parsed.error.issues[0]?.message || 'Validation failed',
@@ -1454,7 +1454,7 @@ export function createAuthController(config: EnvConfig) {
         const parsed = AccountDeletionRequestSchema.safeParse(req.body);
         if (!parsed.success) {
           res.status(422).json({
-            type: 'https://chronosai.internal/errors/validation',
+            type: 'https://asquare.internal/errors/validation',
             title: 'Validation Error',
             status: 422,
             detail: parsed.error.issues[0]?.message || 'Current password is required',
@@ -1467,7 +1467,7 @@ export function createAuthController(config: EnvConfig) {
         const user = await User.findById(req.user!.userId);
         if (!user) {
           res.status(404).json({
-            type: 'https://chronosai.internal/errors/not-found',
+            type: 'https://asquare.internal/errors/not-found',
             title: 'User Not Found',
             status: 404,
             detail: 'Account not found',
@@ -1479,7 +1479,7 @@ export function createAuthController(config: EnvConfig) {
         const passwordOk = await verifyPassword(user.passwordHash, parsed.data.password);
         if (!passwordOk) {
           res.status(401).json({
-            type: 'https://chronosai.internal/errors/unauthorized',
+            type: 'https://asquare.internal/errors/unauthorized',
             title: 'Invalid Password',
             status: 401,
             detail: 'Current password is incorrect.',
@@ -1490,7 +1490,7 @@ export function createAuthController(config: EnvConfig) {
 
         const deletedSuffix = `${user._id.toString()}-${Date.now()}`;
         user.status = 'DISABLED';
-        user.email = `deleted+${deletedSuffix}@redacted.chronosai.local`;
+        user.email = `deleted+${deletedSuffix}@redacted.asquare.local`;
         user.name = 'Deleted User';
         user.passwordHash = await hashPassword(generateSecureToken(24) + 'Aa1!');
         user.emailVerified = false;

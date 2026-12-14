@@ -162,7 +162,7 @@ function httpError(status: number, title: string, detail: string): Error {
   const err: any = new Error(detail);
   err.status = status;
   err.title = title;
-  err.type = `https://chronosai.internal/errors/${status}`;
+  err.type = `https://asquare.internal/errors/${status}`;
   return err;
 }
 

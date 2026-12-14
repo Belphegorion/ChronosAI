@@ -8,7 +8,7 @@ describe('Auth Rate Limiting Suite', () => {
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5005,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_ratelimit',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_ratelimit',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'ratelimit-jwt-access-secret-32-chars-long!',
     JWT_REFRESH_SECRET: 'ratelimit-jwt-refresh-secret-32-chars-long!',
@@ -48,7 +48,7 @@ describe('Auth Rate Limiting Suite', () => {
       .send({ email: 'bad@login.edu', password: 'WrongPassword123!' });
 
     expect(throttledRes.status).toBe(429);
-    expect(throttledRes.body.type).toBe('https://chronosai.internal/errors/too-many-requests');
+    expect(throttledRes.body.type).toBe('https://asquare.internal/errors/too-many-requests');
     expect(throttledRes.body.title).toBe('Too Many Requests');
     expect(throttledRes.body.detail).toContain('Too many login attempts');
   });
@@ -68,7 +68,7 @@ describe('Auth Rate Limiting Suite', () => {
       .send({ invalid: 'payload' });
 
     expect(throttledRes.status).toBe(429);
-    expect(throttledRes.body.type).toBe('https://chronosai.internal/errors/too-many-requests');
+    expect(throttledRes.body.type).toBe('https://asquare.internal/errors/too-many-requests');
     expect(throttledRes.body.title).toBe('Too Many Requests');
     expect(throttledRes.body.detail).toContain('Too many accounts created');
   });

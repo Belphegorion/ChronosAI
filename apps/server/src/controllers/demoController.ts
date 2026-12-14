@@ -104,7 +104,7 @@ export async function purgeExpiredDemoTenants(): Promise<number> {
   }
 
   // 2. Cascade purge orphaned demo tenants whose Institution was already purged by MongoDB TTL
-  const demoUsers = await User.find({ email: /^demo-admin-[a-z0-9]+@chronosai\.org$/ }).setOptions({
+  const demoUsers = await User.find({ email: /^demo-admin-[a-z0-9]+@asquare\.org$/ }).setOptions({
     skipTenantScoping: true,
   });
   for (const demoUser of demoUsers) {
@@ -169,7 +169,7 @@ export function createDemoController(config: EnvConfig) {
       const institutionId = institution._id as Types.ObjectId;
 
       // 2. Create Root Admin User
-      const adminEmail = `demo-admin-${demoSuffix.toLowerCase()}@chronosai.org`;
+      const adminEmail = `demo-admin-${demoSuffix.toLowerCase()}@asquare.org`;
       const passwordHash = await hashPassword('DemoAdmin123!');
       const user = new User({
         institutionId,
@@ -509,7 +509,7 @@ export function createDemoController(config: EnvConfig) {
         institutionId,
         employeeCode: 'EMP-101',
         name: 'Prof. A. Rao',
-        email: `prof.rao.${demoSuffix.toLowerCase()}@chronosai.org`,
+        email: `prof.rao.${demoSuffix.toLowerCase()}@asquare.org`,
         departmentId: deptCSE._id,
         maxHoursPerDay: 4,
         maxHoursPerWeek: 18,
@@ -519,7 +519,7 @@ export function createDemoController(config: EnvConfig) {
         institutionId,
         employeeCode: 'EMP-102',
         name: 'Dr. M. Sundaram',
-        email: `dr.sundaram.${demoSuffix.toLowerCase()}@chronosai.org`,
+        email: `dr.sundaram.${demoSuffix.toLowerCase()}@asquare.org`,
         departmentId: deptCSE._id,
         maxHoursPerDay: 4,
         maxHoursPerWeek: 18,
@@ -529,7 +529,7 @@ export function createDemoController(config: EnvConfig) {
         institutionId,
         employeeCode: 'EMP-103',
         name: 'Prof. Neha Sharma',
-        email: `prof.sharma.${demoSuffix.toLowerCase()}@chronosai.org`,
+        email: `prof.sharma.${demoSuffix.toLowerCase()}@asquare.org`,
         departmentId: deptCSE._id,
         maxHoursPerDay: 4,
         maxHoursPerWeek: 18,
@@ -539,7 +539,7 @@ export function createDemoController(config: EnvConfig) {
         institutionId,
         employeeCode: 'EMP-104',
         name: 'Dr. Vikram Kapoor',
-        email: `dr.kapoor.${demoSuffix.toLowerCase()}@chronosai.org`,
+        email: `dr.kapoor.${demoSuffix.toLowerCase()}@asquare.org`,
         departmentId: deptCSE._id,
         maxHoursPerDay: 4,
         maxHoursPerWeek: 18,
@@ -549,7 +549,7 @@ export function createDemoController(config: EnvConfig) {
         institutionId,
         employeeCode: 'EMP-105',
         name: 'Dr. Rajesh Verma',
-        email: `dr.verma.${demoSuffix.toLowerCase()}@chronosai.org`,
+        email: `dr.verma.${demoSuffix.toLowerCase()}@asquare.org`,
         departmentId: deptCSE._id,
         maxHoursPerDay: 4,
         maxHoursPerWeek: 18,
@@ -559,7 +559,7 @@ export function createDemoController(config: EnvConfig) {
         institutionId,
         employeeCode: 'EMP-106',
         name: 'Prof. Priyanka Sen',
-        email: `prof.sen.${demoSuffix.toLowerCase()}@chronosai.org`,
+        email: `prof.sen.${demoSuffix.toLowerCase()}@asquare.org`,
         departmentId: deptECE._id,
         maxHoursPerDay: 4,
         maxHoursPerWeek: 18,
@@ -569,7 +569,7 @@ export function createDemoController(config: EnvConfig) {
         institutionId,
         employeeCode: 'EMP-107',
         name: 'Dr. Arvind Gupta',
-        email: `dr.gupta.${demoSuffix.toLowerCase()}@chronosai.org`,
+        email: `dr.gupta.${demoSuffix.toLowerCase()}@asquare.org`,
         departmentId: deptECE._id,
         maxHoursPerDay: 4,
         maxHoursPerWeek: 18,
@@ -976,7 +976,7 @@ export function createDemoController(config: EnvConfig) {
       const institutionId = req.user?.institutionId || TenantContext.getTenantId();
       if (!institutionId) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
+          type: 'https://asquare.internal/errors/bad-request',
           title: 'Missing Institution Context',
           status: 400,
           detail: 'No active institution context found in request.',
@@ -996,7 +996,7 @@ export function createDemoController(config: EnvConfig) {
       // Safety: only drop demo tenants via this endpoint
       if (!instDoc.isDemo && !instDoc.code.startsWith('DEMO-')) {
         return res.status(403).json({
-          type: 'https://chronosai.internal/errors/forbidden',
+          type: 'https://asquare.internal/errors/forbidden',
           title: 'Purge Not Permitted',
           status: 403,
           detail: 'Only ephemeral demo institutions can be purged via /api/demo/purge.',

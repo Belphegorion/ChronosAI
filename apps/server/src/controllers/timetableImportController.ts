@@ -40,7 +40,7 @@ function problem(
   extra?: Record<string, unknown>
 ) {
   return res.status(status).json({
-    type: `https://chronosai.internal/errors/${status}`,
+    type: `https://asquare.internal/errors/${status}`,
     title,
     status,
     detail,
@@ -204,7 +204,7 @@ export function createTimetableImportController(config: EnvConfig) {
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader(
         'Content-Disposition',
-        'attachment; filename="chronosai-timetable-import-template.csv"'
+        'attachment; filename="asquare-timetable-import-template.csv"'
       );
       res.status(200).send(csv);
       return;
@@ -217,7 +217,7 @@ export function createTimetableImportController(config: EnvConfig) {
       );
       res.setHeader(
         'Content-Disposition',
-        'attachment; filename="chronosai-timetable-import-template.xlsx"'
+        'attachment; filename="asquare-timetable-import-template.xlsx"'
       );
       res.status(200).send(buf);
       return;

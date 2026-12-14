@@ -9,7 +9,7 @@ import type {
 
 export class UploadFormatError extends Error {
   public readonly status = 422;
-  public readonly type = 'https://chronosai.internal/errors/unsupported-import-format';
+  public readonly type = 'https://asquare.internal/errors/unsupported-import-format';
   public readonly title = 'Unsupported or Unreadable Timetable File';
 
   constructor(message: string) {

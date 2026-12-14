@@ -212,10 +212,10 @@ export function createApp(
   app.get('/account-deletion', (_req: Request, res: Response) => {
     res.status(200).type('html').send(`<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ChronosAI Account &amp; Data Deletion</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Asquare (A²) Account &amp; Data Deletion</title></head>
 <body style="font-family:system-ui,-apple-system,sans-serif;max-width:680px;margin:40px auto;padding:0 20px;line-height:1.6;color:#18181b;">
-<h1>ChronosAI Teacher App — Account &amp; Data Deletion</h1>
-<p>Teachers using the ChronosAI mobile app (<code>com.chronosai.teacher</code>) may permanently delete their login credentials and personal session/device tokens at any time:</p>
+<h1>Asquare (A²) Teacher App — Account &amp; Data Deletion</h1>
+<p>Teachers using the Asquare (A²) mobile app (<code>com.asquare.teacher</code>) may permanently delete their login credentials and personal session/device tokens at any time:</p>
 <ol>
 <li><strong>In-App:</strong> Open <em>Alerts &amp; Profile &rarr; Request Account Deletion</em> and confirm with your current password.</li>
 <li><strong>Institutional Portal:</strong> Contact your institution administrator to unlink or disable your faculty account.</li>
@@ -234,10 +234,10 @@ export function createApp(
   app.get('/privacy', (_req: Request, res: Response) => {
     res.status(200).type('html').send(`<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ChronosAI Teacher App — Privacy Policy</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Asquare (A²) Teacher App — Privacy Policy</title></head>
 <body style="font-family:system-ui,-apple-system,sans-serif;max-width:680px;margin:40px auto;padding:0 20px;line-height:1.6;color:#18181b;">
-<h1>ChronosAI Teacher App — Privacy Policy</h1>
-<p>ChronosAI Teacher (<code>com.chronosai.teacher</code>) processes institutional faculty timetable, academic calendar, leave, substitution, and push notification records solely on behalf of your institution.</p>
+<h1>Asquare (A²) Teacher App — Privacy Policy</h1>
+<p>Asquare (A²) Teacher (<code>com.asquare.teacher</code>) processes institutional faculty timetable, academic calendar, leave, substitution, and push notification records solely on behalf of your institution.</p>
 <h2>Data Collected &amp; Purpose</h2>
 <ul>
 <li><strong>Identity &amp; Session:</strong> Institutional email, educator ID, device ID, and encrypted session tokens in device secure storage.</li>
@@ -245,21 +245,21 @@ export function createApp(
 <li><strong>Push &amp; Lock-Screen Privacy:</strong> Device push tokens (FCM/Expo) receive redacted generic alerts so sensitive leave codes and remarks are never exposed on the lock screen.</li>
 </ul>
 <h2>Security &amp; Retention</h2>
-<p>Offline caches are encrypted with AES-256-GCM at rest, Android cloud backups are disabled, and personal account credentials/tokens can be deleted immediately via <a href="/account-deletion">Account &amp; Data Deletion</a> or <code>support@chronosai.app</code>.</p>
+<p>Offline caches are encrypted with AES-256-GCM at rest, Android cloud backups are disabled, and personal account credentials/tokens can be deleted immediately via <a href="/account-deletion">Account &amp; Data Deletion</a> or <code>support@asquare.app</code>.</p>
 </body></html>`);
   });
 
   app.get('/terms', (_req: Request, res: Response) => {
     res.status(200).type('html').send(`<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ChronosAI Teacher App — Terms of Service</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Asquare (A²) Teacher App — Terms of Service</title></head>
 <body style="font-family:system-ui,-apple-system,sans-serif;max-width:680px;margin:40px auto;padding:0 20px;line-height:1.6;color:#18181b;">
-<h1>ChronosAI Teacher App — Terms of Service</h1>
-<p>Access to ChronosAI Teacher (<code>com.chronosai.teacher</code>) is authorized for verified faculty and staff of participating academic institutions.</p>
+<h1>Asquare (A²) Teacher App — Terms of Service</h1>
+<p>Access to Asquare (A²) Teacher (<code>com.asquare.teacher</code>) is authorized for verified faculty and staff of participating academic institutions.</p>
 <ul>
 <li>Credentials and biometric device unlocks are personal to the assigned faculty member and must not be shared.</li>
 <li>Leave requests, substitution responses, and uploaded supporting documents are subject to your institution's academic and HR policies.</li>
-<li>For institutional or faculty support, contact <code>support@chronosai.app</code>.</li>
+<li>For institutional or faculty support, contact <code>support@asquare.app</code>.</li>
 </ul>
 </body></html>`);
   });
@@ -290,7 +290,7 @@ export function createApp(
   // Root Endpoint
   app.get('/', (_req: Request, res: Response) => {
     res.status(200).json({
-      name: 'ChronosAI API Gateway',
+      name: 'Asquare (A²) API Gateway',
       version: '2.0.0',
       docs: '/api/docs',
       health: '/health',
@@ -304,7 +304,7 @@ export function createApp(
   // 404 Handler
   app.use((req: Request, res: Response) => {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Resource Not Found',
       status: 404,
       detail: `Cannot ${req.method} ${req.originalUrl}`,
@@ -316,13 +316,13 @@ export function createApp(
   app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
     let status = typeof err.status === 'number' ? err.status : 500;
     let title = err.title || (status === 500 ? 'Internal Server Error' : 'Request Error');
-    let type = err.type || 'https://chronosai.internal/errors/server-error';
+    let type = err.type || 'https://asquare.internal/errors/server-error';
     let detail = err.message || 'Unknown error';
 
     if (err.name === 'MulterError' || err.code === 'LIMIT_FILE_SIZE') {
       status = 413;
       title = 'Payload Too Large';
-      type = 'https://chronosai.internal/errors/payload-too-large';
+      type = 'https://asquare.internal/errors/payload-too-large';
       detail =
         err.code === 'LIMIT_FILE_SIZE'
           ? 'File upload exceeds maximum allowed size of 5MB.'
@@ -330,27 +330,27 @@ export function createApp(
     } else if (err.type === 'entity.parse.failed' || (err instanceof SyntaxError && 'body' in err)) {
       status = 400;
       title = 'Invalid JSON Body';
-      type = 'https://chronosai.internal/errors/bad-request';
+      type = 'https://asquare.internal/errors/bad-request';
       detail = 'Malformed JSON payload in request body';
     } else if (err.name === 'CastError') {
       status = 400;
       title = 'Invalid Resource ID Format';
-      type = 'https://chronosai.internal/errors/bad-request';
+      type = 'https://asquare.internal/errors/bad-request';
       detail = `Invalid identifier format: '${err.value}'`;
     } else if (err.name === 'ValidationError') {
       status = 422;
       title = 'Validation Failed';
-      type = 'https://chronosai.internal/errors/validation-failed';
+      type = 'https://asquare.internal/errors/validation-failed';
       detail = err.message;
     } else if (err.name === 'VersionError') {
       status = 409;
       title = 'Optimistic Concurrency Conflict';
-      type = 'https://chronosai.internal/errors/conflict';
+      type = 'https://asquare.internal/errors/conflict';
       detail = 'The resource was modified by another concurrent operation. Fetch the latest version and retry.';
     } else if (err.code === 11000) {
       status = 409;
       title = 'Duplicate Resource Conflict';
-      type = 'https://chronosai.internal/errors/conflict';
+      type = 'https://asquare.internal/errors/conflict';
       detail = 'A resource with this unique key already exists.';
     } else if (config.NODE_ENV === 'production' && status === 500) {
       detail = 'An unexpected internal error occurred.';

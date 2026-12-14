@@ -21,7 +21,7 @@ describe('Pre-Solve Feasibility Engine (/api/onboarding/feasibility-check)', () 
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5005,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_feasibility',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_feasibility',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-feasibility-secret-32-chars-long!',
     JWT_REFRESH_SECRET: 'test-feasibility-refresh-secret-32-chars!',

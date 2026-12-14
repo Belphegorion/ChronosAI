@@ -25,7 +25,7 @@ describe('Autonomous Faculty/Venue Disruption Recovery Engine (/api/timetables/:
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5006,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_disruption',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_disruption',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-disruption-secret-at-least-32-chars-long!',
     JWT_REFRESH_SECRET: 'test-disruption-refresh-secret-32-chars-long!',

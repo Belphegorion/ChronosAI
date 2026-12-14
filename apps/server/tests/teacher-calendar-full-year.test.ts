@@ -14,7 +14,7 @@ import {
 import { signAccessToken } from '../src/utils/crypto.js';
 
 const MONGODB_URI =
-  process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_mob09_cal';
+  process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_mob09_cal';
 
 const config: EnvConfig = {
   NODE_ENV: 'test',

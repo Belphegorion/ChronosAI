@@ -27,7 +27,7 @@ export function authenticate(config: EnvConfig) {
 
       if (!token) {
         res.status(401).json({
-          type: 'https://chronosai.internal/errors/unauthorized',
+          type: 'https://asquare.internal/errors/unauthorized',
           title: 'Unauthorized',
           status: 401,
           detail: 'Authentication token is required',
@@ -42,7 +42,7 @@ export function authenticate(config: EnvConfig) {
       } catch (err: any) {
         const isExpired = err?.name === 'TokenExpiredError';
         res.status(401).json({
-          type: 'https://chronosai.internal/errors/unauthorized',
+          type: 'https://asquare.internal/errors/unauthorized',
           title: isExpired ? 'Access Token Expired' : 'Unauthorized',
           status: 401,
           detail: isExpired
@@ -55,7 +55,7 @@ export function authenticate(config: EnvConfig) {
 
       if (!payload.institutionId || !payload.userId || !payload.role) {
         res.status(401).json({
-          type: 'https://chronosai.internal/errors/unauthorized',
+          type: 'https://asquare.internal/errors/unauthorized',
           title: 'Unauthorized',
           status: 401,
           detail: 'Malformed access token payload',
@@ -69,7 +69,7 @@ export function authenticate(config: EnvConfig) {
         if (sessionState) {
           if (sessionState.status === 'SUSPENDED' || sessionState.status === 'DISABLED') {
             res.status(401).json({
-              type: 'https://chronosai.internal/errors/unauthorized',
+              type: 'https://asquare.internal/errors/unauthorized',
               title: 'Unauthorized',
               status: 401,
               detail: 'Account has been suspended or disabled',
@@ -81,7 +81,7 @@ export function authenticate(config: EnvConfig) {
           if (typeof payload.tokenVersion === 'number') {
             if (payload.tokenVersion !== sessionState.tokenVersion) {
               res.status(401).json({
-                type: 'https://chronosai.internal/errors/unauthorized',
+                type: 'https://asquare.internal/errors/unauthorized',
                 title: 'Unauthorized',
                 status: 401,
                 detail: 'Session has been invalidated. Please sign in again.',
@@ -91,7 +91,7 @@ export function authenticate(config: EnvConfig) {
             }
           } else if (sessionState.tokenVersion > 0 || config.NODE_ENV === 'production') {
             res.status(401).json({
-              type: 'https://chronosai.internal/errors/unauthorized',
+              type: 'https://asquare.internal/errors/unauthorized',
               title: 'Unauthorized',
               status: 401,
               detail: 'Session has been invalidated. Please sign in again.',
@@ -101,7 +101,7 @@ export function authenticate(config: EnvConfig) {
           }
         } else if (typeof payload.tokenVersion === 'number' || config.NODE_ENV === 'production') {
           res.status(401).json({
-            type: 'https://chronosai.internal/errors/unauthorized',
+            type: 'https://asquare.internal/errors/unauthorized',
             title: 'Unauthorized',
             status: 401,
             detail: 'User account no longer active',
@@ -153,7 +153,7 @@ export function requireRole(...allowedRoles: UserRole[]) {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user) {
       res.status(401).json({
-        type: 'https://chronosai.internal/errors/unauthorized',
+        type: 'https://asquare.internal/errors/unauthorized',
         title: 'Unauthorized',
         status: 401,
         detail: 'Authentication required',
@@ -164,7 +164,7 @@ export function requireRole(...allowedRoles: UserRole[]) {
 
     if (!allowedRoles.includes(req.user.role)) {
       res.status(403).json({
-        type: 'https://chronosai.internal/errors/forbidden',
+        type: 'https://asquare.internal/errors/forbidden',
         title: 'Forbidden',
         status: 403,
         detail: `User role '${req.user.role}' lacks permission to perform this action`,
@@ -181,7 +181,7 @@ export function requireDepartmentScope() {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user) {
       res.status(401).json({
-        type: 'https://chronosai.internal/errors/unauthorized',
+        type: 'https://asquare.internal/errors/unauthorized',
         title: 'Unauthorized',
         status: 401,
         detail: 'Authentication required',
@@ -193,7 +193,7 @@ export function requireDepartmentScope() {
     if (req.user.role === 'HOD') {
       if (!req.user.departmentId) {
         res.status(403).json({
-          type: 'https://chronosai.internal/errors/forbidden',
+          type: 'https://asquare.internal/errors/forbidden',
           title: 'Forbidden',
           status: 403,
           detail: 'HOD has no designated department assigned',
@@ -209,7 +209,7 @@ export function requireDepartmentScope() {
 
       if (targetDepartmentId && targetDepartmentId.toString() !== req.user.departmentId.toString()) {
         res.status(403).json({
-          type: 'https://chronosai.internal/errors/forbidden',
+          type: 'https://asquare.internal/errors/forbidden',
           title: 'Forbidden',
           status: 403,
           detail: 'HOD cannot manage resources outside their designated department',

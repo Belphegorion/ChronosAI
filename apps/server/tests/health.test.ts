@@ -9,7 +9,7 @@ describe('Express Health Endpoint', () => {
   const mockConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5001,
-    MONGODB_URI: 'mongodb://localhost:27017/chronosai_test',
+    MONGODB_URI: 'mongodb://localhost:27017/asquare_test',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-jwt-access-secret-minimum-32-chars-long!',
     JWT_REFRESH_SECRET: 'test-jwt-refresh-secret-minimum-32-chars-long!',
@@ -31,13 +31,13 @@ describe('Express Health Endpoint', () => {
   it('GET / returns 200 OK and basic service descriptor', async () => {
     const res = await request(app).get('/');
     expect(res.status).toBe(200);
-    expect(res.body.name).toBe('ChronosAI API Gateway');
+    expect(res.body.name).toBe('Asquare (A²) API Gateway');
   });
 
   it('GET /non-existent returns 404 RFC 7807 problem details', async () => {
     const res = await request(app).get('/non-existent');
     expect(res.status).toBe(404);
-    expect(res.body.type).toBe('https://chronosai.internal/errors/not-found');
+    expect(res.body.type).toBe('https://asquare.internal/errors/not-found');
     expect(res.body.title).toBe('Resource Not Found');
     expect(res.body.status).toBe(404);
     expect(res.body.detail).toBe('Cannot GET /non-existent');
@@ -70,7 +70,7 @@ describe('Express Health Endpoint', () => {
 
     const htmlRes = await request(app).get('/api/docs');
     expect(htmlRes.status).toBe(200);
-    expect(htmlRes.text).toContain('ChronosAI OpenAPI');
+    expect(htmlRes.text).toContain('Asquare (A²) OpenAPI');
   });
 
   it('requires ADMIN authentication for /api/v1/metrics and returns operational counters', async () => {

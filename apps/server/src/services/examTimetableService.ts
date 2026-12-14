@@ -213,8 +213,9 @@ export async function autoArrangeExamTimetable(
       throw new Error('AcademicYear not found');
     }
 
-    const [cohorts, offerings, courses, venues, educators, projection] = await Promise.all([
+    const [cohorts, totalCohortCount, offerings, courses, venues, educators, projection] = await Promise.all([
       Cohort.find({ institutionId, _id: { $in: input.cohortIds } }).lean(),
+      Cohort.countDocuments({ institutionId }),
       CourseOffering.find({ institutionId, cohortId: { $in: input.cohortIds } }).lean(),
       Course.find({ institutionId }).lean(),
       Venue.find({ institutionId }).sort({ capacity: -1 }).lean(),
@@ -380,7 +381,7 @@ export async function autoArrangeExamTimetable(
     entries.sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.startTime.localeCompare(b.startTime));
 
     const scope: CalendarEventScope =
-      input.cohortIds.length === 1 ? 'COHORT' : 'INSTITUTE';
+      totalCohortCount > 0 && input.cohortIds.length >= totalCohortCount ? 'INSTITUTE' : 'COHORT';
 
     const doc = await ExamTimetable.create({
       institutionId,

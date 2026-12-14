@@ -29,7 +29,7 @@ describe('Feature 1: Year-Round Academic Calendar, Working Week, Teaching Compli
     NODE_ENV: 'test',
     PORT: 5012,
     MONGODB_URI:
-      process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_calendar_feature1',
+      process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_calendar_feature1',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-calendar-access-secret-32-chars!!',
     JWT_REFRESH_SECRET: 'test-calendar-refresh-secret-32-chars!',

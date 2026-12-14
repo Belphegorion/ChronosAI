@@ -139,7 +139,7 @@ EducatorSchema.plugin(tenantScopingPlugin);
 EducatorSchema.index({ institutionId: 1, employeeCode: 1 }, { unique: true });
 EducatorSchema.index(
   { institutionId: 1, email: 1 },
-  { unique: true, partialFilterExpression: { email: { $exists: true } } }
+  { unique: true, partialFilterExpression: { email: { $type: 'string' } } }
 );
 EducatorSchema.index(
   { institutionId: 1, userId: 1 },

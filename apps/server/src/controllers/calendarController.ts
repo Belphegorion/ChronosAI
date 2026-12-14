@@ -63,7 +63,7 @@ function problem(
   extra?: Record<string, unknown>
 ) {
   return res.status(status).json({
-    type: `https://chronosai.dev/problems/${status}`,
+    type: `https://asquare.dev/problems/${status}`,
     title,
     status,
     detail,
@@ -1242,7 +1242,7 @@ export function createCalendarController(config: EnvConfig) {
       }
       res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
       res.setHeader('Cache-Control', 'private, max-age=900');
-      res.setHeader('Content-Disposition', 'inline; filename="chronosai-schedule.ics"');
+      res.setHeader('Content-Disposition', 'inline; filename="asquare-schedule.ics"');
       return res.send(result.ics);
     },
   };

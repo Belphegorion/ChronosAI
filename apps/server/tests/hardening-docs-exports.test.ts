@@ -74,7 +74,7 @@ describe('BE-15, BE-16, BE-17, BE-18: Docs Sync, Image Bounds, Default Published
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5039,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_hardening_docs_exports',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_hardening_docs_exports',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-hardening-docs-exports-access-secret-32c',
     JWT_REFRESH_SECRET: 'test-hardening-docs-exports-refresh-secret-32c',

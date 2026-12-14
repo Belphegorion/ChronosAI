@@ -105,27 +105,27 @@ export function buildRedactedLockScreenPushCopy(input: {
     case 'LEAVE_CANCELLED':
     case 'LEAVE_RECALCULATED':
       return {
-        title: 'ChronosAI Leave Update',
-        body: 'You have a new leave status update. Open ChronosAI to view details.',
+        title: 'Asquare (A²) Leave Update',
+        body: 'You have a new leave status update. Open Asquare (A²) to view details.',
       };
     case 'PEER_SUB_REQUEST':
     case 'PEER_SUB_RESPONSE':
       return {
-        title: 'ChronosAI Coverage Update',
-        body: 'You have a colleague coverage request update. Open ChronosAI to review.',
+        title: 'Asquare (A²) Coverage Update',
+        body: 'You have a colleague coverage request update. Open Asquare (A²) to review.',
       };
     case 'SUBSTITUTION_ASSIGNED':
     case 'SUBSTITUTION_CANCELLED':
     case 'SCHEDULE_DISRUPTION':
       return {
-        title: 'ChronosAI Schedule Update',
-        body: 'Your teaching schedule has an update. Open ChronosAI to view.',
+        title: 'Asquare (A²) Schedule Update',
+        body: 'Your teaching schedule has an update. Open Asquare (A²) to view.',
       };
     case 'ACCOUNT_DELETION_REQUESTED':
     default:
       return {
-        title: 'ChronosAI Notice',
-        body: 'You have a new notification. Open ChronosAI to view.',
+        title: 'Asquare (A²) Notice',
+        body: 'You have a new notification. Open Asquare (A²) to view.',
       };
   }
 }

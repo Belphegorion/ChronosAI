@@ -1456,7 +1456,7 @@ if (isMain) {
   );
   dotenv.config({ path: rootEnv });
 
-  const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_dev';
+  const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_dev';
 
   (async () => {
     try {

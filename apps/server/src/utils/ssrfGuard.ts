@@ -285,7 +285,7 @@ export async function ssrfSafeFetchBuffer(
         headers: {
           Host: url.host,
           Accept: 'image/png,image/jpeg,image/webp,image/svg+xml,*/*;q=0.1',
-          'User-Agent': 'ChronosAI-ExportFetcher/1.0',
+          'User-Agent': 'Asquare-ExportFetcher/1.0',
         },
         lookup: ((_hostname: string, opts: { all?: boolean }, cb: (err: NodeJS.ErrnoException | null, address: unknown, family?: number) => void) => {
           if (opts?.all) {

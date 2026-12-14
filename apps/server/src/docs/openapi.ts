@@ -2,7 +2,7 @@ export function buildOpenApiSpec(baseUrl = '/api/v1') {
   return {
     openapi: '3.0.3',
     info: {
-      title: 'ChronosAI Academic Timetable & Calendar API',
+      title: 'Asquare (A²) Academic Timetable & Calendar API',
       version: '2.0.0',
       description:
         'Multi-tenant collegiate timetabling, year-round calendar & exam scheduling, existing-timetable import & audit, and role-based teacher provisioning API. All errors follow RFC 7807 Problem Details.',
@@ -47,7 +47,7 @@ export function buildOpenApiSpec(baseUrl = '/api/v1') {
           type: 'object',
           required: ['type', 'title', 'status', 'detail'],
           properties: {
-            type: { type: 'string', example: 'https://chronosai.internal/errors/validation' },
+            type: { type: 'string', example: 'https://asquare.internal/errors/validation' },
             title: { type: 'string', example: 'Validation Error' },
             status: { type: 'integer', example: 422 },
             detail: { type: 'string', example: 'Term dates overlap with existing Odd Semester 2026.' },
@@ -1064,7 +1064,7 @@ export function renderOpenApiHtml(specJsonUrl = '/api/docs/openapi.json'): strin
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ChronosAI API v2 Reference</title>
+  <title>Asquare (A²) API v2 Reference</title>
   <style>
     :root { color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; padding: 24px; max-width: 1100px; margin-inline: auto; line-height: 1.5; }
@@ -1077,7 +1077,7 @@ export function renderOpenApiHtml(specJsonUrl = '/api/docs/openapi.json'): strin
 </head>
 <body>
   <header>
-    <h1>ChronosAI OpenAPI 3.0.3 Documentation</h1>
+    <h1>Asquare (A²) OpenAPI 3.0.3 Documentation</h1>
     <p>Canonical machine-readable specification: <a href="${safeSpecUrl}"><code>${safeSpecUrl}</code></a></p>
   </header>
   <main id="routes">Loading OpenAPI endpoints...</main>

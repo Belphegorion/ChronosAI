@@ -28,7 +28,7 @@ describe('Feature 3: Skippable Teacher Accounts, NIST SP 800-63B Policy, Lockout
     NODE_ENV: 'test',
     PORT: 5014,
     MONGODB_URI:
-      process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_teachers_feature3',
+      process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_teachers_feature3',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-teacher-access-secret-32-chars!!',
     JWT_REFRESH_SECRET: 'test-teacher-refresh-secret-32-chars!',

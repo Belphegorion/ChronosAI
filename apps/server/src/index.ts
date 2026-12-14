@@ -19,6 +19,23 @@ const config = validateEnv(process.env);
 await connectDatabase(config.MONGODB_URI, config);
 logger.info(`Connected to MongoDB at ${config.MONGODB_URI.replace(/\/\/[^@]+@/, '//***@')}`);
 
+// Self-heal legacy non-partial Educator (institutionId, email) unique index if present
+try {
+  const { Educator } = await import('./models/index.js');
+  const idxs = await Educator.collection.indexes().catch(() => []);
+  const legacyEmailIdx = idxs.find(
+    (idx: any) =>
+      idx.name === 'institutionId_1_email_1' &&
+      (!idx.partialFilterExpression || !idx.partialFilterExpression.email?.$type)
+  );
+  if (legacyEmailIdx) {
+    await Educator.collection.dropIndex('institutionId_1_email_1').catch(() => undefined);
+    await Educator.syncIndexes();
+  }
+} catch {
+  // Ignore if collection does not exist yet
+}
+
 const recoveredCount = await recoverInterruptedSolverJobs();
 if (recoveredCount > 0) {
   logger.warn(`Marked ${recoveredCount} interrupted solver job(s) from previous instance`);

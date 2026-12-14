@@ -30,7 +30,7 @@ describe('Ephemeral Demo Sandbox Seeder & Lifecycle Suite (/api/demo/*)', () => 
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5005,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_demo_seed',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_demo_seed',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-demo-secret-at-least-32-characters-long!',
     JWT_REFRESH_SECRET: 'test-demo-refresh-secret-32-chars-long!',
@@ -92,7 +92,7 @@ describe('Ephemeral Demo Sandbox Seeder & Lifecycle Suite (/api/demo/*)', () => 
     expect(res.body.user).toBeDefined();
     expect(res.body.user.role).toBe('ADMIN');
     expect(res.body.user.emailVerified).toBe(true);
-    expect(res.body.user.email).toMatch(/^demo-admin-[a-z0-9]+@chronosai\.org$/);
+    expect(res.body.user.email).toMatch(/^demo-admin-[a-z0-9]+@asquare\.org$/);
 
     const demoInstId = new Types.ObjectId(res.body.institution.id);
 
@@ -352,7 +352,7 @@ describe('Ephemeral Demo Sandbox Seeder & Lifecycle Suite (/api/demo/*)', () => 
 
     await User.create({
       institutionId: orphanedInstId,
-      email: 'demo-admin-orphaned99@chronosai.org',
+      email: 'demo-admin-orphaned99@asquare.org',
       passwordHash: 'dummy',
       name: 'Orphaned Demo Admin',
       role: 'ADMIN',

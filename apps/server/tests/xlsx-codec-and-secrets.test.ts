@@ -16,7 +16,7 @@ describe('BE-09 & BE-10: Hardened XLSX Codec & Production Compose Secret Guards'
         {
           name: 'Master: Schedule/2026',
           rows: [
-            [{ value: 'Chronos & <Admin> "Timetable"', style: 'title' }],
+            [{ value: 'Asquare & <Admin> "Timetable"', style: 'title' }],
             [
               { value: 'Day', style: 'header' },
               { value: 'Periods', style: 'header' },
@@ -37,14 +37,14 @@ describe('BE-09 & BE-10: Hardened XLSX Codec & Production Compose Secret Guards'
           rows: [['Col1', 'Col2'], ['Alpha', false]],
         },
       ],
-      { creator: 'ChronosAI Test' }
+      { creator: 'Asquare (A²) Test' }
     );
 
     const parsed = readXlsxWorkbook(buf);
     expect(parsed.worksheets).toHaveLength(2);
     expect(parsed.worksheets[0].name).toBe('Master  Schedule 2026');
     expect(parsed.worksheets[0].merges).toEqual(['A1:C1']);
-    expect(parsed.worksheets[0].rows.get(1)?.get(1)).toBe('Chronos & <Admin> "Timetable"');
+    expect(parsed.worksheets[0].rows.get(1)?.get(1)).toBe('Asquare & <Admin> "Timetable"');
     expect(parsed.worksheets[0].rows.get(3)?.get(1)).toBe('Monday');
     expect(parsed.worksheets[0].rows.get(3)?.get(2)).toBe(4);
     expect(parsed.worksheets[0].rows.get(3)?.get(3)).toBe(true);

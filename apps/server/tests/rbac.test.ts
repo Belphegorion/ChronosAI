@@ -9,7 +9,7 @@ describe('RBAC & Role Escalation Prevention Suite', () => {
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5004,
-    MONGODB_URI: 'mongodb://localhost:27017/chronosai_test_rbac',
+    MONGODB_URI: 'mongodb://localhost:27017/asquare_test_rbac',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'rbac-test-jwt-access-secret-32-chars-long!',
     JWT_REFRESH_SECRET: 'rbac-test-jwt-refresh-secret-32-chars-long!',

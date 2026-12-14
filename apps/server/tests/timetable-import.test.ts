@@ -25,13 +25,13 @@ import {
 } from '../src/services/importPipeline/index.js';
 
 describe('Feature 2: Existing-Timetable Import, Audit, Solver Repair, Commit/Rollback & 90-Day Retention', () => {
-  const tempStorageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'chronosai-import-test-'));
+  const tempStorageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'asquare-import-test-'));
 
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5013,
     MONGODB_URI:
-      process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_import_feature2',
+      process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_import_feature2',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-import-access-secret-32-chars!!',
     JWT_REFRESH_SECRET: 'test-import-refresh-secret-32-chars!',

@@ -250,6 +250,9 @@ export async function evaluateTeachingCompliance(
           compensatoryDays += 1;
           break;
       }
+      if (day.classification !== 'EXAM' && (day.examSessions?.length || 0) > 0) {
+        examDays += 1;
+      }
 
       for (const s of day.sessions) {
         const hrs = (s.duration || 1) * slotHours;

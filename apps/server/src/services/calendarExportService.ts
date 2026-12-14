@@ -345,7 +345,7 @@ export async function buildYearCalendarPdf(
     const buffer = await bufferPromise;
     return {
       buffer,
-      filename: `${inst.code || 'chronos'}_academic_calendar_${projection.from}_${projection.to}.pdf`,
+      filename: `${inst.code || 'asquare'}_academic_calendar_${projection.from}_${projection.to}.pdf`,
     };
   });
 }
@@ -473,11 +473,11 @@ export async function buildYearCalendarXlsx(
         { name: 'Teaching Compliance', rows: complianceRows },
         { name: 'Dated Schedule', rows: sessionsRows },
       ],
-      { creator: 'ChronosAI' }
+      { creator: 'Asquare (A²)' }
     );
     return {
       buffer,
-      filename: `${inst.code || 'chronos'}_calendar_${projection.from}_${projection.to}.xlsx`,
+      filename: `${inst.code || 'asquare'}_calendar_${projection.from}_${projection.to}.xlsx`,
     };
   });
 }
@@ -511,7 +511,7 @@ export async function buildYearCalendarIcs(
     const lines: string[] = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//ChronosAI//Academic Calendar 2.0//EN',
+      'PRODID:-//Asquare (A²)//Academic Calendar 2.0//EN',
       'CALSCALE:GREGORIAN',
       `X-WR-CALNAME:${escapeIcsText(inst.name)} Academic Calendar`,
     ];
@@ -529,7 +529,7 @@ export async function buildYearCalendarIcs(
         const dtEnd = addDaysToDateKey(day.dateKey, 1).replace(/-/g, '');
         lines.push(
           'BEGIN:VEVENT',
-          `UID:event-${ev.id}-${dtStart}@chronosai.local`,
+          `UID:event-${ev.id}-${dtStart}@asquare.local`,
           `DTSTAMP:${dtStamp}`,
           `DTSTART;VALUE=DATE:${dtStart}`,
           `DTEND;VALUE=DATE:${dtEnd}`,
@@ -549,7 +549,7 @@ export async function buildYearCalendarIcs(
           const eCompact = `${endStr.replace(':', '')}00`;
           lines.push(
             'BEGIN:VEVENT',
-            `UID:class-${s.id}-${dCompact}@chronosai.local`,
+            `UID:class-${s.id}-${dCompact}@asquare.local`,
             `DTSTAMP:${dtStamp}`,
             `DTSTART:${dCompact}T${sCompact}`,
             `DTEND:${dCompact}T${eCompact}`,
@@ -565,7 +565,7 @@ export async function buildYearCalendarIcs(
     lines.push('END:VCALENDAR');
     return {
       content: `${lines.join('\r\n')}\r\n`,
-      filename: `${inst.code || 'chronos'}_calendar_${projection.from}_${projection.to}.ics`,
+      filename: `${inst.code || 'asquare'}_calendar_${projection.from}_${projection.to}.ics`,
     };
   });
 }
@@ -650,7 +650,7 @@ export async function buildExamTimetablePdf(
     const buffer = await bufferPromise;
     return {
       buffer,
-      filename: `${inst.code || 'chronos'}_exam_datesheet_${examDoc.startDateKey}.pdf`,
+      filename: `${inst.code || 'asquare'}_exam_datesheet_${examDoc.startDateKey}.pdf`,
     };
   });
 }
@@ -708,7 +708,7 @@ export async function buildExamTimetableXlsx(
     ]);
     return {
       buffer,
-      filename: `${inst.code || 'chronos'}_exam_datesheet_${examDoc.startDateKey}.xlsx`,
+      filename: `${inst.code || 'asquare'}_exam_datesheet_${examDoc.startDateKey}.xlsx`,
     };
   });
 }

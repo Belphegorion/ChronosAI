@@ -79,10 +79,10 @@ export async function generateTeacherIcsByToken(
     const lines: string[] = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//ChronosAI//Teacher Schedule//EN',
+      'PRODID:-//Asquare (A²)//Teacher Schedule//EN',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
-      `X-WR-CALNAME:${escapeIcsText(`${inst?.code || 'ChronosAI'} — ${educator.name}`)}`,
+      `X-WR-CALNAME:${escapeIcsText(`${inst?.code || 'Asquare (A²)'} — ${educator.name}`)}`,
       `X-WR-TIMEZONE:${escapeIcsText(tz)}`,
       'X-PUBLISHED-TTL:PT1H',
     ];
@@ -94,7 +94,7 @@ export async function generateTeacherIcsByToken(
         const evTitle = day.events[0]?.title || day.classification.replace(/_/g, ' ');
         lines.push(
           'BEGIN:VEVENT',
-          `UID:holiday-${day.dateKey}-${educatorId}@chronosai`,
+          `UID:holiday-${day.dateKey}-${educatorId}@asquare`,
           `DTSTAMP:${dtStamp}`,
           `DTSTART;VALUE=DATE:${day.dateKey.replace(/-/g, '')}`,
           `DTEND;VALUE=DATE:${nextDay}`,
@@ -116,7 +116,7 @@ export async function generateTeacherIcsByToken(
 
         lines.push(
           'BEGIN:VEVENT',
-          `UID:${s.id}-${educatorId}@chronosai`,
+          `UID:${s.id}-${educatorId}@asquare`,
           `DTSTAMP:${dtStamp}`,
           `DTSTART;TZID=${escapeIcsText(tz)}:${formatIcsLocalDateTime(day.dateKey, win.startTime)}`,
           `DTEND;TZID=${escapeIcsText(tz)}:${formatIcsLocalDateTime(day.dateKey, win.endTime)}`,
@@ -133,7 +133,7 @@ export async function generateTeacherIcsByToken(
           const win = computeSlotTimeWindow(timeConfig, cs.slot, cs.duration);
           lines.push(
             'BEGIN:VEVENT',
-            `UID:cov-${cs.id}-${educatorId}@chronosai`,
+            `UID:cov-${cs.id}-${educatorId}@asquare`,
             `DTSTAMP:${dtStamp}`,
             `DTSTART;TZID=${escapeIcsText(tz)}:${formatIcsLocalDateTime(day.dateKey, win.startTime)}`,
             `DTEND;TZID=${escapeIcsText(tz)}:${formatIcsLocalDateTime(day.dateKey, win.endTime)}`,
@@ -157,7 +157,7 @@ export async function generateTeacherIcsByToken(
         ) {
           lines.push(
             'BEGIN:VEVENT',
-            `UID:exam-${ex._id.toString()}-${entry._id?.toString() || entry.dateKey}-${educatorId}@chronosai`,
+            `UID:exam-${ex._id.toString()}-${entry._id?.toString() || entry.dateKey}-${educatorId}@asquare`,
             `DTSTAMP:${dtStamp}`,
             `DTSTART;TZID=${escapeIcsText(tz)}:${formatIcsLocalDateTime(entry.dateKey, entry.startTime)}`,
             `DTEND;TZID=${escapeIcsText(tz)}:${formatIcsLocalDateTime(entry.dateKey, entry.endTime)}`,

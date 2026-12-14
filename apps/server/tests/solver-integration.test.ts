@@ -24,7 +24,7 @@ describe('Timetable Solver Integration & Engine Tests (/api/timetables/*)', () =
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5005,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_solver',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_solver',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-solver-access-secret-at-least-32-chars-long!',
     JWT_REFRESH_SECRET: 'test-solver-refresh-secret-32-chars-long!',
@@ -483,7 +483,7 @@ describe('Timetable Solver Integration & Engine Tests (/api/timetables/*)', () =
       });
 
     expect(res.status).toBe(422);
-    expect(res.body.type).toBe('https://chronosai.internal/errors/solver-infeasible');
+    expect(res.body.type).toBe('https://asquare.internal/errors/solver-infeasible');
     expect(res.body.title).toBe('Timetable Solver Infeasible');
     expect(res.body.detail).toContain('Conflict detected between Educator Workload Cap');
     expect(res.body.musExplanation).toBeDefined();
@@ -514,7 +514,7 @@ describe('Timetable Solver Integration & Engine Tests (/api/timetables/*)', () =
       });
 
     expect(res.status).toBe(504);
-    expect(res.body.type).toBe('https://chronosai.internal/errors/solver-timeout');
+    expect(res.body.type).toBe('https://asquare.internal/errors/solver-timeout');
     expect(res.body.title).toBe('Solver Gateway Timeout');
     expect(res.body.detail).toContain('timeout threshold');
   });

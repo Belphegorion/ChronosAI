@@ -19,7 +19,7 @@ describe('Multi-Tenancy Scoping Plugin & AsyncLocalStorage', () => {
   const tenantB = new mongoose.Types.ObjectId().toString();
 
   beforeAll(async () => {
-    const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_tenancy';
+    const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_tenancy';
     if (mongoose.connection.readyState === 0) {
       await mongoose.connect(mongoUri);
     }

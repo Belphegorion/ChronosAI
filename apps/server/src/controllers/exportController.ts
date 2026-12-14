@@ -180,7 +180,7 @@ async function resolveTargetExportData(
   if (!targetTimetableId || targetTimetableId === 'active') {
     if (!targetTimetableId && !allowOmittedFallback) {
       res.status(400).json({
-        type: 'https://chronosai.internal/errors/bad-request',
+        type: 'https://asquare.internal/errors/bad-request',
         title: 'Invalid or Missing Timetable ID',
         status: 400,
         detail: 'timetableId query parameter is required and must be a valid ObjectId',
@@ -198,7 +198,7 @@ async function resolveTargetExportData(
       .lean();
     if (!latestPublished) {
       res.status(404).json({
-        type: 'https://chronosai.internal/errors/not-found',
+        type: 'https://asquare.internal/errors/not-found',
         title: 'No Published Timetable Found',
         status: 404,
         detail: 'No published timetable exists for this institution.',
@@ -209,7 +209,7 @@ async function resolveTargetExportData(
     targetTimetableId = latestPublished._id.toString();
   } else if (!Types.ObjectId.isValid(targetTimetableId)) {
     res.status(400).json({
-      type: 'https://chronosai.internal/errors/bad-request',
+      type: 'https://asquare.internal/errors/bad-request',
       title: 'Invalid or Missing Timetable ID',
       status: 400,
       detail: 'timetableId query parameter is required and must be a valid ObjectId',
@@ -221,7 +221,7 @@ async function resolveTargetExportData(
   const data = await resolveExportData(targetTimetableId, institutionId);
   if (!data) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Timetable Not Found',
       status: 404,
       detail: `Timetable '${targetTimetableId}' was not found for this institution.`,
@@ -663,7 +663,7 @@ export function createExportController(_config: EnvConfig) {
           .fontSize(6.5)
           .fillColor('#6B7280')
           .text(
-            'ChronosAI Academic Scheduling Engine • Official Ratified Institutional Timetable',
+            'Asquare (A²) Academic Scheduling Engine • Official Ratified Institutional Timetable',
             leftMargin,
             footerY
           );
@@ -794,7 +794,7 @@ export function createExportController(_config: EnvConfig) {
 
       if (!cohortId) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
+          type: 'https://asquare.internal/errors/bad-request',
           title: 'Invalid Cohort ID',
           status: 400,
           detail: 'cohortId path parameter is required',
@@ -814,7 +814,7 @@ export function createExportController(_config: EnvConfig) {
       if (!targetCohort) {
         if (!isObjectId && cohorts.every((c) => c.code.toLowerCase() !== cohortId.toLowerCase())) {
           return res.status(400).json({
-            type: 'https://chronosai.internal/errors/bad-request',
+            type: 'https://asquare.internal/errors/bad-request',
             title: 'Invalid Cohort ID',
             status: 400,
             detail: 'cohortId path parameter must be a valid ObjectId or cohort code',
@@ -822,7 +822,7 @@ export function createExportController(_config: EnvConfig) {
           });
         }
         return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
+          type: 'https://asquare.internal/errors/not-found',
           title: 'Cohort Not Found',
           status: 404,
           detail: `Cohort '${cohortId}' was not found for this institution.`,
@@ -964,7 +964,7 @@ export function createExportController(_config: EnvConfig) {
             rowHeights: { 1: 32, 2: 24 },
           },
         ],
-        { creator: 'ChronosAI Timetable Generator' }
+        { creator: 'Asquare (A²) Timetable Generator' }
       );
 
       const instCode = (institution.code || 'INST').toUpperCase();
@@ -989,7 +989,7 @@ export function createExportController(_config: EnvConfig) {
 
       if (!cohortId || !Types.ObjectId.isValid(cohortId)) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
+          type: 'https://asquare.internal/errors/bad-request',
           title: 'Invalid Cohort ID',
           status: 400,
           detail: 'cohortId route parameter must be a valid ObjectId',
@@ -1004,7 +1004,7 @@ export function createExportController(_config: EnvConfig) {
       const targetCohort = cohorts.find((c) => c._id.toString() === cohortId);
       if (!targetCohort) {
         return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
+          type: 'https://asquare.internal/errors/not-found',
           title: 'Cohort Not Found',
           status: 404,
           detail: `Cohort '${cohortId}' does not belong to this institution.`,
@@ -1078,7 +1078,7 @@ export function createExportController(_config: EnvConfig) {
             rowHeights: { 1: 30, 2: 24 },
           },
         ],
-        { creator: 'ChronosAI Timetable Generator' }
+        { creator: 'Asquare (A²) Timetable Generator' }
       );
 
       const instCode = (institution.code || 'INST').toUpperCase();

@@ -38,7 +38,7 @@ export async function getCSVTemplate(req: Request, res: Response): Promise<void>
 
   if (!template) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Template Not Found',
       status: 404,
       detail: `No CSV template found for entity type '${rawType}'. Supported types: ${Object.keys(TEMPLATES).join(', ')}`,
@@ -68,7 +68,7 @@ export async function importCSV(req: Request, res: Response): Promise<void> {
 
   if (!csvText || csvText.trim().length === 0) {
     res.status(400).json({
-      type: 'https://chronosai.internal/errors/bad-request',
+      type: 'https://asquare.internal/errors/bad-request',
       title: 'Missing CSV Content',
       status: 400,
       detail: "CSV file is required via multipart/form-data 'file' field or raw CSV body.",
@@ -80,7 +80,7 @@ export async function importCSV(req: Request, res: Response): Promise<void> {
   const { rows } = parseCSV(csvText);
   if (rows.length === 0) {
     res.status(400).json({
-      type: 'https://chronosai.internal/errors/bad-request',
+      type: 'https://asquare.internal/errors/bad-request',
       title: 'Empty CSV',
       status: 400,
       detail: 'The provided CSV file contains no data rows.',
@@ -114,7 +114,7 @@ export async function importCSV(req: Request, res: Response): Promise<void> {
       break;
     default:
       res.status(400).json({
-        type: 'https://chronosai.internal/errors/bad-request',
+        type: 'https://asquare.internal/errors/bad-request',
         title: 'Unsupported Entity Type',
         status: 400,
         detail: `Unsupported entity type '${rawType}'. Supported types: venues, educators, courses, offerings, cohorts`,

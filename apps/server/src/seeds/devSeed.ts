@@ -29,7 +29,7 @@ export interface DevSeedSummary {
 
 export async function seedDevCampus(): Promise<DevSeedSummary> {
   const institutionCode = 'DEV-CAMPUS';
-  const adminEmail = 'dev-admin@chronosai.local';
+  const adminEmail = 'dev-admin@asquare.local';
 
   let institution = await Institution.findOne({ code: institutionCode });
   let created = false;
@@ -37,7 +37,7 @@ export async function seedDevCampus(): Promise<DevSeedSummary> {
   if (!institution) {
     created = true;
     institution = await Institution.create({
-      name: 'ChronosAI Development Campus',
+      name: 'Asquare (A²) Development Campus',
       code: institutionCode,
       slug: 'dev-campus',
       timezone: 'Asia/Kolkata',
@@ -310,7 +310,7 @@ export async function seedDevCampus(): Promise<DevSeedSummary> {
           departmentId: deptCSE._id,
           employeeCode: 'DEV-EMP-1',
           name: 'Dr. A. Rao',
-          email: 'a.rao@dev.chronosai.local',
+          email: 'a.rao@dev.asquare.local',
           maxHoursPerDay: 4,
           maxHoursPerWeek: 18,
           qualifiedCourseIds: [crsAlgo._id, crsAlgoLab._id],
@@ -327,7 +327,7 @@ export async function seedDevCampus(): Promise<DevSeedSummary> {
           departmentId: deptECE._id,
           employeeCode: 'DEV-EMP-2',
           name: 'Prof. P. Sen',
-          email: 'p.sen@dev.chronosai.local',
+          email: 'p.sen@dev.asquare.local',
           maxHoursPerDay: 4,
           maxHoursPerWeek: 18,
           qualifiedCourseIds: [crsSignals._id],

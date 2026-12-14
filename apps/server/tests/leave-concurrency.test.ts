@@ -19,11 +19,11 @@ import { hashPassword, signAccessToken } from '../src/utils/crypto.js';
 import { TenantContext } from '../src/tenancy/tenantContext.js';
 
 describe('BE-01 & BE-02: Leave Occupancy Locking & Atomic Approve/Cancel State Transitions', () => {
-  const tmpLeaveDir = path.join(os.tmpdir(), `chronosai-leave-conc-${Date.now()}`);
+  const tmpLeaveDir = path.join(os.tmpdir(), `asquare-leave-conc-${Date.now()}`);
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5032,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_leave_concurrency',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_leave_concurrency',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-leave-conc-access-secret-32chars!',
     JWT_REFRESH_SECRET: 'test-leave-conc-refresh-secret-32char',

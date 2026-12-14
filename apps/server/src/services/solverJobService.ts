@@ -23,7 +23,7 @@ import { logger } from '../utils/logger.js';
 import { recordAuditLog } from '../utils/auditLogger.js';
 import type { SolveResult } from '@chronosai/shared-types';
 
-const DEFAULT_SOLVER_URL = process.env.CHRONOS_SOLVER_URL || 'http://localhost:8000';
+const DEFAULT_SOLVER_URL = process.env.ASQUARE_SOLVER_URL || process.env.CHRONOS_SOLVER_URL || 'http://localhost:8000';
 const MAX_GLOBAL_ACTIVE_SOLVES = Math.max(1, Number(process.env.SOLVER_MAX_CONCURRENT_JOBS || 4));
 const MAX_TENANT_ACTIVE_SOLVES = Math.max(1, Number(process.env.SOLVER_MAX_TENANT_CONCURRENT || 2));
 const MAX_TENANT_QUEUED_SOLVES = Math.max(1, Number(process.env.SOLVER_MAX_TENANT_QUEUED || 6));
@@ -355,7 +355,7 @@ export async function cancelSolveJob(
           phase: 'CANCELLED',
           completedAt: new Date(),
           error: {
-            type: 'https://chronosai.internal/errors/job-cancelled',
+            type: 'https://asquare.internal/errors/job-cancelled',
             title: 'Solver Job Cancelled',
             status: 499,
             detail: 'Solver job was cancelled by an authorized user.',
@@ -600,7 +600,7 @@ async function executeClaimedJob(
       const finalStatus: SolverJobStatus = isTimeout ? 'TIMED_OUT' : 'FAILED';
       const structuredError: ISolverJobDocument['error'] = isInfeasible
         ? {
-            type: 'https://chronosai.internal/errors/solver-infeasible',
+            type: 'https://asquare.internal/errors/solver-infeasible',
             title: 'Timetable Solver Infeasible',
             status: 422,
             detail: err.message,
@@ -609,20 +609,20 @@ async function executeClaimedJob(
           }
         : isTimeout
         ? {
-            type: 'https://chronosai.internal/errors/solver-timeout',
+            type: 'https://asquare.internal/errors/solver-timeout',
             title: 'Solver Execution Timeout',
             status: 504,
             detail: err.message,
           }
         : isConn
         ? {
-            type: 'https://chronosai.internal/errors/solver-unavailable',
+            type: 'https://asquare.internal/errors/solver-unavailable',
             title: 'Solver Service Unavailable',
             status: 502,
             detail: err.message,
           }
         : {
-            type: 'https://chronosai.internal/errors/solver-failed',
+            type: 'https://asquare.internal/errors/solver-failed',
             title: 'Solver Job Failed',
             status: 500,
             detail: err?.message || 'Unexpected solver failure',
@@ -665,7 +665,7 @@ async function markJobCancelled(jobId: string): Promise<void> {
           phase: 'CANCELLED',
           completedAt: new Date(),
           error: {
-            type: 'https://chronosai.internal/errors/job-cancelled',
+            type: 'https://asquare.internal/errors/job-cancelled',
             title: 'Solver Job Cancelled',
             status: 499,
             detail: 'Solver job cancelled.',
@@ -822,7 +822,7 @@ export async function recoverInterruptedSolverJobs(): Promise<number> {
         phase: 'INTERRUPTED',
         completedAt: new Date(),
         error: {
-          type: 'https://chronosai.internal/errors/worker-restarted',
+          type: 'https://asquare.internal/errors/worker-restarted',
           title: 'Solver Job Interrupted',
           status: 500,
           detail: 'Solver worker process restarted before this job completed. Re-trigger generation safely.',

@@ -17,7 +17,7 @@ import {
 } from '../src/services/aiConstraintService.js';
 
 const MONGODB_URI =
-  process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_be14';
+  process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_be14';
 
 describe('BE-14: AI Deterministic Contradiction Rejection & Cache Telemetry Mode', () => {
   let instId = '';

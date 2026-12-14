@@ -28,11 +28,11 @@ import { hashPassword, signAccessToken } from '../src/utils/crypto.js';
 import { TenantContext } from '../src/tenancy/tenantContext.js';
 
 describe('BE-07: Post-Approval Holiday Leave Recalculation & Balance Refund', () => {
-  const tmpLeaveDir = path.join(os.tmpdir(), `chronosai-leave-hol-${Date.now()}`);
+  const tmpLeaveDir = path.join(os.tmpdir(), `asquare-leave-hol-${Date.now()}`);
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5034,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_leave_holiday',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_leave_holiday',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-leave-hol-access-secret-32chars!',
     JWT_REFRESH_SECRET: 'test-leave-hol-refresh-secret-32char',

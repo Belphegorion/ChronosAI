@@ -23,7 +23,7 @@ import { TenantContext } from '../src/tenancy/tenantContext.js';
 
 describe('BE-08: Solver Job DB-Disconnect Resilience & Cooperative Cancellation', () => {
   const mongoUri =
-    process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_solver_resilience';
+    process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_solver_resilience';
 
   beforeAll(async () => {
     if (mongoose.connection.readyState === 0) {

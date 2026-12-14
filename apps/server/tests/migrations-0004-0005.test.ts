@@ -17,7 +17,7 @@ import { runFeasibilityCheck } from '../src/utils/feasibilityEngine.js';
 
 describe('Migrations 0004 & 0005 + Optional Educator Email & Half-Day Bounds', () => {
   const mongoUri =
-    process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_migrations_0405';
+    process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_migrations_0405';
 
   beforeAll(async () => {
     if (mongoose.connection.readyState === 0) {

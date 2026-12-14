@@ -25,7 +25,7 @@ import { TenantContext } from '../src/tenancy/tenantContext.js';
 import { ensureDefaultLeavePolicies } from '../src/services/leavePolicyService.js';
 
 const MONGODB_URI =
-  process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_be13';
+  process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_be13';
 
 const config: EnvConfig = {
   NODE_ENV: 'test',

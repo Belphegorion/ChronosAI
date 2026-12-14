@@ -470,7 +470,7 @@ function deterministicParseRule(
   // Infer ruleType strictly within closed 5-type whitelist
   let inferredType: RuleType | null = null;
   if (
-    /\b(?:off|blackout|unavailable|leave|no\s+class|no\s+lecture|no\s+teaching|not\s+teach|avoid|ban|never\s+schedule|research\s+day|cannot\s+teach|free\s+day)\b/i.test(
+    /\b(?:off|blackout|unavailable|leave|no\s+class(?:es)?|zero\s+class(?:es)?|0\s+class(?:es)?|no\s+lecture|zero\s+lecture|no\s+teaching|not\s+teach|avoid|ban|never\s+schedule|research\s+day|cannot\s+teach|free\s+day)\b/i.test(
       lower
     ) ||
     lower.includes('not in first period')

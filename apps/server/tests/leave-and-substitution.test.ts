@@ -29,12 +29,12 @@ import { sanitizeLogString } from '../src/utils/logger.js';
 import { TenantContext } from '../src/tenancy/tenantContext.js';
 
 describe('Teacher App Mobile Auth, Leave Engine, Approvals, Substitutions, Attachments & ICS Feed', () => {
-  const tmpLeaveDir = path.join(os.tmpdir(), `chronosai-leave-tests-${Date.now()}`);
+  const tmpLeaveDir = path.join(os.tmpdir(), `asquare-leave-tests-${Date.now()}`);
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5019,
     MONGODB_URI:
-      process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_teacher_leave_v1',
+      process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_teacher_leave_v1',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-teacher-leave-access-secret-32chars',
     JWT_REFRESH_SECRET: 'test-teacher-leave-refresh-secret-32chr',
@@ -70,7 +70,7 @@ describe('Teacher App Mobile Auth, Leave Engine, Approvals, Substitutions, Attac
       name: 'Apex Institute of Technology',
       code: 'APEX',
       slug: 'apex-tech',
-      logoUrl: 'https://cdn.chronosai.example/apex-logo.png',
+      logoUrl: 'https://cdn.asquare.example/apex-logo.png',
       timezone: 'Asia/Kolkata',
       academicYear: '2026-2027',
       term: 'ODD',
@@ -486,7 +486,7 @@ describe('Teacher App Mobile Auth, Leave Engine, Approvals, Substitutions, Attac
     // 1. Institution preview lookup by code
     const prevRes = await request(app).get('/api/v1/auth/institution-preview?code=apex').expect(200);
     expect(prevRes.body.institution.name).toBe('Apex Institute of Technology');
-    expect(prevRes.body.institution.logoUrl).toBe('https://cdn.chronosai.example/apex-logo.png');
+    expect(prevRes.body.institution.logoUrl).toBe('https://cdn.asquare.example/apex-logo.png');
 
     // 2. Wrong institutionCode rejects login generically
     await request(app)
@@ -516,7 +516,7 @@ describe('Teacher App Mobile Auth, Leave Engine, Approvals, Substitutions, Attac
 
     expect(loginRes.body.tokens?.accessToken).toBeTruthy();
     expect(loginRes.body.tokens?.refreshToken).toBeTruthy();
-    expect(loginRes.body.institution?.logoUrl).toBe('https://cdn.chronosai.example/apex-logo.png');
+    expect(loginRes.body.institution?.logoUrl).toBe('https://cdn.asquare.example/apex-logo.png');
 
     const bearer = `Bearer ${loginRes.body.tokens.accessToken}`;
 
@@ -565,7 +565,7 @@ describe('Teacher App Mobile Auth, Leave Engine, Approvals, Substitutions, Attac
 
     // 7. Store compliance: public /account-deletion HTML & in-app account deletion unlinking User while keeping Educator intact
     const htmlRes = await request(app).get('/account-deletion').expect(200);
-    expect(htmlRes.text).toContain('ChronosAI Teacher App');
+    expect(htmlRes.text).toContain('Asquare (A²) Teacher App');
 
     await request(app)
       .post('/api/v1/auth/account/deletion-request')
@@ -809,7 +809,7 @@ describe('Teacher App Mobile Auth, Leave Engine, Approvals, Substitutions, Attac
       .get('/api/v1/teacher/me/timetable?from=2027-01-07&to=2027-01-07')
       .set('Authorization', bearerA)
       .expect(200);
-    expect(ttA.body.data.institutionLogoUrl).toBe('https://cdn.chronosai.example/apex-logo.png');
+    expect(ttA.body.data.institutionLogoUrl).toBe('https://cdn.asquare.example/apex-logo.png');
     expect(ttA.body.data.projection.days[0].cancelledSessions.length).toBe(2);
     expect(ttA.body.data.projection.days[0].cancelledSessions[0].coverageStatus).toBe(
       'COVERED_BY_SUBSTITUTE'

@@ -18,13 +18,13 @@ export const DEFAULT_APP_VERSION_POLICIES: Record<
     platform: 'ANDROID',
     minSupportedVersion: '0.1.0',
     recommendedVersion: '1.0.0',
-    message: 'A newer ChronosAI Teacher app version is available on Google Play.',
+    message: 'A newer Asquare (A²) Teacher app version is available on Google Play.',
   },
   IOS: {
     platform: 'IOS',
     minSupportedVersion: '0.1.0',
     recommendedVersion: '1.0.0',
-    message: 'A newer ChronosAI Teacher app version is available on the App Store.',
+    message: 'A newer Asquare (A²) Teacher app version is available on the App Store.',
   },
 };
 
@@ -163,7 +163,7 @@ export function appVersionCheck() {
         if (safeUrl) res.setHeader('X-App-Update-Url', safeUrl);
       }
       res.status(426).json({
-        type: 'https://chronosai.internal/errors/upgrade-required',
+        type: 'https://asquare.internal/errors/upgrade-required',
         title: 'App Update Required',
         status: 426,
         detail:

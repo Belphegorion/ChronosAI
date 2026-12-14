@@ -17,7 +17,7 @@ import {
 } from '../src/middleware/appVersionMiddleware.js';
 
 const MONGODB_URI =
-  process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_be11';
+  process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_be11';
 
 const config: EnvConfig = {
   NODE_ENV: 'test',

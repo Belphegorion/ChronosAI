@@ -11,7 +11,7 @@ describe('Authentication & Session Engine (/api/auth)', () => {
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5002,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_auth',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_auth',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'super-secure-jwt-access-secret-32-chars-long!',
     JWT_REFRESH_SECRET: 'super-secure-jwt-refresh-secret-32-chars-long!',
@@ -91,7 +91,7 @@ describe('Authentication & Session Engine (/api/auth)', () => {
         });
 
       expect(res.status).toBe(400);
-      expect(res.body.type).toBe('https://chronosai.internal/errors/validation');
+      expect(res.body.type).toBe('https://asquare.internal/errors/validation');
     });
 
     it('rejects duplicate email registrations with 409 Conflict', async () => {

@@ -25,7 +25,7 @@ describe('Cross-Tenant IDOR Integration Test Suite', () => {
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5003,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_idor',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_idor',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'idor-test-jwt-access-secret-32-chars-long!',
     JWT_REFRESH_SECRET: 'idor-test-jwt-refresh-secret-32-chars-long!',

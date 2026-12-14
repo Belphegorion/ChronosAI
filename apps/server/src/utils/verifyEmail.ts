@@ -31,7 +31,7 @@ const TEST_SYNTHETIC_DOMAINS = new Set<string>([
   'example.com',
   'test.com',
   'test.local',
-  'chronosai.internal',
+  'asquare.internal',
 ]);
 
 const DNS_TIMEOUT_MS = 3000;

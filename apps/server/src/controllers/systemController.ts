@@ -62,7 +62,7 @@ export async function upsertAppVersionPolicy(req: Request, res: Response): Promi
   const platformParsed = PlatformSchema.safeParse(rawPlatform);
   if (!platformParsed.success) {
     res.status(400).json({
-      type: 'https://chronosai.internal/errors/bad-request',
+      type: 'https://asquare.internal/errors/bad-request',
       title: 'Invalid Platform',
       status: 400,
       detail: 'Platform must be one of IOS, ANDROID, WEB.',
@@ -74,7 +74,7 @@ export async function upsertAppVersionPolicy(req: Request, res: Response): Promi
   const bodyParsed = UpsertAppVersionPolicySchema.safeParse(req.body || {});
   if (!bodyParsed.success) {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-error',
+      type: 'https://asquare.internal/errors/validation-error',
       title: 'Invalid App Version Policy',
       status: 422,
       detail: bodyParsed.error.issues[0]?.message || 'Invalid app version policy payload.',
@@ -87,7 +87,7 @@ export async function upsertAppVersionPolicy(req: Request, res: Response): Promi
   const { minSupportedVersion, recommendedVersion, updateUrl, message } = bodyParsed.data;
   if (compareSemver(minSupportedVersion, recommendedVersion) > 0) {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-error',
+      type: 'https://asquare.internal/errors/validation-error',
       title: 'Invalid App Version Order',
       status: 422,
       detail: 'minSupportedVersion cannot exceed recommendedVersion.',
@@ -134,7 +134,7 @@ export async function deleteAppVersionPolicy(req: Request, res: Response): Promi
   const platformParsed = PlatformSchema.safeParse(rawPlatform);
   if (!platformParsed.success) {
     res.status(400).json({
-      type: 'https://chronosai.internal/errors/bad-request',
+      type: 'https://asquare.internal/errors/bad-request',
       title: 'Invalid Platform',
       status: 400,
       detail: 'Platform must be one of IOS, ANDROID, WEB.',
@@ -148,7 +148,7 @@ export async function deleteAppVersionPolicy(req: Request, res: Response): Promi
 
   if (!deleted) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Policy Not Found',
       status: 404,
       detail: `No custom AppVersionPolicy exists for platform ${platformParsed.data}.`,

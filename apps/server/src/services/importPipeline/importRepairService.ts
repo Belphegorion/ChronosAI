@@ -222,7 +222,7 @@ export async function repairImportedTimetableWithSolver(
         `Solver could not repair all conflicts automatically (status: ${result.status}). Fix remaining hard constraints inline.`
     );
     err.status = 422;
-    err.type = 'https://chronosai.internal/errors/import-repair-infeasible';
+    err.type = 'https://asquare.internal/errors/import-repair-infeasible';
     err.title = 'Automatic Solver Repair Infeasible';
     throw err;
   }

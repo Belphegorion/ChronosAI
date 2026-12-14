@@ -10,7 +10,7 @@ import { TenantContext } from '../tenancy/tenantContext.js';
 
 export class SolverInfeasibleError extends Error {
   public readonly status = 422;
-  public readonly type = 'https://chronosai.internal/errors/solver-infeasible';
+  public readonly type = 'https://asquare.internal/errors/solver-infeasible';
   public readonly title = 'Timetable Solver Infeasible';
   public readonly musExplanation: string;
   public readonly conflictingRuleIds: string[];
@@ -25,7 +25,7 @@ export class SolverInfeasibleError extends Error {
 
 export class SolverConnectionError extends Error {
   public readonly status = 503;
-  public readonly type = 'https://chronosai.internal/errors/solver-unavailable';
+  public readonly type = 'https://asquare.internal/errors/solver-unavailable';
   public readonly title = 'Solver Service Unavailable';
 
   constructor(message: string) {
@@ -36,7 +36,7 @@ export class SolverConnectionError extends Error {
 
 export class SolverTimeoutError extends Error {
   public readonly status = 504;
-  public readonly type = 'https://chronosai.internal/errors/solver-timeout';
+  public readonly type = 'https://asquare.internal/errors/solver-timeout';
   public readonly title = 'Solver Gateway Timeout';
 
   constructor(message = 'Solver execution exceeded configured time threshold') {

@@ -24,7 +24,7 @@ describe('Async Solver Job Queue, Idempotency, Caching & SSE (/api/timetables/jo
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5012,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_solver_jobs',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_solver_jobs',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-jobs-access-secret-at-least-32-chars-long!!',
     JWT_REFRESH_SECRET: 'test-jobs-refresh-secret-32-chars-long!',

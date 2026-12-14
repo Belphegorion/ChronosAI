@@ -13,7 +13,7 @@ export async function getOnboardingState(req: Request, res: Response): Promise<v
 
   if (!institution) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Institution Not Found',
       status: 404,
       detail: 'Institution associated with active user session was not found.',
@@ -47,7 +47,7 @@ export async function saveOnboardingStep(req: Request, res: Response): Promise<v
   const stepIndex = parseInt(rawStep, 10);
   if (isNaN(stepIndex) || stepIndex < 1 || stepIndex > 8) {
     res.status(400).json({
-      type: 'https://chronosai.internal/errors/bad-request',
+      type: 'https://asquare.internal/errors/bad-request',
       title: 'Invalid Step Index',
       status: 400,
       detail: 'Step index must be an integer between 1 and 8.',
@@ -61,7 +61,7 @@ export async function saveOnboardingStep(req: Request, res: Response): Promise<v
 
   if (!institution) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Institution Not Found',
       status: 404,
       detail: 'Institution associated with active user session was not found.',
@@ -122,7 +122,7 @@ export async function saveOnboardingStep(req: Request, res: Response): Promise<v
       const parseResult = TimeConfigSchema.safeParse(mergedConfig);
       if (!parseResult.success) {
         res.status(422).json({
-          type: 'https://chronosai.internal/errors/validation-failed',
+          type: 'https://asquare.internal/errors/validation-failed',
           title: 'Invalid Time Configuration',
           status: 422,
           detail: 'One or more time structure parameters are invalid.',
@@ -139,7 +139,7 @@ export async function saveOnboardingStep(req: Request, res: Response): Promise<v
       const wwResult = WorkingWeekConfigSchema.safeParse(ww);
       if (!wwResult.success) {
         res.status(422).json({
-          type: 'https://chronosai.internal/errors/validation-failed',
+          type: 'https://asquare.internal/errors/validation-failed',
           title: 'Invalid Working Week Configuration',
           status: 422,
           detail: 'One or more working week parameters are invalid.',
@@ -181,7 +181,7 @@ export async function checkFeasibility(req: Request, res: Response): Promise<voi
   const institutionId = req.user?.institutionId;
   if (!institutionId) {
     res.status(401).json({
-      type: 'https://chronosai.internal/errors/unauthorized',
+      type: 'https://asquare.internal/errors/unauthorized',
       title: 'Unauthorized',
       status: 401,
       detail: 'Authentication required for feasibility evaluation.',
@@ -196,7 +196,7 @@ export async function checkFeasibility(req: Request, res: Response): Promise<voi
     res.status(200).json(result);
   } else {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/feasibility-deficit',
+      type: 'https://asquare.internal/errors/feasibility-deficit',
       title: 'Curricular Demand Exceeds Institutional Slot Supply',
       status: 422,
       detail: 'Pre-solve feasibility check identified structural deficits.',
@@ -212,7 +212,7 @@ export async function completeOnboarding(req: Request, res: Response): Promise<v
 
   if (!institution) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Institution Not Found',
       status: 404,
       detail: 'Institution associated with active user session was not found.',

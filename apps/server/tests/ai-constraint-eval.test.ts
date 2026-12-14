@@ -96,7 +96,7 @@ describe('AI Constraint Pipeline Hardening & 45-Sentence Evaluation Suite (Phase
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5015,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_ai_eval',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_ai_eval',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-ai-eval-access-secret-at-least-32-chars-long!',
     JWT_REFRESH_SECRET: 'test-ai-eval-refresh-secret-32-chars-long!',

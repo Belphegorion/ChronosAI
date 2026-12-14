@@ -24,7 +24,7 @@ describe('Academic CRUD & Tenant Isolation (/api/*)', () => {
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5003,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_academic',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_academic',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-academic-secret-at-least-32-chars-long!',
     JWT_REFRESH_SECRET: 'test-academic-refresh-secret-32-chars-long!',
@@ -741,7 +741,7 @@ describe('Academic CRUD & Tenant Isolation (/api/*)', () => {
         .set('Authorization', `Bearer ${tokenA}`);
 
       expect(res.status).toBe(400);
-      expect(res.body.type).toBe('https://chronosai.internal/errors/bad-request');
+      expect(res.body.type).toBe('https://asquare.internal/errors/bad-request');
       expect(res.body.title).toBe('Invalid Resource ID Format');
       expect(res.body.detail).toContain('not-a-valid-object-id');
     });

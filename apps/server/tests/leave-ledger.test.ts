@@ -21,11 +21,11 @@ import { hashPassword, signAccessToken } from '../src/utils/crypto.js';
 import { TenantContext } from '../src/tenancy/tenantContext.js';
 
 describe('BE-03: Immutable LeaveLedgerEntry & Zero-Discrepancy Reconciliation', () => {
-  const tmpLeaveDir = path.join(os.tmpdir(), `chronosai-leave-ledger-${Date.now()}`);
+  const tmpLeaveDir = path.join(os.tmpdir(), `asquare-leave-ledger-${Date.now()}`);
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5033,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_leave_ledger',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_leave_ledger',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-leave-ledger-access-secret-32ch!',
     JWT_REFRESH_SECRET: 'test-leave-ledger-refresh-secret-32c',

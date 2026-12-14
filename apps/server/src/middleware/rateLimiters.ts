@@ -21,7 +21,7 @@ export function createImportRateLimiter(config: EnvConfig, options?: RateLimiter
     legacyHeaders: false,
     validate: { xForwardedForHeader: false },
     message: {
-      type: 'https://chronosai.internal/errors/too-many-requests',
+      type: 'https://asquare.internal/errors/too-many-requests',
       title: 'Too Many Requests',
       status: 429,
       detail: 'Too many CSV import requests. Please try again later.',
@@ -43,7 +43,7 @@ export function createAuthRateLimiters(config: EnvConfig, options?: RateLimiterO
     legacyHeaders: false,
     validate: { xForwardedForHeader: false },
     message: {
-      type: 'https://chronosai.internal/errors/too-many-requests',
+      type: 'https://asquare.internal/errors/too-many-requests',
       title: 'Too Many Requests',
       status: 429,
       detail: 'Too many login attempts. Please try again later.',
@@ -67,7 +67,7 @@ export function createAuthRateLimiters(config: EnvConfig, options?: RateLimiterO
       return `acct:${inst}:${email || req.ip || 'anon'}`;
     },
     message: {
-      type: 'https://chronosai.internal/errors/too-many-requests',
+      type: 'https://asquare.internal/errors/too-many-requests',
       title: 'Too Many Requests',
       status: 429,
       detail: 'Too many login attempts. Please try again later.',
@@ -83,7 +83,7 @@ export function createAuthRateLimiters(config: EnvConfig, options?: RateLimiterO
     legacyHeaders: false,
     validate: { xForwardedForHeader: false },
     message: {
-      type: 'https://chronosai.internal/errors/too-many-requests',
+      type: 'https://asquare.internal/errors/too-many-requests',
       title: 'Too Many Requests',
       status: 429,
       detail: 'Too many accounts created from this IP. Please try again later.',
@@ -98,7 +98,7 @@ export function createAuthRateLimiters(config: EnvConfig, options?: RateLimiterO
     legacyHeaders: false,
     validate: { xForwardedForHeader: false },
     message: {
-      type: 'https://chronosai.internal/errors/too-many-requests',
+      type: 'https://asquare.internal/errors/too-many-requests',
       title: 'Too Many Requests',
       status: 429,
       detail: 'Too many user invitations sent. Please try again later.',
@@ -121,7 +121,7 @@ export function createAiAssistRateLimiter(config: EnvConfig, options?: RateLimit
     validate: { keyGeneratorIpFallback: false, xForwardedForHeader: false },
     keyGenerator: (req: any) => `${req.user?.institutionId || req.ip || 'anon'}`,
     message: {
-      type: 'https://chronosai.internal/errors/too-many-requests',
+      type: 'https://asquare.internal/errors/too-many-requests',
       title: 'Too Many Requests',
       status: 429,
       detail: 'AI constraint assistant rate limit exceeded. Please wait before submitting more rules.',
@@ -141,7 +141,7 @@ export function createIcsFeedRateLimiter(config: EnvConfig, options?: RateLimite
     legacyHeaders: false,
     validate: { xForwardedForHeader: false },
     message: {
-      type: 'https://chronosai.internal/errors/too-many-requests',
+      type: 'https://asquare.internal/errors/too-many-requests',
       title: 'Too Many Requests',
       status: 429,
       detail: 'Calendar feed rate limit exceeded. Please retry later.',

@@ -12,7 +12,7 @@ describe('BE-05, BE-06 & BE-12: Auth Token Revocation, XFF Rate Limit Defense & 
   const baseConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5035,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_auth_hardening',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_auth_hardening',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-auth-hardening-access-secret-32c',
     JWT_REFRESH_SECRET: 'test-auth-hardening-refresh-secret-32',

@@ -56,7 +56,7 @@ function isHODUnauthorizedForDept(req: Request, departmentId: any): boolean {
 
 function sendHODForbidden(res: Response, req: Request): void {
   res.status(403).json({
-    type: 'https://chronosai.internal/errors/forbidden',
+    type: 'https://asquare.internal/errors/forbidden',
     title: 'Forbidden',
     status: 403,
     detail: 'HOD cannot manage resources outside their designated department',
@@ -78,7 +78,7 @@ export const getDepartmentById = async (req: Request, res: Response) => {
   const item = await Department.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Department Not Found',
       status: 404,
       detail: `Department with ID '${req.params.id}' not found`,
@@ -97,7 +97,7 @@ export const createDepartment = async (req: Request, res: Response) => {
   const parseResult = DepartmentSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
   if (!parseResult.success) {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-failed',
+      type: 'https://asquare.internal/errors/validation-failed',
       title: 'Validation Failed',
       status: 422,
       detail: 'Department validation failed',
@@ -110,7 +110,7 @@ export const createDepartment = async (req: Request, res: Response) => {
   const existing = await Department.findOne({ code: parseResult.data.code });
   if (existing) {
     res.status(409).json({
-      type: 'https://chronosai.internal/errors/conflict',
+      type: 'https://asquare.internal/errors/conflict',
       title: 'Conflict',
       status: 409,
       detail: `Department code '${parseResult.data.code}' already exists`,
@@ -127,7 +127,7 @@ export const updateDepartment = async (req: Request, res: Response) => {
   const item = await Department.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Department Not Found',
       status: 404,
       detail: `Department with ID '${req.params.id}' not found`,
@@ -140,7 +140,7 @@ export const updateDepartment = async (req: Request, res: Response) => {
     const existing = await Department.findOne({ code: req.body.code });
     if (existing) {
       res.status(409).json({
-        type: 'https://chronosai.internal/errors/conflict',
+        type: 'https://asquare.internal/errors/conflict',
         title: 'Conflict',
         status: 409,
         detail: `Department code '${req.body.code}' already exists`,
@@ -159,7 +159,7 @@ export const deleteDepartment = async (req: Request, res: Response) => {
   const item = await Department.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Department Not Found',
       status: 404,
       detail: `Department with ID '${req.params.id}' not found`,
@@ -186,7 +186,7 @@ export const getProgramById = async (req: Request, res: Response) => {
   const item = await Program.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Program Not Found',
       status: 404,
       detail: `Program with ID '${req.params.id}' not found`,
@@ -205,7 +205,7 @@ export const createProgram = async (req: Request, res: Response) => {
   const parseResult = ProgramSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
   if (!parseResult.success) {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-failed',
+      type: 'https://asquare.internal/errors/validation-failed',
       title: 'Validation Failed',
       status: 422,
       detail: 'Program validation failed',
@@ -223,7 +223,7 @@ export const createProgram = async (req: Request, res: Response) => {
   const existing = await Program.findOne({ code: parseResult.data.code });
   if (existing) {
     res.status(409).json({
-      type: 'https://chronosai.internal/errors/conflict',
+      type: 'https://asquare.internal/errors/conflict',
       title: 'Conflict',
       status: 409,
       detail: `Program code '${parseResult.data.code}' already exists`,
@@ -240,7 +240,7 @@ export const updateProgram = async (req: Request, res: Response) => {
   const item = await Program.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Program Not Found',
       status: 404,
       detail: `Program with ID '${req.params.id}' not found`,
@@ -258,7 +258,7 @@ export const updateProgram = async (req: Request, res: Response) => {
     const existing = await Program.findOne({ code: req.body.code });
     if (existing) {
       res.status(409).json({
-        type: 'https://chronosai.internal/errors/conflict',
+        type: 'https://asquare.internal/errors/conflict',
         title: 'Conflict',
         status: 409,
         detail: `Program code '${req.body.code}' already exists`,
@@ -277,7 +277,7 @@ export const deleteProgram = async (req: Request, res: Response) => {
   const item = await Program.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Program Not Found',
       status: 404,
       detail: `Program with ID '${req.params.id}' not found`,
@@ -314,7 +314,7 @@ export const getCohortById = async (req: Request, res: Response) => {
   const item = await Cohort.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Cohort Not Found',
       status: 404,
       detail: `Cohort with ID '${req.params.id}' not found`,
@@ -333,7 +333,7 @@ export const createCohort = async (req: Request, res: Response) => {
   const parseResult = CohortSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
   if (!parseResult.success) {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-failed',
+      type: 'https://asquare.internal/errors/validation-failed',
       title: 'Validation Failed',
       status: 422,
       detail: 'Cohort validation failed',
@@ -351,7 +351,7 @@ export const createCohort = async (req: Request, res: Response) => {
   const prog = await Program.findById(parseResult.data.programId);
   if (!prog || prog.departmentId.toString() !== parseResult.data.departmentId.toString()) {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-failed',
+      type: 'https://asquare.internal/errors/validation-failed',
       title: 'Invalid Program For Department',
       status: 422,
       detail: 'Program does not belong to the specified department',
@@ -363,7 +363,7 @@ export const createCohort = async (req: Request, res: Response) => {
   const existing = await Cohort.findOne({ code: parseResult.data.code });
   if (existing) {
     res.status(409).json({
-      type: 'https://chronosai.internal/errors/conflict',
+      type: 'https://asquare.internal/errors/conflict',
       title: 'Conflict',
       status: 409,
       detail: `Cohort code '${parseResult.data.code}' already exists`,
@@ -380,7 +380,7 @@ export const updateCohort = async (req: Request, res: Response) => {
   const item = await Cohort.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Cohort Not Found',
       status: 404,
       detail: `Cohort with ID '${req.params.id}' not found`,
@@ -398,7 +398,7 @@ export const updateCohort = async (req: Request, res: Response) => {
     const existing = await Cohort.findOne({ code: req.body.code });
     if (existing) {
       res.status(409).json({
-        type: 'https://chronosai.internal/errors/conflict',
+        type: 'https://asquare.internal/errors/conflict',
         title: 'Conflict',
         status: 409,
         detail: `Cohort code '${req.body.code}' already exists`,
@@ -417,7 +417,7 @@ export const deleteCohort = async (req: Request, res: Response) => {
   const item = await Cohort.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Cohort Not Found',
       status: 404,
       detail: `Cohort with ID '${req.params.id}' not found`,
@@ -440,7 +440,7 @@ export const bulkGenerateCohorts = async (req: Request, res: Response) => {
 
   if (!departmentId || !programId || !academicYear || !sections || !headcount) {
     res.status(400).json({
-      type: 'https://chronosai.internal/errors/bad-request',
+      type: 'https://asquare.internal/errors/bad-request',
       title: 'Missing Required Fields',
       status: 400,
       detail: 'departmentId, programId, academicYear, sections, and headcount are required.',
@@ -461,7 +461,7 @@ export const bulkGenerateCohorts = async (req: Request, res: Response) => {
 
   if (!dept || !prog) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Department or Program Not Found',
       status: 404,
       detail: 'Specified department or program does not exist.',
@@ -472,7 +472,7 @@ export const bulkGenerateCohorts = async (req: Request, res: Response) => {
 
   if (prog.departmentId.toString() !== dept._id.toString()) {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-failed',
+      type: 'https://asquare.internal/errors/validation-failed',
       title: 'Invalid Program For Department',
       status: 422,
       detail: 'Program does not belong to the specified department',
@@ -551,7 +551,7 @@ export const getStudentGroupById = async (req: Request, res: Response) => {
   const item = await StudentGroup.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'StudentGroup Not Found',
       status: 404,
       detail: `StudentGroup with ID '${req.params.id}' not found`,
@@ -575,7 +575,7 @@ export const createStudentGroup = async (req: Request, res: Response) => {
   const parseResult = StudentGroupSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
   if (!parseResult.success) {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-failed',
+      type: 'https://asquare.internal/errors/validation-failed',
       title: 'Validation Failed',
       status: 422,
       detail: 'StudentGroup validation failed',
@@ -596,7 +596,7 @@ export const createStudentGroup = async (req: Request, res: Response) => {
   const existing = await StudentGroup.findOne({ code: parseResult.data.code });
   if (existing) {
     res.status(409).json({
-      type: 'https://chronosai.internal/errors/conflict',
+      type: 'https://asquare.internal/errors/conflict',
       title: 'Conflict',
       status: 409,
       detail: `StudentGroup code '${parseResult.data.code}' already exists`,
@@ -613,7 +613,7 @@ export const updateStudentGroup = async (req: Request, res: Response) => {
   const item = await StudentGroup.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'StudentGroup Not Found',
       status: 404,
       detail: `StudentGroup with ID '${req.params.id}' not found`,
@@ -641,7 +641,7 @@ export const updateStudentGroup = async (req: Request, res: Response) => {
     const existing = await StudentGroup.findOne({ code: req.body.code });
     if (existing) {
       res.status(409).json({
-        type: 'https://chronosai.internal/errors/conflict',
+        type: 'https://asquare.internal/errors/conflict',
         title: 'Conflict',
         status: 409,
         detail: `StudentGroup code '${req.body.code}' already exists`,
@@ -660,7 +660,7 @@ export const deleteStudentGroup = async (req: Request, res: Response) => {
   const item = await StudentGroup.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'StudentGroup Not Found',
       status: 404,
       detail: `StudentGroup with ID '${req.params.id}' not found`,
@@ -691,7 +691,7 @@ export const getVenueTypeById = async (req: Request, res: Response) => {
   const item = await VenueType.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'VenueType Not Found',
       status: 404,
       detail: `VenueType with ID '${req.params.id}' not found`,
@@ -706,7 +706,7 @@ export const createVenueType = async (req: Request, res: Response) => {
   const parseResult = VenueTypeSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
   if (!parseResult.success) {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-failed',
+      type: 'https://asquare.internal/errors/validation-failed',
       title: 'Validation Failed',
       status: 422,
       detail: 'VenueType validation failed',
@@ -719,7 +719,7 @@ export const createVenueType = async (req: Request, res: Response) => {
   const existing = await VenueType.findOne({ code: parseResult.data.code });
   if (existing) {
     res.status(409).json({
-      type: 'https://chronosai.internal/errors/conflict',
+      type: 'https://asquare.internal/errors/conflict',
       title: 'Conflict',
       status: 409,
       detail: `VenueType code '${parseResult.data.code}' already exists`,
@@ -736,7 +736,7 @@ export const updateVenueType = async (req: Request, res: Response) => {
   const item = await VenueType.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'VenueType Not Found',
       status: 404,
       detail: `VenueType with ID '${req.params.id}' not found`,
@@ -749,7 +749,7 @@ export const updateVenueType = async (req: Request, res: Response) => {
     const existing = await VenueType.findOne({ code: req.body.code });
     if (existing) {
       res.status(409).json({
-        type: 'https://chronosai.internal/errors/conflict',
+        type: 'https://asquare.internal/errors/conflict',
         title: 'Conflict',
         status: 409,
         detail: `VenueType code '${req.body.code}' already exists`,
@@ -768,7 +768,7 @@ export const deleteVenueType = async (req: Request, res: Response) => {
   const item = await VenueType.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'VenueType Not Found',
       status: 404,
       detail: `VenueType with ID '${req.params.id}' not found`,
@@ -792,7 +792,7 @@ export const getVenueById = async (req: Request, res: Response) => {
   const item = await Venue.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Venue Not Found',
       status: 404,
       detail: `Venue with ID '${req.params.id}' not found`,
@@ -807,7 +807,7 @@ export const createVenue = async (req: Request, res: Response) => {
   const parseResult = VenueSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
   if (!parseResult.success) {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-failed',
+      type: 'https://asquare.internal/errors/validation-failed',
       title: 'Validation Failed',
       status: 422,
       detail: 'Venue validation failed',
@@ -820,7 +820,7 @@ export const createVenue = async (req: Request, res: Response) => {
   const existing = await Venue.findOne({ code: parseResult.data.code });
   if (existing) {
     res.status(409).json({
-      type: 'https://chronosai.internal/errors/conflict',
+      type: 'https://asquare.internal/errors/conflict',
       title: 'Conflict',
       status: 409,
       detail: `Venue code '${parseResult.data.code}' already exists`,
@@ -834,7 +834,7 @@ export const createVenue = async (req: Request, res: Response) => {
     const slotCheck = validateSlotIndices(parseResult.data.unavailableSlots, timeConfig, 'unavailableSlots');
     if (!slotCheck.valid) {
       res.status(422).json({
-        type: 'https://chronosai.internal/errors/validation-failed',
+        type: 'https://asquare.internal/errors/validation-failed',
         title: 'Invalid Slot Configuration',
         status: 422,
         detail: slotCheck.message,
@@ -852,7 +852,7 @@ export const updateVenue = async (req: Request, res: Response) => {
   const item = await Venue.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Venue Not Found',
       status: 404,
       detail: `Venue with ID '${req.params.id}' not found`,
@@ -865,7 +865,7 @@ export const updateVenue = async (req: Request, res: Response) => {
     const existing = await Venue.findOne({ code: req.body.code });
     if (existing) {
       res.status(409).json({
-        type: 'https://chronosai.internal/errors/conflict',
+        type: 'https://asquare.internal/errors/conflict',
         title: 'Conflict',
         status: 409,
         detail: `Venue code '${req.body.code}' already exists`,
@@ -880,7 +880,7 @@ export const updateVenue = async (req: Request, res: Response) => {
     const slotCheck = validateSlotIndices(req.body.unavailableSlots, timeConfig, 'unavailableSlots');
     if (!slotCheck.valid) {
       res.status(422).json({
-        type: 'https://chronosai.internal/errors/validation-failed',
+        type: 'https://asquare.internal/errors/validation-failed',
         title: 'Invalid Slot Configuration',
         status: 422,
         detail: slotCheck.message,
@@ -892,7 +892,7 @@ export const updateVenue = async (req: Request, res: Response) => {
 
   if (req.body.isSpare !== undefined && typeof req.body.isSpare !== 'boolean') {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-failed',
+      type: 'https://asquare.internal/errors/validation-failed',
       title: 'Validation Failed',
       status: 422,
       detail: 'isSpare must be a boolean',
@@ -910,7 +910,7 @@ export const deleteVenue = async (req: Request, res: Response) => {
   const item = await Venue.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Venue Not Found',
       status: 404,
       detail: `Venue with ID '${req.params.id}' not found`,
@@ -937,7 +937,7 @@ export const getEducatorById = async (req: Request, res: Response) => {
   const item = await Educator.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Educator Not Found',
       status: 404,
       detail: `Educator with ID '${req.params.id}' not found`,
@@ -959,7 +959,7 @@ export const createEducator = async (req: Request, res: Response) => {
   });
   if (!parseResult.success) {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-failed',
+      type: 'https://asquare.internal/errors/validation-failed',
       title: 'Validation Failed',
       status: 422,
       detail: 'Educator validation failed',
@@ -983,7 +983,7 @@ export const createEducator = async (req: Request, res: Response) => {
   const existing = await Educator.findOne({ $or: dupFilters });
   if (existing) {
     res.status(409).json({
-      type: 'https://chronosai.internal/errors/conflict',
+      type: 'https://asquare.internal/errors/conflict',
       title: 'Conflict',
       status: 409,
       detail: 'Educator employeeCode or email already exists',
@@ -997,7 +997,7 @@ export const createEducator = async (req: Request, res: Response) => {
     const slotCheck = validateSlotIndices(parseResult.data.unavailableSlots, timeConfig, 'unavailableSlots');
     if (!slotCheck.valid) {
       res.status(422).json({
-        type: 'https://chronosai.internal/errors/validation-failed',
+        type: 'https://asquare.internal/errors/validation-failed',
         title: 'Invalid Slot Configuration',
         status: 422,
         detail: slotCheck.message,
@@ -1010,7 +1010,7 @@ export const createEducator = async (req: Request, res: Response) => {
     const slotCheck = validateSlotIndices(parseResult.data.preferredSlots, timeConfig, 'preferredSlots');
     if (!slotCheck.valid) {
       res.status(422).json({
-        type: 'https://chronosai.internal/errors/validation-failed',
+        type: 'https://asquare.internal/errors/validation-failed',
         title: 'Invalid Slot Configuration',
         status: 422,
         detail: slotCheck.message,
@@ -1028,7 +1028,7 @@ export const updateEducator = async (req: Request, res: Response) => {
   const item = await Educator.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Educator Not Found',
       status: 404,
       detail: `Educator with ID '${req.params.id}' not found`,
@@ -1046,7 +1046,7 @@ export const updateEducator = async (req: Request, res: Response) => {
     const existing = await Educator.findOne({ employeeCode: req.body.employeeCode });
     if (existing) {
       res.status(409).json({
-        type: 'https://chronosai.internal/errors/conflict',
+        type: 'https://asquare.internal/errors/conflict',
         title: 'Conflict',
         status: 409,
         detail: `Educator employeeCode '${req.body.employeeCode}' already exists`,
@@ -1062,7 +1062,7 @@ export const updateEducator = async (req: Request, res: Response) => {
       const existing = await Educator.findOne({ email: trimmedEmail });
       if (existing) {
         res.status(409).json({
-          type: 'https://chronosai.internal/errors/conflict',
+          type: 'https://asquare.internal/errors/conflict',
           title: 'Conflict',
           status: 409,
           detail: `Educator email '${trimmedEmail}' already exists`,
@@ -1079,7 +1079,7 @@ export const updateEducator = async (req: Request, res: Response) => {
     const slotCheck = validateSlotIndices(req.body.unavailableSlots, timeConfig, 'unavailableSlots');
     if (!slotCheck.valid) {
       res.status(422).json({
-        type: 'https://chronosai.internal/errors/validation-failed',
+        type: 'https://asquare.internal/errors/validation-failed',
         title: 'Invalid Slot Configuration',
         status: 422,
         detail: slotCheck.message,
@@ -1092,7 +1092,7 @@ export const updateEducator = async (req: Request, res: Response) => {
     const slotCheck = validateSlotIndices(req.body.preferredSlots, timeConfig, 'preferredSlots');
     if (!slotCheck.valid) {
       res.status(422).json({
-        type: 'https://chronosai.internal/errors/validation-failed',
+        type: 'https://asquare.internal/errors/validation-failed',
         title: 'Invalid Slot Configuration',
         status: 422,
         detail: slotCheck.message,
@@ -1111,7 +1111,7 @@ export const deleteEducator = async (req: Request, res: Response) => {
   const item = await Educator.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Educator Not Found',
       status: 404,
       detail: `Educator with ID '${req.params.id}' not found`,
@@ -1144,7 +1144,7 @@ export const getCourseById = async (req: Request, res: Response) => {
   const item = await Course.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Course Not Found',
       status: 404,
       detail: `Course with ID '${req.params.id}' not found`,
@@ -1163,7 +1163,7 @@ export const createCourse = async (req: Request, res: Response) => {
   const parseResult = CourseSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
   if (!parseResult.success) {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-failed',
+      type: 'https://asquare.internal/errors/validation-failed',
       title: 'Validation Failed',
       status: 422,
       detail: 'Course validation failed',
@@ -1181,7 +1181,7 @@ export const createCourse = async (req: Request, res: Response) => {
   const existing = await Course.findOne({ code: parseResult.data.code });
   if (existing) {
     res.status(409).json({
-      type: 'https://chronosai.internal/errors/conflict',
+      type: 'https://asquare.internal/errors/conflict',
       title: 'Conflict',
       status: 409,
       detail: `Course code '${parseResult.data.code}' already exists`,
@@ -1198,7 +1198,7 @@ export const updateCourse = async (req: Request, res: Response) => {
   const item = await Course.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Course Not Found',
       status: 404,
       detail: `Course with ID '${req.params.id}' not found`,
@@ -1216,7 +1216,7 @@ export const updateCourse = async (req: Request, res: Response) => {
     const existing = await Course.findOne({ code: req.body.code });
     if (existing) {
       res.status(409).json({
-        type: 'https://chronosai.internal/errors/conflict',
+        type: 'https://asquare.internal/errors/conflict',
         title: 'Conflict',
         status: 409,
         detail: `Course code '${req.body.code}' already exists`,
@@ -1235,7 +1235,7 @@ export const deleteCourse = async (req: Request, res: Response) => {
   const item = await Course.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Course Not Found',
       status: 404,
       detail: `Course with ID '${req.params.id}' not found`,
@@ -1268,7 +1268,7 @@ export const getElectiveBasketById = async (req: Request, res: Response) => {
   const item = await ElectiveBasket.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'ElectiveBasket Not Found',
       status: 404,
       detail: `ElectiveBasket with ID '${req.params.id}' not found`,
@@ -1287,7 +1287,7 @@ export const createElectiveBasket = async (req: Request, res: Response) => {
   const parseResult = ElectiveBasketSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
   if (!parseResult.success) {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-failed',
+      type: 'https://asquare.internal/errors/validation-failed',
       title: 'Validation Failed',
       status: 422,
       detail: 'ElectiveBasket validation failed',
@@ -1305,7 +1305,7 @@ export const createElectiveBasket = async (req: Request, res: Response) => {
   const existing = await ElectiveBasket.findOne({ code: parseResult.data.code });
   if (existing) {
     res.status(409).json({
-      type: 'https://chronosai.internal/errors/conflict',
+      type: 'https://asquare.internal/errors/conflict',
       title: 'Conflict',
       status: 409,
       detail: `ElectiveBasket code '${parseResult.data.code}' already exists`,
@@ -1322,7 +1322,7 @@ export const updateElectiveBasket = async (req: Request, res: Response) => {
   const item = await ElectiveBasket.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'ElectiveBasket Not Found',
       status: 404,
       detail: `ElectiveBasket with ID '${req.params.id}' not found`,
@@ -1340,7 +1340,7 @@ export const updateElectiveBasket = async (req: Request, res: Response) => {
     const existing = await ElectiveBasket.findOne({ code: req.body.code });
     if (existing) {
       res.status(409).json({
-        type: 'https://chronosai.internal/errors/conflict',
+        type: 'https://asquare.internal/errors/conflict',
         title: 'Conflict',
         status: 409,
         detail: `ElectiveBasket code '${req.body.code}' already exists`,
@@ -1359,7 +1359,7 @@ export const deleteElectiveBasket = async (req: Request, res: Response) => {
   const item = await ElectiveBasket.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'ElectiveBasket Not Found',
       status: 404,
       detail: `ElectiveBasket with ID '${req.params.id}' not found`,
@@ -1410,7 +1410,7 @@ export const getOfferingById = async (req: Request, res: Response) => {
   const item = await CourseOffering.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Offering Not Found',
       status: 404,
       detail: `CourseOffering with ID '${req.params.id}' not found`,
@@ -1439,7 +1439,7 @@ export const createOffering = async (req: Request, res: Response) => {
   const parseResult = CourseOfferingSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
   if (!parseResult.success) {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-failed',
+      type: 'https://asquare.internal/errors/validation-failed',
       title: 'Validation Failed',
       status: 422,
       detail: 'CourseOffering validation failed',
@@ -1467,7 +1467,7 @@ export const createOffering = async (req: Request, res: Response) => {
   const durCheck = canFitOfferingDuration(parseResult.data.sessionDurationSlots, timeConfig);
   if (!durCheck.valid) {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-failed',
+      type: 'https://asquare.internal/errors/validation-failed',
       title: 'Invalid Offering Duration',
       status: 422,
       detail: durCheck.message,
@@ -1484,7 +1484,7 @@ export const updateOffering = async (req: Request, res: Response) => {
   const item = await CourseOffering.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Offering Not Found',
       status: 404,
       detail: `CourseOffering with ID '${req.params.id}' not found`,
@@ -1513,7 +1513,7 @@ export const updateOffering = async (req: Request, res: Response) => {
     const durCheck = canFitOfferingDuration(req.body.sessionDurationSlots, timeConfig);
     if (!durCheck.valid) {
       res.status(422).json({
-        type: 'https://chronosai.internal/errors/validation-failed',
+        type: 'https://asquare.internal/errors/validation-failed',
         title: 'Invalid Offering Duration',
         status: 422,
         detail: durCheck.message,
@@ -1532,7 +1532,7 @@ export const deleteOffering = async (req: Request, res: Response) => {
   const item = await CourseOffering.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Offering Not Found',
       status: 404,
       detail: `CourseOffering with ID '${req.params.id}' not found`,
@@ -1579,7 +1579,7 @@ export const getRuleById = async (req: Request, res: Response) => {
   const item = await DynamicHODRule.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Rule Not Found',
       status: 404,
       detail: `DynamicHODRule with ID '${req.params.id}' not found`,
@@ -1598,7 +1598,7 @@ export const createRule = async (req: Request, res: Response) => {
   const parseResult = DynamicHODRuleSchema.omit({ id: true, _id: true, institutionId: true }).safeParse(req.body);
   if (!parseResult.success) {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-failed',
+      type: 'https://asquare.internal/errors/validation-failed',
       title: 'Validation Failed',
       status: 422,
       detail: 'DynamicHODRule validation failed',
@@ -1618,7 +1618,7 @@ export const createRule = async (req: Request, res: Response) => {
   if (parseResult.data.targetDay !== undefined) {
     if (!timeConfig.days.includes(parseResult.data.targetDay)) {
       res.status(422).json({
-        type: 'https://chronosai.internal/errors/validation-failed',
+        type: 'https://asquare.internal/errors/validation-failed',
         title: 'Invalid Target Day',
         status: 422,
         detail: `Day ${parseResult.data.targetDay} is not in configured academic days [${timeConfig.days.join(', ')}]`,
@@ -1636,7 +1636,7 @@ export const createRule = async (req: Request, res: Response) => {
     );
     if (!straddleCheck.valid) {
       res.status(422).json({
-        type: 'https://chronosai.internal/errors/validation-failed',
+        type: 'https://asquare.internal/errors/validation-failed',
         title: 'Break Straddle or Exceeded Day Limit',
         status: 422,
         detail: straddleCheck.message,
@@ -1665,7 +1665,7 @@ export const updateRule = async (req: Request, res: Response) => {
   const item = await DynamicHODRule.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Rule Not Found',
       status: 404,
       detail: `DynamicHODRule with ID '${req.params.id}' not found`,
@@ -1684,7 +1684,7 @@ export const updateRule = async (req: Request, res: Response) => {
   const targetDay = req.body.targetDay !== undefined ? req.body.targetDay : item.targetDay;
   if (targetDay !== undefined && !timeConfig.days.includes(targetDay)) {
     res.status(422).json({
-      type: 'https://chronosai.internal/errors/validation-failed',
+      type: 'https://asquare.internal/errors/validation-failed',
       title: 'Invalid Target Day',
       status: 422,
       detail: `Day ${targetDay} is not in configured academic days [${timeConfig.days.join(', ')}]`,
@@ -1699,7 +1699,7 @@ export const updateRule = async (req: Request, res: Response) => {
     const straddleCheck = checkIntervalBreakStraddle(targetSlot, targetDuration, timeConfig);
     if (!straddleCheck.valid) {
       res.status(422).json({
-        type: 'https://chronosai.internal/errors/validation-failed',
+        type: 'https://asquare.internal/errors/validation-failed',
         title: 'Break Straddle or Exceeded Day Limit',
         status: 422,
         detail: straddleCheck.message,
@@ -1718,7 +1718,7 @@ export const deleteRule = async (req: Request, res: Response) => {
   const item = await DynamicHODRule.findById(req.params.id);
   if (!item) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Rule Not Found',
       status: 404,
       detail: `DynamicHODRule with ID '${req.params.id}' not found`,
@@ -1740,7 +1740,7 @@ export const aiAssistRule = async (req: Request, res: Response) => {
   const institutionId = req.user?.institutionId;
   if (!institutionId) {
     res.status(400).json({
-      type: 'https://chronosai.internal/errors/missing-tenant',
+      type: 'https://asquare.internal/errors/missing-tenant',
       title: 'Missing Institution Context',
       status: 400,
       detail: 'No institution ID found in session',
@@ -1752,7 +1752,7 @@ export const aiAssistRule = async (req: Request, res: Response) => {
   const { prompt, departmentId, bypassCache, dryRunFeasibility } = req.body;
   if (!prompt || typeof prompt !== 'string') {
     res.status(400).json({
-      type: 'https://chronosai.internal/errors/bad-request',
+      type: 'https://asquare.internal/errors/bad-request',
       title: 'Missing Prompt',
       status: 400,
       detail: 'A natural language prompt string is required',
@@ -1784,10 +1784,10 @@ export const aiAssistRule = async (req: Request, res: Response) => {
     const status = isConflict ? 409 : 422;
     res.status(status).json({
       type: isConflict
-        ? 'https://chronosai.internal/errors/constraint-contradiction'
+        ? 'https://asquare.internal/errors/constraint-contradiction'
         : result.validation.unsupported
-        ? 'https://chronosai.internal/errors/unsupported-constraint'
-        : 'https://chronosai.internal/errors/constraint-validation-failed',
+        ? 'https://asquare.internal/errors/unsupported-constraint'
+        : 'https://asquare.internal/errors/constraint-validation-failed',
       title: isConflict
         ? 'Constraint Contradiction Detected'
         : result.validation.unsupported
@@ -1825,7 +1825,7 @@ export const getAIConstraintAudits = async (req: Request, res: Response) => {
   const institutionId = req.user?.institutionId;
   if (!institutionId) {
     res.status(400).json({
-      type: 'https://chronosai.internal/errors/missing-tenant',
+      type: 'https://asquare.internal/errors/missing-tenant',
       title: 'Missing Institution Context',
       status: 400,
       detail: 'No institution ID found in session',
@@ -1857,7 +1857,7 @@ export const getInstitution = async (req: Request, res: Response) => {
   const institutionId = req.user?.institutionId;
   if (!institutionId) {
     res.status(400).json({
-      type: 'https://chronosai.internal/errors/missing-tenant',
+      type: 'https://asquare.internal/errors/missing-tenant',
       title: 'Missing Institution Context',
       status: 400,
       detail: 'No institution ID found in session',
@@ -1869,7 +1869,7 @@ export const getInstitution = async (req: Request, res: Response) => {
   const institution = await Institution.findById(institutionId);
   if (!institution) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Institution Not Found',
       status: 404,
       detail: `Institution '${institutionId}' does not exist`,
@@ -2053,7 +2053,7 @@ export const updateInstitution = async (req: Request, res: Response) => {
   const institutionId = req.user?.institutionId;
   if (!institutionId) {
     res.status(400).json({
-      type: 'https://chronosai.internal/errors/missing-tenant',
+      type: 'https://asquare.internal/errors/missing-tenant',
       title: 'Missing Institution Context',
       status: 400,
       detail: 'No institution ID found in session',
@@ -2065,7 +2065,7 @@ export const updateInstitution = async (req: Request, res: Response) => {
   const institution = await Institution.findById(institutionId);
   if (!institution) {
     res.status(404).json({
-      type: 'https://chronosai.internal/errors/not-found',
+      type: 'https://asquare.internal/errors/not-found',
       title: 'Institution Not Found',
       status: 404,
       detail: `Institution '${institutionId}' does not exist`,
@@ -2094,7 +2094,7 @@ export const updateInstitution = async (req: Request, res: Response) => {
     const logoValidation = await validateAndSanitizeLogoUrlAsync(logoUrl);
     if (!logoValidation.valid) {
       res.status(400).json({
-        type: 'https://chronosai.internal/errors/invalid-logo',
+        type: 'https://asquare.internal/errors/invalid-logo',
         title: 'Invalid Logo',
         status: 400,
         detail: logoValidation.error || 'Invalid logo image provided.',
@@ -2113,7 +2113,7 @@ export const updateInstitution = async (req: Request, res: Response) => {
     const parsedWw = WorkingWeekConfigSchema.safeParse(workingWeekConfig);
     if (!parsedWw.success) {
       res.status(422).json({
-        type: 'https://chronosai.internal/errors/validation-failed',
+        type: 'https://asquare.internal/errors/validation-failed',
         title: 'Invalid Working Week Configuration',
         status: 422,
         detail: 'Working week configuration failed validation.',

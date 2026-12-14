@@ -961,6 +961,6 @@ export async function buildTimetableXlsxTemplate(): Promise<Buffer> {
         colWidths: Array(8).fill(20),
       },
     ],
-    { creator: 'ChronosAI Timetable OS' }
+    { creator: 'Asquare (A²) Timetable OS' }
   );
 }

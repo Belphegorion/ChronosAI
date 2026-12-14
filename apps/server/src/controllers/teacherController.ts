@@ -52,7 +52,7 @@ function problem(
   extra?: Record<string, unknown>
 ) {
   return res.status(status).json({
-    type: `https://chronosai.internal/errors/${status}`,
+    type: `https://asquare.internal/errors/${status}`,
     title,
     status,
     detail,

@@ -659,7 +659,31 @@ export async function resolveDateRange(
       const restrictedEvent = dayEvents.find((e) => e.type === 'RESTRICTED_HOLIDAY');
 
       const hasPublishedExamToday = dayExamPairs.some((p) => p.examDoc.suspendRegularClasses !== false);
-      const isInstituteExam = Boolean(instituteExamEvent) || (hasPublishedExamToday && dayExamPairs.some((p) => p.examDoc.scope === 'INSTITUTE'));
+      const hasCohortFilteredExam =
+        Boolean(params.cohortId) &&
+        dayExamPairs.some(
+          (p) =>
+            p.examDoc.suspendRegularClasses !== false &&
+            (p.examDoc.scope === 'INSTITUTE' ||
+              (p.entry.cohortIds || []).some((cid: any) => String(cid) === params.cohortId))
+        );
+      const cohortKeys = Array.from(cohortMap.keys());
+      const allInstituteCohortsInExam =
+        cohortKeys.length > 0 &&
+        hasPublishedExamToday &&
+        cohortKeys.every((cid) =>
+          dayExamPairs.some(
+            (p) =>
+              p.examDoc.suspendRegularClasses !== false &&
+              (p.examDoc.scope === 'INSTITUTE' ||
+                (p.entry.cohortIds || []).some((id: any) => String(id) === cid))
+          )
+        );
+      const isInstituteExam =
+        Boolean(instituteExamEvent) ||
+        hasCohortFilteredExam ||
+        allInstituteCohortsInExam ||
+        (hasPublishedExamToday && dayExamPairs.some((p) => p.examDoc.scope === 'INSTITUTE'));
 
       let classification: EffectiveDayClassification = 'WORKING_FULL';
       let badgeCode: EffectiveCalendarDay['badgeCode'] = 'W';

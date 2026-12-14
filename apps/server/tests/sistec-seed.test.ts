@@ -40,7 +40,7 @@ describe('SISTec-R Showcase Tenant Seed & End-to-End API Verification', () => {
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5009,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_sistec_seed',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_sistec_seed',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-sistec-access-secret-at-least-32-chars!',
     JWT_REFRESH_SECRET: 'test-sistec-refresh-secret-32-chars-long!',

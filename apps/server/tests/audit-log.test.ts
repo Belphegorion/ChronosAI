@@ -26,7 +26,7 @@ describe('Audit Logging & Structured Logging Suite (TASK-801)', () => {
   const testConfig: EnvConfig = {
     NODE_ENV: 'test',
     PORT: 5008,
-    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_audit',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_audit',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'test-audit-log-access-secret-32-chars-long!',
     JWT_REFRESH_SECRET: 'test-audit-log-refresh-secret-32-chars-long!',
@@ -674,7 +674,7 @@ LH-202,Claude Shannon Hall,Block B,2,65,LECTURE_HALL,SMART_BOARD`;
         .attach('file', oversizedBuffer, 'oversized_venues.csv');
 
       expect(res.status).toBe(413);
-      expect(res.body.type).toBe('https://chronosai.internal/errors/payload-too-large');
+      expect(res.body.type).toBe('https://asquare.internal/errors/payload-too-large');
       expect(res.body.title).toBe('Payload Too Large');
       expect(res.body.detail).toContain('File upload exceeds maximum allowed size of 5MB');
     });

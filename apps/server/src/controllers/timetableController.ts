@@ -117,7 +117,7 @@ export function createTimetableController(config: EnvConfig) {
       const institutionId = req.user?.institutionId || TenantContext.getTenantId();
       if (!institutionId) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/missing-tenant',
+          type: 'https://asquare.internal/errors/missing-tenant',
           title: 'Tenant Context Missing',
           status: 400,
           detail: 'No institution context found in request.',
@@ -190,7 +190,7 @@ export function createTimetableController(config: EnvConfig) {
         } catch (err: any) {
           if (err instanceof JobQueueLimitError) {
             return res.status(429).json({
-              type: 'https://chronosai.internal/errors/queue-limit',
+              type: 'https://asquare.internal/errors/queue-limit',
               title: 'Solver Queue Capacity Reached',
               status: 429,
               detail: err.message,
@@ -269,7 +269,7 @@ export function createTimetableController(config: EnvConfig) {
 
         if (err instanceof SolverTimeoutError || err.status === 504) {
           return res.status(504).json({
-            type: err.type || 'https://chronosai.internal/errors/solver-timeout',
+            type: err.type || 'https://asquare.internal/errors/solver-timeout',
             title: err.title || 'Solver Gateway Timeout',
             status: 504,
             detail: err.message,
@@ -290,7 +290,7 @@ export function createTimetableController(config: EnvConfig) {
       const institutionId = req.user?.institutionId || TenantContext.getTenantId();
       if (!institutionId) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/missing-tenant',
+          type: 'https://asquare.internal/errors/missing-tenant',
           title: 'Tenant Context Missing',
           status: 400,
           detail: 'No institution context found in request.',
@@ -372,7 +372,7 @@ export function createTimetableController(config: EnvConfig) {
       } catch (err: any) {
         if (err instanceof JobQueueLimitError) {
           return res.status(429).json({
-            type: 'https://chronosai.internal/errors/queue-limit',
+            type: 'https://asquare.internal/errors/queue-limit',
             title: 'Solver Queue Capacity Reached',
             status: 429,
             detail: err.message,
@@ -390,7 +390,7 @@ export function createTimetableController(config: EnvConfig) {
       const institutionId = req.user?.institutionId || TenantContext.getTenantId();
       if (!institutionId) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/missing-tenant',
+          type: 'https://asquare.internal/errors/missing-tenant',
           title: 'Tenant Context Missing',
           status: 400,
           detail: 'No institution context found in request.',
@@ -426,7 +426,7 @@ export function createTimetableController(config: EnvConfig) {
       const institutionId = req.user?.institutionId || TenantContext.getTenantId();
       if (!institutionId) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/missing-tenant',
+          type: 'https://asquare.internal/errors/missing-tenant',
           title: 'Tenant Context Missing',
           status: 400,
           detail: 'No institution context found in request.',
@@ -437,7 +437,7 @@ export function createTimetableController(config: EnvConfig) {
       const job = await getSolveJobById(institutionId, jobId);
       if (!job) {
         return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
+          type: 'https://asquare.internal/errors/not-found',
           title: 'Solver Job Not Found',
           status: 404,
           detail: `Solver job '${jobId}' does not exist for this institution.`,
@@ -481,7 +481,7 @@ export function createTimetableController(config: EnvConfig) {
       const institutionId = req.user?.institutionId || TenantContext.getTenantId();
       if (!institutionId) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/missing-tenant',
+          type: 'https://asquare.internal/errors/missing-tenant',
           title: 'Tenant Context Missing',
           status: 400,
           detail: 'No institution context found in request.',
@@ -492,7 +492,7 @@ export function createTimetableController(config: EnvConfig) {
       const job = await cancelSolveJob(institutionId, jobId, config.SOLVER_URL);
       if (!job) {
         return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
+          type: 'https://asquare.internal/errors/not-found',
           title: 'Solver Job Not Found',
           status: 404,
           detail: `Solver job '${jobId}' does not exist for this institution.`,
@@ -518,7 +518,7 @@ export function createTimetableController(config: EnvConfig) {
       const institutionId = req.user?.institutionId || TenantContext.getTenantId();
       if (!institutionId) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/missing-tenant',
+          type: 'https://asquare.internal/errors/missing-tenant',
           title: 'Tenant Context Missing',
           status: 400,
           detail: 'No institution context found in request.',
@@ -530,7 +530,7 @@ export function createTimetableController(config: EnvConfig) {
       const initialJob = await getSolveJobById(institutionId, jobId);
       if (!initialJob) {
         return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
+          type: 'https://asquare.internal/errors/not-found',
           title: 'Solver Job Not Found',
           status: 404,
           detail: `Solver job '${jobId}' does not exist for this institution.`,
@@ -620,7 +620,7 @@ export function createTimetableController(config: EnvConfig) {
 
       if (!timetable) {
         return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
+          type: 'https://asquare.internal/errors/not-found',
           title: 'Timetable Not Found',
           status: 404,
           detail: 'No timetable exists for this institution',
@@ -640,7 +640,7 @@ export function createTimetableController(config: EnvConfig) {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
       if (!id || !Types.ObjectId.isValid(id)) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
+          type: 'https://asquare.internal/errors/bad-request',
           title: 'Invalid Timetable ID',
           status: 400,
           detail: `ID '${id}' is not a valid ObjectId`,
@@ -651,7 +651,7 @@ export function createTimetableController(config: EnvConfig) {
       const timetable = await Timetable.findById(id);
       if (!timetable) {
         return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
+          type: 'https://asquare.internal/errors/not-found',
           title: 'Timetable Not Found',
           status: 404,
           detail: `Timetable '${id}' does not exist or belongs to another institution.`,
@@ -672,7 +672,7 @@ export function createTimetableController(config: EnvConfig) {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
       if (!id || !Types.ObjectId.isValid(id)) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
+          type: 'https://asquare.internal/errors/bad-request',
           title: 'Invalid Timetable ID',
           status: 400,
           detail: `ID '${id}' is not a valid ObjectId`,
@@ -689,7 +689,7 @@ export function createTimetableController(config: EnvConfig) {
 
       if (!isVerified) {
         return res.status(403).json({
-          type: 'https://chronosai.internal/errors/forbidden',
+          type: 'https://asquare.internal/errors/forbidden',
           title: 'Email Verification Required',
           status: 403,
           detail: 'Official institutional publication of timetables requires a verified administrator email address.',
@@ -700,7 +700,7 @@ export function createTimetableController(config: EnvConfig) {
       const timetable = await Timetable.findById(id);
       if (!timetable) {
         return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
+          type: 'https://asquare.internal/errors/not-found',
           title: 'Timetable Not Found',
           status: 404,
           detail: `Timetable '${id}' does not exist or belongs to another institution.`,
@@ -803,7 +803,7 @@ export function createTimetableController(config: EnvConfig) {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
       if (!id || !Types.ObjectId.isValid(id)) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
+          type: 'https://asquare.internal/errors/bad-request',
           title: 'Invalid Timetable ID',
           status: 400,
           detail: `ID '${id}' is not a valid ObjectId`,
@@ -814,7 +814,7 @@ export function createTimetableController(config: EnvConfig) {
       const timetable = await Timetable.findById(id);
       if (!timetable) {
         return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
+          type: 'https://asquare.internal/errors/not-found',
           title: 'Timetable Not Found',
           status: 404,
           detail: `Timetable '${id}' does not exist or belongs to another institution.`,
@@ -825,7 +825,7 @@ export function createTimetableController(config: EnvConfig) {
       const { scenario, educatorId, venueId, day, slot, dryRun } = req.body || {};
       if (!scenario || !['FACULTY_ABSENCE', 'VENUE_UNAVAILABLE'].includes(scenario)) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
+          type: 'https://asquare.internal/errors/bad-request',
           title: 'Invalid Disruption Scenario',
           status: 400,
           detail: "Scenario must be either 'FACULTY_ABSENCE' or 'VENUE_UNAVAILABLE'",
@@ -836,7 +836,7 @@ export function createTimetableController(config: EnvConfig) {
       const targetDay = Number(day);
       if (!Number.isInteger(targetDay) || targetDay < 1 || targetDay > 7) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
+          type: 'https://asquare.internal/errors/bad-request',
           title: 'Invalid Disruption Day',
           status: 400,
           detail: 'Day must be an integer between 1 and 7',
@@ -849,7 +849,7 @@ export function createTimetableController(config: EnvConfig) {
         targetSlot = Number(slot);
         if (!Number.isInteger(targetSlot) || targetSlot < 0 || targetSlot > 15) {
           return res.status(400).json({
-            type: 'https://chronosai.internal/errors/bad-request',
+            type: 'https://asquare.internal/errors/bad-request',
             title: 'Invalid Disruption Slot',
             status: 400,
             detail: 'Slot must be an integer between 0 and 15',
@@ -866,7 +866,7 @@ export function createTimetableController(config: EnvConfig) {
       if (scenario === 'FACULTY_ABSENCE') {
         if (!educatorId) {
           return res.status(400).json({
-            type: 'https://chronosai.internal/errors/bad-request',
+            type: 'https://asquare.internal/errors/bad-request',
             title: 'Missing Educator ID',
             status: 400,
             detail: 'educatorId is required for FACULTY_ABSENCE scenario',
@@ -884,7 +884,7 @@ export function createTimetableController(config: EnvConfig) {
         }
         if (!targetEducator) {
           return res.status(404).json({
-            type: 'https://chronosai.internal/errors/not-found',
+            type: 'https://asquare.internal/errors/not-found',
             title: 'Educator Not Found',
             status: 404,
             detail: `Educator '${educatorId}' could not be found`,
@@ -894,7 +894,7 @@ export function createTimetableController(config: EnvConfig) {
       } else {
         if (!venueId) {
           return res.status(400).json({
-            type: 'https://chronosai.internal/errors/bad-request',
+            type: 'https://asquare.internal/errors/bad-request',
             title: 'Missing Venue ID',
             status: 400,
             detail: 'venueId is required for VENUE_UNAVAILABLE scenario',
@@ -912,7 +912,7 @@ export function createTimetableController(config: EnvConfig) {
         }
         if (!targetVenue) {
           return res.status(404).json({
-            type: 'https://chronosai.internal/errors/not-found',
+            type: 'https://asquare.internal/errors/not-found',
             title: 'Venue Not Found',
             status: 404,
             detail: `Venue '${venueId}' could not be found`,
@@ -1228,7 +1228,7 @@ export function createTimetableController(config: EnvConfig) {
       // If ANY affected session could not be resolved, reject with RFC 7807 422
       if (unresolved.length > 0) {
         return res.status(422).json({
-          type: 'https://chronosai.internal/errors/disruption-infeasible',
+          type: 'https://asquare.internal/errors/disruption-infeasible',
           title: 'Disruption Recovery Infeasible',
           status: 422,
           detail: `No qualified replacement found for ${unresolved.length} disrupted session(s).`,
@@ -1295,7 +1295,7 @@ export function createTimetableController(config: EnvConfig) {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
       if (!id || !Types.ObjectId.isValid(id)) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
+          type: 'https://asquare.internal/errors/bad-request',
           title: 'Invalid Timetable ID',
           status: 400,
           detail: `ID '${id}' is not a valid ObjectId`,
@@ -1306,7 +1306,7 @@ export function createTimetableController(config: EnvConfig) {
       const timetable = await Timetable.findById(id);
       if (!timetable) {
         return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
+          type: 'https://asquare.internal/errors/not-found',
           title: 'Timetable Not Found',
           status: 404,
           detail: `Timetable '${id}' does not exist or belongs to another institution.`,
@@ -1317,7 +1317,7 @@ export function createTimetableController(config: EnvConfig) {
       const parsed = SessionOverrideRequestSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
+          type: 'https://asquare.internal/errors/bad-request',
           title: 'Invalid Override Request',
           status: 400,
           detail: parsed.error.issues.map((i) => i.message).join('; '),
@@ -1345,7 +1345,7 @@ export function createTimetableController(config: EnvConfig) {
 
       if (!session) {
         return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
+          type: 'https://asquare.internal/errors/not-found',
           title: 'Session Not Found',
           status: 404,
           detail: `Session '${sessionId}' not found in timetable '${id}'`,
@@ -1400,7 +1400,7 @@ export function createTimetableController(config: EnvConfig) {
         }
         if (!targetEducator) {
           return res.status(404).json({
-            type: 'https://chronosai.internal/errors/not-found',
+            type: 'https://asquare.internal/errors/not-found',
             title: 'Educator Not Found',
             status: 404,
             detail: `Educator '${educatorId}' could not be found`,
@@ -1421,7 +1421,7 @@ export function createTimetableController(config: EnvConfig) {
         }
         if (!targetVenue) {
           return res.status(404).json({
-            type: 'https://chronosai.internal/errors/not-found',
+            type: 'https://asquare.internal/errors/not-found',
             title: 'Venue Not Found',
             status: 404,
             detail: `Venue '${venueId}' could not be found`,
@@ -1496,7 +1496,7 @@ export function createTimetableController(config: EnvConfig) {
 
         if (conflicts.length > 0) {
           return res.status(409).json({
-            type: 'https://chronosai.internal/errors/schedule-conflict',
+            type: 'https://asquare.internal/errors/schedule-conflict',
             title: 'Schedule Conflict Detected',
             status: 409,
             detail: `Cannot apply adjustment without manual override for collisions: ${conflicts.join('; ')}`,
@@ -1584,7 +1584,7 @@ export function createTimetableController(config: EnvConfig) {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
       if (!id || !Types.ObjectId.isValid(id)) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
+          type: 'https://asquare.internal/errors/bad-request',
           title: 'Invalid Timetable ID',
           status: 400,
           detail: `ID '${id}' is not a valid ObjectId`,
@@ -1595,7 +1595,7 @@ export function createTimetableController(config: EnvConfig) {
       const timetable = await Timetable.findById(id);
       if (!timetable) {
         return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
+          type: 'https://asquare.internal/errors/not-found',
           title: 'Timetable Not Found',
           status: 404,
           detail: `Timetable '${id}' does not exist or belongs to another institution.`,
@@ -1606,7 +1606,7 @@ export function createTimetableController(config: EnvConfig) {
       const parsed = OnTheFlyAdjustmentRequestSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
+          type: 'https://asquare.internal/errors/bad-request',
           title: 'Invalid Adjustment Request',
           status: 400,
           detail: parsed.error.issues.map((i) => i.message).join('; '),
@@ -1632,7 +1632,7 @@ export function createTimetableController(config: EnvConfig) {
       if (actionType === 'SWAP') {
         if (adjustments.length !== 2) {
           return res.status(400).json({
-            type: 'https://chronosai.internal/errors/bad-request',
+            type: 'https://asquare.internal/errors/bad-request',
             title: 'Invalid Swap Request',
             status: 400,
             detail: 'SWAP action requires exactly two sessions in adjustments array',
@@ -1647,7 +1647,7 @@ export function createTimetableController(config: EnvConfig) {
 
         if (!sessA || !sessB) {
           return res.status(404).json({
-            type: 'https://chronosai.internal/errors/not-found',
+            type: 'https://asquare.internal/errors/not-found',
             title: 'Session Not Found',
             status: 404,
             detail: 'One or both sessions to swap could not be found in timetable',
@@ -1692,7 +1692,7 @@ export function createTimetableController(config: EnvConfig) {
           const sess = timetable.sessions.find((s: any) => (s._id?.toString() || s.id) === adj.sessionId);
           if (!sess) {
             return res.status(404).json({
-              type: 'https://chronosai.internal/errors/not-found',
+              type: 'https://asquare.internal/errors/not-found',
               title: 'Session Not Found',
               status: 404,
               detail: `Session '${adj.sessionId}' not found in timetable`,
@@ -1725,7 +1725,7 @@ export function createTimetableController(config: EnvConfig) {
             }
             if (!edu) {
               return res.status(404).json({
-                type: 'https://chronosai.internal/errors/not-found',
+                type: 'https://asquare.internal/errors/not-found',
                 title: 'Educator Not Found',
                 status: 404,
                 detail: `Educator '${adj.educatorId}' could not be found`,
@@ -1747,7 +1747,7 @@ export function createTimetableController(config: EnvConfig) {
             }
             if (!ven) {
               return res.status(404).json({
-                type: 'https://chronosai.internal/errors/not-found',
+                type: 'https://asquare.internal/errors/not-found',
                 title: 'Venue Not Found',
                 status: 404,
                 detail: `Venue '${adj.venueId}' could not be found`,
@@ -1845,7 +1845,7 @@ export function createTimetableController(config: EnvConfig) {
           });
         }
         return res.status(409).json({
-          type: 'https://chronosai.internal/errors/schedule-conflict',
+          type: 'https://asquare.internal/errors/schedule-conflict',
           title: 'Schedule Conflict Detected',
           status: 409,
           detail: `On-the-fly adjustment creates schedule conflicts: ${collisions.slice(0, 3).join('; ')}. Enable manual override for collisions to bypass.`,
@@ -1914,7 +1914,7 @@ export function createTimetableController(config: EnvConfig) {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
       if (!id || !Types.ObjectId.isValid(id)) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
+          type: 'https://asquare.internal/errors/bad-request',
           title: 'Invalid Timetable ID',
           status: 400,
           detail: `ID '${id}' is not a valid ObjectId`,
@@ -1925,7 +1925,7 @@ export function createTimetableController(config: EnvConfig) {
       const timetable = await Timetable.findById(id);
       if (!timetable) {
         return res.status(404).json({
-          type: 'https://chronosai.internal/errors/not-found',
+          type: 'https://asquare.internal/errors/not-found',
           title: 'Timetable Not Found',
           status: 404,
           detail: `Timetable '${id}' does not exist or belongs to another institution.`,
@@ -1936,7 +1936,7 @@ export function createTimetableController(config: EnvConfig) {
       const { sessions, actionName, reason } = req.body || {};
       if (!Array.isArray(sessions) || sessions.length === 0) {
         return res.status(400).json({
-          type: 'https://chronosai.internal/errors/bad-request',
+          type: 'https://asquare.internal/errors/bad-request',
           title: 'Missing Sessions to Revert',
           status: 400,
           detail: 'sessions array is required to revert timetable schedule state',

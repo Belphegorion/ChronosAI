@@ -160,7 +160,7 @@ describe('Pre-Signup Email Verification Engine', () => {
     const testConfig: EnvConfig = {
       NODE_ENV: 'test',
       PORT: 5005,
-      MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/chronosai_test_verify_email',
+      MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/asquare_test_verify_email',
       REDIS_URL: 'redis://localhost:6379',
       JWT_ACCESS_SECRET: 'super-secure-jwt-access-secret-32-chars-long!',
       JWT_REFRESH_SECRET: 'super-secure-jwt-refresh-secret-32-chars-long!',
