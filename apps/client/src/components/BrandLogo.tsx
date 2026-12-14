@@ -4,9 +4,9 @@ import { cn } from '@/lib/utils';
 export interface BrandLogoProps extends SVGProps<SVGSVGElement> {
   /**
    * Presentation variant:
-   * - 'mark': Just the 3 geometric bars with transparent background (scales with currentColor)
-   * - 'tile': The 3 bars housed inside a high-contrast rounded architectural tile (dark in dark mode, light in light mode)
-   * - 'full': The complete mark with "ChronosAI" wordmark
+   * - 'mark': Minimalist A² architectural square monogram (scales cleanly with currentColor)
+   * - 'tile': High-contrast architectural monolith tile wrapping the A² emblem
+   * - 'full': The complete mark with "Asquare (A²)" wordmark
    */
   variant?: 'mark' | 'tile' | 'full';
   /**
@@ -21,33 +21,30 @@ export interface BrandLogoProps extends SVGProps<SVGSVGElement> {
 
 const sizeClasses = {
   xs: {
-    mark: 'h-3.5 w-auto',
+    mark: 'h-4 w-4',
     tile: 'h-6 w-6 p-1',
   },
   sm: {
-    mark: 'h-4.5 w-auto',
-    tile: 'h-7 w-7 p-1.5',
+    mark: 'h-5 w-5',
+    tile: 'h-7 w-7 p-1',
   },
   md: {
-    mark: 'h-6 w-auto',
-    tile: 'h-9 w-9 p-2',
+    mark: 'h-6 w-6',
+    tile: 'h-9 w-9 p-1.5',
   },
   lg: {
-    mark: 'h-8 w-auto',
-    tile: 'h-11 w-11 p-2.5',
+    mark: 'h-8 w-8',
+    tile: 'h-11 w-11 p-2',
   },
   xl: {
-    mark: 'h-12 w-auto',
-    tile: 'h-16 w-16 p-3.5',
+    mark: 'h-12 w-12',
+    tile: 'h-16 w-16 p-2.5',
   },
 };
 
 /**
- * Precision 3-bar brand mark (aspect ratio 126:312).
- * Exact vector replication of the ChronosAI mark:
- * - Bar 1: x=0, y=45.5, w=21, h=221
- * - Bar 2: x=52.5, y=90, w=21, h=132
- * - Bar 3: x=105, y=0, w=21, h=312
+ * Precision A² architectural monolith mark (1:1 geometry).
+ * Renders the hairline square enclosure, bold geometric "A", and superscript "²".
  */
 export function BrandMark({
   className,
@@ -63,16 +60,17 @@ export function BrandMark({
 
   return (
     <svg
-      viewBox="0 0 126 312"
+      viewBox="0 0 64 64"
       fill={fillColor}
+      fillRule="evenodd"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
-      className={cn('shrink-0 aspect-[126/312]', className)}
+      className={cn('shrink-0 aspect-square', className)}
       {...props}
     >
-      <rect x="0" y="45.5" width="21" height="221" />
-      <rect x="52.5" y="90" width="21" height="132" />
-      <rect x="105" y="0" width="21" height="312" />
+      <path d="M4 4H60V60H4V4ZM6.5 6.5V57.5H57.5V6.5H6.5Z" />
+      <path d="M26.2 16H29.2L41.2 48H36.5L33.5 40H21.9L18.9 48H14.2L26.2 16ZM23.4 36H32L27.7 24.2L23.4 36Z" />
+      <path d="M40 20.2C40 17.7 41.9 16 44.7 16C47.4 16 49.3 17.6 49.3 19.8C49.3 21.6 48.1 22.9 45.9 24.4L43.4 26.1H49.8V28.5H40V26.4L44.4 23.1C46 21.9 46.8 21 46.8 19.9C46.8 18.7 46 18 44.8 18C43.5 18 42.7 18.8 42.6 20.2H40Z" />
     </svg>
   );
 }
@@ -104,15 +102,15 @@ export function BrandLogo({
         className={cn(
           'inline-flex shrink-0 items-center justify-center rounded-lg transition-colors border shadow-xs',
           mode === 'dark'
-            ? 'bg-black text-white border-zinc-800'
+            ? 'bg-[#0A0B0D] text-[#F5F4F0] border-zinc-800'
             : mode === 'light'
             ? 'bg-white text-black border-zinc-200'
-            : 'bg-white dark:bg-black text-black dark:text-white border-zinc-200 dark:border-zinc-800',
+            : 'bg-white dark:bg-[#0A0B0D] text-black dark:text-[#F5F4F0] border-zinc-200 dark:border-zinc-800',
           sizeClasses[size].tile,
           className
         )}
       >
-        <BrandMark mode={mode} className="h-full w-auto" {...props} />
+        <BrandMark mode={mode} className="h-full w-full" {...props} />
       </div>
     );
   }
@@ -122,7 +120,7 @@ export function BrandLogo({
     <div className={cn('inline-flex items-center gap-2.5', className)}>
       <BrandLogo variant="tile" mode={mode} size={size} />
       <span className="font-heading font-extrabold tracking-tight text-primary">
-        ChronosAI
+        Asquare
       </span>
     </div>
   );

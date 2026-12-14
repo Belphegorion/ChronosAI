@@ -318,8 +318,8 @@ class TestSolverOptimizations(unittest.TestCase):
 
             metrics = client.get("/metrics")
             self.assertEqual(metrics.status_code, 200)
-            self.assertIn("chronos_solver_requests_total", metrics.text)
-            self.assertIn("chronos_solver_jobs_submitted_total", metrics.text)
+            self.assertIn("asquare_solver_requests_total", metrics.text)
+            self.assertIn("asquare_solver_jobs_submitted_total", metrics.text)
 
             # Cancel non-existent returns 404
             missing = client.get("/jobs/nonexistent-job")

@@ -4,7 +4,7 @@ import * as Crypto from 'expo-crypto';
 import { gcm } from '@noble/ciphers/aes';
 import { bytesToHex, bytesToUtf8, hexToBytes, utf8ToBytes } from '@noble/ciphers/utils';
 
-const KEY_SQLITE_AES = 'chronosai_sqlite_aes_key';
+const KEY_SQLITE_AES = 'asquare_sqlite_aes_key';
 const ENC_PREFIX = 'enc:v1:';
 
 export type OfflineQueueStatus = 'PENDING' | 'FAILED_REVIEW';
@@ -92,7 +92,7 @@ let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 async function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
     dbPromise = (async () => {
-      const db = await SQLite.openDatabaseAsync('chronosai_teacher_v1.db');
+      const db = await SQLite.openDatabaseAsync('asquare_teacher_v1.db');
       await db.execAsync(`
         CREATE TABLE IF NOT EXISTS cached_snapshots (
           user_id TEXT NOT NULL,

@@ -1,4 +1,4 @@
-appId: com.chronosai.teacher
+appId: com.asquare.teacher
 ---
 - launchApp
 - assertVisible: "TODAY'S TEACHING TIMELINE.*"

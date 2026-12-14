@@ -1,5 +1,5 @@
 """
-ChronosAI - Parameterized Google OR-Tools CP-SAT Timetable Engine
+Asquare (A²) - Parameterized Google OR-Tools CP-SAT Timetable Engine
 High-density symmetry-broken formulation using start-time variables,
 native clique propagation (AddExactlyOne / AddAtMostOne), indicator-based
 soft objectives, incremental warm-starting, cooperative cancellation, and
@@ -41,7 +41,7 @@ from models import (
     Venue,
 )
 
-logger = logging.getLogger("chronos.solver")
+logger = logging.getLogger("asquare.solver")
 
 
 if ORTOOLS_AVAILABLE:
@@ -640,7 +640,7 @@ class SolverEngine:
 
             watchdog_thread = threading.Thread(
                 target=_watch_cancel,
-                name="chronos-cancel-watchdog",
+                name="asquare-cancel-watchdog",
                 daemon=True,
             )
             watchdog_thread.start()

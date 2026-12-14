@@ -41,13 +41,13 @@ export class ErrorBoundary extends React.Component<
           <Text style={styles.badge}>RECOVERY MODE</Text>
           <Text style={styles.title}>Something went wrong</Text>
           <Text style={styles.body}>
-            ChronosAI caught an unexpected UI error and protected your cached schedule data.
+            Asquare (A²) caught an unexpected UI error and protected your cached schedule data.
           </Text>
           <Text style={styles.detail}>{this.state.message}</Text>
           <Pressable
             onPress={this.handleReset}
             accessibilityRole="button"
-            accessibilityLabel="Reload ChronosAI Portal"
+            accessibilityLabel="Reload Asquare (A²) Portal"
             style={styles.btn}
           >
             <Text style={styles.btnText}>Reload Portal</Text>

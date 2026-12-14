@@ -45,7 +45,7 @@ import { registerDeviceForPushNotifications } from '../services/pushRegistration
 import {
   DARK_PALETTE,
   LIGHT_PALETTE,
-  type ChronosPalette,
+  type AsquarePalette,
   type ThemePreference,
 } from '../theme/tokens';
 
@@ -88,7 +88,7 @@ interface MobileSessionContextValue {
   pendingQueueCount: number;
   failedQueueItems: QueuedOfflineMutation[];
   themePref: ThemePreference;
-  palette: ChronosPalette;
+  palette: AsquarePalette;
   login: (params: { email: string; password: string; institutionCode?: string }) => Promise<void>;
   logout: () => Promise<void>;
   unlockWithBiometrics: () => Promise<void>;
@@ -126,7 +126,7 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
   const [pendingQueueCount, setPendingQueueCount] = useState(0);
   const [failedQueueItems, setFailedQueueItems] = useState<QueuedOfflineMutation[]>([]);
 
-  const palette = useMemo<ChronosPalette>(() => {
+  const palette = useMemo<AsquarePalette>(() => {
     const resolvedDark =
       themePref === 'dark' || (themePref === 'system' && systemScheme === 'dark');
     return resolvedDark ? DARK_PALETTE : LIGHT_PALETTE;

@@ -1,4 +1,4 @@
-appId: com.chronosai.teacher
+appId: com.asquare.teacher
 ---
 - launchApp:
     clearState: true
@@ -10,7 +10,7 @@ appId: com.chronosai.teacher
 - assertVisible: "Verified:.*"
 - tapOn:
     text: "faculty@college.edu"
-- inputText: "${TEACHER_EMAIL:-teacher@chronosai.edu}"
+- inputText: "${TEACHER_EMAIL:-teacher@asquare.edu}"
 - tapOn:
     text: "Enter your password"
 - inputText: "${TEACHER_PASSWORD:-CampusOak2027!}"

@@ -455,14 +455,14 @@ export const AlertsProfileScreen: React.FC = () => {
             </Text>
             <Card palette={palette} style={{ gap: 8 }}>
               <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '700' }}>
-                ChronosAI Teacher App v{Constants.expoConfig?.version || '1.0.0'} ({Platform.OS})
+                Asquare (A²) Teacher App v{Constants.expoConfig?.version || '1.0.0'} ({Platform.OS})
               </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
                 {[
                   { label: 'Privacy Policy', url: resolveApiUrl('/privacy') },
                   { label: 'Terms of Service', url: resolveApiUrl('/terms') },
                   { label: 'Account Deletion Info', url: resolveApiUrl('/account-deletion') },
-                  { label: 'Faculty Support', url: 'mailto:support@chronosai.app' },
+                  { label: 'Faculty Support', url: 'mailto:support@asquare.app' },
                 ].map((lnk) => (
                   <Pressable
                     key={lnk.label}

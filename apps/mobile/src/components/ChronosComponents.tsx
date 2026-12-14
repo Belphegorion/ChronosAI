@@ -13,12 +13,12 @@ import {
 import {
   MIN_TOUCH_TARGET,
   RADII,
-  type ChronosPalette,
+  type AsquarePalette,
 } from '../theme/tokens';
 import { MONO_FONT_FAMILY } from '../theme/platformFonts';
 
 export const BrandHeader: React.FC<{
-  palette: ChronosPalette;
+  palette: AsquarePalette;
   institutionName?: string;
   institutionCode?: string;
   logoUrl?: string | null;
@@ -46,12 +46,12 @@ export const BrandHeader: React.FC<{
             resizeMode="contain"
           />
         ) : (
-          <Text style={[styles.logoFallback, { color: palette.accentCobalt }]}>C</Text>
+          <Text style={[styles.logoFallback, { color: palette.accentCobalt }]}>A²</Text>
         )}
       </View>
       <View style={styles.headerTextWrap}>
         <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>
-          {institutionName || 'ChronosAI'}{' '}
+          {institutionName || 'Asquare (A²)'}{' '}
           {institutionCode ? (
             <Text style={{ color: palette.textMuted, fontFamily: MONO_FONT_FAMILY, fontSize: 12 }}>
               [{institutionCode}]
@@ -70,7 +70,7 @@ export const BrandHeader: React.FC<{
 );
 
 export const Card: React.FC<{
-  palette: ChronosPalette;
+  palette: AsquarePalette;
   children: React.ReactNode;
   style?: ViewStyle;
 }> = ({ palette, children, style }) => (
@@ -91,7 +91,7 @@ export const Card: React.FC<{
 export const StatusBadge: React.FC<{
   label: string;
   tone: 'cobalt' | 'emerald' | 'amber' | 'danger' | 'neutral';
-  palette: ChronosPalette;
+  palette: AsquarePalette;
 }> = ({ label, tone, palette }) => {
   const toneMap = {
     cobalt: { bg: palette.cobaltSoft, fg: palette.accentCobalt },
@@ -111,7 +111,7 @@ export const StatusBadge: React.FC<{
 export const ActionButton: React.FC<{
   label: string;
   onPress: () => void;
-  palette: ChronosPalette;
+  palette: AsquarePalette;
   variant?: 'primary' | 'cobalt' | 'outline' | 'danger';
   disabled?: boolean;
   loading?: boolean;
@@ -168,7 +168,7 @@ export const ActionButton: React.FC<{
 export const LabeledInput: React.FC<
   TextInputProps & {
     label: string;
-    palette: ChronosPalette;
+    palette: AsquarePalette;
     monospace?: boolean;
   }
 > = ({ label, palette, monospace, style, secureTextEntry, autoCorrect, spellCheck, ...rest }) => (

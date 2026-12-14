@@ -2,9 +2,9 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: 'ChronosAI',
-  slug: 'chronosai-teacher',
-  scheme: 'chronosai',
+  name: 'Asquare (A²)',
+  slug: 'asquare-teacher',
+  scheme: 'asquare',
   platforms: ['ios', 'android'],
   version: '1.0.0',
   orientation: 'default',
@@ -17,16 +17,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     backgroundColor: '#121215',
   },
   ios: {
-    bundleIdentifier: 'com.chronosai.teacher',
+    bundleIdentifier: 'com.asquare.teacher',
     supportsTablet: true,
     buildNumber: '1',
     infoPlist: {
       NSFaceIDUsageDescription:
-        'Use Face ID or Touch ID to quickly unlock your ChronosAI teacher schedule and leave portal.',
+        'Use Face ID or Touch ID to quickly unlock your Asquare (A²) teacher schedule and leave portal.',
       NSCameraUsageDescription:
-        'Allow ChronosAI to use your camera to capture medical certificates or supporting documents for leave applications.',
+        'Allow Asquare (A²) to use your camera to capture medical certificates or supporting documents for leave applications.',
       NSPhotoLibraryUsageDescription:
-        'Allow ChronosAI to access your photo library to attach supporting documents to leave applications.',
+        'Allow Asquare (A²) to access your photo library to attach supporting documents to leave applications.',
       UIBackgroundModes: ['remote-notification'],
       ITSAppUsesNonExemptEncryption: false,
     },
@@ -48,7 +48,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
   },
   android: {
-    package: 'com.chronosai.teacher',
+    package: 'com.asquare.teacher',
     versionCode: 1,
     allowBackup: false,
     adaptiveIcon: {
@@ -91,9 +91,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'expo-image-picker',
       {
         photosPermission:
-          'Allow ChronosAI to access your photo library to attach supporting documents to leave applications.',
+          'Allow Asquare (A²) to access your photo library to attach supporting documents to leave applications.',
         cameraPermission:
-          'Allow ChronosAI to use your camera to capture medical certificates or supporting documents for leave applications.',
+          'Allow Asquare (A²) to use your camera to capture medical certificates or supporting documents for leave applications.',
         microphonePermission: false,
       },
     ],
@@ -104,11 +104,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'expo-local-authentication',
       {
         faceIDPermission:
-          'Allow ChronosAI to verify your identity when unlocking your teaching portal.',
+          'Allow Asquare (A²) to verify your identity when unlocking your teaching portal.',
       },
     ],
   ],
   extra: {
-    apiBaseUrl: process.env.EXPO_PUBLIC_API_URL || 'https://api.chronosai.app',
+    apiBaseUrl: process.env.EXPO_PUBLIC_API_URL || 'https://api.asquare.app',
   },
 });

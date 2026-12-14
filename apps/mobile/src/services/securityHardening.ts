@@ -55,8 +55,8 @@ export function reportMobileError(
   const posture = getSecurityPostureConfig();
   if (posture.crashReportingConfigured) {
     // Production crash telemetry hook (Sentry DSN configured via EAS secrets)
-    console.error('[ChronosAI Telemetry]', safeMsg, safeCtx);
+    console.error('[Asquare (A²) Telemetry]', safeMsg, safeCtx);
   } else {
-    console.warn('[ChronosAI ErrorBoundary]', safeMsg, safeCtx);
+    console.warn('[Asquare (A²) ErrorBoundary]', safeMsg, safeCtx);
   }
 }

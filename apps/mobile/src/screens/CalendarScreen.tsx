@@ -104,7 +104,7 @@ export const CalendarScreen: React.FC<{ focusDateKey?: string }> = ({ focusDateK
       if (res.feedPath) {
         const fullUrl = resolveApiUrl(res.feedPath);
         await Share.share({
-          message: `ChronosAI Read-Only Schedule Subscription (.ics): ${fullUrl}`,
+          message: `Asquare (A²) Read-Only Schedule Subscription (.ics): ${fullUrl}`,
           url: fullUrl,
         }).catch(() => undefined);
       }

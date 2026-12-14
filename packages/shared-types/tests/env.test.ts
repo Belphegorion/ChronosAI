@@ -5,7 +5,7 @@ describe('validateEnv (Fail-Fast Environment Validation)', () => {
   const validMockEnv = {
     NODE_ENV: 'test',
     PORT: '5000',
-    MONGODB_URI: 'mongodb://localhost:27017/chronosai_test',
+    MONGODB_URI: 'mongodb://localhost:27017/asquare_test',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'super-secure-jwt-access-secret-minimum-32-chars-long!',
     JWT_REFRESH_SECRET: 'super-secure-jwt-refresh-secret-minimum-32-chars-long!',
@@ -17,7 +17,7 @@ describe('validateEnv (Fail-Fast Environment Validation)', () => {
     const config = validateEnv(validMockEnv);
     expect(config.NODE_ENV).toBe('test');
     expect(config.PORT).toBe(5000);
-    expect(config.MONGODB_URI).toBe('mongodb://localhost:27017/chronosai_test');
+    expect(config.MONGODB_URI).toBe('mongodb://localhost:27017/asquare_test');
   });
 
   it('fails fast when MONGODB_URI is missing', () => {

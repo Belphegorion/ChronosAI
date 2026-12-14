@@ -1,6 +1,6 @@
 export type ThemePreference = 'light' | 'dark' | 'system';
 
-export interface ChronosPalette {
+export interface AsquarePalette {
   mode: 'light' | 'dark';
   canvas: string;
   surface: string;
@@ -25,7 +25,7 @@ export interface ChronosPalette {
   ctaText: string;
 }
 
-export const LIGHT_PALETTE: ChronosPalette = {
+export const LIGHT_PALETTE: AsquarePalette = {
   mode: 'light',
   canvas: '#FAFAFA',
   surface: '#FFFFFF',
@@ -50,7 +50,7 @@ export const LIGHT_PALETTE: ChronosPalette = {
   ctaText: '#FAFAFA',
 };
 
-export const DARK_PALETTE: ChronosPalette = {
+export const DARK_PALETTE: AsquarePalette = {
   mode: 'dark',
   canvas: '#121215',
   surface: '#16161A',

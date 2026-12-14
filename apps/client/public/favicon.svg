@@ -1,16 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <style>
-    .bg { fill: #09090b; }
-    .bar { fill: #ffffff; }
+    .bg { fill: #0a0b0d; }
+    .fg { fill: #f5f4f0; }
     @media (prefers-color-scheme: light) {
       .bg { fill: #ffffff; }
-      .bar { fill: #09090b; }
+      .fg { fill: #09090b; }
     }
   </style>
-  <rect width="32" height="32" rx="7" class="bg" stroke="rgba(128,128,128,0.2)" stroke-width="1"/>
-  <g class="bar">
-    <rect x="10.5" y="9.5" width="2" height="13"/>
-    <rect x="15" y="12" width="2" height="8"/>
-    <rect x="19.5" y="7" width="2" height="18"/>
+  <rect width="64" height="64" rx="12" class="bg" />
+  <g class="fg" fill-rule="evenodd">
+    <path d="M9 9H55V55H9V9ZM11.5 11.5V52.5H52.5V11.5H11.5Z" />
+    <path d="M26.2 18H29.2L41.2 46H36.6L33.7 38.8H21.7L18.8 46H14.2L26.2 18ZM23.1 35.1H32.3L27.7 23.4L23.1 35.1Z" />
+    <path d="M40.2 21.8C40.2 19.4 42.1 17.8 44.8 17.8C47.4 17.8 49.3 19.3 49.3 21.5C49.3 23.2 48.1 24.5 46 25.9L43.6 27.5H49.5V29.8H40V27.8L44.3 24.6C45.9 23.5 46.7 22.6 46.7 21.6C46.7 20.5 45.9 19.8 44.7 19.8C43.5 19.8 42.7 20.6 42.6 21.8H40.2Z" />
   </g>
 </svg>

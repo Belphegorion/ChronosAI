@@ -23,9 +23,9 @@ vi.mock('expo-notifications', () => ({
 }));
 vi.mock('expo-secure-store', () => ({
   getItemAsync: vi.fn(async (k: string) =>
-    k === 'chronosai_access_token'
+    k === 'asquare_access_token'
       ? 'partial-access-only-jwt'
-      : k === 'chronosai_device_id'
+      : k === 'asquare_device_id'
         ? 'dev-partial-01'
         : null
   ),

@@ -199,7 +199,7 @@ export async function mobileRequest<T = any>(
       minSupportedVersion: body?.minSupportedVersion || res.headers?.get?.('x-app-min-version') || undefined,
       recommendedVersion: body?.recommendedVersion || res.headers?.get?.('x-app-recommended-version') || undefined,
       updateUrl: body?.updateUrl || res.headers?.get?.('x-app-update-url') || null,
-      detail: body?.detail || 'Please update ChronosAI to continue.',
+      detail: body?.detail || 'Please update Asquare (A²) to continue.',
     });
     throw new MobileApiError(
       426,

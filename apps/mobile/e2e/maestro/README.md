@@ -1,4 +1,4 @@
-# ChronosAI Mobile Maestro E2E Suite (`com.chronosai.teacher`)
+# Asquare (A²) Mobile Maestro E2E Suite (`com.asquare.teacher`)
 
 Runs end-to-end flows on Android Emulator or iOS Simulator via [Maestro](https://maestro.mobile.dev/):
 

@@ -20,9 +20,9 @@ vi.mock('expo-crypto', () => ({
 }));
 vi.mock('expo-secure-store', () => ({
   getItemAsync: vi.fn(async (k: string) =>
-    k === 'chronosai_access_token'
+    k === 'asquare_access_token'
       ? 'mock-access'
-      : k === 'chronosai_refresh_token'
+      : k === 'asquare_refresh_token'
         ? 'mock-refresh'
         : 'mock-device-id-1234'
   ),

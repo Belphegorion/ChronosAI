@@ -1,5 +1,5 @@
 """
-ChronosAI - Parameterized Google OR-Tools CP-SAT Solver Service
+Asquare (A²) - Parameterized Google OR-Tools CP-SAT Solver Service
 Exposes synchronous (/solve), asynchronous job-queued (/jobs), readiness (/health/ready),
 liveness (/health), and Prometheus metrics (/metrics) endpoints.
 """
@@ -58,7 +58,7 @@ class _JsonLogFormatter(logging.Formatter):
         payload: Dict[str, Any] = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "level": record.levelname,
-            "service": "chronosai-solver",
+            "service": "asquare-solver",
             "logger": record.name,
             "message": record.getMessage(),
         }
@@ -71,7 +71,7 @@ class _JsonLogFormatter(logging.Formatter):
 
 
 def _setup_logger() -> logging.Logger:
-    log = logging.getLogger("chronos.solver")
+    log = logging.getLogger("asquare.solver")
     if not log.handlers:
         handler = logging.StreamHandler()
         if os.getenv("LOG_FORMAT", "json").lower() != "text":
@@ -145,7 +145,7 @@ def _get_executor() -> ThreadPoolExecutor:
     if _executor is None:
         _executor = ThreadPoolExecutor(
             max_workers=MAX_CONCURRENT_JOBS,
-            thread_name_prefix="chronos-cpsat",
+            thread_name_prefix="asquare-cpsat",
         )
     return _executor
 
@@ -262,7 +262,7 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="ChronosAI Solver Microservice",
+    title="Asquare (A²) Solver Microservice",
     description="Parameterized Discrete Academic Timetabling Engine powered by Google OR-Tools CP-SAT",
     version="2.1.0",
     lifespan=_lifespan,
@@ -272,7 +272,7 @@ app = FastAPI(
 @app.get("/")
 def root():
     return {
-        "name": "ChronosAI Solver Microservice",
+        "name": "Asquare (A²) Solver Microservice",
         "version": "2.1.0",
         "ortoolsAvailable": ORTOOLS_AVAILABLE,
         "ortoolsVersion": ORTOOLS_VERSION,
@@ -292,7 +292,7 @@ def health_check():
         active_count = sum(1 for r in _jobs.values() if r.status in ("QUEUED", "RUNNING"))
     return {
         "status": "healthy" if ORTOOLS_AVAILABLE else "degraded",
-        "service": "chronosai-solver",
+        "service": "asquare-solver",
         "ortools_available": ORTOOLS_AVAILABLE,
         "ortoolsVersion": ORTOOLS_VERSION,
         "activeJobs": active_count,
@@ -329,42 +329,42 @@ def prometheus_metrics():
         dur_cnt = _metrics_duration_count
 
     lines = [
-        "# HELP chronos_solver_requests_total Total synchronous and asynchronous solver executions.",
-        "# TYPE chronos_solver_requests_total counter",
-        f"chronos_solver_requests_total {counts.get('requests_total', 0)}",
-        "# HELP chronos_solver_jobs_submitted_total Total async solver jobs submitted.",
-        "# TYPE chronos_solver_jobs_submitted_total counter",
-        f"chronos_solver_jobs_submitted_total {counts.get('jobs_submitted_total', 0)}",
-        "# HELP chronos_solver_errors_total Total unhandled solver execution exceptions.",
-        "# TYPE chronos_solver_errors_total counter",
-        f"chronos_solver_errors_total {counts.get('errors_total', 0)}",
-        "# HELP chronos_solver_active_jobs Currently active (queued or running) jobs.",
-        "# TYPE chronos_solver_active_jobs gauge",
-        f"chronos_solver_active_jobs {active_count}",
-        "# HELP chronos_solver_queued_jobs Currently queued solver jobs.",
-        "# TYPE chronos_solver_queued_jobs gauge",
-        f"chronos_solver_queued_jobs {queued_count}",
-        "# HELP chronos_solver_running_jobs Currently running solver jobs.",
-        "# TYPE chronos_solver_running_jobs gauge",
-        f"chronos_solver_running_jobs {running_count}",
-        "# HELP chronos_solver_solve_duration_ms_sum Sum of solve durations in milliseconds.",
-        "# TYPE chronos_solver_solve_duration_ms_sum counter",
-        f"chronos_solver_solve_duration_ms_sum {dur_sum:.2f}",
-        "# HELP chronos_solver_solve_duration_ms_count Number of recorded solve durations.",
-        "# TYPE chronos_solver_solve_duration_ms_count counter",
-        f"chronos_solver_solve_duration_ms_count {dur_cnt}",
-        "# HELP chronos_solver_status_total Solver outcomes partitioned by status.",
-        "# TYPE chronos_solver_status_total counter",
+        "# HELP asquare_solver_requests_total Total synchronous and asynchronous solver executions.",
+        "# TYPE asquare_solver_requests_total counter",
+        f"asquare_solver_requests_total {counts.get('requests_total', 0)}",
+        "# HELP asquare_solver_jobs_submitted_total Total async solver jobs submitted.",
+        "# TYPE asquare_solver_jobs_submitted_total counter",
+        f"asquare_solver_jobs_submitted_total {counts.get('jobs_submitted_total', 0)}",
+        "# HELP asquare_solver_errors_total Total unhandled solver execution exceptions.",
+        "# TYPE asquare_solver_errors_total counter",
+        f"asquare_solver_errors_total {counts.get('errors_total', 0)}",
+        "# HELP asquare_solver_active_jobs Currently active (queued or running) jobs.",
+        "# TYPE asquare_solver_active_jobs gauge",
+        f"asquare_solver_active_jobs {active_count}",
+        "# HELP asquare_solver_queued_jobs Currently queued solver jobs.",
+        "# TYPE asquare_solver_queued_jobs gauge",
+        f"asquare_solver_queued_jobs {queued_count}",
+        "# HELP asquare_solver_running_jobs Currently running solver jobs.",
+        "# TYPE asquare_solver_running_jobs gauge",
+        f"asquare_solver_running_jobs {running_count}",
+        "# HELP asquare_solver_solve_duration_ms_sum Sum of solve durations in milliseconds.",
+        "# TYPE asquare_solver_solve_duration_ms_sum counter",
+        f"asquare_solver_solve_duration_ms_sum {dur_sum:.2f}",
+        "# HELP asquare_solver_solve_duration_ms_count Number of recorded solve durations.",
+        "# TYPE asquare_solver_solve_duration_ms_count counter",
+        f"asquare_solver_solve_duration_ms_count {dur_cnt}",
+        "# HELP asquare_solver_status_total Solver outcomes partitioned by status.",
+        "# TYPE asquare_solver_status_total counter",
     ]
     for st in ("OPTIMAL", "FEASIBLE", "INFEASIBLE", "TIMEOUT", "UNKNOWN", "MODEL_INVALID", "CANCELLED"):
-        lines.append(f'chronos_solver_status_total{{status="{st}"}} {counts.get(f"status_{st}", 0)}')
+        lines.append(f'asquare_solver_status_total{{status="{st}"}} {counts.get(f"status_{st}", 0)}')
 
     rss = _get_rss_mb()
     if rss is not None:
         lines.extend([
-            "# HELP chronos_solver_process_rss_mb Solver process resident memory in megabytes.",
-            "# TYPE chronos_solver_process_rss_mb gauge",
-            f"chronos_solver_process_rss_mb {rss}",
+            "# HELP asquare_solver_process_rss_mb Solver process resident memory in megabytes.",
+            "# TYPE asquare_solver_process_rss_mb gauge",
+            f"asquare_solver_process_rss_mb {rss}",
         ])
 
     return Response(content="\n".join(lines) + "\n", media_type="text/plain; version=0.0.4")

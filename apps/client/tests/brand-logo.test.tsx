@@ -3,32 +3,15 @@ import { render, screen } from '@testing-library/react';
 import { BrandLogo, BrandMark } from '../src/components/BrandLogo';
 
 describe('BrandLogo & BrandMark Component Suite', () => {
-  it('renders BrandMark with the exact 3 geometric vertical bars', () => {
+  it('renders BrandMark with the geometric A² architectural emblem', () => {
     const { container } = render(<BrandMark data-testid="brand-mark" />);
     const svg = screen.getByTestId('brand-mark');
     expect(svg).toBeInTheDocument();
-    expect(svg).toHaveAttribute('viewBox', '0 0 126 312');
+    expect(svg).toHaveAttribute('viewBox', '0 0 64 64');
+    expect(svg).toHaveAttribute('fill-rule', 'evenodd');
 
-    const rects = container.querySelectorAll('rect');
-    expect(rects).toHaveLength(3);
-
-    // Bar 1 (left)
-    expect(rects[0]).toHaveAttribute('x', '0');
-    expect(rects[0]).toHaveAttribute('y', '45.5');
-    expect(rects[0]).toHaveAttribute('width', '21');
-    expect(rects[0]).toHaveAttribute('height', '221');
-
-    // Bar 2 (center)
-    expect(rects[1]).toHaveAttribute('x', '52.5');
-    expect(rects[1]).toHaveAttribute('y', '90');
-    expect(rects[1]).toHaveAttribute('width', '21');
-    expect(rects[1]).toHaveAttribute('height', '132');
-
-    // Bar 3 (right)
-    expect(rects[2]).toHaveAttribute('x', '105');
-    expect(rects[2]).toHaveAttribute('y', '0');
-    expect(rects[2]).toHaveAttribute('width', '21');
-    expect(rects[2]).toHaveAttribute('height', '312');
+    const paths = container.querySelectorAll('path');
+    expect(paths).toHaveLength(3);
   });
 
   it('renders mark variant with auto, light, and dark modes', () => {
@@ -49,8 +32,8 @@ describe('BrandLogo & BrandMark Component Suite', () => {
     expect(container.querySelector('svg')).toBeInTheDocument();
   });
 
-  it('renders full lockup variant with wordmark', () => {
+  it('renders full lockup variant with Asquare wordmark', () => {
     render(<BrandLogo variant="full" />);
-    expect(screen.getByText('ChronosAI')).toBeInTheDocument();
+    expect(screen.getByText('Asquare')).toBeInTheDocument();
   });
 });

@@ -6,7 +6,7 @@ import {
 } from '@chronosai/shared-types';
 import { DARK_PALETTE, LIGHT_PALETTE, MIN_TOUCH_TARGET } from '../src/theme/tokens';
 
-describe('ChronosAI Mobile Tokens, Security Rules & Offline Calculation Parity', () => {
+describe('Asquare (A²) Mobile Tokens, Security Rules & Offline Calculation Parity', () => {
   it('enforces >= 44px touch target floor and high-contrast light/dark DESIGN.md palettes', () => {
     expect(MIN_TOUCH_TARGET).toBeGreaterThanOrEqual(44);
     expect(LIGHT_PALETTE.canvas).toBe('#FAFAFA');

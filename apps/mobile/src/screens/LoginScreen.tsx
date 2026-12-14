@@ -208,7 +208,7 @@ export const LoginScreen: React.FC = () => {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.appTitle, { color: palette.textPrimary }]}>
-                {previewInst ? previewInst.name : 'ChronosAI Faculty'}
+                {previewInst ? previewInst.name : 'Asquare (A²) Faculty'}
               </Text>
               <Text style={[styles.appSub, { color: palette.textSecondary }]}>
                 {previewInst
@@ -235,7 +235,7 @@ export const LoginScreen: React.FC = () => {
                 Session Locked
               </Text>
               <Text style={{ color: palette.textSecondary, fontSize: 13, marginBottom: 12 }}>
-                Use Face ID / Fingerprint to resume your ChronosAI session, or sign in with your password below.
+                Use Face ID / Fingerprint to resume your Asquare (A²) session, or sign in with your password below.
               </Text>
               <ActionButton
                 label="Unlock with Biometrics"
@@ -418,7 +418,7 @@ export const LoginScreen: React.FC = () => {
           <BrandHeader
             palette={palette}
             institutionName="Reset Faculty Password"
-            subtitle="Recover your ChronosAI account"
+            subtitle="Recover your Asquare (A²) account"
             rightSlot={
               <ActionButton
                 label="Close"

@@ -18,7 +18,7 @@ export interface AppUpdatePolicyInfo {
 const DEFAULT_STORE_URL =
   Platform.OS === 'ios'
     ? 'https://apps.apple.com'
-    : 'https://play.google.com/store/apps/details?id=com.chronosai.teacher';
+    : 'https://play.google.com/store/apps/details?id=com.asquare.teacher';
 
 export const UpdateRequiredScreen: React.FC<{ info: AppUpdatePolicyInfo }> = ({ info }) => {
   const { palette, recheckVersionPolicy, logout, user } = useMobileSession();
@@ -57,11 +57,11 @@ export const UpdateRequiredScreen: React.FC<{ info: AppUpdatePolicyInfo }> = ({ 
         <Card palette={palette} style={{ borderColor: palette.danger, borderWidth: 1.5 }}>
           <StatusBadge label="APP UPDATE REQUIRED" tone="danger" palette={palette} />
           <Text style={[styles.title, { color: palette.textPrimary }]}>
-            Please Update ChronosAI
+            Please Update Asquare (A²)
           </Text>
           <Text style={[styles.body, { color: palette.textSecondary }]}>
             {info.detail ||
-              'This version of ChronosAI Teacher is no longer supported. Install the latest update to continue accessing your timetable and leave portal.'}
+              'This version of Asquare (A²) Teacher is no longer supported. Install the latest update to continue accessing your timetable and leave portal.'}
           </Text>
 
           <View

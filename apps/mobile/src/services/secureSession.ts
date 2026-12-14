@@ -2,15 +2,15 @@ import * as SecureStore from 'expo-secure-store';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Crypto from 'expo-crypto';
 
-const KEY_ACCESS_TOKEN = 'chronosai_access_token';
-const KEY_REFRESH_TOKEN = 'chronosai_refresh_token';
-const KEY_DEVICE_ID = 'chronosai_device_id';
-const KEY_INSTITUTION_CODE = 'chronosai_inst_code';
-const KEY_BIOMETRIC_OPT_IN = 'chronosai_bio_opt_in';
-const KEY_BIOMETRIC_ENROLLMENT_SEAL = 'chronosai_bio_seal';
-const KEY_THEME_PREF = 'chronosai_theme_pref';
-const KEY_PENDING_LOGOUT_REVOKE = 'chronosai_pending_logout_revoke';
-const KEY_NOTIF_PREFS = 'chronosai_notif_prefs';
+const KEY_ACCESS_TOKEN = 'asquare_access_token';
+const KEY_REFRESH_TOKEN = 'asquare_refresh_token';
+const KEY_DEVICE_ID = 'asquare_device_id';
+const KEY_INSTITUTION_CODE = 'asquare_inst_code';
+const KEY_BIOMETRIC_OPT_IN = 'asquare_bio_opt_in';
+const KEY_BIOMETRIC_ENROLLMENT_SEAL = 'asquare_bio_seal';
+const KEY_THEME_PREF = 'asquare_theme_pref';
+const KEY_PENDING_LOGOUT_REVOKE = 'asquare_pending_logout_revoke';
+const KEY_NOTIF_PREFS = 'asquare_notif_prefs';
 
 export interface NotificationPrefs {
   leaveUpdates: boolean;
@@ -159,7 +159,7 @@ export async function enableBiometricAppLock(): Promise<{ enabled: boolean; reas
   }
 
   const prompt = await LocalAuthentication.authenticateAsync({
-    promptMessage: 'Confirm biometrics to enable ChronosAI App Lock',
+    promptMessage: 'Confirm biometrics to enable Asquare (A²) App Lock',
     fallbackLabel: 'Use Password',
     disableDeviceFallback: true,
   });
@@ -206,7 +206,7 @@ export async function unlockWithBiometricsOrRequirePassword(): Promise<
   try {
     const seal = await SecureStore.getItemAsync(KEY_BIOMETRIC_ENROLLMENT_SEAL, {
       requireAuthentication: true,
-      authenticationPrompt: 'Unlock ChronosAI Teacher Schedule',
+      authenticationPrompt: 'Unlock Asquare (A²) Teacher Schedule',
     });
     if (!seal || !seal.startsWith('seal:')) {
       await disableBiometricAppLock();

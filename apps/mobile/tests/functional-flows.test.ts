@@ -81,14 +81,14 @@ describe('MOB-10: Missing Functional Flows (PDF Export, Deep Links, Period Leave
     expect(withLogo).toContain('CS101');
 
     const noLogo = buildTimetablePdfHtml({
-      institutionName: 'Chronos Demo',
+      institutionName: 'Asquare Demo',
       logoUrl: null,
       weekStart: '2026-12-07',
       timeConfig: { dayStart: '09:00', slotMinutes: 60, breaks: [] },
       days: [],
     });
     expect(noLogo).not.toContain('<img ');
-    expect(noLogo).toContain('>C</div>');
+    expect(noLogo).toContain('>A²</div>');
   });
 
   it('parses notification and URL deep links accurately across tabs', () => {
@@ -104,7 +104,7 @@ describe('MOB-10: Missing Functional Flows (PDF Export, Deep Links, Period Leave
       tab: 'leave',
       dateKey: undefined,
     });
-    expect(parseNotificationDeepLink('chronosai://calendar')).toEqual({
+    expect(parseNotificationDeepLink('asquare://calendar')).toEqual({
       tab: 'calendar',
       dateKey: undefined,
     });

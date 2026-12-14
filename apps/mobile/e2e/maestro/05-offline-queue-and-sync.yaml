@@ -1,4 +1,4 @@
-appId: com.chronosai.teacher
+appId: com.asquare.teacher
 ---
 - launchApp
 - setAirplaneMode: true
