@@ -43,6 +43,9 @@
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "@types/react": "~19.1.10",
-    "@types/react-dom": "~19.1.10"
+    "@types/react-dom": "~19.1.10",
+    "tar": ">=8.1.8",
+    "image-size": ">=2.3.0",
+    "postcss": ">=8.5.35"
   }
 }

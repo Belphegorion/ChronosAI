@@ -20,6 +20,7 @@ import {
   unlockWithBiometricsOrRequirePassword,
 } from '../services/secureSession';
 import {
+  clearApiEtagCache,
   getDeviceMetadata,
   mobileRequest,
   setOnUnauthorizedHandler,
@@ -131,6 +132,7 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [themePref, systemScheme]);
 
   const performFullLocalLogout = useCallback(async (uid?: string) => {
+    clearApiEtagCache();
     await clearSessionSecrets();
     await purgeUserOfflineData(uid || user?.id);
     setUser(null);

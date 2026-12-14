@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  FlatList,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -234,242 +235,248 @@ export const AlertsProfileScreen: React.FC = () => {
         subtitle={`${user?.name || ''} · ${user?.email || ''}`}
       />
 
-      <ScrollView contentContainerStyle={styles.scroll}>
-        {actionError ? (
-          <Card palette={palette} style={{ borderColor: palette.danger, marginBottom: 12 }}>
-            <Text style={{ color: palette.danger, fontSize: 13, fontWeight: '700' }}>
-              {actionError}
-            </Text>
-          </Card>
-        ) : null}
-        {actionSuccess ? (
-          <Card palette={palette} style={{ borderColor: palette.emerald, marginBottom: 12 }}>
-            <Text style={{ color: palette.emerald, fontSize: 13, fontWeight: '700' }}>
-              {actionSuccess}
-            </Text>
-          </Card>
-        ) : null}
-        <View style={styles.rowBetween}>
-          <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
-            NOTIFICATIONS ({notifications.filter((n) => !n.isRead).length} UNREAD)
-          </Text>
-          {notifications.some((n) => !n.isRead) ? (
-            <Pressable
-              onPress={() => void markAllRead()}
-              accessibilityRole="button"
-              accessibilityLabel="Mark all notifications as read"
-              style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', paddingHorizontal: 4 }}
-            >
-              <Text style={{ color: palette.accentCobalt, fontSize: 12, fontWeight: '700' }}>
-                Mark All Read
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        <View style={{ gap: 8, marginBottom: 18 }}>
-          {notifications.length === 0 ? (
-            <Card palette={palette}>
-              <Text style={{ color: palette.textMuted, fontSize: 13 }}>No alerts yet.</Text>
-            </Card>
-          ) : (
-            notifications.slice(0, 12).map((n) => (
-              <Card
-                key={n.id}
-                palette={palette}
-                style={!n.isRead ? { borderColor: palette.accentCobalt } : undefined}
-              >
-                <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '700' }}>
-                  {n.title}
-                </Text>
-                <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 3 }}>
-                  {n.body}
+      <FlatList
+        data={notifications.slice(0, 50)}
+        keyExtractor={(n: any) => String(n.id)}
+        contentContainerStyle={styles.scroll}
+        ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
+        ListHeaderComponent={
+          <View>
+            {actionError ? (
+              <Card palette={palette} style={{ borderColor: palette.danger, marginBottom: 12 }}>
+                <Text style={{ color: palette.danger, fontSize: 13, fontWeight: '700' }}>
+                  {actionError}
                 </Text>
               </Card>
-            ))
-          )}
-        </View>
-
-        <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>SECURITY & APPEARANCE</Text>
-        <Card palette={palette} style={{ gap: 12, marginBottom: 16 }}>
-          <View style={styles.rowBetween}>
-            <View style={{ flex: 1, paddingRight: 8 }}>
-              <Text style={{ color: palette.textPrimary, fontSize: 14, fontWeight: '700' }}>
-                Biometric App Lock
+            ) : null}
+            {actionSuccess ? (
+              <Card palette={palette} style={{ borderColor: palette.emerald, marginBottom: 12 }}>
+                <Text style={{ color: palette.emerald, fontSize: 13, fontWeight: '700' }}>
+                  {actionSuccess}
+                </Text>
+              </Card>
+            ) : null}
+            <View style={styles.rowBetween}>
+              <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+                NOTIFICATIONS ({notifications.filter((n) => !n.isRead).length} UNREAD)
               </Text>
-              <Text style={{ color: palette.textMuted, fontSize: 12 }}>
-                {biometricAvailable
-                  ? 'Off by default. Requires password re-auth if OS biometrics change.'
-                  : 'Biometric hardware not enrolled on this device.'}
-              </Text>
-            </View>
-            <ActionButton
-              label={biometricEnabled ? 'Enabled (Turn Off)' : 'Enable'}
-              variant={biometricEnabled ? 'cobalt' : 'outline'}
-              disabled={!biometricAvailable && !biometricEnabled}
-              palette={palette}
-              onPress={async () => {
-                const res = await toggleBiometricLock(!biometricEnabled);
-                if (res.message) setBioMsg(res.message);
-                else setBioMsg(null);
-              }}
-            />
-          </View>
-          {bioMsg ? <Text style={{ color: palette.amber, fontSize: 12 }}>{bioMsg}</Text> : null}
-
-          <View>
-            <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '700', marginBottom: 6 }}>
-              Theme
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {(['light', 'dark', 'system'] as const).map((m) => (
+              {notifications.some((n) => !n.isRead) ? (
                 <Pressable
-                  key={m}
-                  onPress={() => void setThemePref(m)}
+                  onPress={() => void markAllRead()}
                   accessibilityRole="button"
-                  accessibilityLabel={`Theme ${m}`}
-                  accessibilityState={{ selected: themePref === m }}
-                  style={[
-                    styles.themeBtn,
-                    {
-                      backgroundColor: themePref === m ? palette.cobaltFill : palette.elevated,
-                      borderColor: themePref === m ? palette.cobaltFill : palette.borderHairline,
-                    },
-                  ]}
+                  accessibilityLabel="Mark all notifications as read"
+                  style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', paddingHorizontal: 4 }}
                 >
-                  <Text
-                    style={{
-                      color: themePref === m ? '#FFFFFF' : palette.textPrimary,
-                      fontSize: 12,
-                      fontWeight: '700',
-                      textTransform: 'capitalize',
-                    }}
-                  >
-                    {m}
+                  <Text style={{ color: palette.accentCobalt, fontSize: 12, fontWeight: '700' }}>
+                    Mark All Read
                   </Text>
                 </Pressable>
-              ))}
+              ) : null}
             </View>
           </View>
-
-          <ActionButton
-            label="Change Password"
-            variant="outline"
+        }
+        ListEmptyComponent={
+          <Card palette={palette}>
+            <Text style={{ color: palette.textMuted, fontSize: 13 }}>No alerts yet.</Text>
+          </Card>
+        }
+        renderItem={({ item: n }: { item: any }) => (
+          <Card
             palette={palette}
-            onPress={() => {
-              setPwError(null);
-              setShowChangePwModal(true);
-            }}
-          />
-        </Card>
-
-        <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
-          NOTIFICATION PREFERENCES
-        </Text>
-        <Card palette={palette} style={{ gap: 10, marginBottom: 16 }}>
-          {(
-            [
-              { key: 'leaveUpdates', label: 'Leave Approvals & Status' },
-              { key: 'substitutionAlerts', label: 'Substitution Duty Alerts' },
-              { key: 'scheduleNotices', label: 'Exam & Schedule Updates' },
-            ] as Array<{ key: keyof NotificationPrefs; label: string }>
-          ).map((item) => (
-            <View key={item.key} style={styles.rowBetween}>
-              <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '600' }}>
-                {item.label}
-              </Text>
-              <Switch
-                value={notifPrefs[item.key]}
-                accessibilityLabel={item.label}
-                onValueChange={(v) => void handleToggleNotifPref(item.key, v)}
-              />
-            </View>
-          ))}
-        </Card>
-
-        <View style={styles.rowBetween}>
-          <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>ACTIVE SESSIONS</Text>
-          {sessions.some((s) => !s.isCurrent) ? (
-            <Pressable
-              onPress={() => void revokeOtherDevices()}
-              accessibilityRole="button"
-              accessibilityLabel="Sign out all other devices"
-              style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
-            >
-              <Text style={{ color: palette.danger, fontSize: 12, fontWeight: '700' }}>
-                Sign Out Other Devices
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-        <View style={{ gap: 8, marginBottom: 18 }}>
-          {sessions.map((s) => (
-            <Card key={s.sessionId} palette={palette}>
+            style={!n.isRead ? { borderColor: palette.accentCobalt } : undefined}
+          >
+            <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '700' }}>
+              {n.title}
+            </Text>
+            <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 3 }}>
+              {n.body}
+            </Text>
+          </Card>
+        )}
+        ListFooterComponent={
+          <View style={{ marginTop: 18 }}>
+            <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>SECURITY & APPEARANCE</Text>
+            <Card palette={palette} style={{ gap: 12, marginBottom: 16 }}>
               <View style={styles.rowBetween}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '700' }}>
-                    {s.deviceName} ({s.platform})
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text style={{ color: palette.textPrimary, fontSize: 14, fontWeight: '700' }}>
+                    Biometric App Lock
                   </Text>
-                  <Text style={{ color: palette.textMuted, fontSize: 11 }}>
-                    {s.isCurrent ? 'Current device' : `Last used: ${String(s.lastUsedAt).slice(0, 10)}`}
+                  <Text style={{ color: palette.textMuted, fontSize: 12 }}>
+                    {biometricAvailable
+                      ? 'Off by default. Requires password re-auth if OS biometrics change.'
+                      : 'Biometric hardware not enrolled on this device.'}
                   </Text>
                 </View>
-                {s.isCurrent ? (
-                  <StatusBadge label="THIS DEVICE" tone="emerald" palette={palette} />
-                ) : (
-                  <ActionButton
-                    label="Revoke"
-                    variant="outline"
-                    palette={palette}
-                    loading={busyAction === `revoke:${s.deviceId}`}
-                    disabled={Boolean(busyAction)}
-                    onPress={() => void revokeDevice(s.deviceId)}
+                <ActionButton
+                  label={biometricEnabled ? 'Enabled (Turn Off)' : 'Enable'}
+                  variant={biometricEnabled ? 'cobalt' : 'outline'}
+                  disabled={!biometricAvailable && !biometricEnabled}
+                  palette={palette}
+                  onPress={async () => {
+                    const res = await toggleBiometricLock(!biometricEnabled);
+                    if (res.message) setBioMsg(res.message);
+                    else setBioMsg(null);
+                  }}
+                />
+              </View>
+              {bioMsg ? <Text style={{ color: palette.amber, fontSize: 12 }}>{bioMsg}</Text> : null}
+
+              <View>
+                <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '700', marginBottom: 6 }}>
+                  Theme
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {(['light', 'dark', 'system'] as const).map((m) => (
+                    <Pressable
+                      key={m}
+                      onPress={() => void setThemePref(m)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Theme ${m}`}
+                      accessibilityState={{ selected: themePref === m }}
+                      style={[
+                        styles.themeBtn,
+                        {
+                          backgroundColor: themePref === m ? palette.cobaltFill : palette.elevated,
+                          borderColor: themePref === m ? palette.cobaltFill : palette.borderHairline,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: themePref === m ? '#FFFFFF' : palette.textPrimary,
+                          fontSize: 12,
+                          fontWeight: '700',
+                          textTransform: 'capitalize',
+                        }}
+                      >
+                        {m}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+
+              <ActionButton
+                label="Change Password"
+                variant="outline"
+                palette={palette}
+                onPress={() => {
+                  setPwError(null);
+                  setShowChangePwModal(true);
+                }}
+              />
+            </Card>
+
+            <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+              NOTIFICATION PREFERENCES
+            </Text>
+            <Card palette={palette} style={{ gap: 10, marginBottom: 16 }}>
+              {(
+                [
+                  { key: 'leaveUpdates', label: 'Leave Approvals & Status' },
+                  { key: 'substitutionAlerts', label: 'Substitution Duty Alerts' },
+                  { key: 'scheduleNotices', label: 'Exam & Schedule Updates' },
+                ] as Array<{ key: keyof NotificationPrefs; label: string }>
+              ).map((item) => (
+                <View key={item.key} style={styles.rowBetween}>
+                  <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '600' }}>
+                    {item.label}
+                  </Text>
+                  <Switch
+                    value={notifPrefs[item.key]}
+                    accessibilityLabel={item.label}
+                    onValueChange={(v) => void handleToggleNotifPref(item.key, v)}
                   />
-                )}
+                </View>
+              ))}
+            </Card>
+
+            <View style={styles.rowBetween}>
+              <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>ACTIVE SESSIONS</Text>
+              {sessions.some((s) => !s.isCurrent) ? (
+                <Pressable
+                  onPress={() => void revokeOtherDevices()}
+                  accessibilityRole="button"
+                  accessibilityLabel="Sign out all other devices"
+                  style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
+                >
+                  <Text style={{ color: palette.danger, fontSize: 12, fontWeight: '700' }}>
+                    Sign Out Other Devices
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <View style={{ gap: 8, marginBottom: 18 }}>
+              {sessions.map((s) => (
+                <Card key={s.sessionId} palette={palette}>
+                  <View style={styles.rowBetween}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '700' }}>
+                        {s.deviceName} ({s.platform})
+                      </Text>
+                      <Text style={{ color: palette.textMuted, fontSize: 11 }}>
+                        {s.isCurrent ? 'Current device' : `Last used: ${String(s.lastUsedAt).slice(0, 10)}`}
+                      </Text>
+                    </View>
+                    {s.isCurrent ? (
+                      <StatusBadge label="THIS DEVICE" tone="emerald" palette={palette} />
+                    ) : (
+                      <ActionButton
+                        label="Revoke"
+                        variant="outline"
+                        palette={palette}
+                        loading={busyAction === `revoke:${s.deviceId}`}
+                        disabled={Boolean(busyAction)}
+                        onPress={() => void revokeDevice(s.deviceId)}
+                      />
+                    )}
+                  </View>
+                </Card>
+              ))}
+            </View>
+
+            <View style={{ gap: 10, marginBottom: 18 }}>
+              <ActionButton label="Sign Out" variant="outline" palette={palette} onPress={() => void logout()} />
+              <ActionButton
+                label="Request Account Deletion"
+                variant="danger"
+                palette={palette}
+                onPress={() => setShowDeleteModal(true)}
+              />
+            </View>
+
+            <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+              ABOUT, LEGAL & SUPPORT
+            </Text>
+            <Card palette={palette} style={{ gap: 8 }}>
+              <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '700' }}>
+                ChronosAI Teacher App v{Constants.expoConfig?.version || '1.0.0'} ({Platform.OS})
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+                {[
+                  { label: 'Privacy Policy', url: resolveApiUrl('/privacy') },
+                  { label: 'Terms of Service', url: resolveApiUrl('/terms') },
+                  { label: 'Account Deletion Info', url: resolveApiUrl('/account-deletion') },
+                  { label: 'Faculty Support', url: 'mailto:support@chronosai.app' },
+                ].map((lnk) => (
+                  <Pressable
+                    key={lnk.label}
+                    onPress={() => void openExternalLink(lnk.url, lnk.label)}
+                    accessibilityRole="link"
+                    accessibilityLabel={lnk.label}
+                    style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
+                  >
+                    <Text style={{ color: palette.accentCobalt, fontSize: 12, fontWeight: '700' }}>
+                      {lnk.label}
+                    </Text>
+                  </Pressable>
+                ))}
               </View>
             </Card>
-          ))}
-        </View>
-
-        <View style={{ gap: 10, marginBottom: 18 }}>
-          <ActionButton label="Sign Out" variant="outline" palette={palette} onPress={() => void logout()} />
-          <ActionButton
-            label="Request Account Deletion"
-            variant="danger"
-            palette={palette}
-            onPress={() => setShowDeleteModal(true)}
-          />
-        </View>
-
-        <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
-          ABOUT, LEGAL & SUPPORT
-        </Text>
-        <Card palette={palette} style={{ gap: 8 }}>
-          <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '700' }}>
-            ChronosAI Teacher App v{Constants.expoConfig?.version || '1.0.0'} ({Platform.OS})
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-            {[
-              { label: 'Privacy Policy', url: resolveApiUrl('/privacy') },
-              { label: 'Terms of Service', url: resolveApiUrl('/terms') },
-              { label: 'Account Deletion Info', url: resolveApiUrl('/account-deletion') },
-              { label: 'Faculty Support', url: 'mailto:support@chronosai.app' },
-            ].map((lnk) => (
-              <Pressable
-                key={lnk.label}
-                onPress={() => void openExternalLink(lnk.url, lnk.label)}
-                accessibilityRole="link"
-                accessibilityLabel={lnk.label}
-                style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
-              >
-                <Text style={{ color: palette.accentCobalt, fontSize: 12, fontWeight: '700' }}>
-                  {lnk.label}
-                </Text>
-              </Pressable>
-            ))}
           </View>
-        </Card>
-      </ScrollView>
+        }
+      />
 
       <Modal
         visible={showChangePwModal}

@@ -1,0 +1,11 @@
+appId: com.chronosai.teacher
+---
+- launchApp
+- tapOn: "Profile"
+- assertVisible: "Biometric App Lock"
+- tapOn: "Enable"
+- tapOn: "Change Password"
+- assertVisible: "Current Password"
+- tapOn: "Cancel"
+- assertVisible: "NOTIFICATION PREFERENCES"
+- assertVisible: "Privacy Policy"

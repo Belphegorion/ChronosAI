@@ -1,0 +1,18 @@
+appId: com.chronosai.teacher
+---
+- launchApp
+- assertVisible: "TODAY'S TEACHING TIMELINE.*"
+- tapOn: "Timetable"
+- assertVisible: "Timetable Schedule"
+- tapOn: "WEEK VIEW"
+- tapOn: "Next >"
+- tapOn: "DAY VIEW"
+- tapOn: "Calendar"
+- assertVisible: "Mon"
+- assertVisible: "Sun"
+- tapOn: "12-MONTH YEAR.*"
+- assertVisible: "Working:.*"
+- tapOn:
+    index: 0
+    text: "Working:.*"
+- assertVisible: "MONTH VIEW"

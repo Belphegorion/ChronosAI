@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios', select: (o: any) => o.ios ?? o.default },
@@ -8,6 +9,10 @@ vi.mock('react-native', () => ({
     addEventListener: vi.fn(() => ({ remove: vi.fn() })),
     getInitialURL: vi.fn(async () => null),
   },
+}));
+vi.mock('expo-crypto', () => ({
+  randomUUID: () => crypto.randomUUID(),
+  getRandomBytesAsync: async (n: number) => new Uint8Array(crypto.randomBytes(n)),
 }));
 vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '1.0.0' } } }));
 vi.mock('expo-device', () => ({ isDevice: false, modelName: 'iPhone' }));

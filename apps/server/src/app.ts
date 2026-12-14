@@ -99,8 +99,10 @@ export function createApp(
         'X-App-Version',
         'X-Device-Id',
         'Idempotency-Key',
+        'If-None-Match',
       ],
       exposedHeaders: [
+        'ETag',
         'X-App-Update-Recommended',
         'X-App-Recommended-Version',
         'X-App-Update-Required',

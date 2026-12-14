@@ -98,6 +98,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
     'expo-secure-store',
     'expo-sqlite',
+    'expo-localization',
     [
       'expo-local-authentication',
       {

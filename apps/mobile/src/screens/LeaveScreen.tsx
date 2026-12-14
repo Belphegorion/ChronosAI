@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
+import * as ScreenCapture from 'expo-screen-capture';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getTodayDateKeyInTimeZone } from '@chronosai/shared-types';
 import { useMobileSession } from '../context/MobileSessionContext';
@@ -16,6 +17,7 @@ import { ActionButton, BrandHeader, Card, LabeledInput, StatusBadge } from '../c
 import { MIN_TOUCH_TARGET, RADII } from '../theme/tokens';
 import { MONO_FONT_FAMILY } from '../theme/platformFonts';
 import { useReduceMotion } from '../theme/useReduceMotion';
+import { t } from '../i18n/strings';
 
 export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen?: () => void }> = ({
   autoOpenApply,
@@ -115,6 +117,15 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
       onConsumedAutoOpen?.();
     }
   }, [autoOpenApply, onConsumedAutoOpen]);
+
+  // Prevent OS screen-capture / task-switcher thumbnails while medical/leave details are edited
+  useEffect(() => {
+    if (!showApply) return;
+    void ScreenCapture.preventScreenCaptureAsync('leave-medical-privacy').catch(() => undefined);
+    return () => {
+      void ScreenCapture.allowScreenCaptureAsync('leave-medical-privacy').catch(() => undefined);
+    };
+  }, [showApply]);
 
   const runLivePreview = async () => {
     setFormError(null);
@@ -320,10 +331,10 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
         institutionName={institution?.name}
         institutionCode={institution?.code}
         logoUrl={institution?.logoUrl}
-        subtitle={offlineUsed ? 'Leave Balances (Offline Cache)' : 'Leave Balances & Coverage'}
+        subtitle={offlineUsed ? 'Leave Balances (Offline Cache)' : t('leave.title')}
         rightSlot={
           <ActionButton
-            label="+ Apply"
+            label={t('leave.applyButton')}
             variant="cobalt"
             palette={palette}
             onPress={() => setShowApply(true)}
@@ -331,145 +342,150 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
         }
       />
 
-      <ScrollView contentContainerStyle={styles.scroll}>
-        {failedQueueItems.map((fq) => (
-          <Card key={fq.id} palette={palette} style={{ borderColor: palette.danger, marginBottom: 12 }}>
-            <StatusBadge label="OFFLINE ACTION REJECTED" tone="danger" palette={palette} />
-            <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '700', marginTop: 6 }}>
-              {fq.kind === 'CANCEL_LEAVE' ? 'Leave Cancellation Failed' : 'Queued Leave Submission Failed'}
-            </Text>
-            <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 3, marginBottom: 8 }}>
-              {fq.lastError || 'Rejected by server policy. Please review and re-apply.'}
-            </Text>
-            <ActionButton
-              label="Dismiss"
-              variant="outline"
-              palette={palette}
-              onPress={() => void dismissFailedQueueItem(fq.id)}
-            />
-          </Card>
-        ))}
-        {actionError ? (
-          <Card palette={palette} style={{ borderColor: palette.danger, marginBottom: 12 }}>
-            <Text style={{ color: palette.danger, fontSize: 13, fontWeight: '700' }}>
-              {actionError}
-            </Text>
-          </Card>
-        ) : null}
-        {statusMsg ? (
-          <Card palette={palette} style={{ borderColor: palette.emerald, marginBottom: 12 }}>
-            <Text style={{ color: palette.emerald, fontSize: 13, fontWeight: '700' }}>
-              {statusMsg}
-            </Text>
-          </Card>
-        ) : null}
-
-        <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>LEAVE BALANCES</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, marginBottom: 16 }}>
-          {balances.map((b) => (
-            <Card key={b.leaveCode} palette={palette} style={{ minWidth: 128 }}>
-              <Text style={[styles.mono, { color: palette.accentCobalt }]}>{b.leaveCode}</Text>
-              <Text style={{ color: palette.textPrimary, fontSize: 20, fontWeight: '800', marginTop: 4 }}>
-                {b.isUncapped ? '∞' : b.availableDays}
-              </Text>
-              <Text style={{ color: palette.textMuted, fontSize: 11 }}>
-                {b.leaveName} · Pending {b.pendingDays}
-              </Text>
-            </Card>
-          ))}
-        </ScrollView>
-
-        {peerRequests.length > 0 ? (
-          <View style={{ marginBottom: 16, gap: 8 }}>
-            <Text style={[styles.sectionTitle, { color: palette.amber }]}>
-              COLLEAGUE COVERAGE SUGGESTIONS (DATES & PERIODS ONLY)
-            </Text>
-            {peerRequests.map((pr) => (
-              <Card key={pr.id} palette={palette} style={{ borderColor: palette.amber }}>
-                <Text style={{ color: palette.textPrimary, fontSize: 14, fontWeight: '700' }}>
-                  {pr.applicantName} requested cover ({pr.fromDateKey} – {pr.toDateKey})
+      <FlatList
+        data={requests}
+        keyExtractor={(r: any) => String(r.id)}
+        contentContainerStyle={styles.scroll}
+        ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+        ListHeaderComponent={
+          <View>
+            {failedQueueItems.map((fq) => (
+              <Card key={fq.id} palette={palette} style={{ borderColor: palette.danger, marginBottom: 12 }}>
+                <StatusBadge label="OFFLINE ACTION REJECTED" tone="danger" palette={palette} />
+                <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '700', marginTop: 6 }}>
+                  {fq.kind === 'CANCEL_LEAVE' ? 'Leave Cancellation Failed' : 'Queued Leave Submission Failed'}
                 </Text>
-                <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 4 }}>
-                  {(pr.impactedPeriods || []).length} impacted period(s):{' '}
-                  {(pr.impactedPeriods || [])
-                    .map((p: any) => `${p.dateKey.slice(5)} P${p.period + 1} (${p.courseCode})`)
-                    .join(', ')}
+                <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 3, marginBottom: 8 }}>
+                  {fq.lastError || 'Rejected by server policy. Please review and re-apply.'}
                 </Text>
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    <ActionButton
-                      label="Decline"
-                      variant="outline"
-                      palette={palette}
-                      loading={busyActionId === `peer:${pr.id}:DECLINE`}
-                      disabled={Boolean(busyActionId)}
-                      onPress={() => void handlePeerDecision(pr.id, 'DECLINE')}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <ActionButton
-                      label="Accept Cover"
-                      variant="cobalt"
-                      palette={palette}
-                      loading={busyActionId === `peer:${pr.id}:ACCEPT`}
-                      disabled={Boolean(busyActionId)}
-                      onPress={() => void handlePeerDecision(pr.id, 'ACCEPT')}
-                    />
-                  </View>
-                </View>
+                <ActionButton
+                  label="Dismiss"
+                  variant="outline"
+                  palette={palette}
+                  onPress={() => void dismissFailedQueueItem(fq.id)}
+                />
               </Card>
             ))}
-          </View>
-        ) : null}
-
-        <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>MY REQUESTS</Text>
-        <View style={{ gap: 10 }}>
-          {requests.length === 0 ? (
-            <Card palette={palette}>
-              <Text style={{ color: palette.textMuted, fontSize: 13 }}>No leave requests submitted yet.</Text>
-            </Card>
-          ) : (
-            requests.map((r) => (
-              <Card key={r.id} palette={palette}>
-                <View style={styles.rowBetween}>
-                  <Text style={[styles.mono, { color: palette.textPrimary }]}>
-                    {r.leaveCode} · {r.fromDateKey}
-                    {r.toDateKey !== r.fromDateKey ? ` → ${r.toDateKey}` : ''} ({r.countedDays}d)
-                  </Text>
-                  <StatusBadge
-                    label={r.status}
-                    tone={
-                      r.status === 'APPROVED'
-                        ? 'emerald'
-                        : r.status === 'REJECTED'
-                          ? 'danger'
-                          : r.status.startsWith('PENDING')
-                            ? 'amber'
-                            : 'neutral'
-                    }
-                    palette={palette}
-                  />
-                </View>
-                <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 4 }}>
-                  {r.impactedSessionCount} session(s) impacted · {r.coveredSessionCount} covered
+            {actionError ? (
+              <Card palette={palette} style={{ borderColor: palette.danger, marginBottom: 12 }}>
+                <Text style={{ color: palette.danger, fontSize: 13, fontWeight: '700' }}>
+                  {actionError}
                 </Text>
-                {(r.status.startsWith('PENDING') || r.status === 'APPROVED') ? (
-                  <View style={{ marginTop: 10 }}>
-                    <ActionButton
-                      label={r.status === 'APPROVED' ? 'Cancel Leave' : 'Withdraw Request'}
-                      variant="outline"
-                      palette={palette}
-                      loading={busyActionId === `cancel:${r.id}`}
-                      disabled={Boolean(busyActionId)}
-                      onPress={() => void handleCancelLeave(r.id)}
-                    />
-                  </View>
-                ) : null}
               </Card>
-            ))
-          )}
-        </View>
-      </ScrollView>
+            ) : null}
+            {statusMsg ? (
+              <Card palette={palette} style={{ borderColor: palette.emerald, marginBottom: 12 }}>
+                <Text style={{ color: palette.emerald, fontSize: 13, fontWeight: '700' }}>
+                  {statusMsg}
+                </Text>
+              </Card>
+            ) : null}
+
+            <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>LEAVE BALANCES</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, marginBottom: 16 }}>
+              {balances.map((b) => (
+                <Card key={b.leaveCode} palette={palette} style={{ minWidth: 128 }}>
+                  <Text style={[styles.mono, { color: palette.accentCobalt }]}>{b.leaveCode}</Text>
+                  <Text style={{ color: palette.textPrimary, fontSize: 20, fontWeight: '800', marginTop: 4 }}>
+                    {b.isUncapped ? '∞' : b.availableDays}
+                  </Text>
+                  <Text style={{ color: palette.textMuted, fontSize: 11 }}>
+                    {b.leaveName} · Pending {b.pendingDays}
+                  </Text>
+                </Card>
+              ))}
+            </ScrollView>
+
+            {peerRequests.length > 0 ? (
+              <View style={{ marginBottom: 16, gap: 8 }}>
+                <Text style={[styles.sectionTitle, { color: palette.amber }]}>
+                  COLLEAGUE COVERAGE SUGGESTIONS (DATES & PERIODS ONLY)
+                </Text>
+                {peerRequests.map((pr) => (
+                  <Card key={pr.id} palette={palette} style={{ borderColor: palette.amber }}>
+                    <Text style={{ color: palette.textPrimary, fontSize: 14, fontWeight: '700' }}>
+                      {pr.applicantName} requested cover ({pr.fromDateKey} – {pr.toDateKey})
+                    </Text>
+                    <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 4 }}>
+                      {(pr.impactedPeriods || []).length} impacted period(s):{' '}
+                      {(pr.impactedPeriods || [])
+                        .map((p: any) => `${p.dateKey.slice(5)} P${p.period + 1} (${p.courseCode})`)
+                        .join(', ')}
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                      <View style={{ flex: 1 }}>
+                        <ActionButton
+                          label="Decline"
+                          variant="outline"
+                          palette={palette}
+                          loading={busyActionId === `peer:${pr.id}:DECLINE`}
+                          disabled={Boolean(busyActionId)}
+                          onPress={() => void handlePeerDecision(pr.id, 'DECLINE')}
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <ActionButton
+                          label="Accept Cover"
+                          variant="cobalt"
+                          palette={palette}
+                          loading={busyActionId === `peer:${pr.id}:ACCEPT`}
+                          disabled={Boolean(busyActionId)}
+                          onPress={() => void handlePeerDecision(pr.id, 'ACCEPT')}
+                        />
+                      </View>
+                    </View>
+                  </Card>
+                ))}
+              </View>
+            ) : null}
+
+            <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>MY REQUESTS</Text>
+          </View>
+        }
+        ListEmptyComponent={
+          <Card palette={palette}>
+            <Text style={{ color: palette.textMuted, fontSize: 13 }}>No leave requests submitted yet.</Text>
+          </Card>
+        }
+        renderItem={({ item: r }: { item: any }) => (
+          <Card palette={palette}>
+            <View style={styles.rowBetween}>
+              <Text style={[styles.mono, { color: palette.textPrimary }]}>
+                {r.leaveCode} · {r.fromDateKey}
+                {r.toDateKey !== r.fromDateKey ? ` → ${r.toDateKey}` : ''} ({r.countedDays}d)
+              </Text>
+              <StatusBadge
+                label={r.status}
+                tone={
+                  r.status === 'APPROVED'
+                    ? 'emerald'
+                    : r.status === 'REJECTED'
+                      ? 'danger'
+                      : r.status.startsWith('PENDING')
+                        ? 'amber'
+                        : 'neutral'
+                }
+                palette={palette}
+              />
+            </View>
+            <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 4 }}>
+              {r.impactedSessionCount} session(s) impacted · {r.coveredSessionCount} covered
+            </Text>
+            {(r.status.startsWith('PENDING') || r.status === 'APPROVED') ? (
+              <View style={{ marginTop: 10 }}>
+                <ActionButton
+                  label={r.status === 'APPROVED' ? 'Cancel Leave' : 'Withdraw Request'}
+                  variant="outline"
+                  palette={palette}
+                  loading={busyActionId === `cancel:${r.id}`}
+                  disabled={Boolean(busyActionId)}
+                  onPress={() => void handleCancelLeave(r.id)}
+                />
+              </View>
+            ) : null}
+          </Card>
+        )}
+      />
 
       {/* Apply Leave Modal */}
       <Modal

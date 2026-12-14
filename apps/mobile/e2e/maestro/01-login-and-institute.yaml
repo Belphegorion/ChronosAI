@@ -1,0 +1,18 @@
+appId: com.chronosai.teacher
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Faculty Sign In"
+- tapOn:
+    text: "e.g. SISTEC"
+- inputText: "${INST_CODE:-SISTEC}"
+- tapOn: "Verify"
+- assertVisible: "Verified:.*"
+- tapOn:
+    text: "faculty@college.edu"
+- inputText: "${TEACHER_EMAIL:-teacher@chronosai.edu}"
+- tapOn:
+    text: "Enter your password"
+- inputText: "${TEACHER_PASSWORD:-CampusOak2027!}"
+- tapOn: "Sign In"
+- assertVisible: "TODAY'S TEACHING TIMELINE.*"

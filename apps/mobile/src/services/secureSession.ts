@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import * as LocalAuthentication from 'expo-local-authentication';
+import * as Crypto from 'expo-crypto';
 
 const KEY_ACCESS_TOKEN = 'chronosai_access_token';
 const KEY_REFRESH_TOKEN = 'chronosai_refresh_token';
@@ -24,11 +25,7 @@ const DEFAULT_NOTIF_PREFS: NotificationPrefs = {
 };
 
 function randomUuidV4(): string {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
+  return Crypto.randomUUID();
 }
 
 export interface StoredTokens {

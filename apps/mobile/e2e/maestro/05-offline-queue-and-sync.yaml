@@ -1,0 +1,17 @@
+appId: com.chronosai.teacher
+---
+- launchApp
+- setAirplaneMode: true
+- tapOn: "Leave"
+- tapOn: "+ Apply"
+- tapOn:
+    text: "Explain purpose of leave..."
+- inputText: "Offline queued leave application test"
+- tapOn: "Submit Leave Request"
+- assertVisible: "Saved offline!.*"
+- tapOn: "Today"
+- assertVisible: ".*queued leave action.*"
+- setAirplaneMode: false
+- swipe:
+    direction: DOWN
+- assertNotVisible: ".*queued leave action.*"

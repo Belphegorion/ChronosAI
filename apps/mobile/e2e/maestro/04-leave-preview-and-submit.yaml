@@ -1,0 +1,13 @@
+appId: com.chronosai.teacher
+---
+- launchApp
+- tapOn: "Leave"
+- tapOn: "+ Apply"
+- assertVisible: "Apply for Leave"
+- tapOn: "Preview Counted Days & Classes"
+- assertVisible: "Deducted:.*"
+- tapOn:
+    text: "Explain purpose of leave..."
+- inputText: "Attending departmental academic workshop"
+- tapOn: "Submit Leave Request"
+- assertVisible: "Leave request submitted."

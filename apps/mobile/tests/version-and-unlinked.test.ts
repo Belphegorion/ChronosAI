@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 let mockPlatformOs = 'ios';
 vi.mock('react-native', () => ({
@@ -10,6 +11,10 @@ vi.mock('react-native', () => ({
     },
     select: (obj: Record<string, any>) => obj[mockPlatformOs] ?? obj.default,
   },
+}));
+vi.mock('expo-crypto', () => ({
+  randomUUID: () => crypto.randomUUID(),
+  getRandomBytesAsync: async (n: number) => new Uint8Array(crypto.randomBytes(n)),
 }));
 
 vi.mock('expo-constants', () => ({

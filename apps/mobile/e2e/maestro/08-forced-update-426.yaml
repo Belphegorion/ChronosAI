@@ -1,0 +1,8 @@
+appId: com.chronosai.teacher
+---
+# Requires backend AppVersionPolicy configured with minSupportedVersion > 1.0.0 for the target platform
+- launchApp
+- assertVisible: "APP UPDATE REQUIRED"
+- assertVisible: "Please Update ChronosAI"
+- assertVisible: "Update App Now"
+- assertVisible: "I Already Updated — Retry"

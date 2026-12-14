@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   addDaysToDateKey,
   cloneDefaultTimeConfig,
@@ -327,58 +327,64 @@ export const TimetableScreen: React.FC = () => {
         ) : null}
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}>
-        {pdfError ? (
-          <Card palette={palette} style={{ borderColor: palette.danger }}>
-            <Text style={{ color: palette.danger, fontSize: 12, fontWeight: '700' }}>
-              {pdfError}
-            </Text>
-          </Card>
-        ) : null}
+      <FlatList
+        data={viewMode === 'DAY' ? (activeDay ? [activeDay] : []) : days}
+        keyExtractor={(d: any) => String(d.dateKey)}
+        contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}
+        ListHeaderComponent={
+          <View style={{ gap: 12 }}>
+            {pdfError ? (
+              <Card palette={palette} style={{ borderColor: palette.danger }}>
+                <Text style={{ color: palette.danger, fontSize: 12, fontWeight: '700' }}>
+                  {pdfError}
+                </Text>
+              </Card>
+            ) : null}
 
-        {substitutions.length > 0 ? (
-          <Card palette={palette} style={{ borderColor: palette.amber }}>
-            <Text style={[styles.weekDayTitle, { color: palette.amber, marginBottom: 8 }]}>
-              MY SUBSTITUTION DUTIES THIS WEEK ({substitutions.length})
-            </Text>
-            <View style={{ gap: 8 }}>
-              {substitutions.map((sub) => (
-                <View
-                  key={sub.id}
-                  style={{
-                    borderTopWidth: 1,
-                    borderTopColor: palette.borderHairline,
-                    paddingTop: 6,
-                  }}
-                >
-                  <View style={styles.rowBetween}>
-                    <Text style={[styles.mono, { color: palette.textPrimary }]}>
-                      {sub.dateKey} · P{Number(sub.period) + 1} · {sub.courseCode}
-                    </Text>
-                    <StatusBadge label={sub.status} tone="amber" palette={palette} />
-                  </View>
-                  <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
-                    Room {sub.venueCode} · {sub.cohortCode} · Covering {sub.coveringForName}
-                  </Text>
+            {substitutions.length > 0 ? (
+              <Card palette={palette} style={{ borderColor: palette.amber }}>
+                <Text style={[styles.weekDayTitle, { color: palette.amber, marginBottom: 8 }]}>
+                  MY SUBSTITUTION DUTIES THIS WEEK ({substitutions.length})
+                </Text>
+                <View style={{ gap: 8 }}>
+                  {substitutions.map((sub) => (
+                    <View
+                      key={sub.id}
+                      style={{
+                        borderTopWidth: 1,
+                        borderTopColor: palette.borderHairline,
+                        paddingTop: 6,
+                      }}
+                    >
+                      <View style={styles.rowBetween}>
+                        <Text style={[styles.mono, { color: palette.textPrimary }]}>
+                          {sub.dateKey} · P{Number(sub.period) + 1} · {sub.courseCode}
+                        </Text>
+                        <StatusBadge label={sub.status} tone="amber" palette={palette} />
+                      </View>
+                      <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
+                        Room {sub.venueCode} · {sub.cohortCode} · Covering {sub.coveringForName}
+                      </Text>
+                    </View>
+                  ))}
                 </View>
-              ))}
-            </View>
-          </Card>
-        ) : null}
-
-        {viewMode === 'DAY' && activeDay ? (
-          renderDaySessions(activeDay)
-        ) : (
-          days.map((d) => (
-            <View key={d.dateKey} style={{ gap: 6 }}>
+              </Card>
+            ) : null}
+          </View>
+        }
+        renderItem={({ item: d }: { item: any }) =>
+          viewMode === 'DAY' ? (
+            renderDaySessions(d)
+          ) : (
+            <View style={{ gap: 6 }}>
               <Text style={[styles.weekDayTitle, { color: palette.textSecondary }]}>
                 {d.dateKey} ({String(d.classification).replace(/_/g, ' ')})
               </Text>
               {renderDaySessions(d)}
             </View>
-          ))
-        )}
-      </ScrollView>
+          )
+        }
+      />
     </View>
   );
 };

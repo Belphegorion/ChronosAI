@@ -5,6 +5,7 @@ on:
     branches: [main, master]
   pull_request:
     branches: [main, master]
+  workflow_dispatch:
 
 jobs:
   node-quality-and-tests:
@@ -90,3 +91,80 @@ jobs:
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
           exit-code: '1'
+
+  mobile-quality-and-bundle:
+    name: Mobile Typecheck, Vitest, Expo Doctor & Hermes Bundle Export
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build --workspace=@chronosai/shared-types
+      - run: npm run typecheck --workspace=@chronosai/mobile
+      - run: npm run test --workspace=@chronosai/mobile
+      - name: Run Expo Doctor
+        working-directory: apps/mobile
+        run: npx expo-doctor
+      - name: Verify Metro Release Bundle Export (Android + iOS)
+        working-directory: apps/mobile
+        run: npx expo export --output-dir /tmp/chronosai-mobile-bundle --platform android --platform ios --clear
+      - name: Mobile Production Dependency Audit (High/Critical Gate)
+        run: npm audit --workspace=@chronosai/mobile --omit=dev --audit-level=high
+
+  mobile-ios-prebuild-smoke:
+    name: Mobile iOS Prebuild & Info.plist Verification (macOS)
+    runs-on: macos-latest
+    needs: [mobile-quality-and-bundle]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build --workspace=@chronosai/shared-types
+      - name: Expo Prebuild iOS (Validate Info.plist & Podfile)
+        working-directory: apps/mobile
+        run: |
+          npx expo prebuild --platform ios --no-install
+          grep -q "NSCameraUsageDescription" ios/ChronosAI/Info.plist
+          grep -q "NSPhotoLibraryUsageDescription" ios/ChronosAI/Info.plist
+          grep -q "NSFaceIDUsageDescription" ios/ChronosAI/Info.plist
+          grep -q "remote-notification" ios/ChronosAI/Info.plist
+
+  mobile-maestro-e2e:
+    name: Mobile Android Emulator & Maestro E2E Suite
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    needs: [mobile-quality-and-bundle]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - run: npm ci
+      - run: npm run build --workspace=@chronosai/shared-types
+      - name: Prebuild & Compile Android Debug APK
+        working-directory: apps/mobile
+        run: |
+          npx expo prebuild --platform android
+          cd android && ./gradlew assembleDebug
+      - name: Run Maestro E2E Flows on Android Emulator (API 34)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            curl -Ls "https://get.maestro.mobile.dev" | bash
+            export PATH="$PATH:$HOME/.maestro/bin"
+            maestro test apps/mobile/e2e/maestro/01-login-and-institute.yaml

@@ -4,6 +4,8 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { MobileSessionProvider, useMobileSession } from './context/MobileSessionContext';
 import { subscribePushListeners, type MobileTabTarget } from './services/pushRegistration';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { t } from './i18n/strings';
 import { LoginScreen } from './screens/LoginScreen';
 import { ForcePasswordChangeScreen } from './screens/ForcePasswordChangeScreen';
 import { UpdateRequiredScreen } from './screens/UpdateRequiredScreen';
@@ -131,11 +133,17 @@ const MainShell: React.FC = () => {
       >
         {(
           [
-            { key: 'today', label: 'Today' },
-            { key: 'timetable', label: 'Timetable' },
-            { key: 'calendar', label: 'Calendar' },
-            { key: 'leave', label: 'Leave' },
-            { key: 'alerts', label: unread > 0 ? `Alerts (${unread})` : 'Profile' },
+            { key: 'today', label: t('tab.today') },
+            { key: 'timetable', label: t('tab.timetable') },
+            { key: 'calendar', label: t('tab.calendar') },
+            { key: 'leave', label: t('tab.leave') },
+            {
+              key: 'alerts',
+              label:
+                unread > 0
+                  ? t('tab.alertsCount', { count: unread })
+                  : t('tab.profile'),
+            },
           ] as Array<{ key: TabKey; label: string }>
         ).map((item) => {
           const active = tab === item.key;
@@ -169,9 +177,11 @@ const MainShell: React.FC = () => {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <MobileSessionProvider>
-        <MainShell />
-      </MobileSessionProvider>
+      <ErrorBoundary>
+        <MobileSessionProvider>
+          <MainShell />
+        </MobileSessionProvider>
+      </ErrorBoundary>
     </SafeAreaProvider>
   );
 }

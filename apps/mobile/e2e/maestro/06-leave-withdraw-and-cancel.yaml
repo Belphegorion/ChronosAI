@@ -1,0 +1,7 @@
+appId: com.chronosai.teacher
+---
+- launchApp
+- tapOn: "Leave"
+- assertVisible: "MY REQUESTS"
+- tapOn: "Withdraw Request"
+- assertVisible: "Leave request cancelled."

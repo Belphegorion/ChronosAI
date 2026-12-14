@@ -1,9 +1,10 @@
 import React, { useMemo } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { computeSlotTimeWindow } from '@chronosai/shared-types';
 import { useMobileSession } from '../context/MobileSessionContext';
 import { ActionButton, BrandHeader, Card, StatusBadge } from '../components/ChronosComponents';
 import { MONO_FONT_FAMILY } from '../theme/platformFonts';
+import { t } from '../i18n/strings';
 
 export const TodayScreen: React.FC<{ onQuickApplyLeave: () => void }> = ({
   onQuickApplyLeave,
@@ -59,216 +60,217 @@ export const TodayScreen: React.FC<{ onQuickApplyLeave: () => void }> = ({
         }
       />
 
-      <ScrollView
+      <FlatList
+        data={profileLinkError ? [] : today?.sessions || []}
+        keyExtractor={(s: any) => String(s.id)}
         contentContainerStyle={styles.scroll}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-      >
-        {pendingQueueCount > 0 ? (
-          <Card palette={palette} style={{ borderColor: palette.amber, marginBottom: 12 }}>
-            <Text style={{ color: palette.amber, fontWeight: '700', fontSize: 13 }}>
-              {pendingQueueCount} queued leave action(s) waiting for network reconnect
-            </Text>
-          </Card>
-        ) : null}
+        ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+        ListHeaderComponent={
+          <View>
+            {pendingQueueCount > 0 ? (
+              <Card palette={palette} style={{ borderColor: palette.amber, marginBottom: 12 }}>
+                <Text style={{ color: palette.amber, fontWeight: '700', fontSize: 13 }}>
+                  {pendingQueueCount} queued leave action(s) waiting for network reconnect
+                </Text>
+              </Card>
+            ) : null}
 
-        {failedQueueItems.map((fq) => (
-          <Card key={fq.id} palette={palette} style={{ borderColor: palette.danger, marginBottom: 12 }}>
-            <StatusBadge label="OFFLINE ACTION REJECTED" tone="danger" palette={palette} />
-            <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '700', marginTop: 6 }}>
-              {fq.kind === 'CANCEL_LEAVE' ? 'Leave Cancellation Failed' : 'Queued Leave Submission Failed'}
-            </Text>
-            <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 3, marginBottom: 8 }}>
-              {fq.lastError || 'Rejected by server policy. Please review and re-apply.'}
-            </Text>
-            <ActionButton
-              label="Dismiss Notice"
-              variant="outline"
-              palette={palette}
-              onPress={() => void dismissFailedQueueItem(fq.id)}
-            />
-          </Card>
-        ))}
+            {failedQueueItems.map((fq) => (
+              <Card key={fq.id} palette={palette} style={{ borderColor: palette.danger, marginBottom: 12 }}>
+                <StatusBadge label="OFFLINE ACTION REJECTED" tone="danger" palette={palette} />
+                <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '700', marginTop: 6 }}>
+                  {fq.kind === 'CANCEL_LEAVE' ? 'Leave Cancellation Failed' : 'Queued Leave Submission Failed'}
+                </Text>
+                <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 3, marginBottom: 8 }}>
+                  {fq.lastError || 'Rejected by server policy. Please review and re-apply.'}
+                </Text>
+                <ActionButton
+                  label="Dismiss Notice"
+                  variant="outline"
+                  palette={palette}
+                  onPress={() => void dismissFailedQueueItem(fq.id)}
+                />
+              </Card>
+            ))}
 
-        {profileLinkError ? (
-          <Card palette={palette} style={{ borderColor: palette.danger, marginBottom: 14 }}>
-            <StatusBadge label="EDUCATOR PROFILE NOT LINKED" tone="danger" palette={palette} />
-            <Text style={[styles.heroTitle, { color: palette.textPrimary, marginTop: 8 }]}>
-              Faculty Profile Setup Required
-            </Text>
-            <Text style={{ color: palette.textSecondary, fontSize: 13, lineHeight: 19, marginTop: 4, marginBottom: 12 }}>
-              {profileLinkError}
-            </Text>
-            <ActionButton
-              label="Retry Profile Check"
-              variant="outline"
-              palette={palette}
-              loading={refreshing}
-              onPress={() => void onRefresh()}
-            />
-          </Card>
-        ) : null}
+            {profileLinkError ? (
+              <Card palette={palette} style={{ borderColor: palette.danger, marginBottom: 14 }}>
+                <StatusBadge label="EDUCATOR PROFILE NOT LINKED" tone="danger" palette={palette} />
+                <Text style={[styles.heroTitle, { color: palette.textPrimary, marginTop: 8 }]}>
+                  Faculty Profile Setup Required
+                </Text>
+                <Text style={{ color: palette.textSecondary, fontSize: 13, lineHeight: 19, marginTop: 4, marginBottom: 12 }}>
+                  {profileLinkError}
+                </Text>
+                <ActionButton
+                  label="Retry Profile Check"
+                  variant="outline"
+                  palette={palette}
+                  loading={refreshing}
+                  onPress={() => void onRefresh()}
+                />
+              </Card>
+            ) : null}
 
-        {/* First-5-Seconds Hero Anchor */}
-        {profileLinkError ? null : today?.onApprovedLeaveToday ? (
-          <Card palette={palette} style={{ borderColor: palette.amber, marginBottom: 14 }}>
-            <StatusBadge label="ON APPROVED LEAVE TODAY" tone="amber" palette={palette} />
-            <Text style={[styles.heroTitle, { color: palette.textPrimary, marginTop: 8 }]}>
-              Your classes are handled
-            </Text>
-            <Text style={{ color: palette.textSecondary, fontSize: 13, marginTop: 4 }}>
-              {(today.cancelledSessions || []).length} session(s) listed on leave coverage today.
-            </Text>
-          </Card>
-        ) : today && !today.isWorkingDay ? (
-          <Card palette={palette} style={{ borderColor: palette.emerald, marginBottom: 14 }}>
-            <StatusBadge
-              label={String(today.classification || 'NON_WORKING').replace(/_/g, ' ')}
-              tone="emerald"
-              palette={palette}
-            />
-            <Text style={[styles.heroTitle, { color: palette.textPrimary, marginTop: 8 }]}>
-              {today.events?.[0]?.title || 'No Regular Classes Scheduled Today'}
-            </Text>
-            <Text style={{ color: palette.textSecondary, fontSize: 13, marginTop: 4 }}>
-              Check Calendar tab for upcoming working days and term compliance.
-            </Text>
-          </Card>
-        ) : nowOrNext ? (
-          <Card
-            palette={palette}
-            style={{
-              borderColor: isSubstitutingNowOrNext ? palette.amber : palette.accentCobalt,
-              borderWidth: 1.5,
-              marginBottom: 14,
-            }}
-          >
-            <View style={styles.heroTopRow}>
-              <StatusBadge
-                label={today?.nowSession ? 'IN PROGRESS NOW' : 'NEXT CLASS'}
-                tone={today?.nowSession ? 'emerald' : 'cobalt'}
-                palette={palette}
-              />
-              <Text style={[styles.monoClock, { color: palette.textPrimary }]}>
-                {nowOrNext.timeWindow?.rangeLabel}
-              </Text>
-            </View>
-            <Text style={[styles.heroTitle, { color: palette.textPrimary, marginTop: 8 }]}>
-              {nowOrNext.courseCode} · {nowOrNext.courseName}
-            </Text>
-            <Text style={[styles.heroMeta, { color: palette.textSecondary }]}>
-              Room: {nowOrNext.venueCode} ({nowOrNext.venueName})   ·   Section: {nowOrNext.cohortCode}
-            </Text>
-            {isSubstitutingNowOrNext ? (
-              <View style={{ marginTop: 8 }}>
+            {profileLinkError ? null : today?.onApprovedLeaveToday ? (
+              <Card palette={palette} style={{ borderColor: palette.amber, marginBottom: 14 }}>
+                <StatusBadge label="ON APPROVED LEAVE TODAY" tone="amber" palette={palette} />
+                <Text style={[styles.heroTitle, { color: palette.textPrimary, marginTop: 8 }]}>
+                  Your classes are handled
+                </Text>
+                <Text style={{ color: palette.textSecondary, fontSize: 13, marginTop: 4 }}>
+                  {(today.cancelledSessions || []).length} session(s) listed on leave coverage today.
+                </Text>
+              </Card>
+            ) : today && !today.isWorkingDay ? (
+              <Card palette={palette} style={{ borderColor: palette.emerald, marginBottom: 14 }}>
                 <StatusBadge
-                  label={`SUBSTITUTE DUTY · Covering ${nowOrNext.coveringForEducatorName || 'Colleague'}`}
-                  tone="amber"
+                  label={String(today.classification || 'NON_WORKING').replace(/_/g, ' ')}
+                  tone="emerald"
                   palette={palette}
                 />
-              </View>
-            ) : null}
-          </Card>
-        ) : (
-          <Card palette={palette} style={{ marginBottom: 14 }}>
-            <StatusBadge label="ALL CLASSES DONE FOR TODAY" tone="neutral" palette={palette} />
-            <Text style={[styles.heroTitle, { color: palette.textPrimary, marginTop: 8 }]}>
-              No remaining sessions today
-            </Text>
-          </Card>
-        )}
-
-        {/* Today's Chronological Timeline */}
-        {!profileLinkError ? (
-          <>
-            <Text style={[styles.sectionHeading, { color: palette.textSecondary }]}>
-              TODAY'S TEACHING TIMELINE ({(today?.sessions || []).length} Active)
-            </Text>
-
-        {(today?.sessions || []).length === 0 && (today?.cancelledSessions || []).length === 0 ? (
-          <Card palette={palette}>
-            <Text style={{ color: palette.textMuted, fontSize: 13 }}>
-              No teaching periods or substitutions scheduled for {today?.dateKey || 'today'}.
-            </Text>
-          </Card>
-        ) : (
-          <View style={{ gap: 10 }}>
-            {(today?.sessions || []).map((s: any) => {
-              const win =
-                s.timeWindow ||
-                (timeConfig ? computeSlotTimeWindow(timeConfig, s.slot, s.duration) : null);
-              const isSub = s.coverageStatus === 'SUBSTITUTING';
-              return (
-                <Card
-                  key={s.id}
-                  palette={palette}
-                  style={isSub ? { borderColor: palette.amber } : undefined}
-                >
-                  <View style={styles.timelineRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.monoClock, { color: palette.accentCobalt }]}>
-                        P{s.slot + 1} · {win?.rangeLabel || ''}
-                      </Text>
-                      <Text style={[styles.sessionTitle, { color: palette.textPrimary }]}>
-                        {s.courseCode} · {s.courseName}
-                      </Text>
-                      <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
-                        Room {s.venueCode} · {s.cohortCode} · {s.sessionType}
-                      </Text>
-                      {isSub ? (
-                        <View style={{ marginTop: 6 }}>
-                          <StatusBadge
-                            label={`Covering for ${s.coveringForEducatorName || 'Colleague'}`}
-                            tone="amber"
-                            palette={palette}
-                          />
-                        </View>
-                      ) : null}
-                    </View>
-                  </View>
-                </Card>
-              );
-            })}
-
-            {(today?.cancelledSessions || []).map((cs: any) => (
+                <Text style={[styles.heroTitle, { color: palette.textPrimary, marginTop: 8 }]}>
+                  {today.events?.[0]?.title || 'No Regular Classes Scheduled Today'}
+                </Text>
+                <Text style={{ color: palette.textSecondary, fontSize: 13, marginTop: 4 }}>
+                  Check Calendar tab for upcoming working days and term compliance.
+                </Text>
+              </Card>
+            ) : nowOrNext ? (
               <Card
-                key={cs.id}
                 palette={palette}
-                style={{ backgroundColor: palette.elevated, opacity: 0.9 }}
+                style={{
+                  borderColor: isSubstitutingNowOrNext ? palette.amber : palette.accentCobalt,
+                  borderWidth: 1.5,
+                  marginBottom: 14,
+                }}
               >
-                <Text style={[styles.monoClock, { color: palette.textMuted }]}>
-                  P{cs.slot + 1} · {cs.courseCode} ({cs.cohortCode})
+                <View style={styles.heroTopRow}>
+                  <StatusBadge
+                    label={today?.nowSession ? 'IN PROGRESS NOW' : 'NEXT CLASS'}
+                    tone={today?.nowSession ? 'emerald' : 'cobalt'}
+                    palette={palette}
+                  />
+                  <Text style={[styles.monoClock, { color: palette.textPrimary }]}>
+                    {nowOrNext.timeWindow?.rangeLabel}
+                  </Text>
+                </View>
+                <Text style={[styles.heroTitle, { color: palette.textPrimary, marginTop: 8 }]}>
+                  {nowOrNext.courseCode} · {nowOrNext.courseName}
                 </Text>
-                <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 3 }}>
-                  {cs.cancellationReason || 'Cancelled / Covered'}
+                <Text style={[styles.heroMeta, { color: palette.textSecondary }]}>
+                  Room: {nowOrNext.venueCode} ({nowOrNext.venueName})   ·   Section: {nowOrNext.cohortCode}
+                </Text>
+                {isSubstitutingNowOrNext ? (
+                  <View style={{ marginTop: 8 }}>
+                    <StatusBadge
+                      label={`SUBSTITUTE DUTY · Covering ${nowOrNext.coveringForEducatorName || 'Colleague'}`}
+                      tone="amber"
+                      palette={palette}
+                    />
+                  </View>
+                ) : null}
+              </Card>
+            ) : (
+              <Card palette={palette} style={{ marginBottom: 14 }}>
+                <StatusBadge label="ALL CLASSES DONE FOR TODAY" tone="neutral" palette={palette} />
+                <Text style={[styles.heroTitle, { color: palette.textPrimary, marginTop: 8 }]}>
+                  No remaining sessions today
                 </Text>
               </Card>
-            ))}
+            )}
 
-            {(today?.examSessions || []).map((ex: any) => (
-              <Card key={ex.entryId} palette={palette} style={{ borderColor: palette.accentCobalt }}>
-                <StatusBadge label="EXAM INVIGILATION DUTY" tone="cobalt" palette={palette} />
-                <Text style={[styles.sessionTitle, { color: palette.textPrimary, marginTop: 6 }]}>
-                  {ex.courseCode} · {ex.examTimetableName}
-                </Text>
-                <Text style={[styles.monoClock, { color: palette.textSecondary, marginTop: 3 }]}>
-                  {ex.startTime}–{ex.endTime} · Rooms: {(ex.venueCodes || []).join(', ') || 'TBA'}
-                </Text>
-              </Card>
-            ))}
+            {!profileLinkError ? (
+              <Text style={[styles.sectionHeading, { color: palette.textSecondary }]}>
+                {t('today.timelineHeader', { count: (today?.sessions || []).length })}
+              </Text>
+            ) : null}
           </View>
-        )}
+        }
+        ListEmptyComponent={
+          !profileLinkError && (today?.cancelledSessions || []).length === 0 ? (
+            <Card palette={palette}>
+              <Text style={{ color: palette.textMuted, fontSize: 13 }}>
+                No teaching periods or substitutions scheduled for {today?.dateKey || 'today'}.
+              </Text>
+            </Card>
+          ) : null
+        }
+        renderItem={({ item: s }: { item: any }) => {
+          const win =
+            s.timeWindow ||
+            (timeConfig ? computeSlotTimeWindow(timeConfig, s.slot, s.duration) : null);
+          const isSub = s.coverageStatus === 'SUBSTITUTING';
+          return (
+            <Card palette={palette} style={isSub ? { borderColor: palette.amber } : undefined}>
+              <View style={styles.timelineRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.monoClock, { color: palette.accentCobalt }]}>
+                    P{s.slot + 1} · {win?.rangeLabel || ''}
+                  </Text>
+                  <Text style={[styles.sessionTitle, { color: palette.textPrimary }]}>
+                    {s.courseCode} · {s.courseName}
+                  </Text>
+                  <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
+                    Room {s.venueCode} · {s.cohortCode} · {s.sessionType}
+                  </Text>
+                  {isSub ? (
+                    <View style={{ marginTop: 6 }}>
+                      <StatusBadge
+                        label={`Covering for ${s.coveringForEducatorName || 'Colleague'}`}
+                        tone="amber"
+                        palette={palette}
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            </Card>
+          );
+        }}
+        ListFooterComponent={
+          !profileLinkError ? (
+            <View style={{ gap: 10, marginTop: 10 }}>
+              {(today?.cancelledSessions || []).map((cs: any) => (
+                <Card
+                  key={cs.id}
+                  palette={palette}
+                  style={{ backgroundColor: palette.elevated, opacity: 0.9 }}
+                >
+                  <Text style={[styles.monoClock, { color: palette.textMuted }]}>
+                    P{cs.slot + 1} · {cs.courseCode} ({cs.cohortCode})
+                  </Text>
+                  <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 3 }}>
+                    {cs.cancellationReason || 'Cancelled / Covered'}
+                  </Text>
+                </Card>
+              ))}
 
-        <View style={{ marginTop: 18 }}>
-          <ActionButton
-            label="Apply for Leave"
-            variant="cobalt"
-            palette={palette}
-            onPress={onQuickApplyLeave}
-          />
-        </View>
-          </>
-        ) : null}
-      </ScrollView>
+              {(today?.examSessions || []).map((ex: any) => (
+                <Card key={ex.entryId} palette={palette} style={{ borderColor: palette.accentCobalt }}>
+                  <StatusBadge label="EXAM INVIGILATION DUTY" tone="cobalt" palette={palette} />
+                  <Text style={[styles.sessionTitle, { color: palette.textPrimary, marginTop: 6 }]}>
+                    {ex.courseCode} · {ex.examTimetableName}
+                  </Text>
+                  <Text style={[styles.monoClock, { color: palette.textSecondary, marginTop: 3 }]}>
+                    {ex.startTime}–{ex.endTime} · Rooms: {(ex.venueCodes || []).join(', ') || 'TBA'}
+                  </Text>
+                </Card>
+              ))}
+
+              <View style={{ marginTop: 8 }}>
+                <ActionButton
+                  label={t('today.applyLeave')}
+                  variant="cobalt"
+                  palette={palette}
+                  onPress={onQuickApplyLeave}
+                />
+              </View>
+            </View>
+          ) : null
+        }
+      />
     </View>
   );
 };

@@ -41,6 +41,11 @@ let refreshInFlight: Promise<string | null> | null = null;
 let unauthorizedHandler: (() => void) | null = null;
 let updateRequiredHandler: ((info: AppUpdatePolicyInfo) => void) | null = null;
 let updateRecommendedHandler: ((info: AppUpdatePolicyInfo) => void) | null = null;
+const etagResponseCache = new Map<string, { etag: string; body: any }>();
+
+export function clearApiEtagCache(): void {
+  etagResponseCache.clear();
+}
 
 export function setOnUnauthorizedHandler(fn: (() => void) | null) {
   unauthorizedHandler = fn;
@@ -133,8 +138,12 @@ async function performTokenRefresh(): Promise<string | null> {
 
 export async function mobileRequest<T = any>(
   apiPath: string,
-  options: RequestInit & { skipAuth?: boolean; isFormData?: boolean } = {}
+  options: RequestInit & { skipAuth?: boolean; isFormData?: boolean; skipEtagCache?: boolean } = {}
 ): Promise<T> {
+  const method = (options.method || 'GET').toUpperCase();
+  const useEtagCache = method === 'GET' && !options.skipEtagCache && !options.skipAuth;
+  const cachedEntry = useEtagCache ? etagResponseCache.get(apiPath) : undefined;
+
   const deviceId = await getOrCreateDeviceId();
   const makeHeaders = (accessToken?: string) => {
     const headers = new Headers(options.headers || {});
@@ -142,6 +151,9 @@ export async function mobileRequest<T = any>(
     headers.set('X-Client-Platform', getClientPlatformHeader());
     headers.set('X-App-Version', Constants.expoConfig?.version || '1.0.0');
     headers.set('X-Device-Id', deviceId);
+    if (cachedEntry?.etag && !headers.has('If-None-Match')) {
+      headers.set('If-None-Match', cachedEntry.etag);
+    }
     if (!options.isFormData && options.body && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json');
     }
@@ -167,6 +179,11 @@ export async function mobileRequest<T = any>(
     } else {
       throw new MobileApiError(401, 'Session expired. Please sign in again.');
     }
+  }
+
+  if (res.status === 304 && cachedEntry) {
+    inspectUpdateRecommendedHeaders(res);
+    return cachedEntry.body as T;
   }
 
   if (res.status === 426) {
@@ -203,7 +220,12 @@ export async function mobileRequest<T = any>(
   inspectUpdateRecommendedHeaders(res);
 
   if (res.status === 204) return {} as T;
-  return (await res.json()) as T;
+  const parsed = (await res.json()) as T;
+  const responseEtag = res.headers?.get?.('etag');
+  if (useEtagCache && responseEtag) {
+    etagResponseCache.set(apiPath, { etag: responseEtag, body: parsed });
+  }
+  return parsed;
 }
 
 export function getDeviceMetadata() {
