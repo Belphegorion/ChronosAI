@@ -5,9 +5,13 @@ import * as DocumentPicker from 'expo-document-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatUtcDateToKey } from '@chronosai/shared-types';
 import { useMobileSession } from '../context/MobileSessionContext';
-import { mobileRequest, resolveApiUrl } from '../services/apiClient';
-import { prepareImageForUpload } from '../utils/attachmentPrep';
-import { readTokens } from '../services/secureSession';
+import { mobileRequest } from '../services/apiClient';
+import { loadSnapshot, saveSnapshot } from '../services/offlineCache';
+import {
+  assertAttachmentWithinLimit,
+  measureLocalUriSize,
+  prepareImageForUpload,
+} from '../utils/attachmentPrep';
 import { ActionButton, BrandHeader, Card, LabeledInput, StatusBadge } from '../components/ChronosComponents';
 import { MIN_TOUCH_TARGET, MONO_FONT_FAMILY, RADII } from '../theme/tokens';
 
@@ -15,12 +19,22 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
   autoOpenApply,
   onConsumedAutoOpen,
 }) => {
-  const { palette, institution, bootstrap, queueOrSubmitLeave, refreshBootstrap } = useMobileSession();
+  const {
+    palette,
+    user,
+    institution,
+    bootstrap,
+    failedQueueItems,
+    dismissFailedQueueItem,
+    queueOrSubmitLeave,
+    queueOrCancelLeave,
+  } = useMobileSession();
   const [balances, setBalances] = useState<any[]>(bootstrap?.leaveBalances || []);
   const [requests, setRequests] = useState<any[]>([]);
   const [peerRequests, setPeerRequests] = useState<any[]>([]);
   const [policies, setPolicies] = useState<any[]>([]);
   const [colleagues, setColleagues] = useState<any[]>([]);
+  const [offlineUsed, setOfflineUsed] = useState(false);
 
   // Apply Wizard modal state
   const [showApply, setShowApply] = useState(false);
@@ -40,6 +54,7 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
   const [busy, setBusy] = useState(false);
 
   const loadLeaveData = useCallback(async () => {
+    if (!user) return;
     try {
       const [balRes, reqRes, peerRes, polRes, colRes] = await Promise.all([
         mobileRequest<{ data: { balances: any[] } }>('/api/v1/leave/me/balances'),
@@ -48,15 +63,42 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
         mobileRequest<{ policies: any[] }>('/api/v1/leave/policies'),
         mobileRequest<{ colleagues: any[] }>('/api/v1/teacher/me/colleagues'),
       ]);
-      setBalances(balRes.data?.balances || []);
-      setRequests(reqRes.requests || []);
-      setPeerRequests(peerRes.requests || []);
-      setPolicies(polRes.policies || []);
-      setColleagues(colRes.colleagues || []);
+      const nextBalances = balRes.data?.balances || [];
+      const nextRequests = reqRes.requests || [];
+      const nextPeerRequests = peerRes.requests || [];
+      const nextPolicies = polRes.policies || [];
+      const nextColleagues = colRes.colleagues || [];
+      setBalances(nextBalances);
+      setRequests(nextRequests);
+      setPeerRequests(nextPeerRequests);
+      setPolicies(nextPolicies);
+      setColleagues(nextColleagues);
+      setOfflineUsed(false);
+      await saveSnapshot(user.id, 'leave_hub', {
+        balances: nextBalances,
+        requests: nextRequests,
+        peerRequests: nextPeerRequests,
+        policies: nextPolicies,
+        colleagues: nextColleagues,
+      });
     } catch {
-      // Keep cached balances if offline
+      const cached = await loadSnapshot<{
+        balances: any[];
+        requests: any[];
+        peerRequests: any[];
+        policies: any[];
+        colleagues: any[];
+      }>(user.id, 'leave_hub');
+      if (cached) {
+        setBalances(cached.data.balances || []);
+        setRequests(cached.data.requests || []);
+        setPeerRequests(cached.data.peerRequests || []);
+        setPolicies(cached.data.policies || []);
+        setColleagues(cached.data.colleagues || []);
+        setOfflineUsed(true);
+      }
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     void loadLeaveData();
@@ -89,8 +131,13 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
     }
   };
 
-  const uploadBinary = async (file: { uri: string; fileName: string; mimeType: string }) => {
-    const tokens = await readTokens();
+  const uploadBinary = async (file: {
+    uri: string;
+    fileName: string;
+    mimeType: string;
+    sizeBytes?: number;
+  }) => {
+    assertAttachmentWithinLimit(file.sizeBytes, file.fileName);
     const form = new FormData();
     form.append('file', {
       uri: file.uri,
@@ -98,19 +145,13 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
       type: file.mimeType,
     } as any);
 
-    const res = await fetch(resolveApiUrl('/api/v1/leave/attachments'), {
+    const data = await mobileRequest<{
+      attachment: { attachmentId: string; fileName: string };
+    }>('/api/v1/leave/attachments', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${tokens?.accessToken || ''}`,
-        'X-Client-Platform': 'mobile',
-      },
+      isFormData: true,
       body: form,
     });
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      throw new Error(body?.detail || 'Attachment upload failed');
-    }
-    const data = await res.json();
     setAttachments((prev) => [...prev, data.attachment]);
   };
 
@@ -127,10 +168,11 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
         uri: asset.uri,
         fileName: asset.fileName || undefined,
         width: asset.width,
+        fileSize: asset.fileSize,
       });
       await uploadBinary(converted);
     } catch (err: any) {
-      setFormError(err?.message || 'Could not process selected photo.');
+      setFormError(err?.detail || err?.message || 'Could not process selected photo.');
     }
   };
 
@@ -143,13 +185,16 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
       });
       if (res.canceled || !res.assets?.[0]) return;
       const doc = res.assets[0];
+      const sizeBytes = doc.size ?? (await measureLocalUriSize(doc.uri));
+      assertAttachmentWithinLimit(sizeBytes, doc.name || 'PDF document');
       await uploadBinary({
         uri: doc.uri,
         fileName: doc.name || 'supporting-document.pdf',
         mimeType: doc.mimeType || 'application/pdf',
+        sizeBytes,
       });
     } catch (err: any) {
-      setFormError(err?.message || 'Could not upload PDF document.');
+      setFormError(err?.detail || err?.message || 'Could not upload PDF document.');
     }
   };
 
@@ -209,13 +254,13 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
     setActionError(null);
     setBusyActionId(`cancel:${reqId}`);
     try {
-      await mobileRequest(`/api/v1/leave/me/requests/${reqId}/cancel`, {
-        method: 'POST',
-        body: JSON.stringify({ reason: 'Cancelled by teacher from mobile app' }),
-      });
-      setStatusMsg('Leave request cancelled.');
+      const result = await queueOrCancelLeave(reqId, 'Cancelled by teacher from mobile app');
+      setStatusMsg(
+        result.queuedOffline
+          ? 'Cancellation saved offline! Will sync automatically when online.'
+          : 'Leave request cancelled.'
+      );
       await loadLeaveData();
-      await refreshBootstrap(true);
     } catch (err: any) {
       setActionError(err?.detail || err?.message || 'Unable to cancel leave request. Please try again.');
     } finally {
@@ -230,7 +275,7 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
         institutionName={institution?.name}
         institutionCode={institution?.code}
         logoUrl={institution?.logoUrl}
-        subtitle="Leave Balances & Coverage"
+        subtitle={offlineUsed ? 'Leave Balances (Offline Cache)' : 'Leave Balances & Coverage'}
         rightSlot={
           <ActionButton
             label="+ Apply"
@@ -242,6 +287,23 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
       />
 
       <ScrollView contentContainerStyle={styles.scroll}>
+        {failedQueueItems.map((fq) => (
+          <Card key={fq.id} palette={palette} style={{ borderColor: palette.danger, marginBottom: 12 }}>
+            <StatusBadge label="OFFLINE ACTION REJECTED" tone="danger" palette={palette} />
+            <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '700', marginTop: 6 }}>
+              {fq.kind === 'CANCEL_LEAVE' ? 'Leave Cancellation Failed' : 'Queued Leave Submission Failed'}
+            </Text>
+            <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 3, marginBottom: 8 }}>
+              {fq.lastError || 'Rejected by server policy. Please review and re-apply.'}
+            </Text>
+            <ActionButton
+              label="Dismiss"
+              variant="outline"
+              palette={palette}
+              onPress={() => void dismissFailedQueueItem(fq.id)}
+            />
+          </Card>
+        ))}
         {actionError ? (
           <Card palette={palette} style={{ borderColor: palette.danger, marginBottom: 12 }}>
             <Text style={{ color: palette.danger, fontSize: 13, fontWeight: '700' }}>

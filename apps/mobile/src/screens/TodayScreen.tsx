@@ -17,6 +17,8 @@ export const TodayScreen: React.FC<{ onQuickApplyLeave: () => void }> = ({
     isOfflineFallback,
     profileLinkError,
     pendingQueueCount,
+    failedQueueItems,
+    dismissFailedQueueItem,
     refreshBootstrap,
   } = useMobileSession();
 
@@ -68,6 +70,24 @@ export const TodayScreen: React.FC<{ onQuickApplyLeave: () => void }> = ({
             </Text>
           </Card>
         ) : null}
+
+        {failedQueueItems.map((fq) => (
+          <Card key={fq.id} palette={palette} style={{ borderColor: palette.danger, marginBottom: 12 }}>
+            <StatusBadge label="OFFLINE ACTION REJECTED" tone="danger" palette={palette} />
+            <Text style={{ color: palette.textPrimary, fontSize: 13, fontWeight: '700', marginTop: 6 }}>
+              {fq.kind === 'CANCEL_LEAVE' ? 'Leave Cancellation Failed' : 'Queued Leave Submission Failed'}
+            </Text>
+            <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 3, marginBottom: 8 }}>
+              {fq.lastError || 'Rejected by server policy. Please review and re-apply.'}
+            </Text>
+            <ActionButton
+              label="Dismiss Notice"
+              variant="outline"
+              palette={palette}
+              onPress={() => void dismissFailedQueueItem(fq.id)}
+            />
+          </Card>
+        ))}
 
         {profileLinkError ? (
           <Card palette={palette} style={{ borderColor: palette.danger, marginBottom: 14 }}>

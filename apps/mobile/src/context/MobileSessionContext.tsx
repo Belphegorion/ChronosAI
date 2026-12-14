@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useColorScheme } from 'react-native';
+import * as Crypto from 'expo-crypto';
 import {
   clearPendingLogoutRevocation,
   clearSessionSecrets,
@@ -28,12 +29,15 @@ import {
 import type { AppUpdatePolicyInfo } from '../screens/UpdateRequiredScreen';
 import {
   enqueueOfflineMutation,
+  listFailedQueueMutations,
   listQueuedMutations,
   loadSnapshot,
+  markQueueMutationFailedReview,
   purgeUserOfflineData,
   recordQueueAttemptError,
   removeQueuedMutation,
   saveSnapshot,
+  type QueuedOfflineMutation,
 } from '../services/offlineCache';
 import { registerDeviceForPushNotifications } from '../services/pushRegistration';
 import {
@@ -80,6 +84,7 @@ interface MobileSessionContextValue {
   updateRequiredInfo: AppUpdatePolicyInfo | null;
   updateRecommendedInfo: AppUpdatePolicyInfo | null;
   pendingQueueCount: number;
+  failedQueueItems: QueuedOfflineMutation[];
   themePref: ThemePreference;
   palette: ChronosPalette;
   login: (params: { email: string; password: string; institutionCode?: string }) => Promise<void>;
@@ -92,6 +97,8 @@ interface MobileSessionContextValue {
   dismissUpdateRecommended: () => void;
   markPasswordChanged: (nextTokens?: { accessToken: string; refreshToken: string }) => Promise<void>;
   queueOrSubmitLeave: (payload: Record<string, any>) => Promise<{ queuedOffline: boolean; data?: any }>;
+  queueOrCancelLeave: (requestId: string, reason?: string) => Promise<{ queuedOffline: boolean }>;
+  dismissFailedQueueItem: (id: number) => Promise<void>;
   flushOfflineQueue: () => Promise<void>;
 }
 
@@ -115,6 +122,7 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
   const [updateRequiredInfo, setUpdateRequiredInfo] = useState<AppUpdatePolicyInfo | null>(null);
   const [updateRecommendedInfo, setUpdateRecommendedInfo] = useState<AppUpdatePolicyInfo | null>(null);
   const [pendingQueueCount, setPendingQueueCount] = useState(0);
+  const [failedQueueItems, setFailedQueueItems] = useState<QueuedOfflineMutation[]>([]);
 
   const palette = useMemo<ChronosPalette>(() => {
     const resolvedDark =
@@ -132,6 +140,7 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     setIsLockedByBiometrics(false);
     setBiometricEnabled(false);
     setPendingQueueCount(0);
+    setFailedQueueItems([]);
   }, [user?.id]);
 
   useEffect(() => {
@@ -172,16 +181,23 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
         await removeQueuedMutation(item.id);
       } catch (err: any) {
         if (err?.status >= 400 && err?.status < 500 && err?.status !== 408 && err?.status !== 429) {
-          // Permanent validation failure -> drop invalid queued write & let user review
-          await removeQueuedMutation(item.id);
+          // Preserve rejected queued write in FAILED_REVIEW state so the teacher can review why it failed
+          await markQueueMutationFailedReview(
+            item.id,
+            err?.detail || err?.message || `Server rejected offline action (${err.status})`
+          );
         } else {
           await recordQueueAttemptError(item.id, err?.message || 'Network unavailable');
           break;
         }
       }
     }
-    const remaining = await listQueuedMutations(uid);
+    const [remaining, failed] = await Promise.all([
+      listQueuedMutations(uid),
+      listFailedQueueMutations(uid),
+    ]);
     setPendingQueueCount(remaining.length);
+    setFailedQueueItems(failed);
   }, []);
 
   const refreshBootstrap = useCallback(
@@ -438,9 +454,7 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
   const queueOrSubmitLeave = useCallback(
     async (payload: Record<string, any>) => {
       if (!user) throw new Error('Not authenticated');
-      const idempotencyKey =
-        payload.idempotencyKey ||
-        `mob-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      const idempotencyKey = payload.idempotencyKey || `mob-${Crypto.randomUUID()}`;
       try {
         const res = await mobileRequest('/api/v1/leave/me/requests', {
           method: 'POST',
@@ -467,6 +481,48 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     [user, refreshBootstrap]
   );
 
+  const queueOrCancelLeave = useCallback(
+    async (requestId: string, reason = 'Cancelled by teacher from mobile app') => {
+      if (!user) throw new Error('Not authenticated');
+      try {
+        await mobileRequest(`/api/v1/leave/me/requests/${requestId}/cancel`, {
+          method: 'POST',
+          body: JSON.stringify({ reason }),
+        });
+        await refreshBootstrap(true);
+        return { queuedOffline: false };
+      } catch (err: any) {
+        if (err?.status >= 400 && err?.status < 500) {
+          throw err;
+        }
+        const idempotencyKey = `mob-cancel-${requestId}-${Crypto.randomUUID()}`;
+        await enqueueOfflineMutation({
+          userId: user.id,
+          kind: 'CANCEL_LEAVE',
+          payload: { requestId, reason },
+          idempotencyKey,
+        });
+        const remaining = await listQueuedMutations(user.id);
+        setPendingQueueCount(remaining.length);
+        return { queuedOffline: true };
+      }
+    },
+    [user, refreshBootstrap]
+  );
+
+  const dismissFailedQueueItem = useCallback(
+    async (id: number) => {
+      await removeQueuedMutation(id);
+      if (user) {
+        const failed = await listFailedQueueMutations(user.id);
+        setFailedQueueItems(failed);
+      } else {
+        setFailedQueueItems((prev) => prev.filter((item) => item.id !== id));
+      }
+    },
+    [user]
+  );
+
   const flushOfflineQueue = useCallback(async () => {
     if (user) await flushOfflineQueueForUser(user.id);
   }, [user, flushOfflineQueueForUser]);
@@ -488,6 +544,7 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
         updateRequiredInfo,
         updateRecommendedInfo,
         pendingQueueCount,
+        failedQueueItems,
         themePref,
         palette,
         login,
@@ -500,6 +557,8 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
         dismissUpdateRecommended,
         markPasswordChanged,
         queueOrSubmitLeave,
+        queueOrCancelLeave,
+        dismissFailedQueueItem,
         flushOfflineQueue,
       }}
     >
