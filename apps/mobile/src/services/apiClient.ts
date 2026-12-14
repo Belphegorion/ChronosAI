@@ -4,6 +4,7 @@ import * as Device from 'expo-device';
 import {
   clearSessionSecrets,
   getOrCreateDeviceId,
+  readAccessToken,
   readTokens,
   saveTokens,
 } from './secureSession';
@@ -164,9 +165,13 @@ export async function mobileRequest<T = any>(
   };
 
   const tokens = options.skipAuth ? null : await readTokens();
+  const bearerToken =
+    options.skipAuth
+      ? undefined
+      : tokens?.accessToken || (typeof readAccessToken === 'function' ? await readAccessToken() : null) || undefined;
   let res = await fetch(resolveApiUrl(apiPath), {
     ...options,
-    headers: makeHeaders(tokens?.accessToken),
+    headers: makeHeaders(bearerToken),
   });
 
   if (res.status === 401 && !options.skipAuth) {

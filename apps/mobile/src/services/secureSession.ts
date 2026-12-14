@@ -48,6 +48,10 @@ export async function saveTokens(tokens: StoredTokens): Promise<void> {
   ]);
 }
 
+export async function readAccessToken(): Promise<string | null> {
+  return (await SecureStore.getItemAsync(KEY_ACCESS_TOKEN)) || null;
+}
+
 export async function readTokens(): Promise<StoredTokens | null> {
   const [accessToken, refreshToken] = await Promise.all([
     SecureStore.getItemAsync(KEY_ACCESS_TOKEN),
@@ -69,6 +73,7 @@ export async function clearSessionSecrets(): Promise<void> {
 export async function savePendingLogoutRevocation(payload: {
   deviceId: string;
   refreshToken?: string;
+  accessToken?: string;
 }): Promise<void> {
   await SecureStore.setItemAsync(KEY_PENDING_LOGOUT_REVOKE, JSON.stringify(payload));
 }
@@ -76,6 +81,7 @@ export async function savePendingLogoutRevocation(payload: {
 export async function readPendingLogoutRevocation(): Promise<{
   deviceId: string;
   refreshToken?: string;
+  accessToken?: string;
 } | null> {
   const raw = await SecureStore.getItemAsync(KEY_PENDING_LOGOUT_REVOKE);
   if (!raw) return null;

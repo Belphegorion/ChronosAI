@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { AppState, useColorScheme } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import {
   clearPendingLogoutRevocation,
@@ -11,6 +11,7 @@ import {
   getThemePreference,
   isBiometricAppLockEnabled,
   isBiometricHardwareReady,
+  readAccessToken,
   readPendingLogoutRevocation,
   readTokens,
   saveLastInstitutionCode,
@@ -330,6 +331,39 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [user?.id, user?.mustChangePassword]);
 
+  const flushPendingLogoutRevocation = useCallback(async () => {
+    const pending = await readPendingLogoutRevocation();
+    if (!pending) return;
+    try {
+      await mobileRequest('/api/v1/auth/logout', {
+        method: 'POST',
+        headers: pending.accessToken ? { Authorization: `Bearer ${pending.accessToken}` } : undefined,
+        body: JSON.stringify({
+          deviceId: pending.deviceId,
+          ...(pending.refreshToken ? { refreshToken: pending.refreshToken } : {}),
+        }),
+      });
+      await clearPendingLogoutRevocation();
+    } catch (err: any) {
+      if (err?.status >= 400 && err?.status < 500) {
+        await clearPendingLogoutRevocation();
+      }
+      // Keep pending revocation on network / 5xx errors until online
+    }
+  }, []);
+
+  useEffect(() => {
+    void flushPendingLogoutRevocation();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void flushPendingLogoutRevocation();
+      }
+    });
+    return () => {
+      sub.remove();
+    };
+  }, [flushPendingLogoutRevocation]);
+
   const login = useCallback(
     async ({
       email,
@@ -340,6 +374,7 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
       password: string;
       institutionCode?: string;
     }) => {
+      await flushPendingLogoutRevocation();
       const deviceId = await getOrCreateDeviceId();
       const meta = getDeviceMetadata();
       const res = await mobileRequest<any>('/api/v1/auth/login', {
@@ -367,29 +402,12 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
       setUser(res.user);
       setInstitution(res.institution);
     },
-    []
+    [flushPendingLogoutRevocation]
   );
-
-  const flushPendingLogoutRevocation = useCallback(async () => {
-    const pending = await readPendingLogoutRevocation();
-    if (!pending) return;
-    try {
-      await mobileRequest('/api/v1/auth/logout', {
-        method: 'POST',
-        body: JSON.stringify(pending),
-      });
-      await clearPendingLogoutRevocation();
-    } catch {
-      // Keep pending revocation until online
-    }
-  }, []);
-
-  useEffect(() => {
-    void flushPendingLogoutRevocation();
-  }, [flushPendingLogoutRevocation]);
 
   const logout = useCallback(async () => {
     const tokens = await readTokens();
+    const accessToken = tokens?.accessToken ?? (await readAccessToken());
     const deviceId = await getOrCreateDeviceId();
     try {
       await mobileRequest('/api/v1/auth/logout', {
@@ -403,7 +421,11 @@ export const MobileSessionProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch {
       await savePendingLogoutRevocation({
         deviceId,
-        ...(tokens?.refreshToken ? { refreshToken: tokens.refreshToken } : {}),
+        ...(tokens?.refreshToken
+          ? { refreshToken: tokens.refreshToken }
+          : accessToken
+            ? { accessToken }
+            : {}),
       }).catch(() => undefined);
     } finally {
       await performFullLocalLogout(user?.id);

@@ -205,4 +205,13 @@ describe('MOB-04, MOB-05 & MOB-11: iOS Push Provider, Lockscreen Privacy & Token
     expect(tok?.pushEnabled).toBe(false);
     expect(tok?.revokedAt).toBeTruthy();
   });
+
+  it('serves /privacy, /terms, and /account-deletion store compliance pages with 200 HTML', async () => {
+    const priv = await request(app).get('/privacy').expect(200);
+    expect(priv.text).toContain('Privacy Policy');
+    const terms = await request(app).get('/terms').expect(200);
+    expect(terms.text).toContain('Terms of Service');
+    const del = await request(app).get('/account-deletion').expect(200);
+    expect(del.text).toContain('Account &amp; Data Deletion');
+  });
 });
