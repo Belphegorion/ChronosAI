@@ -27,6 +27,7 @@ import {
 } from '../services/secureSession';
 import { ActionButton, BrandHeader, Card, LabeledInput, StatusBadge } from '../components/ChronosComponents';
 import { MIN_TOUCH_TARGET, RADII } from '../theme/tokens';
+import { useReduceMotion } from '../theme/useReduceMotion';
 
 export const AlertsProfileScreen: React.FC = () => {
   const {
@@ -65,6 +66,7 @@ export const AlertsProfileScreen: React.FC = () => {
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteReason, setDeleteReason] = useState('');
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const reduceMotion = useReduceMotion();
 
   const loadData = useCallback(async () => {
     try {
@@ -252,7 +254,12 @@ export const AlertsProfileScreen: React.FC = () => {
             NOTIFICATIONS ({notifications.filter((n) => !n.isRead).length} UNREAD)
           </Text>
           {notifications.some((n) => !n.isRead) ? (
-            <Pressable onPress={() => void markAllRead()} style={{ minHeight: 36, justifyContent: 'center' }}>
+            <Pressable
+              onPress={() => void markAllRead()}
+              accessibilityRole="button"
+              accessibilityLabel="Mark all notifications as read"
+              style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', paddingHorizontal: 4 }}
+            >
               <Text style={{ color: palette.accentCobalt, fontSize: 12, fontWeight: '700' }}>
                 Mark All Read
               </Text>
@@ -319,11 +326,14 @@ export const AlertsProfileScreen: React.FC = () => {
                 <Pressable
                   key={m}
                   onPress={() => void setThemePref(m)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Theme ${m}`}
+                  accessibilityState={{ selected: themePref === m }}
                   style={[
                     styles.themeBtn,
                     {
-                      backgroundColor: themePref === m ? palette.accentCobalt : palette.elevated,
-                      borderColor: themePref === m ? palette.accentCobalt : palette.borderHairline,
+                      backgroundColor: themePref === m ? palette.cobaltFill : palette.elevated,
+                      borderColor: themePref === m ? palette.cobaltFill : palette.borderHairline,
                     },
                   ]}
                 >
@@ -461,7 +471,11 @@ export const AlertsProfileScreen: React.FC = () => {
         </Card>
       </ScrollView>
 
-      <Modal visible={showChangePwModal} animationType="slide" onRequestClose={() => setShowChangePwModal(false)}>
+      <Modal
+        visible={showChangePwModal}
+        animationType={reduceMotion ? 'none' : 'slide'}
+        onRequestClose={() => setShowChangePwModal(false)}
+      >
         <SafeAreaView style={{ flex: 1, backgroundColor: palette.canvas }}>
           <BrandHeader
             palette={palette}
@@ -522,7 +536,11 @@ export const AlertsProfileScreen: React.FC = () => {
         </SafeAreaView>
       </Modal>
 
-      <Modal visible={showDeleteModal} animationType="slide" onRequestClose={() => setShowDeleteModal(false)}>
+      <Modal
+        visible={showDeleteModal}
+        animationType={reduceMotion ? 'none' : 'slide'}
+        onRequestClose={() => setShowDeleteModal(false)}
+      >
         <SafeAreaView style={{ flex: 1, backgroundColor: palette.canvas }}>
           <BrandHeader
             palette={palette}
@@ -531,36 +549,43 @@ export const AlertsProfileScreen: React.FC = () => {
               <ActionButton label="Cancel" variant="outline" palette={palette} onPress={() => setShowDeleteModal(false)} />
             }
           />
-          <View style={{ padding: 18 }}>
-            <Text style={{ color: palette.textPrimary, fontSize: 16, fontWeight: '800', marginBottom: 8 }}>
-              Permanent Login Account Removal
-            </Text>
-            <Text style={{ color: palette.textSecondary, fontSize: 13, lineHeight: 19, marginBottom: 14 }}>
-              This immediately deletes your login email, password credentials, active device sessions, push notification tokens, and ICS feed link. Historical college timetable allocations remain anonymized per academic accreditation requirements.
-            </Text>
-            <LabeledInput
-              label="Current Password"
-              secureTextEntry
-              palette={palette}
-              value={deletePassword}
-              onChangeText={setDeletePassword}
-            />
-            <LabeledInput
-              label="Reason (Optional)"
-              palette={palette}
-              value={deleteReason}
-              onChangeText={setDeleteReason}
-            />
-            {deleteError ? (
-              <Text style={{ color: palette.danger, fontSize: 13, marginBottom: 10 }}>{deleteError}</Text>
-            ) : null}
-            <ActionButton
-              label="Confirm Permanent Account Deletion"
-              variant="danger"
-              palette={palette}
-              onPress={() => void handleConfirmAccountDeletion()}
-            />
-          </View>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <ScrollView contentContainerStyle={{ padding: 18 }} keyboardShouldPersistTaps="handled">
+              <Text style={{ color: palette.textPrimary, fontSize: 16, fontWeight: '800', marginBottom: 8 }}>
+                Permanent Login Account Removal
+              </Text>
+              <Text style={{ color: palette.textSecondary, fontSize: 13, lineHeight: 19, marginBottom: 14 }}>
+                This immediately deletes your login email, password credentials, active device sessions, push notification tokens, and ICS feed link. Historical college timetable allocations remain anonymized per academic accreditation requirements.
+              </Text>
+              <LabeledInput
+                label="Current Password"
+                secureTextEntry
+                autoCorrect={false}
+                spellCheck={false}
+                palette={palette}
+                value={deletePassword}
+                onChangeText={setDeletePassword}
+              />
+              <LabeledInput
+                label="Reason (Optional)"
+                palette={palette}
+                value={deleteReason}
+                onChangeText={setDeleteReason}
+              />
+              {deleteError ? (
+                <Text style={{ color: palette.danger, fontSize: 13, marginBottom: 10 }}>{deleteError}</Text>
+              ) : null}
+              <ActionButton
+                label="Confirm Permanent Account Deletion"
+                variant="danger"
+                palette={palette}
+                onPress={() => void handleConfirmAccountDeletion()}
+              />
+            </ScrollView>
+          </KeyboardAvoidingView>
         </SafeAreaView>
       </Modal>
     </View>

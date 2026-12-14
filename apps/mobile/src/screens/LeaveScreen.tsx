@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,7 +13,9 @@ import {
   prepareImageForUpload,
 } from '../utils/attachmentPrep';
 import { ActionButton, BrandHeader, Card, LabeledInput, StatusBadge } from '../components/ChronosComponents';
-import { MIN_TOUCH_TARGET, MONO_FONT_FAMILY, RADII } from '../theme/tokens';
+import { MIN_TOUCH_TARGET, RADII } from '../theme/tokens';
+import { MONO_FONT_FAMILY } from '../theme/platformFonts';
+import { useReduceMotion } from '../theme/useReduceMotion';
 
 export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen?: () => void }> = ({
   autoOpenApply,
@@ -54,6 +56,7 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const reduceMotion = useReduceMotion();
 
   const loadLeaveData = useCallback(async () => {
     if (!user) return;
@@ -469,7 +472,11 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
       </ScrollView>
 
       {/* Apply Leave Modal */}
-      <Modal visible={showApply} animationType="slide" onRequestClose={() => setShowApply(false)}>
+      <Modal
+        visible={showApply}
+        animationType={reduceMotion ? 'none' : 'slide'}
+        onRequestClose={() => setShowApply(false)}
+      >
         <SafeAreaView style={{ flex: 1, backgroundColor: palette.canvas }}>
           <BrandHeader
             palette={palette}
@@ -479,6 +486,10 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
               <ActionButton label="Close" variant="outline" palette={palette} onPress={() => setShowApply(false)} />
             }
           />
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
             <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>LEAVE TYPE</Text>
             <View style={styles.chipWrap}>
@@ -486,11 +497,14 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
                 <Pressable
                   key={p.code}
                   onPress={() => setLeaveCode(p.code)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Leave type ${p.code}, ${p.name}`}
+                  accessibilityState={{ selected: leaveCode === p.code }}
                   style={[
                     styles.selectChip,
                     {
-                      backgroundColor: leaveCode === p.code ? palette.accentCobalt : palette.surface,
-                      borderColor: leaveCode === p.code ? palette.accentCobalt : palette.borderHairline,
+                      backgroundColor: leaveCode === p.code ? palette.cobaltFill : palette.surface,
+                      borderColor: leaveCode === p.code ? palette.cobaltFill : palette.borderHairline,
                     },
                   ]}
                 >
@@ -507,14 +521,15 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
                   key={dm}
                   onPress={() => setDurationMode(dm)}
                   accessibilityRole="button"
+                  accessibilityLabel={dm === 'FULL_DAY' ? 'Full Day' : dm === 'HALF_DAY' ? 'Half Day' : 'Period-wise'}
                   accessibilityState={{ selected: durationMode === dm }}
                   style={[
                     styles.selectChip,
                     {
                       flex: 1,
                       alignItems: 'center',
-                      backgroundColor: durationMode === dm ? palette.accentCobalt : palette.surface,
-                      borderColor: durationMode === dm ? palette.accentCobalt : palette.borderHairline,
+                      backgroundColor: durationMode === dm ? palette.cobaltFill : palette.surface,
+                      borderColor: durationMode === dm ? palette.cobaltFill : palette.borderHairline,
                     },
                   ]}
                 >
@@ -531,6 +546,9 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
                   <Pressable
                     key={hs}
                     onPress={() => setHalfDaySession(hs)}
+                    accessibilityRole="button"
+                    accessibilityLabel={hs === 'FIRST_HALF' ? 'Morning Half' : 'Afternoon Half'}
+                    accessibilityState={{ selected: halfDaySession === hs }}
                     style={[
                       styles.selectChip,
                       {
@@ -575,8 +593,8 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
                           {
                             minWidth: 48,
                             alignItems: 'center',
-                            backgroundColor: active ? palette.accentCobalt : palette.surface,
-                            borderColor: active ? palette.accentCobalt : palette.borderHairline,
+                            backgroundColor: active ? palette.cobaltFill : palette.surface,
+                            borderColor: active ? palette.cobaltFill : palette.borderHairline,
                           },
                         ]}
                       >
@@ -640,11 +658,14 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: 14 }}>
               <Pressable
                 onPress={() => setSelectedPeerId('')}
+                accessibilityRole="button"
+                accessibilityLabel="Let HOD assign substitute"
+                accessibilityState={{ selected: !selectedPeerId }}
                 style={[
                   styles.selectChip,
                   {
-                    backgroundColor: !selectedPeerId ? palette.accentCobalt : palette.surface,
-                    borderColor: !selectedPeerId ? palette.accentCobalt : palette.borderHairline,
+                    backgroundColor: !selectedPeerId ? palette.cobaltFill : palette.surface,
+                    borderColor: !selectedPeerId ? palette.cobaltFill : palette.borderHairline,
                   },
                 ]}
               >
@@ -656,11 +677,14 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
                 <Pressable
                   key={c.id}
                   onPress={() => setSelectedPeerId(c.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Suggest colleague ${c.name}`}
+                  accessibilityState={{ selected: selectedPeerId === c.id }}
                   style={[
                     styles.selectChip,
                     {
-                      backgroundColor: selectedPeerId === c.id ? palette.accentCobalt : palette.surface,
-                      borderColor: selectedPeerId === c.id ? palette.accentCobalt : palette.borderHairline,
+                      backgroundColor: selectedPeerId === c.id ? palette.cobaltFill : palette.surface,
+                      borderColor: selectedPeerId === c.id ? palette.cobaltFill : palette.borderHairline,
                     },
                   ]}
                 >
@@ -718,6 +742,7 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
               onPress={() => void handleSubmit()}
             />
           </ScrollView>
+          </KeyboardAvoidingView>
         </SafeAreaView>
       </Modal>
     </View>

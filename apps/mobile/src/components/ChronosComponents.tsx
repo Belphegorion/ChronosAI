@@ -12,10 +12,10 @@ import {
 } from 'react-native';
 import {
   MIN_TOUCH_TARGET,
-  MONO_FONT_FAMILY,
   RADII,
   type ChronosPalette,
 } from '../theme/tokens';
+import { MONO_FONT_FAMILY } from '../theme/platformFonts';
 
 export const BrandHeader: React.FC<{
   palette: ChronosPalette;
@@ -50,10 +50,7 @@ export const BrandHeader: React.FC<{
         )}
       </View>
       <View style={styles.headerTextWrap}>
-        <Text
-          numberOfLines={1}
-          style={[styles.headerTitle, { color: palette.textPrimary }]}
-        >
+        <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>
           {institutionName || 'ChronosAI'}{' '}
           {institutionCode ? (
             <Text style={{ color: palette.textMuted, fontFamily: MONO_FONT_FAMILY, fontSize: 12 }}>
@@ -62,7 +59,7 @@ export const BrandHeader: React.FC<{
           ) : null}
         </Text>
         {subtitle ? (
-          <Text numberOfLines={1} style={[styles.headerSub, { color: palette.textSecondary }]}>
+          <Text style={[styles.headerSub, { color: palette.textSecondary }]}>
             {subtitle}
           </Text>
         ) : null}
@@ -97,7 +94,7 @@ export const StatusBadge: React.FC<{
   palette: ChronosPalette;
 }> = ({ label, tone, palette }) => {
   const toneMap = {
-    cobalt: { bg: 'rgba(37, 99, 235, 0.14)', fg: palette.accentCobalt },
+    cobalt: { bg: palette.cobaltSoft, fg: palette.accentCobalt },
     emerald: { bg: palette.emeraldSoft, fg: palette.emerald },
     amber: { bg: palette.amberSoft, fg: palette.amber },
     danger: { bg: palette.dangerSoft, fg: palette.danger },
@@ -130,9 +127,9 @@ export const ActionButton: React.FC<{
 }) => {
   const bg =
     variant === 'cobalt'
-      ? palette.accentCobalt
+      ? palette.cobaltFill
       : variant === 'danger'
-        ? palette.danger
+        ? palette.dangerFill
         : variant === 'outline'
           ? palette.surface
           : palette.ctaBg;
@@ -174,11 +171,15 @@ export const LabeledInput: React.FC<
     palette: ChronosPalette;
     monospace?: boolean;
   }
-> = ({ label, palette, monospace, style, ...rest }) => (
+> = ({ label, palette, monospace, style, secureTextEntry, autoCorrect, spellCheck, ...rest }) => (
   <View style={styles.inputGroup}>
     <Text style={[styles.inputLabel, { color: palette.textSecondary }]}>{label}</Text>
     <TextInput
       placeholderTextColor={palette.textMuted}
+      secureTextEntry={secureTextEntry}
+      autoCorrect={secureTextEntry ? (autoCorrect ?? false) : autoCorrect}
+      spellCheck={secureTextEntry ? (spellCheck ?? false) : spellCheck}
+      accessibilityLabel={rest.accessibilityLabel || label}
       style={[
         styles.input,
         {

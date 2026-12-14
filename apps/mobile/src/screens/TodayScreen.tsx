@@ -3,7 +3,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native
 import { computeSlotTimeWindow } from '@chronosai/shared-types';
 import { useMobileSession } from '../context/MobileSessionContext';
 import { ActionButton, BrandHeader, Card, StatusBadge } from '../components/ChronosComponents';
-import { MONO_FONT_FAMILY } from '../theme/tokens';
+import { MONO_FONT_FAMILY } from '../theme/platformFonts';
 
 export const TodayScreen: React.FC<{ onQuickApplyLeave: () => void }> = ({
   onQuickApplyLeave,

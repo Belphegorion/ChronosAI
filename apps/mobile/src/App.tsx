@@ -144,15 +144,16 @@ const MainShell: React.FC = () => {
               key={item.key}
               onPress={() => setTab(item.key)}
               accessibilityRole="tab"
+              accessibilityLabel={item.label}
               accessibilityState={{ selected: active }}
               style={styles.tabBtn}
             >
               <Text
-                numberOfLines={1}
                 style={{
                   color: active ? palette.accentCobalt : palette.textMuted,
                   fontSize: 12,
                   fontWeight: active ? '800' : '600',
+                  textAlign: 'center',
                 }}
               >
                 {item.label}

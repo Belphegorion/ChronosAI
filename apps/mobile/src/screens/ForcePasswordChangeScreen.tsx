@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   evaluatePasswordStrength,
@@ -71,6 +71,10 @@ export const ForcePasswordChangeScreen: React.FC = () => {
         logoUrl={institution?.logoUrl}
         subtitle="Passphrase Setup Required"
       />
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <Card palette={palette}>
           <View style={{ marginBottom: 10 }}>
@@ -86,6 +90,8 @@ export const ForcePasswordChangeScreen: React.FC = () => {
           <LabeledInput
             label="Current / Temporary Password"
             secureTextEntry
+            autoCorrect={false}
+            spellCheck={false}
             palette={palette}
             value={currentPassword}
             onChangeText={setCurrentPassword}
@@ -93,6 +99,8 @@ export const ForcePasswordChangeScreen: React.FC = () => {
           <LabeledInput
             label="New Passphrase"
             secureTextEntry
+            autoCorrect={false}
+            spellCheck={false}
             palette={palette}
             value={newPassword}
             onChangeText={setNewPassword}
@@ -107,6 +115,8 @@ export const ForcePasswordChangeScreen: React.FC = () => {
           <LabeledInput
             label="Confirm New Passphrase"
             secureTextEntry
+            autoCorrect={false}
+            spellCheck={false}
             palette={palette}
             value={confirmPassword}
             onChangeText={setConfirmPassword}
@@ -144,6 +154,7 @@ export const ForcePasswordChangeScreen: React.FC = () => {
           </View>
         </Card>
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 };

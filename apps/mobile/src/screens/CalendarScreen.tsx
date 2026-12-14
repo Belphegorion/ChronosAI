@@ -12,7 +12,8 @@ import {
   type CalendarDaySummary,
 } from '../utils/calendarGrid';
 import { ActionButton, BrandHeader, Card, StatusBadge } from '../components/ChronosComponents';
-import { MIN_TOUCH_TARGET, MONO_FONT_FAMILY, RADII } from '../theme/tokens';
+import { MIN_TOUCH_TARGET, RADII } from '../theme/tokens';
+import { MONO_FONT_FAMILY } from '../theme/platformFonts';
 
 export const CalendarScreen: React.FC = () => {
   const { palette, user, institution } = useMobileSession();
@@ -128,8 +129,8 @@ export const CalendarScreen: React.FC = () => {
               style={[
                 styles.modeBtn,
                 {
-                  backgroundColor: calMode === m ? palette.accentCobalt : palette.surface,
-                  borderColor: calMode === m ? palette.accentCobalt : palette.borderHairline,
+                  backgroundColor: calMode === m ? palette.cobaltFill : palette.surface,
+                  borderColor: calMode === m ? palette.cobaltFill : palette.borderHairline,
                 },
               ]}
             >
@@ -215,7 +216,7 @@ export const CalendarScreen: React.FC = () => {
                     !d.isWorkingDay && ['HOLIDAY', 'VACATION'].includes(d.classification);
                   const isLeave = d.myLeaveStatus === 'APPROVED';
                   const bg = isSelected
-                    ? palette.accentCobalt
+                    ? palette.cobaltFill
                     : isLeave
                       ? palette.amberSoft
                       : isHoliday
@@ -235,7 +236,7 @@ export const CalendarScreen: React.FC = () => {
                         styles.cell,
                         {
                           backgroundColor: bg,
-                          borderColor: isSelected ? palette.accentCobalt : palette.borderHairline,
+                          borderColor: isSelected ? palette.cobaltFill : palette.borderHairline,
                         },
                       ]}
                     >

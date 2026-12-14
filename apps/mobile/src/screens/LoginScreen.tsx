@@ -15,7 +15,9 @@ import { evaluatePasswordStrength, TeacherPasswordSchema } from '@chronosai/shar
 import { getLastInstitutionCode, useMobileSession } from '../context/MobileSessionContext';
 import { mobileRequest } from '../services/apiClient';
 import { ActionButton, BrandHeader, Card, LabeledInput, StatusBadge } from '../components/ChronosComponents';
-import { MIN_TOUCH_TARGET, MONO_FONT_FAMILY, RADII } from '../theme/tokens';
+import { MIN_TOUCH_TARGET, RADII } from '../theme/tokens';
+import { MONO_FONT_FAMILY } from '../theme/platformFonts';
+import { useReduceMotion } from '../theme/useReduceMotion';
 
 export const LoginScreen: React.FC = () => {
   const {
@@ -50,6 +52,7 @@ export const LoginScreen: React.FC = () => {
   const [forgotMsg, setForgotMsg] = useState<string | null>(null);
   const [forgotErr, setForgotErr] = useState<string | null>(null);
   const [forgotBusy, setForgotBusy] = useState(false);
+  const reduceMotion = useReduceMotion();
 
   useEffect(() => {
     void getLastInstitutionCode().then((c) => {
@@ -305,6 +308,8 @@ export const LoginScreen: React.FC = () => {
                 placeholder="Enter your password"
                 secureTextEntry={!showPassword}
                 autoComplete="password"
+                autoCorrect={false}
+                spellCheck={false}
                 palette={palette}
                 value={password}
                 onChangeText={setPassword}
@@ -362,11 +367,14 @@ export const LoginScreen: React.FC = () => {
               <Pressable
                 key={m}
                 onPress={() => void setThemePref(m)}
+                accessibilityRole="button"
+                accessibilityLabel={`Theme ${m}`}
+                accessibilityState={{ selected: themePref === m }}
                 style={[
                   styles.themeBtn,
                   {
-                    backgroundColor: themePref === m ? palette.accentCobalt : palette.surface,
-                    borderColor: themePref === m ? palette.accentCobalt : palette.borderHairline,
+                    backgroundColor: themePref === m ? palette.cobaltFill : palette.surface,
+                    borderColor: themePref === m ? palette.cobaltFill : palette.borderHairline,
                   },
                 ]}
               >
@@ -388,7 +396,7 @@ export const LoginScreen: React.FC = () => {
 
       <Modal
         visible={showForgotModal}
-        animationType="slide"
+        animationType={reduceMotion ? 'none' : 'slide'}
         onRequestClose={() => setShowForgotModal(false)}
       >
         <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
@@ -510,7 +518,7 @@ const styles = StyleSheet.create({
   appSub: { fontSize: 12, marginTop: 2 },
   cardHeading: { fontSize: 17, fontWeight: '700', marginBottom: 14 },
   codeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  showPwBtn: { minHeight: 36, alignSelf: 'flex-end', marginBottom: 8 },
+  showPwBtn: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', alignSelf: 'flex-end', marginBottom: 4, paddingHorizontal: 4 },
   errorBox: { borderWidth: 1, borderRadius: RADII.button, padding: 10, marginBottom: 12 },
   themeRow: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 18 },
   themeBtn: {

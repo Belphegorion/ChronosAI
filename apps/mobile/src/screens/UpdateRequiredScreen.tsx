@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { ActionButton, Card, StatusBadge } from '../components/ChronosComponents';
 import { useMobileSession } from '../context/MobileSessionContext';
-import { MONO_FONT_FAMILY } from '../theme/tokens';
+import { MONO_FONT_FAMILY } from '../theme/platformFonts';
 
 export interface AppUpdatePolicyInfo {
   platform?: string;

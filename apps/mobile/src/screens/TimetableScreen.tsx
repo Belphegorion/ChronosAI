@@ -12,7 +12,8 @@ import { mobileRequest } from '../services/apiClient';
 import { loadSnapshot, saveSnapshot } from '../services/offlineCache';
 import { exportTimetablePdfAndShare } from '../utils/timetablePdf';
 import { ActionButton, BrandHeader, Card, StatusBadge } from '../components/ChronosComponents';
-import { MIN_TOUCH_TARGET, MONO_FONT_FAMILY, RADII } from '../theme/tokens';
+import { MIN_TOUCH_TARGET, RADII } from '../theme/tokens';
+import { MONO_FONT_FAMILY } from '../theme/platformFonts';
 
 function getMondayKey(dateKey: string): string {
   const wd = getIsoWeekday(dateKey);
@@ -247,11 +248,14 @@ export const TimetableScreen: React.FC = () => {
             <Pressable
               key={m}
               onPress={() => setViewMode(m)}
+              accessibilityRole="button"
+              accessibilityLabel={`${m} timetable view`}
+              accessibilityState={{ selected: viewMode === m }}
               style={[
                 styles.modeBtn,
                 {
-                  backgroundColor: viewMode === m ? palette.accentCobalt : palette.surface,
-                  borderColor: viewMode === m ? palette.accentCobalt : palette.borderHairline,
+                  backgroundColor: viewMode === m ? palette.cobaltFill : palette.surface,
+                  borderColor: viewMode === m ? palette.cobaltFill : palette.borderHairline,
                 },
               ]}
             >
@@ -284,11 +288,14 @@ export const TimetableScreen: React.FC = () => {
                 <Pressable
                   key={d.dateKey}
                   onPress={() => setSelectedDay(d.dateKey)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Select ${d.dateKey}${badge ? `, ${badge}` : ''}`}
+                  accessibilityState={{ selected: active }}
                   style={[
                     styles.dayChip,
                     {
-                      backgroundColor: active ? palette.accentCobalt : palette.surface,
-                      borderColor: active ? palette.accentCobalt : palette.borderHairline,
+                      backgroundColor: active ? palette.cobaltFill : palette.surface,
+                      borderColor: active ? palette.cobaltFill : palette.borderHairline,
                     },
                   ]}
                 >
@@ -305,7 +312,7 @@ export const TimetableScreen: React.FC = () => {
                   {badge ? (
                     <Text
                       style={{
-                        color: active ? '#E0E7FF' : palette.amber,
+                        color: active ? '#FFFFFF' : palette.amber,
                         fontSize: 10,
                         fontWeight: '800',
                       }}
