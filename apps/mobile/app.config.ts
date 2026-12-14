@@ -5,6 +5,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: 'ChronosAI',
   slug: 'chronosai-teacher',
   scheme: 'chronosai',
+  platforms: ['ios', 'android'],
   version: '1.0.0',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
