@@ -67,6 +67,7 @@ export const AlertsProfileScreen: React.FC = () => {
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteReason, setDeleteReason] = useState('');
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const reduceMotion = useReduceMotion();
 
   const loadData = useCallback(async () => {
@@ -213,6 +214,7 @@ export const AlertsProfileScreen: React.FC = () => {
       setDeleteError('Enter your current password to confirm account removal.');
       return;
     }
+    setDeleteBusy(true);
     try {
       await mobileRequest('/api/v1/auth/account/deletion-request', {
         method: 'POST',
@@ -222,6 +224,8 @@ export const AlertsProfileScreen: React.FC = () => {
       await logout();
     } catch (err: any) {
       setDeleteError(err?.detail || err?.message || 'Unable to delete account.');
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -589,6 +593,7 @@ export const AlertsProfileScreen: React.FC = () => {
                 label="Confirm Permanent Account Deletion"
                 variant="danger"
                 palette={palette}
+                loading={deleteBusy}
                 onPress={() => void handleConfirmAccountDeletion()}
               />
             </ScrollView>

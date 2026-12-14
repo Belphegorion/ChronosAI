@@ -15,8 +15,8 @@ import { ActionButton, BrandHeader, Card, StatusBadge } from '../components/Chro
 import { MIN_TOUCH_TARGET, RADII } from '../theme/tokens';
 import { MONO_FONT_FAMILY } from '../theme/platformFonts';
 
-export const CalendarScreen: React.FC = () => {
-  const { palette, user, institution } = useMobileSession();
+export const CalendarScreen: React.FC<{ focusDateKey?: string }> = ({ focusDateKey }) => {
+  const { palette, user, institution, profileLinkError } = useMobileSession();
   const tz = institution?.timezone || 'Asia/Kolkata';
   const [calData, setCalData] = useState<any | null>(null);
   const [summaryData, setSummaryData] = useState<any | null>(null);
@@ -28,12 +28,20 @@ export const CalendarScreen: React.FC = () => {
   const [icsBusy, setIcsBusy] = useState(false);
   const [icsError, setIcsError] = useState<string | null>(null);
   const [monthCursor, setMonthCursor] = useState(() => {
-    const now = getTodayDateKeyInTimeZone(tz);
+    const now = focusDateKey || getTodayDateKeyInTimeZone(tz);
     return now.slice(0, 7); // YYYY-MM
   });
   const [selectedDayKey, setSelectedDayKey] = useState<string>(() =>
-    getTodayDateKeyInTimeZone(tz)
+    focusDateKey || getTodayDateKeyInTimeZone(tz)
   );
+
+  useEffect(() => {
+    if (focusDateKey && /^\d{4}-\d{2}-\d{2}$/.test(focusDateKey)) {
+      setMonthCursor(focusDateKey.slice(0, 7));
+      setSelectedDayKey(focusDateKey);
+      setCalMode('MONTH');
+    }
+  }, [focusDateKey]);
 
   const loadCalendar = useCallback(async () => {
     if (!user) return;
@@ -118,6 +126,14 @@ export const CalendarScreen: React.FC = () => {
       />
 
       <ScrollView contentContainerStyle={styles.scroll}>
+        {profileLinkError ? (
+          <Card palette={palette} style={{ borderColor: palette.danger, marginBottom: 12 }}>
+            <StatusBadge label="EDUCATOR PROFILE NOT LINKED" tone="danger" palette={palette} />
+            <Text style={{ color: palette.textSecondary, fontSize: 13, marginTop: 6 }}>
+              {profileLinkError}
+            </Text>
+          </Card>
+        ) : null}
         <View style={styles.modeRow}>
           {(['MONTH', 'YEAR'] as const).map((m) => (
             <Pressable
@@ -224,7 +240,16 @@ export const CalendarScreen: React.FC = () => {
                         : d.isWorkingDay
                           ? palette.elevated
                           : palette.surface;
-                  const cellTag = d.myLeaveCode || d.badgeCode || (isHoliday ? 'HOL' : '');
+                  const cellTag =
+                    d.myLeaveCode ||
+                    d.badgeCode ||
+                    (isHoliday
+                      ? 'HOL'
+                      : d.classification === 'RESTRICTED_HOLIDAY'
+                        ? 'RH'
+                        : !d.isWorkingDay
+                          ? 'OFF'
+                          : '');
                   return (
                     <Pressable
                       key={d.dateKey}
@@ -252,7 +277,7 @@ export const CalendarScreen: React.FC = () => {
                       </Text>
                       <Text
                         style={{
-                          color: isSelected ? '#FFFFFF' : palette.textMuted,
+                          color: isSelected ? '#FFFFFF' : palette.textSecondary,
                           fontSize: 9,
                           fontWeight: '700',
                         }}

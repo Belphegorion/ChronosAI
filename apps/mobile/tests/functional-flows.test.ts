@@ -134,12 +134,17 @@ describe('MOB-10: Missing Functional Flows (PDF Export, Deep Links, Period Leave
 
     expect(leaveSrc).toContain('PERIOD_WISE');
     expect(leaveSrc).toContain('periodSelections');
+    expect(leaveSrc).toContain('effectiveToDateKey');
+    expect(leaveSrc).toContain('slotsPerDay');
     expect(leaveSrc).toContain('launchCameraAsync');
     expect(ttSrc).toContain('/api/v1/teacher/me/substitutions');
     expect(ttSrc).toContain('exportTimetablePdfAndShare');
+    expect(ttSrc).toContain('focusDateKey');
+    expect(ttSrc).toContain('profileLinkError');
     expect(loginSrc).toContain('/api/v1/auth/forgot-password');
     expect(loginSrc).toContain('/api/v1/auth/reset-password');
     expect(alertsSrc).toContain('/api/v1/auth/change-password');
+    expect(alertsSrc).toContain('deleteBusy');
     expect(alertsSrc).toContain('NOTIFICATION PREFERENCES');
     expect(alertsSrc).toContain('Sign Out Other Devices');
     expect(alertsSrc).toContain('Privacy Policy');

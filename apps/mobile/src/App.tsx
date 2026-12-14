@@ -30,13 +30,17 @@ const MainShell: React.FC = () => {
     dismissUpdateRecommended,
   } = useMobileSession();
   const [tab, setTab] = useState<MobileTabTarget>('today');
+  const [deepLinkDateKey, setDeepLinkDateKey] = useState<string | undefined>(undefined);
   const [autoOpenApply, setAutoOpenApply] = useState(false);
 
   useEffect(() => {
     if (!user || user.mustChangePassword) return;
     return subscribePushListeners({
-      onNavigate: ({ tab: nextTab }) => {
+      onNavigate: ({ tab: nextTab, dateKey }) => {
         setTab(nextTab);
+        if (dateKey) {
+          setDeepLinkDateKey(dateKey);
+        }
       },
     });
   }, [user?.id, user?.mustChangePassword]);
@@ -114,8 +118,8 @@ const MainShell: React.FC = () => {
             }}
           />
         ) : null}
-        {tab === 'timetable' ? <TimetableScreen /> : null}
-        {tab === 'calendar' ? <CalendarScreen /> : null}
+        {tab === 'timetable' ? <TimetableScreen focusDateKey={deepLinkDateKey} /> : null}
+        {tab === 'calendar' ? <CalendarScreen focusDateKey={deepLinkDateKey} /> : null}
         {tab === 'leave' ? (
           <LeaveScreen
             autoOpenApply={autoOpenApply}

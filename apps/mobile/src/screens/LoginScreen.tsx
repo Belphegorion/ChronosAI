@@ -41,6 +41,7 @@ export const LoginScreen: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resetSuccessMsg, setResetSuccessMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // Forgot / Reset Password Modal state
@@ -172,6 +173,7 @@ export const LoginScreen: React.FC = () => {
       setResetNewPw('');
       setForgotStep('REQUEST');
       setError(null);
+      setResetSuccessMsg('Passphrase updated. Sign in with your new passphrase.');
     } catch (err: any) {
       setForgotErr(err?.detail || err?.message || 'Unable to reset password.');
     } finally {
@@ -325,6 +327,19 @@ export const LoginScreen: React.FC = () => {
                 </Text>
               </Pressable>
             </View>
+
+            {resetSuccessMsg ? (
+              <View
+                style={[
+                  styles.errorBox,
+                  { backgroundColor: palette.emeraldSoft, borderColor: palette.emerald },
+                ]}
+              >
+                <Text style={{ color: palette.emerald, fontSize: 13, fontWeight: '600' }}>
+                  {resetSuccessMsg}
+                </Text>
+              </View>
+            ) : null}
 
             {error ? (
               <View

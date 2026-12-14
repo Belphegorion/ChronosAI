@@ -20,19 +20,26 @@ function getMondayKey(dateKey: string): string {
   return addDaysToDateKey(dateKey, -(wd - 1));
 }
 
-export const TimetableScreen: React.FC = () => {
-  const { palette, user, institution, bootstrap } = useMobileSession();
+export const TimetableScreen: React.FC<{ focusDateKey?: string }> = ({ focusDateKey }) => {
+  const { palette, user, institution, bootstrap, profileLinkError } = useMobileSession();
   const todayKey =
     bootstrap?.todayDigest?.dateKey ||
     getTodayDateKeyInTimeZone(institution?.timezone || 'Asia/Kolkata');
-  const [weekStart, setWeekStart] = useState<string>(() => getMondayKey(todayKey));
-  const [selectedDay, setSelectedDay] = useState<string>(todayKey);
+  const [weekStart, setWeekStart] = useState<string>(() => getMondayKey(focusDateKey || todayKey));
+  const [selectedDay, setSelectedDay] = useState<string>(focusDateKey || todayKey);
   const [viewMode, setViewMode] = useState<'DAY' | 'WEEK'>('DAY');
   const [projectionData, setProjectionData] = useState<any | null>(null);
   const [substitutions, setSubstitutions] = useState<any[]>([]);
   const [offlineUsed, setOfflineUsed] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (focusDateKey && /^\d{4}-\d{2}-\d{2}$/.test(focusDateKey)) {
+      setWeekStart(getMondayKey(focusDateKey));
+      setSelectedDay(focusDateKey);
+    }
+  }, [focusDateKey]);
 
   const loadWeek = useCallback(async () => {
     if (!user) return;
@@ -333,6 +340,14 @@ export const TimetableScreen: React.FC = () => {
         contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}
         ListHeaderComponent={
           <View style={{ gap: 12 }}>
+            {profileLinkError ? (
+              <Card palette={palette} style={{ borderColor: palette.danger }}>
+                <StatusBadge label="EDUCATOR PROFILE NOT LINKED" tone="danger" palette={palette} />
+                <Text style={{ color: palette.textSecondary, fontSize: 13, marginTop: 6 }}>
+                  {profileLinkError}
+                </Text>
+              </Card>
+            ) : null}
             {pdfError ? (
               <Card palette={palette} style={{ borderColor: palette.danger }}>
                 <Text style={{ color: palette.danger, fontSize: 12, fontWeight: '700' }}>

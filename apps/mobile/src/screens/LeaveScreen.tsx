@@ -28,6 +28,7 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
     user,
     institution,
     bootstrap,
+    profileLinkError,
     failedQueueItems,
     dismissFailedQueueItem,
     queueOrSubmitLeave,
@@ -133,13 +134,14 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
       setFormError('Select at least one period for Period-wise leave.');
       return;
     }
+    const effectiveToDateKey = durationMode === 'FULL_DAY' ? toDateKey : fromDateKey;
     try {
       const res = await mobileRequest<{ preview: any }>('/api/v1/leave/me/requests/preview', {
         method: 'POST',
         body: JSON.stringify({
           leaveCode,
           fromDateKey,
-          toDateKey,
+          toDateKey: effectiveToDateKey,
           durationMode,
           ...(durationMode === 'HALF_DAY' ? { halfDaySession } : {}),
           ...(durationMode === 'PERIOD_WISE'
@@ -258,11 +260,12 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
       return;
     }
     setBusy(true);
+    const effectiveToDateKey = durationMode === 'FULL_DAY' ? toDateKey : fromDateKey;
     try {
       const result = await queueOrSubmitLeave({
         leaveCode,
         fromDateKey,
-        toDateKey,
+        toDateKey: effectiveToDateKey,
         durationMode,
         ...(durationMode === 'HALF_DAY' ? { halfDaySession } : {}),
         ...(durationMode === 'PERIOD_WISE'
@@ -275,6 +278,7 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
       setShowApply(false);
       setReason('');
       setAttachments([]);
+      setSelectedPeerId('');
       setPreview(null);
       setStatusMsg(
         result.queuedOffline
@@ -337,6 +341,7 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
             label={t('leave.applyButton')}
             variant="cobalt"
             palette={palette}
+            disabled={Boolean(profileLinkError)}
             onPress={() => setShowApply(true)}
           />
         }
@@ -349,6 +354,14 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
         ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
         ListHeaderComponent={
           <View>
+            {profileLinkError ? (
+              <Card palette={palette} style={{ borderColor: palette.danger, marginBottom: 12 }}>
+                <StatusBadge label="EDUCATOR PROFILE NOT LINKED" tone="danger" palette={palette} />
+                <Text style={{ color: palette.textSecondary, fontSize: 13, marginTop: 6 }}>
+                  {profileLinkError}
+                </Text>
+              </Card>
+            ) : null}
             {failedQueueItems.map((fq) => (
               <Card key={fq.id} palette={palette} style={{ borderColor: palette.danger, marginBottom: 12 }}>
                 <StatusBadge label="OFFLINE ACTION REJECTED" tone="danger" palette={palette} />
@@ -535,7 +548,12 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
               {(['FULL_DAY', 'HALF_DAY', 'PERIOD_WISE'] as const).map((dm) => (
                 <Pressable
                   key={dm}
-                  onPress={() => setDurationMode(dm)}
+                  onPress={() => {
+                    setDurationMode(dm);
+                    if (dm !== 'FULL_DAY') {
+                      setToDateKey(fromDateKey);
+                    }
+                  }}
                   accessibilityRole="button"
                   accessibilityLabel={dm === 'FULL_DAY' ? 'Full Day' : dm === 'HALF_DAY' ? 'Half Day' : 'Period-wise'}
                   accessibilityState={{ selected: durationMode === dm }}
@@ -589,7 +607,15 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
                   SELECT PERIODS FOR {fromDateKey}
                 </Text>
                 <View style={styles.chipWrap}>
-                  {[0, 1, 2, 3, 4, 5, 6, 7].map((pIdx) => {
+                  {Array.from(
+                    {
+                      length:
+                        bootstrap?.institution?.timeConfig?.slotsPerDay ||
+                        institution?.timeConfig?.slotsPerDay ||
+                        8,
+                    },
+                    (_, i) => i
+                  ).map((pIdx) => {
                     const active = selectedPeriods.includes(pIdx);
                     return (
                       <Pressable
@@ -631,8 +657,27 @@ export const LeaveScreen: React.FC<{ autoOpenApply?: boolean; onConsumedAutoOpen
               </View>
             ) : null}
 
-            <LabeledInput label="From Date (YYYY-MM-DD)" monospace palette={palette} value={fromDateKey} onChangeText={setFromDateKey} />
-            <LabeledInput label="To Date (YYYY-MM-DD)" monospace palette={palette} value={toDateKey} onChangeText={setToDateKey} />
+            <LabeledInput
+              label={durationMode === 'FULL_DAY' ? 'From Date (YYYY-MM-DD)' : 'Date (YYYY-MM-DD)'}
+              monospace
+              palette={palette}
+              value={fromDateKey}
+              onChangeText={(val) => {
+                setFromDateKey(val);
+                if (durationMode !== 'FULL_DAY') {
+                  setToDateKey(val);
+                }
+              }}
+            />
+            {durationMode === 'FULL_DAY' ? (
+              <LabeledInput
+                label="To Date (YYYY-MM-DD)"
+                monospace
+                palette={palette}
+                value={toDateKey}
+                onChangeText={setToDateKey}
+              />
+            ) : null}
 
             <ActionButton
               label="Preview Counted Days & Classes"
